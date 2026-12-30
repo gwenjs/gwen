@@ -328,6 +328,9 @@ test("content in a body with no height", async ({ page }) => {
 test("a body with its own height keeps it", async ({ page }) => {
   await open(page, bare);
   await page.evaluate(() => void document.body.append(document.createElement("input")));
+  // Control: with no written height, the content does not give its own to the game.
+  await settle(page);
+  expect(await lastTold(page, "page")).toBe("1264x720@1");
   const sized = async (css: string, size: string) => {
     await sheet(page, css);
     await expect.poll(() => lastTold(page, "page"), css).toBe(size);
@@ -391,4 +394,15 @@ test("the measure keeps the scroll", async ({ page }) => {
   await sheet(page, "body { overflow: auto }");
   await shrink(800, 500);
   expect(await lastTold(page, "page")).toBe("784x500@1");
+
+  // The measure puts back the inline style of `body`. Last: a containment changes where it scrolls.
+  await page.evaluate(() => {
+    document.body.style.contain = "style";
+  });
+  const inline = () => page.evaluate(() => document.body.getAttribute("style"));
+  const before = await inline();
+  expect(before).toContain("contain: style");
+  await shrink(780, 480);
+  expect(await lastTold(page, "page")).toBe("764x480@1");
+  expect(await inline()).toBe(before);
 });
