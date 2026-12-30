@@ -439,6 +439,32 @@ describe("virtual:gwen/hmr", () => {
     expect(engine.getStats().plugins).toContain("P784Gone");
   });
 
+  it("an actor renamed in a save reloads with HMR_NO_BOUNDARY naming both names", async () => {
+    const Hero = defineActor("hero", definePrefab([]), () => ({}));
+    const Knight = defineActor("knight", definePrefab([]), () => ({}));
+    await applyHotUpdate(fakeHot(), { Hero: ["actor", Hero] }, { Hero: Knight }, "src/actors/a.ts");
+    expect(storedReload()).toEqual({
+      code: "VITE:HMR_NO_BOUNDARY",
+      file: "src/actors/a.ts",
+      reason: 'actor "hero" was renamed "knight"',
+    });
+    expect(reloads).toBe(1);
+  });
+
+  it("a rename reloads for a written actor name and not for a generated one", async () => {
+    const unnamed = () => defineActor(definePrefab([]), () => ({}));
+    const [before, after] = [unnamed(), unnamed()];
+    expect(before.__actorName__).toMatch(/^actor-\d+$/);
+    expect(after.__actorName__).toMatch(/^actor-\d+$/);
+    expect(after.__actorName__).not.toBe(before.__actorName__);
+    await applyHotUpdate(fakeHot(), { Hero: ["actor", before] }, { Hero: after });
+    expect(reloads).toBe(0);
+    const Hero = defineActor("hero", definePrefab([]), () => ({}));
+    const Knight = defineActor("knight", definePrefab([]), () => ({}));
+    await applyHotUpdate(fakeHot(), { Hero: ["actor", Hero] }, { Hero: Knight });
+    expect(reloads).toBe(1);
+  });
+
   it("the applied line appends the detail of the report", async () => {
     const log: string[] = [];
     let restoreCalled = false;
