@@ -46,7 +46,7 @@ const servers: ViteDevServer[] = [];
 const restores: Array<() => void> = [];
 afterEach(async () => {
   vi.unstubAllEnvs();
-  for (const restore of restores.splice(0)) restore();
+  for (const restore of restores.splice(0).reverse()) restore();
   for (const server of servers.splice(0)) await server.close();
   disk.release();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
@@ -966,6 +966,13 @@ async function listed(server: ViteDevServer, id = "virtual:gwen/local-plugins"):
   return (await server.environments.client.transformRequest(id))?.code ?? "";
 }
 
+/** Saves `file` five times a second until the test ends. */
+function rewrite(root: string, file: string): void {
+  let turn = 0;
+  const timer = setInterval(() => write(root, file, `// ${(turn += 1)}\n`), 200);
+  restores.push(() => clearInterval(timer));
+}
+
 describe("a save made while the dev server starts is followed", { timeout: 60_000 }, () => {
   it("hole edit", async () => {
     const root = levelGame();
@@ -1122,12 +1129,23 @@ describe("a save made while the dev server starts is followed", { timeout: 60_00
     const told: string[] = [];
     const watched = (root: string): string => path.join(root, "src/plugins");
 
-    // Ignored by the watcher: never held. 1 s of comparisons with nothing new, then none.
+    // Ignored by the watcher: never held, never told. 1 s with nothing new, then no comparison.
     const ignored = levelGame();
     const never = readsOf(watched(ignored));
+    rewrite(ignored, "src/plugins/gen.ts");
     await serve(ignored, { ...NODE_FS, ignored: [watched(ignored)] }, [recorder(told)]);
     await ended(never);
     expect(never.lists).toBeGreaterThan(20);
+
+    // Its `stat` never comes: saving it does not put off the stop. An editor's copy is ignored.
+    const hung = levelGame();
+    write(hung, "src/plugins/p.ts", OWN_PLUGIN);
+    disk.hold((file) => file === path.join(watched(hung), "p.ts"));
+    const kept = readsOf(watched(hung));
+    await serve(hung, NODE_FS, [recorder(told)]);
+    rewrite(hung, "src/plugins/p.ts");
+    rewrite(hung, "src/plugins/own.ts~");
+    await ended(kept);
 
     const unreadable = levelGame();
     holdSource(unreadable);
