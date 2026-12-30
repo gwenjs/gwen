@@ -17,6 +17,7 @@ import { loadRawGwenConfig } from "../src/config-loader.js";
 import { resolveLoadedConfig } from "../src/config.js";
 import {
   install,
+  installBesideKit,
   kit,
   link,
   manifest,
@@ -177,6 +178,23 @@ describe("GwenPackageError", () => {
       setup(unlisted("fix-inner"), [bringing("fix-outer", inner), leaf("fix-counted")]),
     );
     expect(nested).toMatchObject({ code: CODE, packages: [missing("fix-plugin", "fix-inner")] });
+
+    // pnpm: each kit of a kit is a dependency, only beside the module that brings it.
+    const pnpm = manifest(tempFolder(), { dependencies: { "fix-outer": "1.0.0" } });
+    installBesideKit(pnpm, kit("fix-outer", {}), { name: "fix-mid" });
+    const store = (name: string) => path.join(pnpm, "node_modules", ".pnpm", `${name}@1.0.0`);
+    install(store("fix-inner"), { name: "fix-inner", peerDependencies: PEERS });
+    link(modules(store("fix-inner"), "fix-inner"), modules(store("fix-mid"), "fix-inner"));
+    const chain = bringing("fix-outer", bringing("fix-mid", inner));
+    const deep = await outcome(setup(pnpm, [chain]));
+    expect(deep).toMatchObject({ code: CODE, packages: [missing("fix-plugin", "fix-inner")] });
+
+    // A linked kit sits outside the game: what it brings is then looked for from the game.
+    const aside = unlisted("fix-inner");
+    const linked = manifest(path.join(tempFolder(), "outer"), kit("fix-outer", {}));
+    link(linked, modules(aside, "fix-outer"));
+    const outside = await outcome(setup(aside, [bringing("fix-outer", inner)]));
+    expect(outside).toMatchObject({ code: CODE, packages: [missing("fix-plugin", "fix-inner")] });
     expect(ran).toStrictEqual([]);
   });
 
