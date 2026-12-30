@@ -16,107 +16,84 @@ const DECLARATION = /\.d\.[cm]?ts$/;
 const RELATIVE = /^\.\.?(\/|$)/;
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
-/** One specifier of a built file. */
-interface Site {
+/** A specifier of a built file, as an entry reaches it. */
+interface Reach {
+  /** Path from the package root. */
+  readonly file: string;
   readonly specifier: string;
   readonly line: number;
-  /** Behind `import()`. */
+  /** Behind an `import()`, on this line or on the way to the file. */
   readonly dynamic: boolean;
   /** A `/// <reference types>` line. */
   readonly reference: boolean;
 }
 
-/** A specifier that is not a relative path, in a file that an entry reaches. */
-interface Reach extends Site {
-  /** Path from the package root. */
-  readonly file: string;
-}
-
-/** A code entry of `exports`: its built scripts and declaration files. */
-interface Entry {
-  readonly subpath: string;
-  readonly scripts: readonly string[];
-  readonly types: readonly string[];
-}
-
-/** What `package.json` declares. */
-interface Declared {
-  readonly name: string;
-  /** `peerDependencies` and `dependencies`. */
-  readonly packages: ReadonlySet<string>;
-  readonly optionalPeers: ReadonlySet<string>;
-}
-
-/** The imports of a built file and its `/// <reference types>`; none when the file is missing. */
-async function sitesOf(full: string): Promise<readonly Site[]> {
+/** The imports and the `/// <reference types>` of a built file; none when it is missing. */
+async function sitesOf(full: string, file: string): Promise<readonly Reach[]> {
   const text = await readTextIfPresent(full);
   if (text === undefined) return [];
-  const source = parseSource({ full, relative: full }, text);
+  const source = parseSource({ full, relative: file }, text);
   const references = source.typeReferenceDirectives.map((reference) => ({
+    file,
     specifier: reference.fileName,
     line: source.getLineAndCharacterOfPosition(reference.pos).line + 1,
     dynamic: false,
     reference: true,
   }));
-  const imports = scanImports(source).map((site) => ({ ...site, reference: false }));
+  const imports = scanImports(source).map((site) => ({ ...site, file, reference: false }));
   return [...references, ...imports];
 }
 
-/** The files a relative specifier of `from` may stand for: a `.d.ts` leads to a `.d.ts`. */
-function candidates(from: string, specifier: string): string[] {
-  const target = path.resolve(path.dirname(from), specifier);
-  if (!DECLARATION.test(from)) {
-    const scripts = [target, `${target}.js`, `${target}.mjs`, path.join(target, "index.js")];
-    return scripts.filter((file) => SCRIPT.test(file));
-  }
-  const sibling = target.replace(/\.([cm]?)[jt]s$/, ".d.$1ts");
-  const declarations = [target, sibling, `${target}.d.ts`, path.join(target, "index.d.ts")];
-  return declarations.filter((file) => DECLARATION.test(file));
-}
-
-/** The first candidate that is a file inside the package. */
+/** The file of the package that a relative specifier stands for: a `.d.ts` leads to a `.d.ts`. */
 async function resolveFile(
   root: string,
   from: string,
   specifier: string,
 ): Promise<string | undefined> {
-  for (const file of candidates(from, specifier)) {
-    if (path.relative(root, file).startsWith("..")) continue;
-    const found = await stat(file).then(
+  const target = path.resolve(path.dirname(from), specifier);
+  const index = path.join(target, "index");
+  const declaration = DECLARATION.test(from);
+  const candidates = declaration
+    ? [target, target.replace(/\.([cm]?)[jt]s$/, ".d.$1ts"), `${target}.d.ts`, `${index}.d.ts`]
+    : [target, `${target}.js`, `${target}.mjs`, `${index}.js`];
+  const wanted = declaration ? DECLARATION : SCRIPT;
+  for (const file of candidates) {
+    if (!wanted.test(file) || path.relative(root, file).startsWith("..")) continue;
+    const isFile = await stat(file).then(
       (info) => info.isFile(),
       () => false,
     );
-    if (found) return file;
+    if (isFile) return file;
   }
   return undefined;
 }
 
 /**
- * What `entries` reach through relative imports. A file is read once behind an `import()` and once
- * without: `dynamic` says that the path from the entry has one.
+ * The specifiers, relative paths aside, that `entries` reach. A file is read once behind an
+ * `import()` and once without.
  */
 async function reachedFrom(root: string, entries: readonly string[]): Promise<readonly Reach[]> {
-  const queue: { readonly file: string; readonly dynamic: boolean }[] = [];
+  const queue: { readonly full: string; readonly dynamic: boolean }[] = [];
   const seen = new Set<string>();
-  const enqueue = (file: string, dynamic: boolean): void => {
-    const key = `${String(dynamic)} ${file}`;
+  const enqueue = (full: string, dynamic: boolean): void => {
+    const key = `${String(dynamic)} ${full}`;
     if (seen.has(key)) return;
     seen.add(key);
-    queue.push({ file, dynamic });
+    queue.push({ full, dynamic });
   };
-  for (const file of entries) enqueue(file, false);
+  for (const full of entries) enqueue(full, false);
 
   const reached: Reach[] = [];
   // The queue grows while it is read: the closest files come first.
-  for (const { file, dynamic } of queue) {
-    const relative = path.relative(root, file).split(path.sep).join("/");
-    for (const site of await sitesOf(file)) {
+  for (const { full, dynamic } of queue) {
+    const file = path.relative(root, full).split(path.sep).join("/");
+    for (const site of await sitesOf(full, file)) {
       const behind = dynamic || site.dynamic;
       if (!RELATIVE.test(site.specifier)) {
-        reached.push({ ...site, file: relative, dynamic: behind });
+        reached.push({ ...site, dynamic: behind });
         continue;
       }
-      const next = await resolveFile(root, file, site.specifier);
+      const next = await resolveFile(root, full, site.specifier);
       if (next !== undefined) enqueue(next, behind);
     }
   }
@@ -131,14 +108,13 @@ function targetsOf(target: unknown): string[] {
 }
 
 /**
- * The entries of `exports`, without the patterns (`*`). An entry that names no types file has the
- * ones beside its scripts, as TypeScript reads them.
+ * The entries of `exports` with their built files, without the patterns (`*`). An entry that names
+ * no types file has the ones beside its scripts, as TypeScript reads them.
  */
-function entriesOf(root: string, exportsValue: unknown): Entry[] {
+function entriesOf(root: string, exportsValue: unknown) {
   if (!isRecord(exportsValue)) return [];
   const sugar = !Object.keys(exportsValue).some((key) => key.startsWith("."));
-  const table = sugar ? { ".": exportsValue } : exportsValue;
-  return Object.entries(table)
+  return Object.entries(sugar ? { ".": exportsValue } : exportsValue)
     .filter(([subpath]) => !subpath.includes("*"))
     .map(([subpath, target]) => {
       const files = targetsOf(target).map((file) => path.resolve(root, file));
@@ -152,32 +128,31 @@ function entriesOf(root: string, exportsValue: unknown): Entry[] {
 /** The package a specifier asks for: none for a built-in, a URL, a `#` alias or the package itself. */
 function askedPackage(specifier: string, own: string): string | undefined {
   const id = engineEntryTarget(specifier) ?? specifier;
-  if (id.startsWith("#") || URL_SCHEME.test(id) || isBuiltin(id) || path.isAbsolute(id)) {
-    return undefined;
-  }
-  const name = packageOf(id);
+  const none = id.startsWith("#") || URL_SCHEME.test(id) || isBuiltin(id) || path.isAbsolute(id);
+  const name = none ? undefined : packageOf(id);
   return name === own ? undefined : name;
 }
 
-function declaredBy(manifest: unknown): Declared {
+/** The name of the package, what it declares and its optional peers. */
+function declaredBy(manifest: unknown) {
   const fields = isRecord(manifest) ? manifest : {};
   const keys = (value: unknown): string[] => (isRecord(value) ? Object.keys(value) : []);
   const meta = isRecord(fields.peerDependenciesMeta) ? fields.peerDependenciesMeta : {};
   const peers = keys(fields.peerDependencies);
-  const optionalPeers = peers.filter((peer) => {
+  const optional = peers.filter((peer) => {
     const about = meta[peer];
     return isRecord(about) && about.optional === true;
   });
   return {
     name: typeof fields.name === "string" ? fields.name : "",
     packages: new Set([...peers, ...keys(fields.dependencies)]),
-    optionalPeers: new Set(optionalPeers),
+    optionalPeers: new Set(optional),
   };
 }
 
 /** One finding per package or contract that the entry `subpath` may not reach. */
 function faultsOf(
-  declared: Declared,
+  declared: ReturnType<typeof declaredBy>,
   subpath: string,
   scripts: readonly Reach[],
   types: readonly Reach[],
@@ -185,14 +160,13 @@ function faultsOf(
   const faults = new Map<string, ConformanceFinding>();
   const add = (
     key: string,
-    site: Reach,
-    code: ConformanceFinding["code"],
+    { file, line }: Reach,
     fault: string,
     hint: string,
+    code: ConformanceFinding["code"] = ConformanceErrorCodes.KIT_ENTRY,
   ): void => {
-    if (faults.has(key)) return;
-    const message = `${fault} in ${site.file}`;
-    faults.set(key, { code, message, hint, file: site.file, line: site.line });
+    if (!faults.has(key))
+      faults.set(key, { code, message: `${fault} in ${file}`, hint, file, line });
   };
 
   for (const site of [...scripts, ...types]) {
@@ -202,9 +176,9 @@ function faultsOf(
     add(
       `undeclared ${name}`,
       site,
-      ConformanceErrorCodes.IMPORT_UNDECLARED,
       `entry "${subpath}" reaches ${name}, not declared in peerDependencies or dependencies,`,
       `Add "${name}" to dependencies or peerDependencies, or remove the import.`,
+      ConformanceErrorCodes.IMPORT_UNDECLARED,
     );
   }
   if (subpath !== ".") return [...faults.values()];
@@ -216,7 +190,6 @@ function faultsOf(
       add(
         specifier,
         site,
-        ConformanceErrorCodes.KIT_ENTRY,
         `entry "." reaches the renderer contract ${specifier}`,
         `Move the code that imports "${specifier}" to another entry, such as "./look".`,
       );
@@ -227,7 +200,6 @@ function faultsOf(
     add(
       name,
       site,
-      ConformanceErrorCodes.KIT_ENTRY,
       `entry "." loads the optional peer ${name} with a static import`,
       `Load "${name}" with import(), move the import out of ".", or make the peer required.`,
     );
@@ -238,7 +210,6 @@ function faultsOf(
     add(
       name,
       site,
-      ConformanceErrorCodes.KIT_ENTRY,
       `the types of entry "." name the optional peer ${name}`,
       `Move the type of "${name}" out of ".", or make the peer required.`,
     );
