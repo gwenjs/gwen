@@ -1,7 +1,7 @@
 import { readdirSync, statSync, existsSync } from "node:fs";
-import { resolve, join } from "node:path";
+import { resolve, join, dirname, basename } from "node:path";
 import type { Plugin } from "vite";
-import { bindServerDisposal, listen, underDir, watchFileList } from "../hmr/server.js";
+import { bindServerDisposal, listen, watchFileList } from "../hmr/server.js";
 import type { GwenViteOptions } from "../types.js";
 import { createVirtualModule } from "../shared/virtual-module.js";
 
@@ -15,6 +15,13 @@ export interface LocalPluginsDirOption {
 const { virtual: LOCAL_PLUGINS_VIRTUAL, resolved: RESOLVED_LOCAL_PLUGINS } = createVirtualModule(
   "virtual:gwen/local-plugins",
 );
+
+/** A plugin source by its name: `.ts` or `.tsx`, not a test file, not a type declaration. */
+function isPluginName(name: string): boolean {
+  if (name.endsWith(".d.ts")) return false;
+  if (name.endsWith(".test.ts") || name.endsWith(".test.tsx")) return false;
+  return name.endsWith(".ts") || name.endsWith(".tsx");
+}
 
 /**
  * Flat-scans `dir` for `.ts` and `.tsx` plugin source files.
@@ -39,14 +46,7 @@ export function scanLocalPluginFiles(dir: string): string[] {
   for (const entry of readdirSync(dir).sort()) {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) continue;
-    if (
-      (entry.endsWith(".ts") || entry.endsWith(".tsx")) &&
-      !entry.endsWith(".test.ts") &&
-      !entry.endsWith(".test.tsx") &&
-      !entry.endsWith(".d.ts")
-    ) {
-      result.push(full);
-    }
+    if (isPluginName(entry)) result.push(full);
   }
   return result;
 }
@@ -137,13 +137,22 @@ export function gwenLocalPluginsPlugin(options: GwenViteOptions & LocalPluginsDi
           }),
         );
         // `VITE:MODULE_NOT_LISTED` reads these files: each cached importer is judged again.
+        const judgeAgain = (): void => {
+          for (const environment of Object.values(server.environments)) {
+            environment.moduleGraph.invalidateAll();
+          }
+        };
+        let later: ReturnType<typeof setTimeout> | undefined;
+        disposer.add(() => clearTimeout(later));
         disposer.add(
           listen(server, ["add", "change", "unlink"], (_event, file) => {
             const dir = selectedDir();
-            if (dir === false || !underDir(resolve(scannerRoot(), dir), file)) return;
-            for (const { moduleGraph } of Object.values(server.environments)) {
-              moduleGraph.invalidateAll();
-            }
+            if (dir === false || dirname(resolve(file)) !== resolve(scannerRoot(), dir)) return;
+            if (!isPluginName(basename(file))) return;
+            judgeAgain();
+            // Vite's watcher drops a second `change` of a file within 50 ms: judge once more.
+            clearTimeout(later);
+            later = setTimeout(judgeAgain, 100);
           }),
         );
       });
