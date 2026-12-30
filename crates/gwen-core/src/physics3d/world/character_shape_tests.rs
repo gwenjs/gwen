@@ -252,6 +252,8 @@ fn a_compound_hero_climbs_every_step_on_every_lift() -> Checked {
     let missed = [
         (3.0, 3.0, 1.0, (0.0485, 60.0, 2.0, 0.0)),
         (50.0, 9.9, 1.0, (0.1261, 60.0, 3.0, -3.0)),
+        // Missed when the compound is cast whole.
+        (2.0, 4.0, -1.0, (0.1164, 60.0, 2.0, 0.0)),
     ];
     climbs_every_step(two, &missed)
 }
