@@ -73,6 +73,6 @@
     "node": ">=22.15"
   },
   "gwen": {
-    "type": "kit"
+    "type": "tooling"
   }
 }

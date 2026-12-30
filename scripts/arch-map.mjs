@@ -85,7 +85,25 @@ function cycleErrors(rules) {
   return errors;
 }
 
-function errorsFor(root, units, rules = [], tracked = false) {
+/** With a `roles` list: each role is in it, and only a kit may be allowed to import a kit. */
+function roleErrors(units, rules, roles) {
+  if (roles === undefined) return [];
+  const listed = Array.isArray(roles) ? roles : [];
+  const errors = units
+    .filter((unit) => !listed.includes(unit.role))
+    .map((unit) => `unit ${unit.id}: unknown role ${unit.role}`);
+  const kits = new Set(units.filter((unit) => unit.role === "kit").map((unit) => unit.id));
+  for (const rule of rules) {
+    if (rule.kind !== "edge" || kits.has(rule.from)) continue;
+    for (const target of Array.isArray(rule.allow) ? rule.allow : []) {
+      if (kits.has(target))
+        errors.push(`rule ${rule.id}: ${rule.from} must not import the kit ${target}`);
+    }
+  }
+  return errors;
+}
+
+function errorsFor(root, units, rules = [], tracked = false, roles = undefined) {
   const errors = [];
   const seen = new Set();
   const byPath = new Map();
@@ -165,6 +183,7 @@ function errorsFor(root, units, rules = [], tracked = false) {
   for (const id of wide.slice(1)) errors.push(`rule ${id}: duplicate names rule`);
   errors.push(...cycleErrors(rules));
   errors.push(...layerErrors(root, units, rules, tracked));
+  errors.push(...roleErrors(units, rules, roles));
   return errors;
 }
 
@@ -336,7 +355,8 @@ function main() {
   const parsed = JSON.parse(readFileSync(mapPath, "utf8"));
   const units = Array.isArray(parsed.units) ? parsed.units : [];
   const rules = Array.isArray(parsed.rules) ? parsed.rules : [];
-  const errors = errorsFor(root, units, rules, process.argv.includes("--tracked"));
+  const tracked = process.argv.includes("--tracked");
+  const errors = errorsFor(root, units, rules, tracked, parsed.roles);
   if (errors.length > 0) {
     process.stderr.write(`${errors.join("\n")}\n`);
     process.exit(1);
