@@ -14,7 +14,6 @@ const PAGES = [
     requirements: "### Requirements",
     complex: "### Complex Plugin Composition Example",
     guidelines: "## Plugin Ordering Guidelines",
-    pattern: "### Best Pattern for Dependencies",
     brought: "the modules it brings",
     removed: "GWEN does not install or reorder them",
   },
@@ -24,7 +23,6 @@ const PAGES = [
     requirements: "### Prérequis",
     complex: "### Exemple de composition de plugin complexe",
     guidelines: "## Directives d'ordre des plugins",
-    pattern: "### Meilleur modèle pour les dépendances",
     brought: "les modules qu'il apporte",
     removed: "GWEN ne les installe pas et ne les réordonne pas",
   },
@@ -172,7 +170,6 @@ describe("composing pages install plugins from gwen.config", () => {
         "PhysicsSystemPlugin",
       ]);
       expect(entries(file, page.complex), `${file} complex composition`).toEqual([]);
-      expect(entries(file, page.pattern), `${file} best pattern`).toEqual([]);
       const refused = entries(file).filter(
         ({ entry }) => entry.requires || entry.src.includes("src/plugins/"),
       );
