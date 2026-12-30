@@ -547,8 +547,8 @@ describe("CameraSystem — a frame reads no component by entity id", () => {
     await engine.advance(0.016);
 
     const reads = readCount(spies);
-    // The callback runs inside the open chunk loop: the destroy waits for the loop to close, so
-    // the victim, which the pass has not reached yet, is still read and pushed in this frame.
+    // The callback runs after every camera is pushed: the victim is read and pushed in this
+    // frame, then destroyed at once.
     // First waypoint, no previous x: 9 + (90 - 9) * 0.016 / 10 = 9.1296.
     expect(pushedX(engine, "main")).toBeCloseTo(40);
     expect(pushedX(engine, "minimap")).toBeCloseTo(9.13, 2);

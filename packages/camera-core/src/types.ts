@@ -24,7 +24,7 @@ export type EasingName =
 export interface CameraWaypoint {
   /** Target position. 2D cameras use z = 0. */
   position: Vec3;
-  /** Target rotation in euler radians. 2D cameras use only z. */
+  /** Target rotation in euler radians, by the short way. 2D cameras use only z. */
   rotation?: Vec3;
   /**
    * If provided, overrides `rotation` — the camera orients toward this point/entity.
@@ -35,15 +35,18 @@ export interface CameraWaypoint {
   zoom?: number;
   /** Target fov in radians (perspective cameras). */
   fov?: number;
-  /** Transition duration in seconds. */
+  /** Transition duration in seconds. 0 or less jumps on the first step with time. */
   duration: number;
+  /** The curve of every value above. Default linear. `easeIn`, `easeOut`, `easeInOut` are `Quad`. */
   easing?: EasingName;
 }
 
-/** Options passed to `playPath()`. */
+/** Options passed to `playPath()`. The calls run once every camera of the step is pushed. */
 export interface PathOpts {
   loop?: boolean;
+  /** Called after the last waypoint with no `loop`: the path is already removed. */
   onComplete?: () => void;
+  /** Called once for each waypoint reached, the last one included. */
   onWaypoint?: (index: number) => void;
 }
 

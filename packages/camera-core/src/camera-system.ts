@@ -7,7 +7,7 @@
  *   2. For each active camera row of a `useQuery([Camera])` chunk loop (one pass, in place):
  *      a. Apply FollowTarget (time-based lerp toward the transform of the target, plus its offset,
  *         turned with the heading of the target when `offsetSpace` is 1)  — or —
- *         Advance CameraPath (interpolate waypoints)
+ *         Advance CameraPath (ease the place, rotation, zoom or fov toward its waypoint)
  *      b. Clamp to CameraBounds: the view of an orthographic camera, or its place
  *         then the adjusters of `addCameraAdjuster`: they write rotX/Y/Z, never Camera.x/y/z
  *      c. Apply CameraShake offset and rotation (does NOT write Camera.x/y/z or rotX/Y/Z)
@@ -16,7 +16,7 @@
  *   (0 while the simulation is held or at `timeScale` 0), or `engine.time.realDeltaTime` for a
  *   camera on the real clock (`clock.ts`). The shake noise is indexed on the accumulated time of that
  *   clock, so a stopped clock freezes it.
- *   3. Detect semantic changes per viewport and emit camera:* hooks, then camera:follow-lost
+ *   3. Call the paths that reached a waypoint, emit camera:* hooks, then camera:follow-lost
  *      for every follow that lost its target in this pass
  */
 
@@ -40,6 +40,7 @@ import { useCameraManager, useViewportManager } from "@gwenjs/renderer-core";
 import { setCameraPass } from "@gwenjs/renderer-core/internal";
 import type { CameraState } from "@gwenjs/renderer-core";
 import { Camera, FollowTarget, CameraBounds, CameraShake, CameraPath } from "./components.js";
+import { createPathCalls, pathRun, writeSegment, PROGRESS, STEP_VALUES } from "./camera-path.js";
 import { getCameraStores } from "./camera-stores.js";
 import { useCameraPicture } from "./camera-picture.js";
 import { uncheckedAt } from "@gwenjs/kit";
@@ -130,6 +131,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
       if (SCENES) {
         cameraStores.viewports.delete(id);
         cameraStores.paths.delete(id);
+        cameraStores.runs.delete(id);
         cameraStores.matrices.delete(id);
         picture.forget(id);
       }
@@ -183,6 +185,12 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   const headingMove = new Float64Array(3);
   // the pose that the adjusters read and write
   const adjusted = new Float64Array(6);
+  const stepped = new Float64Array(STEP_VALUES);
+  const pathCalls = createPathCalls(
+    engine,
+    cameraStores,
+    (id) => pathLookup.locate(entityIndex(id), entityGeneration(id)) >= 0,
+  );
 
   /**
    * Records that `cameraId` follows a target it cannot read, and queues the report once per loss.
@@ -250,10 +258,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     simSeed: number,
     realSeed: number,
   ): void {
-    // The loop stays open for the whole pass. A structural change is queued and applied when it
-    // closes: the `removeComponent` of a path that ends, and anything the `onComplete` and
-    // `onWaypoint` callbacks do (destroy, spawn, add, remove). So a camera that the pass has not
-    // reached yet is still read and pushed in this frame, and is gone after the pass.
+    // The loop stays open for the whole pass: a structural change is queued and applied when it
+    // closes. The `onComplete` and `onWaypoint` callbacks run after it, not in here.
     for (const chunk of cameraQuery) {
       for (let row = 0; row < chunk.count; row += 1) {
         let cam = chunk.get(Camera);
@@ -360,39 +366,35 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
               path.progress[pathAt] = progress;
               cam = chunk.get(Camera);
               cam.noPlace[row] = 0; // a path gives the camera its place
-              if (progress >= 1) {
-                x = wp.position.x;
-                y = wp.position.y;
-                z = wp.position.z;
+              // A step with no time moves nothing, keeps no start and reaches no waypoint.
+              if (cameraDt > 0) {
+                const orthographic = projectionType === 0;
+                const lens = orthographic ? cam.zoom : cam.fov;
+                stepped[0] = x;
+                stepped[1] = y;
+                stepped[2] = z;
+                stepped[3] = cam.rotX[row] ?? 0;
+                stepped[4] = cam.rotY[row] ?? 0;
+                stepped[5] = cam.rotZ[row] ?? 0;
+                stepped[6] = lens[row] ?? 0;
+                const run = pathRun(cameraStores.runs, id, pathData, waypointIndex, stepped);
+                stepped[PROGRESS] = progress;
+                writeSegment(stepped, run.from, wp, orthographic);
+                x = stepped[0] ?? 0;
+                y = stepped[1] ?? 0;
+                z = stepped[2] ?? 0;
                 cam.x[row] = x;
                 cam.y[row] = y;
                 cam.z[row] = z;
-                const nextIndex = waypointIndex + 1;
-                if (nextIndex < pathData.waypoints.length) {
-                  path.index[pathAt] = nextIndex;
+                cam.rotX[row] = stepped[3] ?? 0;
+                cam.rotY[row] = stepped[4] ?? 0;
+                cam.rotZ[row] = stepped[5] ?? 0;
+                lens[row] = stepped[6] ?? 0;
+                const next = progress >= 1 ? pathCalls.end(run) : -1;
+                if (next >= 0) {
+                  path.index[pathAt] = next;
                   path.progress[pathAt] = 0;
-                  pathData.elapsed = 0;
-                } else if (pathData.opts.loop) {
-                  path.index[pathAt] = 0;
-                  path.progress[pathAt] = 0;
-                  pathData.elapsed = 0;
-                  pathData.opts.onWaypoint?.(nextIndex - 1);
-                } else {
-                  pathData.opts.onComplete?.();
-                  cameraStores.paths.delete(id);
-                  engine.removeComponent(id, CameraPath);
                 }
-              } else {
-                const prev = pathData.waypoints[waypointIndex - 1];
-                const startX = prev ? prev.position.x : x;
-                const startY = prev ? prev.position.y : y;
-                const startZ = prev ? prev.position.z : z;
-                x = startX + (wp.position.x - startX) * progress;
-                y = startY + (wp.position.y - startY) * progress;
-                z = startZ + (wp.position.z - startZ) * progress;
-                cam.x[row] = x;
-                cam.y[row] = y;
-                cam.z[row] = z;
               }
             }
           }
@@ -578,6 +580,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     cameras.clearFrame();
     picture.startPass();
     pushCameras(false, dt, realDt, simSeed, realSeed);
+    // No chunk loop is open: a call changes the world at once. Its error is thrown last.
+    const failed = pathCalls.tell();
 
     if (losses.size > 0) losses.forEach(dropStale);
 
@@ -638,5 +642,6 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     if (lostEvents.length > 0) {
       for (const lost of lostEvents.splice(0, lostEvents.length)) emit("camera:follow-lost", lost);
     }
+    if (failed !== undefined) throw failed.error;
   });
 });

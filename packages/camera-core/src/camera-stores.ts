@@ -8,12 +8,15 @@
 import { createEngineLocal } from "#gwen/core";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { EntityId } from "@gwenjs/schema";
+import type { PathRun } from "./camera-path.js";
 import type { CameraPathData } from "./types.js";
 import type { XRViewData } from "./xr-camera-handle";
 
 export interface CameraStores {
   viewports: Map<EntityId, string>;
   paths: Map<EntityId, CameraPathData>;
+  /** What each camera keeps of the path it plays. Dropped when its path is set again or removed. */
+  runs: Map<EntityId, PathRun>;
   matrices: Map<EntityId, XRViewData[]>;
   /** The cameras on real time (`clock: "real"`). Filled only while the feature `cameraRealClock` is on. */
   realCameras: Set<EntityId>;
@@ -26,6 +29,7 @@ export interface CameraStores {
 const stores = createEngineLocal<CameraStores>(() => ({
   viewports: new Map(),
   paths: new Map(),
+  runs: new Map(),
   matrices: new Map(),
   realCameras: new Set(),
   realShakes: new Set(),
