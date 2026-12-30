@@ -29,7 +29,7 @@ export default defineConfig({
 
 Nommez dans `requires` ce qui doit être installé, et lisez les services optionnels avec `optionalService` ou `tryInject`. Un nom dans `plugins` est un `GwenPluginName` : le plugin que les autres nomment augmente `GwenPluginRegistry`. Sur le moteur que reçoit `setup()`, les deux sont typés par `GwenProvides`, que le plugin fournisseur du service augmente. `tryInject` renvoie `GwenProvides[K] | undefined` :
 
-```ts
+```ts check
 import { definePlugin, optionalService } from '@gwenjs/kit/plugin'
 
 declare module '@gwenjs/schema' {
@@ -70,24 +70,7 @@ GWEN ne réordonne jamais `plugins`, et ne déplace pas une déclaration de modu
 
 `requires` garantit que les plugins sont installés, mais `current` reste `T | undefined`. Les vérifications runtime de `@gwenjs/plugin-conformance` signalent un plugin dont `setup()` en installe un autre (ligne `R2`, `CONFORMANCE:RUNTIME_REQUIRES`). Pour construire un plugin sur un plugin d'un autre paquet, voir [Étendre un plugin](/fr/kit/extending-a-plugin).
 
-```ts
-import { definePlugin, optionalService } from '@gwenjs/kit/plugin'
-
-declare module '@gwenjs/schema' {
-  interface GwenPluginRegistry { physics: {}; collision: {} }
-}
-
-export const PhysicsSystemPlugin = definePlugin(() => ({
-  name: 'physics-system',
-  requires: { plugins: ['physics', 'collision'] },
-  setup(engine) {
-    const physics = optionalService(engine, 'physics')
-    const collision = optionalService(engine, 'collision')
-  },
-}))
-```
-
-Puis dans `gwen.config.ts` :
+Un plugin `physics-system` qui requiert `physics` et `collision` vient après eux dans `gwen.config.ts` :
 
 ```ts check
 import { defineConfig } from '@gwenjs/app'
@@ -109,7 +92,7 @@ Voici un exemple réaliste : un jeu basé sur la physique qui utilise l'entrée,
 
 **Plugin d'entrée :**
 
-```ts
+```ts check
 import { definePlugin } from '@gwenjs/kit/plugin'
 
 declare module '@gwenjs/schema' {
@@ -137,11 +120,18 @@ export const InputPlugin = definePlugin({ provides: ['input'] }, () => ({
 
 **Plugin de physique :**
 
-```ts
+```ts check
 import { definePlugin } from '@gwenjs/kit/plugin'
 
 declare module '@gwenjs/schema' {
-  interface GwenProvides { physics2d: { addBody(id: string, mass: number): void } }
+  interface GwenProvides {
+    physics2d: {
+      addBody(id: string, mass: number): void
+      applyForce(id: string, fx: number, fy: number): void
+      getPosition(id: string): { mass: number; vx: number; vy: number } | undefined
+      step(deltaTime: number): void
+    }
+  }
 }
 
 export const Physics2DPlugin = definePlugin(
@@ -177,7 +167,7 @@ export const Physics2DPlugin = definePlugin(
 
 **Plugin de jeu** (compose Input et Physics) :
 
-```ts
+```ts check
 import { definePlugin, optionalService } from '@gwenjs/kit/plugin'
 
 declare module '@gwenjs/schema' {
@@ -203,22 +193,22 @@ export const GamePlugin = definePlugin(() => ({
 
 **Configuration dans `gwen.config.ts` :**
 
-```ts
+```ts check
 import { defineConfig } from '@gwenjs/app'
-import gameFramework from '@my-scope/game-framework/module'
+import cameraCore from '@gwenjs/camera-core/module'
 
 export default defineConfig({
-  modules: [gameFramework()],
+  modules: [cameraCore()],
 })
 ```
 
-Le module ajoute `InputPlugin`, `Physics2DPlugin` et `GamePlugin`, dans cet ordre : voir [Utiliser les modules](#utiliser-les-modules-pour-les-compositions-de-plugins-complexes).
+Cette entrée installe `CameraCorePlugin`. Votre propre module se liste de la même façon, par exemple un module qui ajoute `InputPlugin`, `Physics2DPlugin` et `GamePlugin` : voir [Utiliser les modules](#utiliser-les-modules-pour-les-compositions-de-plugins-complexes).
 
 ### Gestion gracieuse des dépendances manquantes
 
 Utilisez un modèle de détection de fonctionnalité pour les capacités vraiment optionnelles. Les clés `physics2d` et `audio` sont déclarées comme ci-dessus :
 
-```ts
+```ts check
 import { definePlugin, optionalService } from '@gwenjs/kit/plugin'
 
 export const DebugUIPlugin = definePlugin(() => ({
@@ -278,9 +268,9 @@ export default defineConfig({
 
 ## Utiliser les modules pour les compositions de plugins complexes
 
-Pour les compositions de plugins complexes, utilisez `defineGwenModule()` pour tout empaqueter :
+Pour les compositions de plugins complexes, utilisez `defineGwenModule()` pour tout empaqueter. Un paquet qui livre ensemble des plugins et leurs composables est un kit : voir [Écrire un kit](/fr/kit/writing-a-kit).
 
-```ts
+```ts check
 import { defineGwenModule } from '@gwenjs/kit/module'
 import { definePlugin } from '@gwenjs/kit/plugin'
 
@@ -297,7 +287,6 @@ export const GamePlugin = definePlugin(() => ({
 export default defineGwenModule({
   meta: {
     name: '@my-scope/game-framework',
-    configKey: 'gameFramework',
   },
   setup(options, gwen) {
     // Enregistrés dans cet ordre : les dépendances viennent avant le plugin qui les exige
@@ -314,79 +303,9 @@ export default defineGwenModule({
 
 ## Gestion des erreurs dans les chaînes de plugins
 
-Un plugin qui a besoin d'un autre plugin le nomme dans `requires`. Quand la dépendance n'est pas installée, `engine.use()` rejette avec `GwenPluginDependencyError` (`CORE:PLUGIN_DEPENDENCY_MISSING`) et le `setup()` du plugin ne s'exécute jamais :
-
-```ts
-declare module '@gwenjs/schema' {
-  interface GwenPluginRegistry { physics2d: {} }
-}
-
-export const CriticalGamePlugin = definePlugin(() => ({
-  name: 'critical-game',
-  requires: { plugins: ['physics2d'] },
-  setup(engine) { /* physics2d est installé ici */ },
-}))
-```
+Un plugin qui a besoin d'un autre plugin le nomme dans `requires`. Quand la dépendance n'est pas installée, `engine.use()` rejette avec `GwenPluginDependencyError` (`CORE:PLUGIN_DEPENDENCY_MISSING`) et le `setup()` du plugin ne s'exécute jamais. Utilisez `requires` plutôt que de lever une erreur depuis un hook.
 
 Un plugin dont le `setup()` a levé une erreur n'est pas installé. Un plugin suivant qui l'exige est rejeté avec `CORE:PLUGIN_DEPENDENCY_MISSING`.
-
-## Meilleures pratiques
-
-### 1. **Déclarez les dépendances clairement**
-
-Documentez quels services un plugin a besoin :
-
-```ts
-/**
- * GamePlugin
- *
- * **Required dependencies:**
- * - `input` (InputPlugin)
- * - `physics2d` (Physics2DPlugin)
- *
- * **Optional dependencies:**
- * - `audio` (AudioPlugin)
- */
-export const GamePlugin = definePlugin(() => ({
-  name: 'game',
-  setup(engine) { /* ... */ },
-}))
-```
-
-### 2. **Vérifiez les dépendances manquantes**
-
-Utilisez `requires` plutôt que de lever une erreur depuis un hook. `engine.use()` le vérifie avant `setup()` :
-
-```ts
-declare module '@gwenjs/schema' {
-  interface GwenProvides {
-    audio: { play(track: string): void }
-  }
-  interface GwenPluginRegistry { input: {} }
-}
-
-requires: { plugins: ['input'], services: ['logger'], optional: ['audio'] },
-```
-
-### 3. **Utilisez les modules pour les compositions complexes**
-
-Si vous avez plusieurs plugins qui vont toujours ensemble, empaquetez-les dans un module.
-
-### 4. **Testez l'ordre des plugins**
-
-Testez toujours vos plugins dans l'ordre prévu :
-
-```ts check
-import { defineConfig } from '@gwenjs/app'
-
-export default defineConfig({
-  plugins: [
-    { src: '@gwenjs/input', export: 'InputPlugin' },
-    { src: './src/game-plugin', export: 'GamePlugin' }, // Requires Input
-    { src: './src/debug-plugin', export: 'DebugPlugin' }, // Queries both
-  ],
-})
-```
 
 ## Résumé de l'API
 
@@ -406,26 +325,3 @@ export default defineConfig({
 2. Les plugins sont enregistrés dans l'ordre
 3. La `setup()` de chaque plugin s'exécute séquentiellement
 4. Ce n'est qu'après la configuration de tous les plugins que les systèmes peuvent accéder en toute sécurité aux services
-
-### Meilleur modèle pour les dépendances
-
-```ts
-declare module '@gwenjs/schema' {
-  interface GwenProvides {
-    audio: { play(track: string): void }
-  }
-  interface GwenPluginRegistry { input: {} }
-}
-
-// Plugin avec des dépendances requises et optionnelles
-const MyPlugin = definePlugin(() => ({
-  name: 'my-plugin',
-  requires: { plugins: ['input'], optional: ['audio'] },
-  setup(engine) {
-    const audio = optionalService(engine, 'audio')
-    engine.hooks.hook('engine:init', () => {
-      audio.current?.play('menu-music') // Utilise la fonctionnalité optionnelle
-    })
-  },
-}))
-```
