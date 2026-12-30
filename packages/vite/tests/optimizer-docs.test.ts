@@ -68,3 +68,23 @@ describe("optimizer default docs", () => {
     }
   });
 });
+
+const CHOSEN_SENTENCES: ReadonlyArray<readonly [string, string]> = [
+  [
+    "docs/api/vite.md",
+    "The build also warns of a version out of the range of a kit that the game chose itself, and goes on.",
+  ],
+  [
+    "docs/fr/api/vite.md",
+    "Le build avertit aussi d'une version hors de la plage d'un kit que le jeu a choisie lui-même, et continue.",
+  ],
+];
+
+describe("chosen version docs", () => {
+  it("the Vite pages say a chosen version out of range is warned", () => {
+    for (const [file, sentence] of CHOSEN_SENTENCES) {
+      const section = read(file).split("## `gwen(options?)`")[1]?.split("\n---")[0];
+      expect(section, file).toContain(sentence);
+    }
+  });
+});
