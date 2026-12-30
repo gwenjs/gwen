@@ -561,9 +561,8 @@ window.__spawnSecond = () => globalThis.__two.run(() => ${tagOf("Hero._plugin.sp
 });
 
 test("pooled actor", async ({ page }) => {
-  await moveLevel(
-    page,
-    (from, version) => `import { defineScene, onEnter } from "@gwenjs/core/scene";
+  const level = (from: string, version: number): string =>
+    `import { defineScene, onEnter } from "@gwenjs/core/scene";
 import { defineActorPool, useActorPool } from "@gwenjs/core/actor";
 import { Hero } from "../actors/${from}";
 ${mark(`level:${version}`)}const Pool = defineActorPool(Hero, { size: 2 });
@@ -571,8 +570,15 @@ export const level = defineScene("level", () => {
   const pool = useActorPool(Pool);
   onEnter(() => void ${record("pool.acquire()")});
 });
-`,
-  );
+`;
+  // The scene stays on screen: a left scene that defines a pool builds no second one, at any save.
+  await boot(page, { ...GAME, "src/scenes/level.ts": level("a", 1) }, { main: "level" });
+  const spawned = () => page.evaluate(() => window.__tags?.at(-1));
+  await expect.poll(spawned).toBe("hero@a");
+
+  write({ ...MOVE, "src/scenes/level.ts": level("b", 2) });
+
+  await expect.poll(spawned).toBe("hero@b");
   await thirdFileRefused(page, B);
 });
 
@@ -613,7 +619,7 @@ export default definePlugin(() => ({
   const spawn = () => page.evaluate(() => window.__spawn?.());
   await expect.poll(spawn).toBe("hero@a");
 
-  write({ [A]: MOVE[A], [B]: MOVE[B], "src/plugins/kit.ts": kit("b") });
+  write({ ...MOVE, "src/plugins/kit.ts": kit("b") });
 
   await expect.poll(spawn).toBe("hero@b");
   await thirdFileRefused(page, B);
