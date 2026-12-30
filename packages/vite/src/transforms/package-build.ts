@@ -1,8 +1,9 @@
 /**
- * What the guard reads of an installed package: its `package.json`, found as Node finds it from
- * the root, and its `./module` entry on demand. There is no table of package names.
+ * Core build a package declares, read from its `./module` entry on demand.
  *
- * The core build of a package is `meta.coreBuild.id` of the default export of that entry.
+ * The build is `meta.coreBuild.id` of the default export of `<root>/node_modules/<pkg>`'s
+ * `./module` entry. There is no table of package names.
+ * As Node does, a package is also looked for above `<root>`: `packageOf` gives what is found.
  */
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
@@ -58,14 +59,14 @@ export function field(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
 }
 
-/** The folder and `package.json` of `name` as Node finds them: from `root` up. */
-function findPackage(root: string, name: string): { dir: string; manifest: unknown } | null {
+/** The package `name` as Node finds it: from `root` up. */
+function findPackage(root: string, name: string): InstalledPackage | null {
   for (let at = root; ; at = dirname(at)) {
     const dir = join(at, "node_modules", ...name.split("/"));
     const file = join(dir, "package.json");
     // Asked first: a read that fails builds an error on each folder, for each absent name.
     if (existsSync(file))
-      return { dir: realpathSync(dir), manifest: JSON.parse(readFileSync(file, "utf-8")) };
+      return installedPackage(realpathSync(dir), JSON.parse(readFileSync(file, "utf-8")));
     if (dirname(at) === at) return null;
   }
 }
@@ -87,8 +88,16 @@ function installedPackage(dir: string, manifest: unknown): InstalledPackage {
 }
 
 function declaredBuild(mod: unknown): string | null {
-  const exported = field(mod, "default") ?? mod;
-  const id = field(field(field(exported, "meta"), "coreBuild"), "id");
+  const fallback =
+    typeof mod === "object" && mod !== null && "default" in mod ? mod.default : undefined;
+  const exported = fallback ?? mod;
+  // `defineGwenModule` returns a function that carries `meta`, so the export may be either.
+  const isModule =
+    (typeof exported === "object" && exported !== null) || typeof exported === "function";
+  const meta = isModule && "meta" in exported ? exported.meta : undefined;
+  const build =
+    typeof meta === "object" && meta !== null && "coreBuild" in meta ? meta.coreBuild : undefined;
+  const id = typeof build === "object" && build !== null && "id" in build ? build.id : undefined;
   if (typeof id !== "string" || id === LIGHT_BUILD) return null;
   return id;
 }
@@ -98,15 +107,15 @@ function declaredBuild(mod: unknown): string | null {
  * is kept, so a later change under `node_modules` is not seen. An absent package is not kept.
  */
 export function createPackageBuildLookup(root: string): PackageBuildLookup {
-  const kept = new Map<string, InstalledPackage>();
+  const kept = new Map<string, string | null>();
+  const packages = new Map<string, InstalledPackage>();
   const packageOf = (name: string, from = root): InstalledPackage | null => {
     const key = `${from}\0${name}`;
-    const known = kept.get(key);
-    if (known !== undefined) return known;
-    const found = findPackage(from, name) ?? (from === root ? null : findPackage(root, name));
-    if (found === null) return null;
-    const installed = installedPackage(found.dir, found.manifest);
-    kept.set(key, installed);
+    const installed =
+      packages.get(key) ??
+      findPackage(from, name) ??
+      (from === root ? null : findPackage(root, name));
+    if (installed !== null) packages.set(key, installed);
     return installed;
   };
   return {
@@ -114,8 +123,14 @@ export function createPackageBuildLookup(root: string): PackageBuildLookup {
     async buildOf(spec) {
       const name = bareName(spec);
       if (name === null) return null;
+      const known = kept.get(name);
+      if (known !== undefined) return known;
+      if (kept.has(name)) return null;
       const found = packageOf(name);
-      return found === null ? null : declaredBuild(await found.entry());
+      if (found === null) return null;
+      const build = declaredBuild(await found.entry());
+      kept.set(name, build);
+      return build;
     },
   };
 }
