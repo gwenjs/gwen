@@ -70,6 +70,24 @@ function logged(log: string[], name: string, body?: () => void) {
 /** What `name` logs when it ends once. */
 const once = (name: string): string[] => [`${name} destroy`, `${name} cleanup`];
 
+/** Spawn a `holder` actor that holds a `held` one by a `useActor()` handle: both cleanups throw. */
+async function holding(engine: GwenEngine, log: string[]) {
+  const Held = logged(log, "held", () =>
+    onCleanup(() => {
+      throw boom;
+    }),
+  );
+  const Holder = logged(log, "holder", () => {
+    useActor(Held).spawn();
+    onCleanup(() => {
+      throw boom2;
+    });
+  });
+  for (const actor of [Held, Holder]) await engine.use(actor._plugin);
+  engine.run(() => Holder._plugin.spawn());
+  return Holder;
+}
+
 /** The events published on the bus of `engine` from now on. */
 function watch(engine: GwenEngine): GwenErrorPayload[] {
   const events: GwenErrorPayload[] = [];
@@ -350,6 +368,18 @@ describe("stop() ends the live actors", () => {
       ]);
     }, entries);
   });
+
+  it("a held actor is told apart from its holder at stop", () =>
+    withEngine(async (engine) => {
+      const log: string[] = [];
+      await holding(engine, log);
+      const events = watch(engine);
+      await engine.stop();
+      expect([log, told(events)]).toEqual([
+        ["holder destroy", ...once("held"), "holder cleanup"],
+        [["CORE:PLUGIN_RUNTIME_ERROR", undefined, "scope:dispose", boom], atStop(boom2)],
+      ]);
+    }));
 
   it("stop ends its own engine only", () =>
     withEngine((first) =>
@@ -647,6 +677,22 @@ describe("unuse() of an actor plugin", () => {
       expect([log, told(events).map(([code, , , error]) => [code, error])]).toEqual([
         [...once("broken"), "teardown"],
         [["CORE:PLUGIN_RUNTIME_ERROR", boom]],
+      ]);
+    }));
+
+  it("a held actor is told apart from the plugin of its holder at unuse", () =>
+    withEngine(async (engine) => {
+      const log: string[] = [];
+      const Holder = await holding(engine, log);
+      const events = watch(engine);
+      await engine.unuse(Holder._plugin.name);
+      const target = { kind: "plugin", id: "holder", name: "holder" };
+      expect([log, told(events)]).toEqual([
+        ["holder destroy", ...once("held"), "holder cleanup"],
+        [
+          ["CORE:PLUGIN_RUNTIME_ERROR", undefined, "scope:dispose", boom],
+          ["CORE:PLUGIN_RUNTIME_ERROR", target, "teardown", boom2],
+        ],
       ]);
     }));
 
