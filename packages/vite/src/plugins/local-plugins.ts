@@ -134,6 +134,7 @@ export function gwenLocalPluginsPlugin(options: GwenViteOptions & LocalPluginsDi
               return dir === false ? false : resolve(scannerRoot(), dir);
             },
             virtual: RESOLVED_LOCAL_PLUGINS,
+            flat: true,
           }),
         );
         // `VITE:MODULE_NOT_LISTED` reads these files: each cached importer is judged again.
