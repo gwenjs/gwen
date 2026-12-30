@@ -229,6 +229,7 @@ describe.runIf(__GWEN_DEV__)("a swap that reaches a dependency or a shared pool"
     const { Bullet, Hero, NextBullet, NextHero } = await liveDependency(log);
 
     await hotReplaceActor(Hero, NextHero);
+    expect(log).toEqual(["start 1", "destroy 1", "start 2"]);
     const report = await hotReplaceActor(Bullet, NextBullet);
 
     expect(report).toEqual({ status: "applied", kind: "actor", name: "bullet", count: 1 });
@@ -268,7 +269,8 @@ describe.runIf(__GWEN_DEV__)("a swap that reaches a dependency or a shared pool"
     await engine.use(Hero.plugin);
     await engine.use(Bullet.plugin);
     engine.run(() => [Bullet._plugin.spawn(), Bullet._plugin.spawn()]);
-    await hotReplaceActor(Hero, actor("hero", "h2", { deps: [Flaky] }));
+    const parent = await hotReplaceActor(Hero, actor("hero", "h2", { deps: [Flaky] }));
+    expect(parent).toEqual({ status: "applied", kind: "actor", name: "hero", count: 0, failed: 1 });
 
     const report = await hotReplaceActor(Bullet, Flaky);
 
