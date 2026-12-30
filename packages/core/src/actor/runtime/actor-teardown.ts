@@ -8,7 +8,8 @@ import type { EntityId } from "../../engine/engine-api";
 import type { ActorInstance } from "./types";
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { _actorScopes, actorTablesFor } from "./actor-context";
-import { atStop, cutting, deferEnd, madeTablesOf, startEnding } from "./end-actor";
+import { tornDown } from "../../context/scope-halt.js";
+import { deferEnd, madeTablesOf, startEnding } from "./end-actor";
 
 import type { ScopeEngine } from "../../context/scope";
 
@@ -149,6 +150,7 @@ export function createActorTeardown<PublicAPI>(
     instance._pending = false;
 
     // 2. Call onDestroy callbacks. One dropped at the cut of an end pass has none, and no `onCleanup`.
+    const { cutting } = actorTablesFor(engine);
     for (let i = 0; !cutting && i < instance._destroy.length; i++) {
       try {
         uncheckedAt(instance._destroy, i)();
@@ -178,8 +180,10 @@ export function createActorTeardown<PublicAPI>(
       const tables = actorTablesFor(engine);
       tables.actors.delete(entityId);
       tables.instances.delete(entityId);
-      // A faulted engine refuses `destroyEntity`: at stop the entity stays.
-      if (!atStop || asFullEngine(engine).state !== "faulted") engine.destroyEntity(entityId);
+      // A faulted engine refuses `destroyEntity`: from its stop on, the entity stays.
+      if (!tornDown.has(engine) || asFullEngine(engine).state !== "faulted") {
+        engine.destroyEntity(entityId);
+      }
 
       // ── Registry cleanup ──────────────────────────────────────────────────
       // Resolve parent link before deleting own entries (ownerId !== entityId — no conflict).

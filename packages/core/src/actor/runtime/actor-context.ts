@@ -40,6 +40,8 @@ export interface ActorTables {
    * one pool life from the next. `null` until a pool is installed.
    */
   poolLives: Uint32Array | null;
+  /** True in the pass after the last end pass: a `despawn` runs no `onDestroy` and no `onCleanup`. */
+  cutting: boolean;
   /** Dev only: the ids each live `useActor` or `usePrefab` handle owns, so a test can read how big the sets stay. */
   ownedSets: Set<ReadonlySet<EntityId>>;
 }
@@ -51,6 +53,7 @@ const actorTables = createEngineLocal<ActorTables>((engine) => {
     owners: new Map(),
     poolRelease: new Map(),
     poolLives: null,
+    cutting: false,
     ownedSets: new Set(),
   };
   endActorsOnDestroy(engine, tables);

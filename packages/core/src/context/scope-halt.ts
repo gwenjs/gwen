@@ -76,6 +76,12 @@ async function drainStops(
 }
 
 /**
+ * The real engines whose teardown has started. A stopped engine never starts again, so none
+ * leaves it. A faulted one keeps the entities of the actors that end from then on.
+ */
+export const tornDown = new WeakSet<object>();
+
+/**
  * By real engine, what ends the actors it still holds, set by the actor runtime. `engine.stop()`
  * runs it once every function of {@link runStops} ran: the actors of a scene left with it.
  */

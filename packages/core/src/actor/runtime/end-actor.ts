@@ -70,12 +70,6 @@ export function hasEnded(instance: object): boolean {
 /** How many passes end the actors that callbacks make while others end. */
 const END_PASSES = 8;
 
-/** True in the pass after the last one: `despawn` runs no `onDestroy` and no `onCleanup`. @internal */
-export let cutting = false;
-
-/** True while a stop ends the actors: a faulted engine then keeps their entities. @internal */
-export let atStop = false;
-
 /**
  * Make `destroyEntity` on an actor of `tables` run its `despawn`, with `engine` current. It
  * returns false on an actor that is ending or asked to end, so its callbacks still read a live
@@ -83,10 +77,11 @@ export let atStop = false;
  * the `unuse` of one plugin.
  *
  * That end runs the `despawn` of each live actor named `only`, or of all of them for a stop. Their
- * callbacks may make more: those end in a next pass. After {@link END_PASSES} passes the ones left
- * are dropped with no callback, and that is one failure. A failure stops nothing. At stop each one
- * goes to the error bus; else the first is thrown at the end, so the engine reports it with the
- * plugin of `only` as the target, and the later ones are logged.
+ * callbacks may make more: those end in a next pass, when they are named `only` or at a stop. After
+ * {@link END_PASSES} passes the ones left are dropped with no callback, and that is one failure. A
+ * failure stops nothing. At stop each one goes to the error bus; else the first is thrown at the
+ * end, so the engine reports it with the plugin of `only` as the target, and the later ones are
+ * logged.
  * @internal
  */
 export function endActorsOnDestroy(engine: GwenPluginEngine, tables: ActorTables): void {
@@ -115,14 +110,15 @@ export function endActorsOnDestroy(engine: GwenPluginEngine, tables: ActorTables
       else if (failure) full.logger.error("actor threw during unuse", { error: String(error) });
       else failure = { error };
     };
-    atStop = stop;
+    // One end may run inside another of this engine: the outer one gets its mark back.
+    const outer = tables.cutting;
     try {
       for (let pass = 0; pass <= END_PASSES; pass++) {
-        cutting = pass === END_PASSES;
+        tables.cutting = pass === END_PASSES;
         for (const [id, { name }] of [...tables.actors]) {
           if (!stop && name !== only) continue;
           try {
-            if (end(id) !== false && cutting && !told) {
+            if (end(id) !== false && tables.cutting && !told) {
               told = true;
               const message = `Actors are still made after ${END_PASSES} end passes: the last ones are dropped.`;
               fail(name, new GwenError(CoreErrorCodes.PLUGIN_RUNTIME_ERROR, message));
@@ -133,8 +129,7 @@ export function endActorsOnDestroy(engine: GwenPluginEngine, tables: ActorTables
         }
       }
     } finally {
-      // Module state: the next engine of the process reads it.
-      cutting = atStop = false;
+      tables.cutting = outer;
     }
     if (failure) throw failure.error;
   });
