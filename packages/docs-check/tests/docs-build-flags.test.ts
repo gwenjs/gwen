@@ -230,6 +230,15 @@ describe("build flags page", () => {
     );
   });
 
+  it("rule 2 says which plugin use dev tells", () => {
+    const rule = textOf(PAGE)
+      .split("\n")
+      .find((line) => line.startsWith("2. "));
+    expect(rule).toContain(
+      "A use in a linked plugin is told in dev and in build. A use in a pre-bundled plugin is told by the build only.",
+    );
+  });
+
   it("both pages have one entry in their block of the English sidebar", () => {
     const config = textOf("docs/.vitepress/config.ts");
     const essentials = sidebarBlock(config, "Essentials");
