@@ -12,7 +12,8 @@ afterEach(async () => {
 });
 
 describe("the warning of an unknown viewport", () => {
-  it("names the viewport, and gives its advice in development only", async () => {
+  // The advice of development is held by `screen-root-size.test.ts`.
+  it.runIf(!__GWEN_DEV__)("names the viewport with no advice in production", async () => {
     const lines: string[] = [];
     const warn = vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
       lines.push(args.map(String).join(" "));
@@ -32,7 +33,7 @@ describe("the warning of an unknown viewport", () => {
     const text = lines.join("\n");
     expect(text).toContain("RENDERER:SCREEN_VIEWPORT_NOT_FOUND");
     expect(text).toContain("viewport 'typo' is not registered");
-    expect(text.includes("Known viewports: ['main']")).toBe(__GWEN_DEV__);
-    expect(text.includes("gwen.config.ts")).toBe(__GWEN_DEV__);
+    expect(text).not.toContain("Known viewports");
+    expect(text).not.toContain("gwen.config.ts");
   });
 });

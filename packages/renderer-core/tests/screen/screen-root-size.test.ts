@@ -160,6 +160,11 @@ describe("ScreenPlugin, the size of the root", () => {
     await rootless.startExternal();
     expect(mainPixels(rootless)).toEqual([1024, 768]);
     expect(entries.filter((entry) => entry.level === "warn")).toEqual([]);
+
+    // An unknown viewport is warned, with its advice in development.
+    rootless.inject("screenService").getOrCreateInfo("typo");
+    const warned = entries.filter((entry) => entry.level === "warn").map((entry) => entry.message);
+    expect(warned.join().includes("Known viewports: ['main']")).toBe(__GWEN_DEV__);
   });
 
   it("body with no height keeps the page size", async () => {
