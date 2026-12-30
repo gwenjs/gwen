@@ -165,8 +165,8 @@ const same: Same<RenderView, Real> = true
 
 Caller-owned. Reused across frames. `eye` matches `XRViewData.eye`. Non-XR views use `'none'`.
 
-`pixelRect` is in whole device pixels. Two viewports that share a side share its pixel, and a side
-at 1 ends with the canvas, at `Math.round(size * dpr)`.
+`pixelRect` is in whole device pixels. With the `screenService` of GWEN, two viewports that share a
+side share its pixel, and a side at 1 ends with the canvas, at `Math.round(size * dpr)`.
 
 ### `writeCameraViews()`
 
