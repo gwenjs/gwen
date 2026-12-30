@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 const packagesDir = fileURLToPath(new URL("../../", import.meta.url));
 export const repoDir = join(packagesDir, "..");
-export const CHILD = fileURLToPath(new URL("./physics3d-installed-child.ts", import.meta.url));
+export const CHILD = fileURLToPath(new URL("./browser/installed-bake-child.ts", import.meta.url));
 export const physics3dDir = join(packagesDir, "physics3d");
 
 /** The top of the terrain, the radius of the ball, and where the ball starts above it. */
