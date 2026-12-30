@@ -8,7 +8,7 @@ import { expect } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import type { GwenEngine } from "#gwen/core";
 import type { EntityId } from "@gwenjs/schema";
-import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
+import { RenderHostPlugin, ScreenPlugin, StaticSizeProvider } from "@gwenjs/renderer-core";
 import { Camera, CameraPath, CameraShake } from "../../src/components.js";
 import { CameraSystem } from "../../src/camera-system.js";
 import { setCameraViewport } from "../../src/engine-verbs.js";
@@ -22,14 +22,31 @@ export async function closeEngines(): Promise<void> {
   while (openEngines.length > 0) await openEngines.pop()?.stop();
 }
 
+export interface EngineOptions {
+  /** The pixels of the screen. Omitted: the size of a view is not known. */
+  size?: { width: number; height: number };
+  /** Given each error that `CameraSystem` throws, which it recovers from: it is not isolated. */
+  onError?: (error: unknown) => void;
+}
+
 /** An engine with the render host, one `main` viewport and `CameraSystem`. */
-export async function makeEngine(): Promise<GwenEngine> {
+export async function makeEngine(options: EngineOptions = {}): Promise<GwenEngine> {
+  const { size, onError } = options;
   const engine = await createEngine({ maxEntities: 100 });
   openEngines.push(engine);
   await engine.use(RenderHostPlugin());
-  await engine.use(ScreenPlugin());
+  await engine.use(
+    ScreenPlugin(size === undefined ? {} : { sizeProvider: StaticSizeProvider(size) }),
+  );
   engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
-  await engine.use(CameraSystem());
+  const system = CameraSystem();
+  if (onError !== undefined) {
+    system.onError = (error, context) => {
+      onError(error);
+      context.recover();
+    };
+  }
+  await engine.use(system);
   return engine;
 }
 
