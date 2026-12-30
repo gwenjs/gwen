@@ -150,15 +150,10 @@ fn rests_on_every_floor(shape: ColliderBuilder, rest: f32, drops: &[(f32, f32, f
 fn a_box_rests_on_a_box_floor_of_any_size() -> Checked {
     let drops = [(4.99, 1.32, -9.81), (5.0, 1.72, -9.81)];
     rests_on_every_floor(box_hero(), BOX_REST, &drops)?;
-    let others: [([f32; 3], &[(f32, f32, f32)]); 4] = [
-        ([0.3, 0.9, 0.3], &[(4.0, 1.668, -9.81)]),
-        ([0.4, 0.5, 0.4], &[]),
-        ([0.3, 0.5, 0.3], &[]),
-        ([0.5, 1.0, 0.5], &[]),
-    ];
-    for ([x, y, z], drops) in others {
-        let shape = ColliderBuilder::cuboid(x, y, z);
-        rests_on_every_floor(shape, y + 0.02, drops)?;
+    let tall = ColliderBuilder::cuboid(0.3, 0.9, 0.3);
+    rests_on_every_floor(tall, 0.92, &[(4.0, 1.668, -9.81)])?;
+    for [x, y, z] in [[0.4, 0.5, 0.4], [0.3, 0.5, 0.3], [0.5, 1.0, 0.5]] {
+        rests_on_every_floor(ColliderBuilder::cuboid(x, y, z), y + 0.02, &[])?;
     }
     Ok(())
 }
@@ -491,10 +486,28 @@ fn a_normal_along_an_axis_is_exact() -> Result<(), Unsupported> {
     // Parry's own answer here is (7e-6, 0.99999994, -2e-6).
     let on_top = normal(Vector::new(-0.050000004, 1.07, 0.0))?;
     assert_eq!(on_top, Some(Vector::Y));
-    // And here 0.004 away from the axis, more than 0.001: left as it is.
-    let off = normal(Vector::new(-0.10000001, 1.0701001, 0.0))?;
-    let kept = off.is_some_and(|n| n != Vector::Y && (n - Vector::Y).length() < 0.01);
-    assert_eq!(u8::from(kept), 1, "{off:?}");
+
+    // The edge of a small floor, against a face of a hero that leans: the normal is that face's.
+    let small = Cuboid::new(Vector::new(0.5, 0.25, 0.5));
+    let leaning = |lean: f32, side: f32| -> Result<Option<Vector>, Unsupported> {
+        let options = ShapeCastOptions {
+            target_distance: 0.02,
+            stop_at_penetration: false,
+            max_time_of_impact: 0.2,
+            compute_impact_geometry_on_penetration: true,
+        };
+        let turn = Rotation::from_rotation_z(-side * lean);
+        let at = Pose::from_parts(Vector::new(0.5, 1.15 * side, 0.0), turn);
+        let casts = NearCasts.chain(DefaultQueryDispatcher);
+        let found = casts.cast_shapes(&at, -Vector::Y * side, &small, &hero, options)?;
+        Ok(found.map(|hit| hit.normal1))
+    };
+    // Within 0.001 of the axis, on it, up or down.
+    assert_eq!(leaning(0.0005, 1.0)?, Some(Vector::Y));
+    assert_eq!(leaning(0.0005, -1.0)?, Some(-Vector::Y));
+    // Further than that, left as it is.
+    let kept = leaning(0.002, 1.0)?.is_some_and(|normal| (normal.x - 0.002).abs() < 0.0001);
+    assert_eq!(u8::from(kept), 1, "{:?}", leaning(0.002, 1.0)?);
     Ok(())
 }
 
@@ -507,9 +520,9 @@ fn a_false_hit_along_a_face_is_dropped() -> Result<(), Unsupported> {
     let hits = |velocity: Vector| -> Result<bool, Unsupported> {
         Ok(chained(&slab, &hero, at, velocity, 0.05)?.is_some())
     };
-    assert_eq!(hits(-Vector::X)?, false, "along the floor");
-    assert_eq!(hits(Vector::new(-1.0, -0.04, 0.0))?, true, "a little down");
-    assert_eq!(hits(-Vector::Y)?, true, "down");
+    assert!(!hits(-Vector::X)?, "along the floor");
+    assert!(hits(Vector::new(-1.0, -0.04, 0.0))?, "a little down");
+    assert!(hits(-Vector::Y)?, "down");
     Ok(())
 }
 
