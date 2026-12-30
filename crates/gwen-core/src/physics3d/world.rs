@@ -492,7 +492,8 @@ impl PhysicsWorld3D {
         InteractionGroups::new(
             Group::from_bits_truncate(layer_bits),
             Group::from_bits_truncate(mask_bits),
-            InteractionTestMode::And,
+            // One side of a link is enough.
+            InteractionTestMode::Or,
         )
     }
 

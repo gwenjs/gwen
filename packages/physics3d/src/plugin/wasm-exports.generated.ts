@@ -1355,7 +1355,7 @@ export interface Physics3DWasmBridge {
   physics3d_set_collider_enabled(entity_index: number, collider_id: number, enabled: boolean): void;
   /**
    * Set the groups collider `collider_id` of the body of `entity_index` is in (`membership`)
-   * and the groups it collides with (`filter`). Two colliders touch when each one is in a
+   * and the groups it collides with (`filter`). Two colliders touch when one of them is in a
    * group the other collides with.
    *
    * # Errors

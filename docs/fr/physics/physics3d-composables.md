@@ -596,7 +596,7 @@ export const HeroActor = defineActor(definePrefab([]), () => {
 - Deux groupes sans lien se traversent, sans événement de contact ni de capteur.
 - Un collider sans `group` touche tous les groupes.
 - Une table contient 32 groupes au plus.
-- Un monde utilise une seule table. En dev, une seconde lève `PHYSICS:SECOND_COLLISION_TABLE`.
+- Un monde peut utiliser plusieurs tables. Il contient 32 groupes en tout, et le 33e est refusé.
 
 Une requête prend aussi un groupe, dans `groups`, seul ou dans une liste. Elle voit les colliders de ce `group`, quoi qu'ils touchent, et ceux sans `group`, présents dans tous les groupes.
 

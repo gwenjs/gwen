@@ -21,8 +21,8 @@ export interface BodyCollider {
   enabled: boolean;
   setMaterial(material: ColliderMaterial): void;
   /**
-   * Replaces the group of the collider. A refused group throws, the old one stays: in 2D the 33rd
-   * of the world, in 3D, in dev, one of a second table.
+   * Replaces the group of the collider. A refused group throws, the old one stays: the 33rd of
+   * the world.
    */
   setGroup(group: PhysicsGroup): void;
   remove(): void;

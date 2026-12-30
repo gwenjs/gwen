@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { GwenWasmError, GwenWasmPanicError } from "#gwen/core";
 
-import { CollisionBits } from "@gwenjs/physics-core";
+import { WorldGroups } from "@gwenjs/physics-core";
 import { normalizePhysics3DConfig } from "../src/config";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
 import { fakeEngine } from "./support/fake-engine";
@@ -21,7 +21,7 @@ function codedError(code: string, message: string): Error {
 
 function makeContext(): PluginContext {
   const cfg = normalizePhysics3DConfig({});
-  const ctx = createPluginContext(cfg, new CollisionBits(), fakeEngine({}));
+  const ctx = createPluginContext(cfg, new WorldGroups(), fakeEngine({}));
   ctx.bridgeRuntime = surfaceOf(wasmBridgeService(partialBridge({})));
   return ctx;
 }

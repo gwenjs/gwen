@@ -38,16 +38,15 @@ impl PhysicsWorld3D {
         }
     }
 
-    /// Build a [`QueryFilter`] from layer/mask bitmasks.
+    /// Build the [`QueryFilter`] of a query.
     ///
-    /// An [`InteractionGroups`] is used so that only colliders whose membership
-    /// bits overlap the filter mask are considered, and not those of the body of `ignore`.
-    /// `u32::MAX` ignores nothing.
-    fn make_query_filter(&self, layers: u32, mask: u32, ignore: u32) -> QueryFilter<'static> {
+    /// A query is in no group: `mask` alone says what it sees, not what a collider lists. It
+    /// skips the body of `ignore`, `u32::MAX` skips nothing.
+    fn make_query_filter(&self, _layers: u32, mask: u32, ignore: u32) -> QueryFilter<'static> {
         let mut filter = QueryFilter::new().groups(InteractionGroups::new(
-            Group::from_bits_truncate(layers),
+            Group::NONE,
             Group::from_bits_truncate(mask),
-            InteractionTestMode::And,
+            InteractionTestMode::Or,
         ));
         if ignore != u32::MAX {
             if let Some(&body) = self.entity_handles.get(&ignore) {
@@ -72,8 +71,8 @@ impl PhysicsWorld3D {
     /// * `ox/oy/oz`  — Ray origin (world space).
     /// * `dx/dy/dz`  — Ray direction. Takes any length but zero, only its direction counts.
     /// * `max_dist`  — Maximum travel distance in metres.
-    /// * `layers`    — Collision layer bitmask (membership).
-    /// * `mask`      — Collision filter bitmask.
+    /// * `layers`    — Not read: a query is in no group.
+    /// * `mask`      — The groups the query sees.
     /// * `solid`     — If `true`, hitting the interior of a solid shape counts.
     /// * `ignore`    — Entity slot whose body is skipped; `u32::MAX` skips nothing.
     ///
@@ -130,7 +129,7 @@ impl PhysicsWorld3D {
     /// * `shape_type`      — Shape encoding type (0=box, 1=ball, 2=capsule).
     /// * `p0/p1/p2`        — Shape parameters.
     /// * `max_dist`        — Maximum travel distance in metres.
-    /// * `layers` / `mask` — Collision filter.
+    /// * `layers` / `mask` — `mask` holds the groups the query sees; `layers` is not read.
     /// * `ignore`          — Entity slot whose body is skipped; `u32::MAX` skips nothing.
     ///
     /// # Returns
@@ -205,7 +204,7 @@ impl PhysicsWorld3D {
     /// * `pos_x/y/z`   — Shape origin.
     /// * `rot_x/y/z/w` — Shape orientation (unit quaternion).
     /// * `shape_type` / `p0/p1/p2` — Shape encoding.
-    /// * `layers` / `mask` — Collision filter.
+    /// * `layers` / `mask` — `mask` holds the groups the query sees; `layers` is not read.
     /// * `out`         - Destination for entity indices. Its length is the result cap.
     /// * `ignore`      - Entity slot whose body is skipped; `u32::MAX` skips nothing.
     ///
@@ -256,7 +255,7 @@ impl PhysicsWorld3D {
     ///
     /// # Arguments
     /// * `px/py/pz`        — Point to project.
-    /// * `layers` / `mask` — Collision filter.
+    /// * `layers` / `mask` — `mask` holds the groups the query sees; `layers` is not read.
     /// * `solid`           — If `true`, points inside solid shapes project to themselves.
     ///
     /// # Returns

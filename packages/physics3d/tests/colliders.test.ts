@@ -265,7 +265,8 @@ describe("Physics3D colliders — local mode", () => {
         group: Groups.player,
       }),
     ).toBe(true);
-    expect(bits).toEqual([2, 4]);
+    // The first group the world sees takes the first bit, then the group it lists.
+    expect(bits).toEqual([1, 2]);
   });
 
   it("rebuildMeshCollider hands the offsets to physics3d_rebuild_mesh_collider", () => {

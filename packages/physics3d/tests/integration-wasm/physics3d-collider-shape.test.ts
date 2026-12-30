@@ -158,7 +158,7 @@ describe("physics3d collider shape setter through the real WASM", () => {
     };
     const dropped = ball(-7.5, 2, 0, 4, 2);
     const rising = [ball(-6, -2, 12, 4, 2), ball(6, -2, 12, 4, 2)];
-    const stranger = ball(-4.5, 2, 0, 8, ALL);
+    const stranger = ball(-4.5, 2, 0, 8, 8);
     const sensed = ball(0.9, 5, 0, ALL, ALL);
     let [low, peak] = [Number.POSITIVE_INFINITY, 0];
     const highest = rising.map(() => -2);

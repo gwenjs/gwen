@@ -1,8 +1,8 @@
 import {
-  CollisionBits,
   createPhysicsPlugin,
   emitDisabledBodies,
   type PhysicsAdapter,
+  WorldGroups,
 } from "@gwenjs/physics-core";
 import { useWasmSurface } from "#gwen/bridge";
 import { asFullEngine, createEngineLocal, useEngine } from "#gwen/core";
@@ -101,7 +101,7 @@ function makeAdapter(
   const sensors = adapterCtx.sensors;
   const contexts = createEngineLocal(() => {
     const cfg = normalizePhysics3DConfig(config);
-    const layerRegistry = new CollisionBits();
+    const layerRegistry = new WorldGroups();
     return createPluginContext(cfg, layerRegistry, real, adapterCtx.group);
   });
   /**

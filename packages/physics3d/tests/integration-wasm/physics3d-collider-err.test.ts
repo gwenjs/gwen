@@ -22,7 +22,7 @@ afterEach(disposeWorlds);
 function calls(wasm: World["wasm"], slot: number, id: number): (() => void)[] {
   return [
     () => wasm.physics3d_set_collider_material(slot, id, 0, 0),
-    () => wasm.physics3d_set_collider_groups(slot, id, ALL, 0),
+    () => wasm.physics3d_set_collider_groups(slot, id, 0, 0),
     () => wasm.physics3d_set_collider_enabled(slot, id, false),
     () => wasm.physics3d_set_collider_sensor(slot, id, true),
   ];

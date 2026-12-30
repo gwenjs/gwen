@@ -11,7 +11,7 @@ import { createEntityId } from "#gwen/core";
 import type { EntityId } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
-import { CollisionBits } from "@gwenjs/physics-core";
+import { WorldGroups } from "@gwenjs/physics-core";
 import { normalizePhysics3DConfig } from "../src/config";
 import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
@@ -267,7 +267,7 @@ describe("a bridge that lacks a sensor export", () => {
   function sensorContext(exports: Partial<Physics3DWasmBridge>): PluginContext {
     const bridge = partialBridge(exports);
     const cfg = normalizePhysics3DConfig({});
-    const ctx = createPluginContext(cfg, new CollisionBits(), fakeEngine({}));
+    const ctx = createPluginContext(cfg, new WorldGroups(), fakeEngine({}));
     ctx.backendMode = "wasm";
     ctx.wasmBridge = bridge;
     const handle: Physics3DBodyHandle = {

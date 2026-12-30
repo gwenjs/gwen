@@ -93,14 +93,14 @@ describe("physics3d sensors against every body kind through the real WASM", () =
     const box = world.slot();
     const hero = world.slot();
     const stranger = world.slot();
-    // The box collides with the layer of the hero and not with the layer of the stranger.
+    // The box collides with the layer of the hero. Neither it nor the stranger lists the other.
     const part = (membership: number, filter: number) => [
       { a: 0.5, b: 0.5, c: 0.5, membership, filter },
     ];
     world.build([
       { slot: box, kind: 0, pose: [0, 0, 0], colliders: part(0b001, 0b010) },
       { slot: hero, kind: 2, pose: [0, 0, 0], colliders: part(0b010, 0b001) },
-      { slot: stranger, kind: 2, pose: [0, 0, 0], colliders: part(0b100, 0b001) },
+      { slot: stranger, kind: 2, pose: [0, 0, 0], colliders: part(0b100, 0b000) },
     ]);
     const pair = (started: boolean, a: number, b: number) =>
       `${started ? "started" : "stopped"} ${Math.min(a, b)}+${Math.max(a, b)}`;

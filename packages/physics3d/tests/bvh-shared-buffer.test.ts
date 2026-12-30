@@ -9,7 +9,7 @@ import { runInNewContext } from "node:vm";
 import { createEntityId } from "#gwen/core";
 import { GwenError } from "@gwenjs/schema";
 
-import { CollisionBits } from "@gwenjs/physics-core";
+import { WorldGroups } from "@gwenjs/physics-core";
 import { normalizePhysics3DConfig } from "../src/config";
 import { Physics3DErrorCodes } from "../src/errors/codes";
 import { copyForTransfer, isArrayBuffer } from "../src/internal/array-buffer";
@@ -54,7 +54,7 @@ function makeContext(): PluginContext {
     },
   });
   const cfg = normalizePhysics3DConfig({});
-  const ctx = createPluginContext(cfg, new CollisionBits(), fakeEngine({}));
+  const ctx = createPluginContext(cfg, new WorldGroups(), fakeEngine({}));
   const memory = new WebAssembly.Memory({ initial: 1 });
   const runtime = wasmBridgeService(bridge, { memory });
   ctx.backendMode = "wasm";
