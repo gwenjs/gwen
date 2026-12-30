@@ -145,13 +145,14 @@ test("the stack run workflow publishes the platformer-2d kit last, after its pee
   assert.equal(text.includes("eleven satellites"), true);
 });
 
-test("the conformance matrix says a kit waits for the profile kit", () => {
+test("the conformance matrix runs a kit with the profile kit, beside the plugins", () => {
   const text = read(join(root, ".github/workflows/ci.yml"));
   const [before, after = ""] = text.split("\n  plugin-conformance-matrix:\n");
   const comment = /(?:\n {2}#.*)+$/.exec(before)?.[0].split("\n");
-  const line = "  # A kit is not in the matrix: it waits for the conformance profile `kit`.";
+  const line =
+    "  # A kit takes `profile: kit`, and `publish` names the repositories its peers come from.";
   assert.equal(comment?.includes(line), true);
   const repositories = /^ {8}repository: \[(.*)\]$/m.exec(after)?.[1].split(", ");
   assert.equal(repositories?.includes("sprite"), true);
-  assert.equal(repositories?.includes("platformer-2d"), false);
+  assert.equal(repositories?.includes("platformer-2d"), true);
 });
