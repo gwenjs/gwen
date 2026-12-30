@@ -20,11 +20,11 @@ class StubResizeObserver {
 
 async function started(withService: boolean): Promise<[number, number]> {
   vi.stubGlobal("ResizeObserver", StubResizeObserver);
-  Object.defineProperty(document.documentElement, "clientWidth", {
+  Object.defineProperty(document.body, "clientWidth", {
     value: 640,
     configurable: true,
   });
-  Object.defineProperty(document.documentElement, "clientHeight", {
+  Object.defineProperty(document.body, "clientHeight", {
     value: 480,
     configurable: true,
   });

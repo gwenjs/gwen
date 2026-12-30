@@ -50,17 +50,16 @@ export function StaticSizeProvider(size: {
 }
 
 /**
- * A `ScreenSizeProvider` backed by `ResizeObserver` on a DOM element.
- * This is the default provider used by `ScreenPlugin` when `ResizeObserver`
- * is available and no custom `sizeProvider` is configured.
+ * A `ScreenSizeProvider` backed by `ResizeObserver` on a DOM element. It also reports a
+ * `devicePixelRatio` that changes alone.
  *
  * @param element - The element to observe. Defaults to `document.documentElement`
  *   (the `<html>` element), which equals the viewport for fullscreen games.
- *   For embedded games, pass the specific container element.
+ *   With no `sizeProvider`, `ScreenPlugin` follows the root of the render host instead.
  *
- * @example Fullscreen game (zero config — default behaviour)
+ * @example A game (zero config — default behaviour)
  * ```ts
- * // ScreenPlugin uses BrowserSizeProvider() automatically.
+ * // ScreenPlugin follows the root of the render host: `document.body` or its `container`.
  * ```
  *
  * @example Embedded game
@@ -70,13 +69,26 @@ export function StaticSizeProvider(size: {
  * ```
  */
 export function BrowserSizeProvider(element?: HTMLElement | null): ScreenSizeProvider {
-  const target: HTMLElement | null =
-    element !== undefined
-      ? element
-      : typeof document !== "undefined"
-        ? document.documentElement
-        : null;
+  if (element !== undefined) return elementSizeProvider(element, false);
+  return elementSizeProvider(
+    typeof document !== "undefined" ? document.documentElement : null,
+    false,
+  );
+}
 
+/**
+ * The provider of the root of a game. It follows the `resize` of the window too: that event comes
+ * before the picture of the frame, a `ResizeObserver` after it.
+ * @internal
+ */
+export function rootSizeProvider(root: HTMLElement): ScreenSizeProvider {
+  return elementSizeProvider(root, true);
+}
+
+function elementSizeProvider(
+  target: HTMLElement | null,
+  windowResize: boolean,
+): ScreenSizeProvider {
   /** `window.devicePixelRatio`, or 1 when it is absent or not positive. */
   const readDpr = (): number => {
     const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
@@ -98,11 +110,26 @@ export function BrowserSizeProvider(element?: HTMLElement | null): ScreenSizePro
       });
       ro.observe(target);
       // The viewport can change without the `<html>` content box changing.
-      const followsWindow = typeof document !== "undefined" && target === document.documentElement;
+      const followsWindow =
+        windowResize || (typeof document !== "undefined" && target === document.documentElement);
       if (followsWindow) window.addEventListener("resize", report);
+      // A query holds one ratio: at each change it is armed again on the new one.
+      let density: MediaQueryList | undefined;
+      const onDensity = (): void => {
+        followDensity();
+        report();
+      };
+      const followDensity = (): void => {
+        density?.removeEventListener("change", onDensity);
+        if (typeof matchMedia !== "function") return;
+        density = matchMedia(`(resolution: ${readDpr()}dppx)`);
+        density.addEventListener("change", onDensity);
+      };
+      followDensity();
       return () => {
         ro.disconnect();
         if (followsWindow) window.removeEventListener("resize", report);
+        density?.removeEventListener("change", onDensity);
       };
     },
   };
