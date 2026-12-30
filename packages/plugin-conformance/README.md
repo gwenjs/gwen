@@ -99,6 +99,10 @@ It checks that a renderer draws boxes and pictures as `#gwen/visual` says, on th
 - `@gwenjs/plugin-conformance/drawing`, in Node: `checkDrawing(page, { density })` returns one `CONFORMANCE:DRAWING` finding for each case that differs.
 - A channel of a pixel may differ by 24 of 255. Within 1 CSS px of the edge of a round or turned shape, a pixel may differ more.
 
+## HUD page
+
+`hudPage(hud)` (`@gwenjs/plugin-conformance/hud-page`, in the browser) is the content of the main scene. A step is asked with `globalThis.__gwenHud(name)`: `checkHud` will do it, in the next part.
+
 ## Public exports
 
 ### `.`
