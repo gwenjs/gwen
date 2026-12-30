@@ -66,7 +66,7 @@ GWEN installe dans cet ordre :
 5. ceux des modules de `src/modules/` ;
 6. les plugins de `src/plugins/`.
 
-GWEN ne réordonne jamais `plugins`, et ne déplace pas une déclaration de module pour satisfaire son `requires`. Pour une déclaration de module qui porte un `requires`, le build échoue avec `APP:PLUGIN_REQUIREMENT_ORDER` si le fournisseur est déclaré plus tard, et avec `APP:PLUGIN_REQUIREMENT_MISSING` si rien ne l'installe. Le seul plugin que le build ajoute pour un `requires` est `camera-core`, avant la première déclaration de module qui le nomme.
+GWEN ne réordonne jamais `plugins`, et ne déplace pas une déclaration de module pour satisfaire son `requires`. Le build ne charge pas le code des plugins : il compare un nom de `requires.plugins` au `name` d'une déclaration. Une entrée de `plugins` qu'un module requiert doit donc le poser, par exemple `name: 'input'`. Pour une déclaration de module qui porte un `requires`, le build échoue avec `APP:PLUGIN_REQUIREMENT_ORDER` si le fournisseur est déclaré plus tard, et avec `APP:PLUGIN_REQUIREMENT_MISSING` si aucune déclaration ne porte ce nom. Le seul plugin que le build ajoute pour un `requires` est `camera-core`, avant la première déclaration de module qui le nomme.
 
 `requires` garantit que les plugins sont installés, mais `current` reste `T | undefined`. Les vérifications runtime de `@gwenjs/plugin-conformance` signalent un plugin dont `setup()` en installe un autre (ligne `R2`, `CONFORMANCE:RUNTIME_REQUIRES`). Pour construire un plugin sur un plugin d'un autre paquet, voir [Étendre un plugin](/fr/kit/extending-a-plugin).
 
@@ -255,6 +255,8 @@ Exemple dans `gwen.config.ts` :
 import { defineConfig } from '@gwenjs/app'
 
 export default defineConfig({
+  // Physics2DPlugin needs this core build
+  engine: { variant: 'physics2d' },
   plugins: [
     // Infrastructure
     { src: './src/input-plugin', export: 'InputPlugin' },
