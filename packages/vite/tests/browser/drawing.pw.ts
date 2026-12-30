@@ -114,6 +114,18 @@ test("a look always visible", async ({ browser }) => {
   await fails(browser, "always", "sleep", "pool-no-transform", "modal-pool-no-transform");
 });
 
+/** The cases that turn a picture. */
+const TURNED = ["picture-rotation", "tint-turned"];
+
+test("a turned picture turned the other way", async ({ browser }) => {
+  await fails(browser, "picture-reversed", ...TURNED);
+});
+
+test("a turned picture turned about a wrong pivot", async ({ browser }) => {
+  // About its top left corner: the picture stays in its cell.
+  await fails(browser, "picture-pivot", ...TURNED);
+});
+
 test("edge rule", async ({ browser }) => {
   // Turned 5 degrees too far: the edges forgive 1 CSS px, not a wrong angle.
   expect(failed(await check(browser, { fault: "tilt" }))).toEqual([

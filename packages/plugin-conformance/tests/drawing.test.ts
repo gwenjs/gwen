@@ -422,6 +422,55 @@ it("computed colours of paint and order", async () => {
   expect(Object.fromEntries(drawn)).toEqual(known);
 });
 
+it("every case keeps its pixel centres off the colour borders", async () => {
+  const module = await cases();
+  const areaOf = present(module.areaOf, "areaOf");
+  const colourAt = present(module.colourAt, "colourAt");
+  const distanceTo = present(module.distanceTo, "distanceTo");
+  const shapesOf = present(module.shapesOf, "shapesOf");
+  // WebGL2 places a corner on 1/16 of a device pixel. The limit is sampled, on a circle.
+  const circle = Array.from({ length: 16 }, (_, i) => [
+    Math.cos((i * Math.PI) / 8) / 16,
+    Math.sin((i * Math.PI) / 8) / 16,
+  ]);
+  const near = NAMES.filter((_, index) => {
+    const shapes = shapesOf(index);
+    const soft = shapes.filter((shape) => shape.round || shape.turn !== 0);
+    const colour = (x: number, y: number) => colourAt(shapes, x, y, [255, 255, 255]).join();
+    const [left, top, right, bottom] = areaOf(index);
+    return [1, 2].some((density) => {
+      for (let py = top * density; py < bottom * density; py++) {
+        for (let px = left * density; px < right * density; px++) {
+          const [x, y] = [(px + 0.5) / density, (py + 0.5) / density];
+          // The edge rule forgives 1 CSS px there.
+          if (soft.some((shape) => Math.abs(distanceTo(shape, x, y)) <= 1)) continue;
+          const centre = colour(x, y);
+          if (
+            circle.some(([dx = 0, dy = 0]) => colour(x + dx / density, y + dy / density) !== centre)
+          )
+            return true;
+        }
+      }
+      return false;
+    });
+  });
+  expect(near).toEqual([]);
+});
+
+it("the turned pictures turn by the angle of a 3 4 5 triangle", async () => {
+  const all = present((await cases()).CASES, "CASES");
+  const turned = ["picture-rotation", "tint-turned"].map((name) => {
+    const each = all.find((one) => one.name === name);
+    return [name, each?.actors.map((actor) => actor.turn), each?.points];
+  });
+  // prettier-ignore
+  const points = [[-18, -26], [18, 26], [30, 10], [-30, -10]];
+  expect(turned).toEqual([
+    ["picture-rotation", [Math.atan(3 / 4)], points],
+    ["tint-turned", [Math.atan(3 / 4)], points],
+  ]);
+});
+
 const [RED, BLUE, GREEN] = ["#c81e5a", "#1e5ac8", "#1ea05a"];
 
 it("shapes back to front", async () => {
