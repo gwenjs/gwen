@@ -150,6 +150,12 @@ describe("the package of an optional slot", () => {
     const broken = await outcome(there, [platformer()]);
     expect({ code: broken.code, loads }).toStrictEqual({ code: LOAD, loads: ["camera"] });
     expect(broken.cause).toBe(failure);
+    // An absent sibling does not take over the error of a slot whose package is there.
+    const beside = kit("fix-platformer", () => ({
+      camera: slot("camera", failure),
+      audio: slot("audio"),
+    }));
+    expect((await outcome(there, [beside()])).cause).toBe(failure);
 
     const gone = await outcome(game([]), [platformer()]);
     expect({ code: gone.code, cause: gone.cause, loads }).toStrictEqual({
