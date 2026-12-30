@@ -197,12 +197,11 @@ export class SharedMemoryManager {
     // ── Overallocation guard ─────────────────────────────────────────────────
     // Prevent silent OOM crashes from absurdly large maxEntities values.
     if (totalBytes > MAX_SAB_BYTES) {
-      const mb = (totalBytes / 1024 / 1024).toFixed(1);
-      const maxMb = (MAX_SAB_BYTES / 1024 / 1024).toFixed(0);
       throw new GwenConfigError("maxEntities", maxEntities, {
-        hint:
-          `Requested ${mb} MiB of shared memory exceeds the ${maxMb} MiB limit. ` +
-          `Reduce maxEntities or increase MAX_SAB_BYTES if you know what you're doing.`,
+        hint: __GWEN_DEV__
+          ? `Requested ${(totalBytes / 1024 / 1024).toFixed(1)} MiB of shared memory exceeds the ${(MAX_SAB_BYTES / 1024 / 1024).toFixed(0)} MiB limit. ` +
+            `Reduce maxEntities or increase MAX_SAB_BYTES if you know what you're doing.`
+          : undefined,
       });
     }
 

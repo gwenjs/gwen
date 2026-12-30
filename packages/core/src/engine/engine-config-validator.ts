@@ -78,7 +78,7 @@ function rejectConfig(fields: Readonly<Record<string, unknown>>, issue: GwenConf
       ? formatReceived(rejected)
       : rejected;
   throw new GwenConfigError(issue.path, value, {
-    hint: configHint(issue, rejected),
+    hint: __GWEN_DEV__ ? configHint(issue, rejected) : undefined,
   });
 }
 
@@ -123,7 +123,7 @@ export function validateEngineConfig(
 ): void {
   if (opts.wasmIsolatedBudget !== undefined && !isWholeBudget(opts.wasmIsolatedBudget)) {
     throw new GwenConfigError("wasmIsolatedBudget", opts.wasmIsolatedBudget, {
-      hint: "Expected an integer >= 0.",
+      hint: __GWEN_DEV__ ? "Expected an integer >= 0." : undefined,
     });
   }
   validateMaxPageSize(opts.introspection?.maxPageSize);
@@ -163,12 +163,12 @@ export function validateEngineConfig(
     const providers: unknown = opts.logger.providers;
     if (minLevel !== undefined && !isGwenLogLevel(minLevel)) {
       throw new GwenConfigError("logger.minLevel", minLevel, {
-        hint: 'Use "debug", "info", "warn" or "error".',
+        hint: __GWEN_DEV__ ? 'Use "debug", "info", "warn" or "error".' : undefined,
       });
     }
     if (providers !== undefined && !isProviderList(providers)) {
       throw new GwenConfigError("logger.providers", providers, {
-        hint: "Pass objects with a handle(entry) method.",
+        hint: __GWEN_DEV__ ? "Pass objects with a handle(entry) method." : undefined,
       });
     }
   }
@@ -190,7 +190,7 @@ function validateMaxPageSize(size: unknown): void {
     size > MAX_PAGE_SIZE_CEILING
   ) {
     throw new GwenConfigError("introspection.maxPageSize", size, {
-      hint: `Expected an integer from 1 to ${MAX_PAGE_SIZE_CEILING}.`,
+      hint: __GWEN_DEV__ ? `Expected an integer from 1 to ${MAX_PAGE_SIZE_CEILING}.` : undefined,
     });
   }
 }
