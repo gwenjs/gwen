@@ -1,6 +1,6 @@
 /**
- * @file A saved actor takes over its held name through the real Vite plugin: a dev server (module
- * runner with HMR, `virtual:gwen/hmr`, nothing flagged by hand) and a scene that was left.
+ * @file Saved files and actor names through the real Vite plugin: a dev server (module runner with
+ * HMR, `virtual:gwen/hmr`, nothing flagged by hand) and a scene that was left.
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -23,6 +23,26 @@ export const HERO_HP = 10;
 export const Hero = defineActor("hero", Prefab, () => ({ tag: ${tag} }));
 `;
 
+/** A scene file that spawns one `binding` of `actors/<file>` on enter, or nothing with null. */
+const levelFile = (binding: string | null, file = "hero"): string => {
+  const spawn = `const actor = useActor(${binding});
+  onEnter(() => {
+    try {
+      log.push(${binding}._instances.get(actor.spawn())?.api?.tag);
+    } catch (error) {
+      log.push(error instanceof Error && "code" in error ? error.code : error);
+    }
+  });`;
+  return `import { defineScene, onEnter } from "@gwenjs/core/scene";
+import { useActor } from "@gwenjs/core/actor";
+${binding === null ? "" : `import { ${binding} } from "../actors/${file}";`}
+import { log } from "../log";
+export const Level = defineScene("Level", () => {
+  ${binding === null ? 'onEnter(() => void log.push("empty"));' : spawn}
+});
+`;
+};
+
 const FILES: Readonly<Record<string, string>> = {
   "src/core.ts": `export { createEngine } from "@gwenjs/core/node";
 export { startScenes } from "@gwenjs/core/bootstrap";
@@ -40,19 +60,23 @@ export const Prefab = definePrefab([{ def: Hp, defaults: { hp: 1 } }]);
   "src/scenes/menu.ts": `import { defineScene } from "@gwenjs/core/scene";
 export const Menu = defineScene("Menu", () => {});
 `,
-  "src/scenes/level.ts": `import { defineScene, onEnter } from "@gwenjs/core/scene";
-import { useActor } from "@gwenjs/core/actor";
-import { Hero } from "../actors/hero";
-import { log } from "../log";
-export const Level = defineScene("Level", () => {
-  const hero = useActor(Hero);
-  onEnter(() => {
-    try {
-      log.push(Hero._instances.get(hero.spawn())?.api?.tag);
-    } catch (error) {
-      log.push(error instanceof Error && "code" in error ? error.code : error);
-    }
-  });
+  "src/scenes/level.ts": levelFile("Hero"),
+  // Another definition under the name of the hero.
+  "src/actors/other.ts": `import { defineActor } from "@gwenjs/core/actor";
+import { Prefab } from "../prefab";
+export const Other = defineActor("hero", Prefab, () => ({ tag: "other" }));
+`,
+  // Another actor, in a file nothing saves: it records what happens to it.
+  "src/actors/pet.ts": `import { defineActor, onDestroy, onStart } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import { Prefab } from "../prefab";
+export const events: string[] = [];
+export const Pet = defineActor("pet", Prefab, () => {
+  const state = { ticks: 0 };
+  onStart(() => void events.push("start"));
+  onDestroy(() => void events.push("destroy"));
+  onUpdate(() => void (state.ticks += 1));
+  return state;
 });
 `,
 };
@@ -93,8 +117,8 @@ async function save(server: ViteDevServer, root: string, file: string, text: str
   }
 }
 
-/** Visit `Level`, leave it, save `file`, visit it again: the code each visit spawned. */
-async function savedWhileLeft(file: string, text: string): Promise<unknown> {
+/** A running project on `Menu`. `visit` enters `Level` then leaves it, `save` saves one file. */
+async function game() {
   const root = project();
   const server = await createServer({
     configFile: false,
@@ -127,11 +151,20 @@ async function savedWhileLeft(file: string, text: string): Promise<unknown> {
     "Menu",
   );
   const scenes = engine.inject("scenes");
-  await scenes.replace("Level");
-  await scenes.replace("Menu");
+  const visit = async (): Promise<void> => {
+    await scenes.replace("Level");
+    await scenes.replace("Menu");
+  };
+  const saveFile = (file: string, text: string) => save(server, root, file, text);
+  return { engine, load, log, visit, save: saveFile };
+}
 
-  await save(server, root, file, text);
-  await scenes.replace("Level");
+/** Visit `Level`, leave it, save `file`, visit it again: the code each visit spawned. */
+async function savedWhileLeft(file: string, text: string): Promise<unknown> {
+  const { log, visit, save } = await game();
+  await visit();
+  await save(file, text);
+  await visit();
   return log;
 }
 
@@ -146,5 +179,53 @@ describe("a saved actor under the real Vite plugin", () => {
     const log = await savedWhileLeft("src/tag.ts", `export const TAG = "new";\n`);
 
     expect(log).toEqual(["old", "new"]);
+  }, 120_000);
+
+  it("file save spares another actor", async () => {
+    const { engine, load, log, visit, save } = await game();
+    const { Pet, events } = await load("src/actors/pet.ts");
+    await engine.use(Pet.plugin);
+    const id = engine.run(() => Pet._plugin.spawn());
+    const pet = engine.run(() => Pet._instances.get(id));
+    await visit();
+    await engine.advance(0.1);
+    const ticks = pet.api.ticks;
+
+    await save("src/actors/hero.ts", heroFile('"new"'));
+    await visit();
+    await engine.advance(0.1);
+
+    expect(log).toEqual(["old", "new"]);
+    // The same instance on the same entity, neither destroyed nor started again, still updated.
+    expect(engine.run(() => Pet._instances.get(id))).toBe(pet);
+    expect(events).toEqual(["start"]);
+    expect(pet.api.ticks).toBeGreaterThan(ticks);
+  }, 120_000);
+
+  it("renamed actor", async () => {
+    const { engine, log, visit, save } = await game();
+    await visit();
+
+    await save("src/actors/hero.ts", heroFile('"new"').replace('"hero"', '"knight"'));
+    await visit();
+    expect(engine.getStats().plugins).toContain("knight");
+    // Nothing asks for `hero` any more: a later save of the scene can use another actor of it.
+    await save("src/scenes/level.ts", levelFile("Other", "other"));
+    await visit();
+
+    expect(log).toEqual(["old", "new", "other"]);
+  }, 120_000);
+
+  it("removed actor", async () => {
+    const { log, visit, save } = await game();
+    await visit();
+
+    await save("src/scenes/level.ts", levelFile(null));
+    await visit();
+    // Nothing that was saved since asks for `hero`: another actor of the name takes it.
+    await save("src/scenes/level.ts", levelFile("Other", "other"));
+    await visit();
+
+    expect(log).toEqual(["old", "empty", "other"]);
   }, 120_000);
 });
