@@ -29,5 +29,13 @@
   "./vitest": {
     "values": ["describePluginConformance"],
     "types": []
+  },
+  "./drawing": {
+    "values": ["DRAWING_VIEWPORT", "checkDrawing"],
+    "types": ["CheckDrawingOptions", "DrawingTarget"]
+  },
+  "./drawing-page": {
+    "values": ["drawingCover", "drawingPage"],
+    "types": []
   }
 }
