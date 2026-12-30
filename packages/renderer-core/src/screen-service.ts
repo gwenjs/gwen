@@ -61,14 +61,19 @@ export function pixelSide(place: number, size: number, dpr: number): number {
     : Math.round(at * size * dpr);
 }
 
+/** @internal The pixels from the side at `start` to the side at `start + length`, on either axis. */
+export function pixelSpan(start: number, length: number, size: number, dpr: number): number {
+  return pixelSide(start + length, size, dpr) - pixelSide(start, size, dpr);
+}
+
 /** @internal — created by gwen:screen, not exported directly. */
 export class ScreenServiceImpl implements ScreenService {
   private readonly _log: GwenLogger;
   private readonly _vm: ViewportManager;
   private readonly _infos = new Map<string, _MutableInfo>();
-  /** The page in CSS pixels, for `writeViewportRect`: `ScreenInfoStore` does not give it. */
-  pageWidth = 0;
-  pageHeight = 0;
+  /** The width and height of the page, in CSS pixels. `ScreenInfoStore` does not give them. */
+  cw = 0;
+  ch = 0;
   private _dpr = 1;
   private _provider: ViewportBoundsProvider | undefined;
 
@@ -90,8 +95,8 @@ export class ScreenServiceImpl implements ScreenService {
   }
 
   setContainerSize(width: number, height: number, dpr?: number): void {
-    this.pageWidth = width;
-    this.pageHeight = height;
+    this.cw = width;
+    this.ch = height;
     if (dpr !== undefined) this._dpr = dpr;
     for (const [id, info] of this._infos) {
       this._refreshPixels(id, info);
@@ -141,7 +146,7 @@ export class ScreenServiceImpl implements ScreenService {
   private _refreshPixels(id: string, info: _MutableInfo): void {
     const region = this._vm.get(id)?.region;
     if (!region) {
-      if (this.pageWidth > 0 || this.pageHeight > 0) {
+      if (this.cw > 0 || this.ch > 0) {
         this._log.warn(
           `[${ScreenErrorCodes.ViewportNotFound}] ` +
             (__GWEN_DEV__ ? adviceOf(id, this._vm) : `viewport '${id}' is not registered.`),
@@ -149,11 +154,8 @@ export class ScreenServiceImpl implements ScreenService {
       }
       return;
     }
-    // The distance between the two rounded sides, in CSS pixels.
-    const { x, y, width, height } = region;
-    info.pixels.width = pixelSide(x + width, this.pageWidth, 1) - pixelSide(x, this.pageWidth, 1);
-    info.pixels.height =
-      pixelSide(y + height, this.pageHeight, 1) - pixelSide(y, this.pageHeight, 1);
+    info.pixels.width = pixelSpan(region.x, region.width, this.cw, 1);
+    info.pixels.height = pixelSpan(region.y, region.height, this.ch, 1);
     info.dpr = this._dpr;
   }
 }
