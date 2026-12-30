@@ -10,8 +10,9 @@ import {
 } from "#gwen/actor";
 import { onEnter, useScenes } from "#gwen/scene";
 import { getCurrentScope } from "@gwenjs/kit";
-import type { VisualEntry } from "@gwenjs/schema";
+import type { HexColor, VisualEntry } from "@gwenjs/schema";
 import { CASES, DRAWING_VIEWPORT, centreOf, type Actor } from "./drawing/cases.js";
+import { PICTURES } from "./drawing/pictures.js";
 
 /** The modal scene that covers the page. The game defines it, with `{ overlay: "modal" }`. */
 const COVER = "drawing-cover";
@@ -26,11 +27,11 @@ const frames = (): Promise<void> =>
   new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 
 /**
- * The content of the main scene: it draws every case with `useBox`.
+ * The content of the main scene: it draws every case with `useBox` and `useImage`.
  *
  * @param visual - What `#gwen/visual` exports.
  */
-export function drawingPage({ useBox }: VisualEntry): () => void {
+export function drawingPage({ useBox, useImage, preloadImage }: VisualEntry): () => void {
   // Set by the actor that sleeps, then wakes.
   let wake: (() => void) | undefined;
   const Drawn = defineActor("drawing-case", ({ actor, centre }: Placed) => {
@@ -43,15 +44,24 @@ export function drawingPage({ useBox }: VisualEntry): () => void {
     if (at) place(at);
     transform?.rotateTo(turn);
     transform?.scaleTo(...scale);
-    const made = looks.map(({ box, set }) => ({ handle: useBox(box), set }));
-    for (const { handle, set } of made) if (set) handle.set(set);
+    const recolour: ((color: HexColor) => void)[] = [];
+    const sets = looks.map((look) => {
+      if (look.image) {
+        const handle = useImage(look.image);
+        return () => look.set && handle.set(look.set);
+      }
+      const handle = useBox(look.box);
+      recolour.push((color) => handle.set({ color }));
+      return () => look.set && handle.set(look.set);
+    });
+    for (const set of sets) set();
     const scope = getCurrentScope();
     if (state === "sleep" || state === "woke") onStart(() => scope?.pause());
     if (state === "woke") wake = () => scope?.resume();
     if (again) {
       onReset(() => {
         place(again.at);
-        for (const { handle } of made) handle.set({ color: again.color });
+        for (const paint of recolour) paint(again.color);
       });
     }
   });
@@ -66,6 +76,7 @@ export function drawingPage({ useBox }: VisualEntry): () => void {
     const pool = useActorPool(Pooled);
     const scenes = useScenes();
     onEnter(() => {
+      const loaded = Promise.all(PICTURES.map((picture) => preloadImage(picture)));
       const pooled = placed.flatMap((each) => {
         const { state } = each.actor;
         if (state === "pool" || state === "modal-pool" || state === "reused") {
@@ -92,6 +103,10 @@ export function drawingPage({ useBox }: VisualEntry): () => void {
         await frames();
         await scenes.push(COVER);
         await release("modal-pool");
+        // Left as is, `checkDrawing` says that the pictures did not load.
+        Object.assign(globalThis, { __gwenDrawing: "pictures" });
+        await loaded;
+        await frames();
         // What `checkDrawing` waits for.
         Object.assign(globalThis, { __gwenDrawing: true });
       };

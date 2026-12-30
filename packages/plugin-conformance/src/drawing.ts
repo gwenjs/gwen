@@ -54,18 +54,37 @@ function script(shapes: readonly Shape[]): string {
   return `new Promise((done) => {
   let late = false;
   setTimeout(() => (late = true), 5000);
-  const reply = () => {
+  const reply = async () => {
+    const shapes = ${JSON.stringify(shapes)};
+    const images = new Map();
+    for (const { picture } of shapes) {
+      if (!picture || images.has(picture.sheet.url)) continue;
+      const image = new Image();
+      image.src = picture.sheet.url;
+      await image.decode();
+      images.set(picture.sheet.url, image);
+    }
     const density = devicePixelRatio;
     const canvas = document.createElement("canvas");
     canvas.width = ${width} * density;
     canvas.height = ${height} * density;
     const context = canvas.getContext("2d");
-    for (const s of ${JSON.stringify(shapes)}) {
+    for (const s of shapes) {
       context.setTransform(density, 0, 0, density, 0, 0);
       context.translate(s.x, s.y);
       context.rotate(s.turn);
       context.scale(s.sx, s.sy);
       context.globalAlpha = s.alpha;
+      if (s.picture) {
+        const { sheet, frame, copy: [cw, ch] } = s.picture;
+        context.imageSmoothingEnabled = false;
+        for (let i = 0; i < s.w; i += cw) {
+          for (let j = 0; j < s.h; j += ch) {
+            context.drawImage(images.get(sheet.url), ...frame, s.left + i, s.top + j, cw, ch);
+          }
+        }
+        continue;
+      }
       context.fillStyle = s.color;
       context.beginPath();
       if (s.round) context.ellipse(s.left + s.w / 2, s.top + s.h / 2, s.w / 2, s.h / 2, 0, 0, 2 * Math.PI);
@@ -73,7 +92,9 @@ function script(shapes: readonly Shape[]): string {
       context.fill();
     }
     const page = globalThis.__gwenDrawing === true;
-    done({ page, width: innerWidth, height: innerHeight, density, reference: canvas.toDataURL() });
+    const loading = globalThis.__gwenDrawing === "pictures";
+    const reference = canvas.toDataURL();
+    done({ page, loading, width: innerWidth, height: innerHeight, density, reference });
   };
   const wait = () => {
     if (globalThis.__gwenDrawing !== true && !late) return requestAnimationFrame(wait);
@@ -85,6 +106,8 @@ function script(shapes: readonly Shape[]): string {
 
 interface State {
   readonly page: boolean;
+  /** The page still waits for its pictures. */
+  readonly loading?: boolean;
   readonly width: number;
   readonly height: number;
   readonly density: number;
@@ -104,6 +127,12 @@ const isState = (value: unknown): value is State =>
 /** Why the page cannot be compared, or nothing. */
 function unfit(state: State, density: number): ConformanceFinding | undefined {
   const { width, height } = DRAWING_VIEWPORT;
+  if (state.loading) {
+    return finding(
+      "the pictures of the page did not load",
+      "preloadImage must resolve. When it rejects, its error is in the console of the page.",
+    );
+  }
   if (!state.page) {
     return finding(
       "the page is not ready: it does not run drawingPage",
