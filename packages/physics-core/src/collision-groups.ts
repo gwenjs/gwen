@@ -35,19 +35,53 @@ const reloaded = /* @__PURE__ */ new Map<string, { readonly name: string }>();
 /** The url of a frame: `at f (url:1:2)` in V8, `f@url:1:2` in Firefox and Safari. */
 const FRAME = /(?:\(|@|at (?:async )?)((?:[a-z][a-z-]*:\/\/|\/|[A-Za-z]:\\).*?):\d+:\d+\)?$/;
 
-/**
- * Dev only: the file that calls `defineCollisions` and the rank of the call in this run of it.
- * A hot reload runs the file again under another query. `undefined` when the stack names no file.
- */
-function callSite(stack = ""): string | undefined {
-  const url = stack
+/** Dev only: the url of the file that made the call of `stack`. `undefined` when it names none. */
+function callerUrl(stack = ""): string | undefined {
+  return stack
     .split("\n")
     .find((line) => /:\d+:\d+\)?$/.test(line))
     ?.match(FRAME)?.[1];
+}
+
+/** Dev only: a url without its query. A hot reload runs a file again under another one. */
+const withoutQuery = (url: string): string => url.replace(/\?.*$/, "");
+
+/** Dev only: the file that calls `defineCollisions` and the rank of the call in this run of it. */
+function callSite(stack?: string): string | undefined {
+  const url = callerUrl(stack);
   if (url === undefined) return undefined;
   const rank = calls.get(url) ?? 0;
   calls.set(url, rank + 1);
-  return `${url.replace(/\?.*$/, "")}#${rank}`;
+  return `${withoutQuery(url)}#${rank}`;
+}
+
+/** Dev only: by list and group, the files whose `linkGroups` calls keep the group in the list. */
+const linkedBy = /* @__PURE__ */ new Map<PhysicsGroup[], Map<PhysicsGroup, Set<string>>>();
+
+/**
+ * Dev only: `file` calls `linkGroups` to put `to` in `list`, read before the call writes it. An
+ * entry of a table never gets a record. An unknown file keeps the entry.
+ */
+function remember(list: PhysicsGroup[], to: PhysicsGroup, file: string | undefined): void {
+  const entries = linkedBy.get(list);
+  if (list.includes(to)) {
+    if (file === undefined) entries?.delete(to);
+    else entries?.get(to)?.add(file);
+  } else if (file !== undefined) {
+    linkedBy.set(list, (entries ?? new Map()).set(to, new Set([file])));
+  }
+}
+
+/** Dev only: `url` runs again. The links no other file keeps leave: its calls make its own again. */
+function unlink(url: string): void {
+  for (const [list, entries] of linkedBy) {
+    for (const [group, files] of entries) {
+      files.delete(withoutQuery(url));
+      if (files.size > 0) continue;
+      entries.delete(group);
+      list.splice(list.indexOf(group), 1);
+    }
+  }
 }
 
 /** Dev only: the {@link devKey} of the group `name` of the call at `site`. */
@@ -136,6 +170,9 @@ export function defineCollisions(
  * what it had, until `setGroup` with the same group. A link is not membership. A second call with
  * the same pair adds nothing, and `linkGroups(a, a)` makes a group touch itself.
  *
+ * In dev, with the Vite plugin of physics2d or physics3d, a call removed from its file takes its
+ * link with it at the hot reload. A collider already made keeps what it had.
+ *
  * @throws {GwenError} `PHYSICS:INVALID_COLLISION_GROUPS` for a value that is not a group. Nothing
  * is linked.
  *
@@ -159,6 +196,16 @@ export function linkGroups(a: PhysicsGroup, b: PhysicsGroup): void {
         hint: __GWEN_DEV__ ? "Use a group of `defineCollisions`." : undefined,
       },
     );
+  }
+  if (__GWEN_DEV__) {
+    const trace: { stack?: string } = {};
+    Error.captureStackTrace?.(trace, linkGroups);
+    const url = callerUrl(trace.stack);
+    const file = url === undefined ? undefined : withoutQuery(url);
+    remember(a[listed], b, file);
+    remember(b[listed], a, file);
+    // The Vite plugin of a dimension calls it at the top of a file that held `linkGroups`.
+    Object.assign(globalThis, { [Symbol.for("gwen.physicsUnlink")]: unlink });
   }
   if (!a[listed].includes(b)) a[listed].push(b);
   if (!b[listed].includes(a)) b[listed].push(a);
