@@ -94,6 +94,26 @@ describe("gwen:hmr-accept", () => {
     expect(out).not.toContain("import.meta.hot");
   });
 
+  it("reports the names of wrapped actors", async () => {
+    const out = await inject(
+      [
+        'import { defineActor, definePrefab } from "@gwenjs/core/actor";',
+        'import { NAME } from "./names";',
+        "const prefab = definePrefab([]);",
+        "export const Hero = defineActor(prefab, () => 0) satisfies object;",
+        "export const Foe = defineActor(prefab, () => 0) as object;",
+        "export function make() {",
+        "  const Inner = defineActor(prefab, () => 0) satisfies object;",
+        "  return Inner;",
+        "}",
+        "export const Named = defineActor(NAME, prefab, () => 0) satisfies object;",
+        "",
+      ].join("\n"),
+      "/src/actors/a.ts",
+    );
+    expect(out).toContain('"src/actors/a.ts", ["Hero","Foe"]);');
+  });
+
   it("the unit skips the ids its owner excludes", async () => {
     const skipped = await runPipeline(SYSTEM, {
       units: [hmrAccept({ skip: (id) => id.includes("/src/plugins/") })],
