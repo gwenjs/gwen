@@ -305,6 +305,29 @@ const SAID_ENTERS = [
     "Une porte peut aussi rester enfoncée dans le héros pendant qu'elle le pousse, sans le traverser : d'environ 0.13 m à 4 m/s et 0.27 m à 8 m/s pour un héros immobile sur un sol immobile (options par défaut, 30 Hz), moins avec une porte plus lente, et elle peut aussi entrer dans un héros en marche.",
   ],
 ] as const;
+/** What each guide says of how big a 3D floor can be, and of what was not tried. */
+const SAID_FLOOR = [
+  [
+    PAGES[0],
+    "## Slopes, steps, platforms, pushing in 3D",
+    [
+      "With `snapToGround` on, a capsule can sink into a flat box floor from about 9 m of half size.",
+      "A box hero can sink into a floor smaller than 10 m too (seen at 5 m of half size).",
+      "On a triangle floor, a box hero can rest a few millimetres low",
+      "Not tried: a convex hull hero, and a floor that is a compound, a heightfield or a convex mesh.",
+    ],
+  ],
+  [
+    PAGES[1],
+    "## Pentes, marches, plateformes, poussée en 3D",
+    [
+      "Avec `snapToGround` actif, une capsule peut s'enfoncer dans un sol plat en boîte à partir d'environ 9 m de demi-taille.",
+      "Un héros en boîte peut aussi s'enfoncer dans un sol de moins de 10 m (vu à 5 m de demi-taille).",
+      "Sur un sol en triangles, un héros en boîte peut reposer quelques millimètres trop bas",
+      "Non essayés : un héros en enveloppe convexe, et un sol composé, en carte de hauteurs ou en maillage convexe.",
+    ],
+  ],
+] as const;
 const CONTROLLER_SECTIONS = [
   [
     "docs/physics/physics3d-composables.md",
@@ -516,6 +539,13 @@ describe("character controller guide", () => {
   it("tells when a 3D door enters the hero", () => {
     for (const [file, heading, before, sentence] of SAID_ENTERS) {
       expect(sectionOf(file, heading), file).toContain(`${before}\n\n${sentence}\n\n`);
+    }
+  });
+
+  it("says how big a floor can be in 3D", () => {
+    for (const [file, heading, said] of SAID_FLOOR) {
+      const section = sectionOf(file, heading);
+      for (const words of said) expect(section, file).toContain(words);
     }
   });
 
