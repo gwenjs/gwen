@@ -298,7 +298,7 @@ export function defineSystem<Args extends unknown[]>(
 
   const pluginName = systemName || "anonymous-system";
   // Dev only: a production build builds no record.
-  const record = __GWEN_DEV__ ? new DefinitionRecord<Args>(pluginName) : null;
+  const record = __GWEN_DEV__ ? new DefinitionRecord<Args>(pluginName, setupTemplate) : null;
 
   const factory = (...args: Args): DiscoverablePlugin => {
     let _scope: ScopedHookable | null = null;
@@ -331,7 +331,10 @@ export function defineSystem<Args extends unknown[]>(
         null,
         _scope, // Pass _scope so pause/resume work correctly
       );
-      _gwenScope.run(() => setupTemplate(...args));
+      // Dev only: a save since this factory was made gives it the setup to run.
+      _gwenScope.run(() =>
+        (__GWEN_DEV__ && record !== null ? record.latest : setupTemplate)(...args),
+      );
     };
 
     /** The first setup of this instance. A swap calls `begin` itself: it keeps the hook slots. */
@@ -449,6 +452,10 @@ export function defineSystem<Args extends unknown[]>(
       },
 
       _discover(): void {
+        // A swapped plugin used again: the body that replaced it starts.
+        if (__GWEN_DEV__) {
+          if (_forward !== null) return _forward._discover?.();
+        }
         _discovered = true;
         start();
         if (__GWEN_DEV__) track();

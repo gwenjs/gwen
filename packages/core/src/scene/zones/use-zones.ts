@@ -16,7 +16,7 @@ import { onEnter, onExit } from "../runtime/scene-context.js";
 import type { ZoneContext, ZoneDefinition } from "./define-zone.js";
 import { ZoneErrorCodes } from "./zone-codes.js";
 import { keptStates } from "./zone-persist.js";
-import { ZONE_HOT_SOURCE, isReplaced, liveStreamers, swapped } from "./zone-hot.js";
+import { ZONE_HOT_SOURCE, isReplaced, latestZone, liveStreamers, swapped } from "./zone-hot.js";
 import type { HotStreamer } from "./zone-hot.js";
 import type { KeptState } from "./zone-persist.js";
 
@@ -146,7 +146,8 @@ export function useZones(
     }
     const key = `${sceneScope.sceneName ?? ""}/${name}`;
     const zone: Zone = {
-      definition,
+      // Dev only: a scene no save ran again lists an old version.
+      definition: __GWEN_DEV__ ? latestZone(definition) : definition,
       name,
       key,
       status: "unloaded",
@@ -391,8 +392,11 @@ export function useZones(
   if (__GWEN_DEV__) {
     const hot: HotStreamer = {
       engine: unwrapEngine(engine),
-      swap(next) {
-        const zone = byName.get(next.zoneName);
+      swap(next, linked) {
+        // By link: another file's zone of the same name keeps its code.
+        const zone = linked
+          ? list.find((entry) => latestZone(entry.definition) === next)
+          : byName.get(next.zoneName);
         if (zone === undefined) return false;
         const wasLoaded = zone.status !== "unloaded" && zone.status !== "failed";
         const { held } = zone;

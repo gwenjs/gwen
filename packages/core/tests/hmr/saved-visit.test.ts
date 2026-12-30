@@ -5,6 +5,7 @@ import { definePlugin } from "@gwenjs/kit/plugin";
 import { defineLayout } from "../../src/actor/runtime/define-layout";
 import { useLayout } from "../../src/actor/runtime/use-layout";
 import * as bootstrap from "../../src/bootstrap.js";
+import { useEngine } from "../../src/engine/engine-local.js";
 import { hotReplaceLayout, hotReplaceSystem } from "../../src/hmr-entry.js";
 import type { GwenEngine } from "../../src/index.js";
 import { defineScene, onEnter, onPreload, useSystem } from "../../src/scene-entry.js";
@@ -108,6 +109,26 @@ describe.runIf(__GWEN_DEV__)("a saved system runs its new code", () => {
     }).toEqual({ count: 1, live: ["new"], left: ["new"], liveAgain: ["new"] });
   });
 
+  it("a version used before its swap", async () => {
+    const Old = system("v0");
+    const V1 = system("v1");
+    const first = await boot();
+    await first.use(Old());
+    const early = await boot();
+    await early.use(V1());
+    setups.length = 0;
+
+    await hotReplaceSystem(Old, V1);
+    const atSwap = setups.splice(0);
+    await hotReplaceSystem(V1, system("v2"));
+
+    expect({ atSwap, first: await frame(first), early: await frame(early) }).toEqual({
+      atSwap: ["v1"],
+      first: ["v2"],
+      early: ["v2"],
+    });
+  });
+
   it("overlay or sleep", async () => {
     const V0 = system("v0");
     const V1 = system("v1");
@@ -162,8 +183,8 @@ describe.runIf(__GWEN_DEV__)("a saved system runs its new code", () => {
     const Old = system("old");
     const kit = definePlugin(() => ({
       name: "SavedVisitKit",
-      async setup(engine) {
-        await engine.use(Old());
+      async setup() {
+        await useEngine().use(Old());
       },
     }));
     const first = await boot();
