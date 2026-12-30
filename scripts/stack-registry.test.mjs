@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import { EventEmitter } from "node:events";
 import {
   existsSync,
@@ -1380,12 +1381,11 @@ function processIsGone(pid) {
 }
 
 /**
- * Run withRegistry against the stand-in and report how it ended, so a missing fix fails on an assertion.
+ * Start withRegistry against the stand-in. `outcome` is set once the run has ended, so a missing fix fails on an assertion.
  * @param {{ ping?: string, plan?: string, requestTimeoutMs?: number, pingTimeoutMs?: number }} setup
  * @param {(ctx: { url: string, npmrc: string, storage: string }, counterDir: string) => unknown} [fn]
- * @returns {Promise<{ counterDir: string, outcome: { value: unknown } | { error: string } }>}
  */
-async function runStandIn(setup, fn = (ctx) => readFileSync(ctx.npmrc, "utf8")) {
+function startStandIn(setup, fn = (ctx) => readFileSync(ctx.npmrc, "utf8")) {
   const counterDir = mkdtempSync(join(tmpdir(), "gwen-stand-in-"));
   const options = {
     command: process.execPath,
@@ -1393,15 +1393,107 @@ async function runStandIn(setup, fn = (ctx) => readFileSync(ctx.npmrc, "utf8")) 
     requestTimeoutMs: setup.requestTimeoutMs,
     pingTimeoutMs: setup.pingTimeoutMs,
   };
+  /** @type {{ counterDir: string, outcome?: { value: unknown } | { error: string }, ended?: Promise<void> }} */
+  const run = { counterDir };
+  run.ended = withRegistry(options, (ctx) => fn(ctx, counterDir)).then(
+    (value) => {
+      run.outcome = { value };
+    },
+    (error) => {
+      run.outcome = { error: error instanceof Error ? error.message : String(error) };
+    },
+  );
+  return run;
+}
+
+/**
+ * Wait for an event of the stand-in, or for the end of the run: the assertions of the test then say what is wrong.
+ * A wait that fails kills the stand-in and ends the ping wait, so that withRegistry cleans up before the test fails.
+ * @param {ReturnType<typeof startStandIn>} run
+ * @param {string} name
+ * @param {() => boolean} happened
+ * @param {ReturnType<typeof testClock>} [clock]
+ */
+async function waitInRun(run, name, happened, clock) {
   try {
-    const value = await withRegistry(options, (ctx) => fn(ctx, counterDir));
-    return { counterDir, outcome: { value } };
+    await waitForStandIn(name, () => run.outcome !== undefined || happened());
   } catch (error) {
-    return {
-      counterDir,
-      outcome: { error: error instanceof Error ? error.message : String(error) },
-    };
+    clock?.passPingTime(Number.POSITIVE_INFINITY);
+    for (const pid of launchPids(run.counterDir)) {
+      if (pid > 0 && !processIsGone(pid)) process.kill(pid, "SIGKILL");
+    }
+    await run.ended;
+    rmSync(run.counterDir, { recursive: true, force: true });
+    throw error;
   }
+}
+
+/**
+ * @param {ReturnType<typeof startStandIn>} run
+ * @param {ReturnType<typeof testClock>} [clock]
+ */
+function endOfRun(run, clock) {
+  return waitInRun(run, "the end of the withRegistry run", () => false, clock);
+}
+
+/**
+ * Wait for the file `<prefix>-<number>` the stand-in writes for a launch or a PUT.
+ * @param {ReturnType<typeof startStandIn>} run
+ * @param {"launch" | "put"} prefix
+ * @param {number} number
+ * @param {ReturnType<typeof testClock>} clock
+ */
+function written(run, prefix, number, clock) {
+  const happened = () => countFiles(run.counterDir, prefix) >= number;
+  return waitInRun(run, `${prefix}-${number}`, happened, clock);
+}
+
+/**
+ * Run withRegistry against the stand-in and report how it ended.
+ * @param {Parameters<typeof startStandIn>[0]} setup
+ */
+async function runStandIn(setup) {
+  const run = startStandIn(setup);
+  await endOfRun(run);
+  return run;
+}
+
+/**
+ * Drive the time `withRegistry` reads in this process, for one test (`t.mock` restores it):
+ * the signal of a per-try limit is aborted by `endTry`, never by time, and `asked` keeps the limits asked for;
+ * the clock of the ping wait moves by `passPingTime` only.
+ * The 1000 ms signal of one ping and the clock of the kill of a launch stay real.
+ * @param {import("node:test").TestContext} t
+ */
+function testClock(t) {
+  const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+  const realNow = Date.now.bind(Date);
+  let pingNow = realNow();
+  /** @type {number[]} */
+  const asked = [];
+  /** @type {AbortController[]} */
+  const tries = [];
+  t.mock.method(AbortSignal, "timeout", (ms) => {
+    if (ms === 1000) return realTimeout(ms);
+    const controller = new AbortController();
+    asked.push(ms);
+    tries.push(controller);
+    return controller.signal;
+  });
+  t.mock.method(Date, "now", () =>
+    new Error().stack?.includes("at waitForPing ") ? pingNow : realNow(),
+  );
+  return {
+    asked,
+    /** @param {number} number */
+    endTry(number) {
+      tries[number - 1]?.abort(new DOMException("the limit of the try", "TimeoutError"));
+    },
+    /** @param {number} ms */
+    passPingTime(ms) {
+      pingNow += ms;
+    },
+  };
 }
 
 /**
@@ -1480,47 +1572,73 @@ test("pingOutcome retries a reset and still reports a persistent one", async () 
   );
 });
 
-test("withRegistry registers again after a reset and after a stalled PUT", async () => {
-  const run = await runStandIn({ plan: "reset,stall,ok", requestTimeoutMs: 300 });
+/**
+ * A reset, then a stalled PUT whose limit ends once the stand-in has counted it, then a try that is never cut.
+ * @param {import("node:test").TestContext} t
+ * @param {string} plan
+ */
+async function registersAfterResetAndStall(t, plan) {
+  const clock = testClock(t);
+  const run = startStandIn({ plan, requestTimeoutMs: 300 });
   try {
+    await written(run, "put", 2, clock);
+    clock.endTry(2);
+    await endOfRun(run, clock);
     const npmrc =
       "value" in run.outcome
         ? String(run.outcome.value).replace(/:\d+\//, ":PORT/")
         : run.outcome.error;
     assert.deepEqual(
-      { npmrc, puts: countFiles(run.counterDir, "put") },
-      { npmrc: "//127.0.0.1:PORT/:_authToken=tok\n", puts: 3 },
+      { npmrc, puts: countFiles(run.counterDir, "put"), asked: clock.asked },
+      { npmrc: "//127.0.0.1:PORT/:_authToken=tok\n", puts: 3, asked: [300, 300, 300] },
     );
   } finally {
     rmSync(run.counterDir, { recursive: true, force: true });
   }
-});
+}
 
-test("withRegistry gets its token when the third answer is later than the asked limit", async () => {
-  const run = await runStandIn({ plan: "reset,stall,late", requestTimeoutMs: 300 });
+test("withRegistry registers again after a reset and after a stalled PUT", (t) =>
+  registersAfterResetAndStall(t, "reset,stall,ok"));
+
+test("withRegistry gets its token when the third answer is later than the asked limit", (t) =>
+  registersAfterResetAndStall(t, "reset,stall,late"));
+
+test("withRegistry counts a PUT the stand-in reads only after the per-try limit", async (t) => {
+  // Try 2 blocks the stand-in until the release file: try 3 is written, then aborted, while it reads nothing.
+  const clock = testClock(t);
+  let sent = 0;
+  const onBodySent = ({ request }) => {
+    if (request.method === "PUT") sent += 1;
+  };
+  subscribe("undici:request:bodySent", onBodySent);
+  const run = startStandIn({ plan: "stall,hold,stall", requestTimeoutMs: 300 });
   try {
-    const npmrc =
-      "value" in run.outcome
-        ? String(run.outcome.value).replace(/:\d+\//, ":PORT/")
-        : run.outcome.error;
+    await written(run, "put", 1, clock);
+    clock.endTry(1);
+    await written(run, "put", 2, clock);
+    clock.endTry(2);
+    await waitInRun(run, "the body of the third PUT", () => sent >= 3, clock);
+    const putsWhileBlocked = countFiles(run.counterDir, "put");
+    clock.endTry(3);
+    // At once: the teardown of the run gives the stand-in 3 s after SIGTERM.
+    writeFileSync(join(run.counterDir, "release"), "");
+    await endOfRun(run, clock);
     assert.deepEqual(
-      { npmrc, puts: countFiles(run.counterDir, "put") },
-      { npmrc: "//127.0.0.1:PORT/:_authToken=tok\n", puts: 3 },
+      {
+        message: firstLineOfError(run),
+        putsWhileBlocked,
+        puts: countFiles(run.counterDir, "put"),
+        asked: clock.asked,
+      },
+      {
+        message: "STACK:REGISTRY_AUTH: TIMEOUT after 3 attempts",
+        putsWhileBlocked: 2,
+        puts: 3,
+        asked: [300, 300, 300],
+      },
     );
   } finally {
-    rmSync(run.counterDir, { recursive: true, force: true });
-  }
-});
-
-test("withRegistry counts a PUT the stand-in reads only after the per-try limit", async () => {
-  // Try 1 is read, try 2 blocks the stand-in for 1.5 s, try 3 is written at ~1 s and aborted at ~1.3 s, unread.
-  const run = await runStandIn({ plan: "stall,hold,stall", requestTimeoutMs: 300 });
-  try {
-    assert.deepEqual(
-      { message: firstLineOfError(run), puts: countFiles(run.counterDir, "put") },
-      { message: "STACK:REGISTRY_AUTH: TIMEOUT after 3 attempts", puts: 3 },
-    );
-  } finally {
+    unsubscribe("undici:request:bodySent", onBodySent);
     rmSync(run.counterDir, { recursive: true, force: true });
   }
 });
@@ -1618,9 +1736,7 @@ test(
         socket.on("error", () => {});
         if (request) socket.write(request);
         if (request === putRequest) {
-          while (countFiles(counterDir, "put") < 1) {
-            await new Promise((resolve) => setTimeout(resolve, 10));
-          }
+          await waitForStandIn("put-1", () => countFiles(counterDir, "put") >= 1);
         }
         child.kill("SIGTERM");
         const end = await exited;
@@ -1638,7 +1754,8 @@ test(
 );
 
 test("withRegistry names the attempts and does not retry a refusal or a 401", async () => {
-  /** @type {[string, { ping?: string, plan?: string, requestTimeoutMs?: number }, string, number][]} */
+  // The `stall` row keeps the real per-try limit: how many of its PUTs the stand-in reads depends on the machine.
+  /** @type {[string, { ping?: string, plan?: string, requestTimeoutMs?: number }, string, number?][]} */
   const table = [
     ["refused", { ping: "refuse" }, "STACK:REGISTRY_AUTH: ECONNREFUSED after 1 attempts", 0],
     ["401", { plan: "401" }, "STACK:REGISTRY_AUTH: 401 after 1 attempts", 1],
@@ -1648,18 +1765,18 @@ test("withRegistry names the attempts and does not retry a refusal or a 401", as
       "stall",
       { plan: "stall", requestTimeoutMs: 300 },
       "STACK:REGISTRY_AUTH: TIMEOUT after 3 attempts",
-      3,
     ],
   ];
-  /** @type {Record<string, [string, number]>} */
+  /** @type {Record<string, (string | number)[]>} */
   const seen = {};
-  /** @type {Record<string, [string, number]>} */
+  /** @type {Record<string, (string | number)[]>} */
   const expected = {};
   for (const [name, setup, message, puts] of table) {
     const run = await runStandIn(setup);
     try {
-      seen[name] = [firstLineOfError(run), countFiles(run.counterDir, "put")];
-      expected[name] = [message, puts];
+      const count = puts === undefined ? [] : [countFiles(run.counterDir, "put")];
+      seen[name] = [firstLineOfError(run), ...count];
+      expected[name] = puts === undefined ? [message] : [message, puts];
     } finally {
       rmSync(run.counterDir, { recursive: true, force: true });
     }
@@ -1679,21 +1796,29 @@ test("withRegistry reports one refused attempt when the refusing registry holds 
   }
 });
 
-test("withRegistry relaunches the registry once after a ping timeout", async () => {
+test("withRegistry relaunches the registry once after a ping timeout", async (t) => {
+  // The time of a ping wait passes only once its launch has written its file and hangs: a launch that serves is never cut.
+  const clock = testClock(t);
+  const launchAll = async (ping, hangs, fn) => {
+    const run = startStandIn({ ping, pingTimeoutMs: 800 }, fn);
+    for (const launch of hangs) {
+      await written(run, "launch", launch, clock);
+      clock.passPingTime(800);
+    }
+    await endOfRun(run, clock);
+    return run;
+  };
   // First launch never listens: the ping times out, the group is killed, the second launch serves.
-  const relaunched = await runStandIn(
-    { ping: "hang-first", pingTimeoutMs: 800 },
-    (ctx, counterDir) => ({
-      npmrc: readFileSync(ctx.npmrc, "utf8"),
-      port: new URL(ctx.url).port,
-      launchesGoneInCallback: launchPids(counterDir).map(processIsGone),
-      storage: ctx.storage,
-    }),
-  );
+  const relaunched = await launchAll("hang-first", [1], (ctx, counterDir) => ({
+    npmrc: readFileSync(ctx.npmrc, "utf8"),
+    port: new URL(ctx.url).port,
+    launchesGoneInCallback: launchPids(counterDir).map(processIsGone),
+    storage: ctx.storage,
+  }));
   // Both launches hang: exactly two launches, then STACK:REGISTRY_TIMEOUT, and no process is left.
-  const hung = await runStandIn({ ping: "hang-always", pingTimeoutMs: 800 });
+  const hung = await launchAll("hang-always", [1, 2]);
   // The registry dies: STACK:REGISTRY_EXIT is never relaunched.
-  const exited = await runStandIn({ ping: "exit", pingTimeoutMs: 800 });
+  const exited = await launchAll("exit", []);
   try {
     const value = "value" in relaunched.outcome ? relaunched.outcome.value : undefined;
     assert.deepEqual(

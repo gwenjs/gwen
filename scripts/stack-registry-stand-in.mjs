@@ -7,21 +7,34 @@
  * "refuse-hold" is "refuse" followed by a 300 ms block of the event loop, to make a late close certain.
  * put plan: a comma list of ok | late | reset | stall | hold | 401 | 503; the last entry repeats.
  * late answers like ok, 400 ms after it counted the PUT.
- * hold counts the PUT, then blocks the event loop for 1.5 s without an answer: the PUTs sent meanwhile wait unread.
+ * hold counts the PUT, then blocks the event loop without an answer until the file `release` exists in counterDir: the
+ * PUTs sent meanwhile wait unread. After the bound (4th argument, in ms, 20000 by default) it names the file and exits 1.
  * Where a server listens, SIGTERM drains before exiting: the stand-in sends one request to its own port and exits (code 0)
  * from that request's handler, or at once when no listener is left. The accept backlog is FIFO, so every PUT written
  * before the signal is read, and counted, first.
- * stall answers only after 2.5 s: a client without a per-try limit gets a late token, it does not wait forever.
+ * stall never answers: a test bounds its wait for a client that lost its per-try limit.
  */
 export const STAND_IN = `
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const [, ping, counterDir, plan] = process.argv;
+const [, ping, counterDir, plan, bound = "20000"] = process.argv;
 function next(prefix) {
   const count = fs.readdirSync(counterDir).filter((name) => name.startsWith(prefix + "-")).length + 1;
   fs.writeFileSync(path.join(counterDir, prefix + "-" + count), String(process.pid));
   return count;
+}
+function waitForRelease() {
+  const release = path.join(counterDir, "release");
+  const deadline = performance.now() + Number(bound);
+  const sleeper = new Int32Array(new SharedArrayBuffer(4));
+  while (!fs.existsSync(release)) {
+    if (performance.now() > deadline) {
+      fs.writeSync(2, "stand-in waited " + bound + " ms for " + release + "\\n");
+      process.exit(1);
+    }
+    Atomics.wait(sleeper, 0, 0, 10);
+  }
 }
 const launch = next("launch");
 if (ping === "exit") process.exit(3);
@@ -53,12 +66,8 @@ if (ping === "hang-always" || (ping === "hang-first" && launch === 1)) {
     }
     const step = steps[Math.min(next("put"), steps.length) - 1];
     if (step === "reset") req.socket.resetAndDestroy();
-    else if (step === "hold") {
-      const until = Date.now() + 1500;
-      while (Date.now() < until) {
-        // busy wait: the loop reads nothing, a later PUT stays in the accept backlog
-      }
-    } else if (step === "stall") setTimeout(() => res.end(JSON.stringify({ token: "late" })), 2500);
+    else if (step === "hold") waitForRelease();
+    else if (step === "stall") return;
     else if (step === "ok") res.end(JSON.stringify({ token: "tok" }));
     else if (step === "late") setTimeout(() => res.end(JSON.stringify({ token: "tok" })), 400);
     else {
@@ -77,7 +86,8 @@ if (ping === "hang-always" || (ping === "hang-first" && launch === 1)) {
 `;
 
 /**
- * Wait until `happened` is true.
+ * Wait until `happened` is true. An event that never comes fails with its name.
+ * It reads neither `Date.now` nor `AbortSignal.timeout`: a test may drive both.
  * @param {string} name
  * @param {() => boolean} happened
  * @param {number} [boundMs]
@@ -85,7 +95,7 @@ if (ping === "hang-always" || (ping === "hang-first" && launch === 1)) {
 export async function waitForStandIn(name, happened, boundMs = 20_000) {
   const deadline = performance.now() + boundMs;
   while (!happened()) {
-    if (performance.now() > deadline) throw new Error("timed out");
+    if (performance.now() > deadline) throw new Error(`waited ${boundMs} ms for ${name}`);
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
