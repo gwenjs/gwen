@@ -1,6 +1,6 @@
 /**
- * One parse per module. Callers must not swallow a failure.
- * Every parse in `packages/vite/src` goes through `parseModule`, except the counts of `plugins/dev-strip.ts`.
+ * The parser of the pipeline. Callers must not swallow a failure.
+ * Every parse in `packages/vite/src` goes through `parseModule`. `plugins/dev-strip.ts` parses itself: it tolerates errors.
  */
 
 import { parseSync, type Comment, type ParseResult, type Program } from "oxc-parser";
@@ -80,4 +80,9 @@ export function parseModule(id: string, code: string): { program: Program; comme
     failParse(id, code, offset, first.message);
   }
   return { program: result.program, comments: result.comments };
+}
+
+/** The path a module of the graph parses as. A virtual module has no extension: plain JavaScript. */
+export function scriptPath(id: string): string {
+  return isScriptModule(id) ? id : `${pathWithoutQuery(id)}.js`;
 }

@@ -13,6 +13,7 @@
  */
 import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
+import type { Program } from "oxc-parser";
 import type { Plugin, Rolldown } from "vite";
 import { definesOf, leftOutWarning, planFeatures, resolveFeatures } from "../features/flags.js";
 import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
@@ -20,8 +21,8 @@ import { FeatureGraph } from "../features/graph.js";
 import type { DeclaredRule, FeatureUse, ModuleFeatureInput } from "../features/names.js";
 import { createPackageLookup } from "../features/package-of.js";
 import type { ScanTiming } from "../features/graph.js";
-import { featureUsesIn, importSourcesOf } from "../features/scan.js";
-import { pathWithoutQuery } from "../pipeline/parse.js";
+import { featureUsesIn } from "../features/scan.js";
+import { parseModule, pathWithoutQuery, scriptPath } from "../pipeline/parse.js";
 import { flagEdits } from "../features/replace.js";
 import { watchImports, watchLoad } from "./scan-stop.js";
 
@@ -223,6 +224,16 @@ export function gwenFeaturesPlugin(
           return null;
         }
         const graph = graphOf(this.environment.name);
+        // Every reading of this text takes this one tree, dropped when the transform ends. The
+        // imports it holds are kept for the check.
+        let program: Program | undefined;
+        const parse = (path: string): Program => {
+          if (program !== undefined) return program;
+          const tree = parseModule(path, code).program;
+          graph.imports.read(id, code, () => tree);
+          program = tree;
+          return tree;
+        };
         try {
           const uses = featureUsesIn(
             code,
@@ -230,6 +241,7 @@ export function gwenFeaturesPlugin(
             rulesFor(id),
             ownerOf(id),
             ownedBy(id),
+            parse,
           );
           graph.record(id, uses);
           // A use of a false feature fails here, in the module: not at the end of the scan.
@@ -247,14 +259,14 @@ export function gwenFeaturesPlugin(
         for (const entry of unwatched.get(this.environment.name)?.splice(0) ?? []) {
           watchLoad(this, graph, entry, current);
         }
-        for (const source of importSourcesOf(code, id)) {
+        for (const source of graph.imports.read(id, code, () => parse(scriptPath(id))).sources) {
           const resolved = await this.resolve(source, id);
           if (resolved === null || resolved.external !== false) continue;
           if (graph.discovered([resolved.id]).length > 0) watchLoad(this, graph, resolved, current);
         }
         const values = await graph.settle(id, (found) => resolveFeatures(plan, found));
         if (values === undefined) return null;
-        return flagEdits(id, code, definesOf(plan, values)) ?? null;
+        return flagEdits(id, code, definesOf(plan, values), parse) ?? null;
       },
     },
 
@@ -263,6 +275,7 @@ export function gwenFeaturesPlugin(
       const graph = graphOf(this.environment.name);
       if (error !== undefined) graph.abort();
       else graph.finish((found) => resolveFeatures(plan, found));
+      graph.imports.clear();
       // One message per doubted feature: a note when the flag is on to stay safe, a warning when
       // the config or a module fixes it to `false`.
       for (const use of graph.doubts()) {

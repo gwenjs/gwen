@@ -4,7 +4,7 @@
  */
 import { Buffer } from "node:buffer";
 import type { Plugin } from "vite";
-import { parseSync } from "oxc-parser";
+import { parseSync, type Comment } from "oxc-parser";
 import { RESOLVED_ENTRY_ID } from "../entry-gen.js";
 import { devFromResolvedConfig } from "./dev-from-config.js";
 
@@ -153,16 +153,26 @@ function classify(test: OxcNode, isInstrument: (name: string) => boolean): Kind 
   return null;
 }
 
-export function analyzeDevSites(code: string, filename: string): GwenDevStripReport {
-  const count: GwenDevStripReport = { sites: 0, sourceBytes: 0, perFrameSites: 0 };
-  let program: OxcNode;
+/**
+ * The one parse of a module, for every reading. The errors of the parser are not read: a text it
+ * refuses is not an error of this plugin.
+ */
+function parseOnce(
+  code: string,
+  filename: string,
+): { program: OxcNode | null; comments: readonly Comment[] } {
   try {
-    const parsed = parseSync(filename, code).program;
-    if (!isNode(parsed)) return count;
-    program = parsed;
+    const parsed = parseSync(filename, code);
+    const program = isNode(parsed.program) ? parsed.program : null;
+    return { program, comments: parsed.comments };
   } catch {
-    return count;
+    return { program: null, comments: [] };
   }
+}
+
+export function analyzeDevSites(code: string, program: OxcNode | null): GwenDevStripReport {
+  const count: GwenDevStripReport = { sites: 0, sourceBytes: 0, perFrameSites: 0 };
+  if (program === null) return count;
   const scopes: Array<Set<string>> = [new Set()];
 
   const isInstrument = (name: string): boolean => {
@@ -220,15 +230,8 @@ export function analyzeDevSites(code: string, filename: string): GwenDevStripRep
   return count;
 }
 
-function guardSpans(code: string, filename: string): Array<{ start: number; end: number }> {
-  let program: OxcNode;
-  try {
-    const parsed = parseSync(filename, code).program;
-    if (!isNode(parsed)) return [];
-    program = parsed;
-  } catch {
-    return [];
-  }
+function guardSpans(program: OxcNode | null): Array<{ start: number; end: number }> {
+  if (program === null) return [];
   const spans: Array<{ start: number; end: number }> = [];
   const visit = (node: OxcNode, parent: OxcNode | null): void => {
     if (node.type === "ConditionalExpression" && isGuard(node)) {
@@ -251,18 +254,10 @@ function guardSpans(code: string, filename: string): Array<{ start: number; end:
 
 /** Value positions of `__GWEN_DEV__` that are not already covered by a guard span. */
 function valueFlagSpans(
-  code: string,
-  filename: string,
+  program: OxcNode | null,
   guardRanges: Array<{ start: number; end: number }>,
 ): Array<{ start: number; end: number }> {
-  let program: OxcNode;
-  try {
-    const parsed = parseSync(filename, code).program;
-    if (!isNode(parsed)) return [];
-    program = parsed;
-  } catch {
-    return [];
-  }
+  if (program === null) return [];
   const spans: Array<{ start: number; end: number }> = [];
   const visit = (node: OxcNode, parent: OxcNode | null): void => {
     if (node.type === "Identifier" && node.name === "__GWEN_DEV__") {
@@ -288,25 +283,20 @@ function valueFlagSpans(
 /** Comments are kept when minify is off. Drop the ones that would leave the flag in prod output. */
 function devTokenCommentSpans(
   code: string,
-  filename: string,
+  comments: readonly Comment[],
 ): Array<{ start: number; end: number }> {
-  try {
-    const parsed = parseSync(filename, code);
-    const spans: Array<{ start: number; end: number }> = [];
-    for (const comment of parsed.comments) {
-      const text = code.slice(comment.start, comment.end);
-      if (
-        text.includes("__GWEN_DEV__") ||
-        text.includes("import.meta.env") ||
-        text.includes("GWEN_DEV_GUARD")
-      ) {
-        spans.push({ start: comment.start, end: comment.end });
-      }
+  const spans: Array<{ start: number; end: number }> = [];
+  for (const comment of comments) {
+    const text = code.slice(comment.start, comment.end);
+    if (
+      text.includes("__GWEN_DEV__") ||
+      text.includes("import.meta.env") ||
+      text.includes("GWEN_DEV_GUARD")
+    ) {
+      spans.push({ start: comment.start, end: comment.end });
     }
-    return spans;
-  } catch {
-    return [];
   }
+  return spans;
 }
 
 function cleanModuleId(id: string): string {
@@ -352,13 +342,14 @@ export function gwenDevStripPlugin(): Plugin {
       if (!isEntry && !/\.[cm]?[jt]sx?$/.test(id.split("?", 1)[0] ?? id)) return null;
       if (!code.includes("__GWEN_DEV__") && !code.includes("GWEN_DEV")) return null;
       const cleanId = isEntry ? "gwen-entry.js" : cleanModuleId(id);
-      counts.set(cleanId, analyzeDevSites(code, cleanId));
+      const { program, comments } = parseOnce(code, cleanId);
+      counts.set(cleanId, analyzeDevSites(code, program));
       const literal = dev ? "true" : "false";
-      const guards = code.includes("typeof") ? guardSpans(code, cleanId) : [];
+      const guards = code.includes("typeof") ? guardSpans(program) : [];
       const edits: Array<{ start: number; end: number; text: string }> = [
         ...guards.map((span) => ({ ...span, text: literal })),
-        ...valueFlagSpans(code, cleanId, guards).map((span) => ({ ...span, text: literal })),
-        ...(dev ? [] : devTokenCommentSpans(code, cleanId).map((span) => ({ ...span, text: "" }))),
+        ...valueFlagSpans(program, guards).map((span) => ({ ...span, text: literal })),
+        ...(dev ? [] : devTokenCommentSpans(code, comments).map((span) => ({ ...span, text: "" }))),
       ];
       if (edits.length === 0) return null;
       let next = code;
