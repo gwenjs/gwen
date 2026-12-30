@@ -176,6 +176,8 @@ assert.equal(order.join(","), "tick,before-update,update,after-update,render,aft
 
 Use `onCleanup()` to register a cleanup callback that fires when the current lifecycle context ends. In a `defineScene` factory, that context is one entry of the scene: the callback runs at every leave and at `engine.stop()`. `onExit` runs first, then the cleanups, before any plugin is torn down, so plugin services are still alive.
 
+In an actor factory, that context is the actor. The callbacks run once when it ends, after its `onDestroy` callbacks, while services still answer: at `despawn`, at `engine.unuse()` of its plugin, and at `engine.stop()`, which ends every live actor before `engine:stop`. A cleanup that throws at `stop()` or `unuse()` is reported on `engine.errors`. See [`onDestroy`](/api/core#ondestroy-cb) for the actors made meanwhile.
+
 ```typescript
 import { onCleanup } from '@gwenjs/core'
 import { defineActor } from '@gwenjs/core/actor'

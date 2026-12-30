@@ -1081,7 +1081,9 @@ import { onDestroy } from "@gwenjs/core/actor";
 const check: (cb: () => void) => void = onDestroy;
 ```
 
-**Description.** Registers a callback to run when the engine stops or a scene is exited.
+**Description.** Registers a callback that runs once when the actor ends: at `despawn` or `destroyEntity`, when the actor that owns it ends, when the scene that asked for it with `useActor()` is left, at `engine.unuse()` of its plugin, and at `engine.stop()`. A pooled actor that goes back to its pool does not end. A callback that throws is logged, and the next ones run.
+
+`stop()` leaves the scenes first. Then it ends every live actor as `despawn` does, the pooled and the sleeping ones too, while every service still answers. Then `engine:stop` fires. `unuse()` of an actor plugin ends its actors and their children the same way. An actor made by one of those callbacks ends too. An endless chain is cut after 8 passes: the last actors get no callback, and only a dev build reports it on `engine.errors`. The cut does not cover a chain through a `useActor()` handle that a factory holds on its own actor: it recurses, as with `despawn`. An actor made on `engine:stop` or in a plugin `teardown` may get no callback.
 
 **Returns:** `void`
 
