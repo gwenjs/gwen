@@ -46,10 +46,10 @@ ${plain ? "export const HERO_HP = 10;\n" : ""}export const Hero = defineActor("h
 `;
 const pool = (size: number, scope?: "global"): string =>
   `const Pool = defineActorPool(Hero, { size: ${size}${scope ? `, scope: "${scope}"` : ""} });\n`;
-const poolFile = (size: number): string =>
+const poolFile = (size: number, scope?: "global"): string =>
   `import { defineActorPool } from "@gwenjs/core/actor";
 import { Hero } from "../actors/hero";
-export ${pool(size)}`;
+export ${pool(size, scope)}`;
 /** The scene, with `definition` of its pool, or the pool of the pool file. */
 const level = (version: number, definition?: string): string =>
   `import { useEngine } from "@gwenjs/core";
@@ -79,6 +79,21 @@ const kit = (size: number): string =>
 import { defineActorPool, useActorPool } from "@gwenjs/core/actor";
 import { Hero } from "../actors/hero";
 ${pool(size, "global")}
+export default definePlugin(() => ({
+  name: "game:kit",
+  async setup(engine) {
+    await engine.use(Hero.plugin);
+    await engine.use(Pool.plugin);
+    window.__kit = () =>
+      globalThis.__engine.run(() => window.__acquire(useActorPool(Pool), Hero));
+  },
+}));
+`;
+/** The plugin of `kit`, on the pool of the pool file: a scene shares it, so the pool is global. */
+const sharedKit = `import { definePlugin } from "@gwenjs/kit/plugin";
+import { useActorPool } from "@gwenjs/core/actor";
+import { Hero } from "../actors/hero";
+import { Pool } from "../pools/hero";
 export default definePlugin(() => ({
   name: "game:kit",
   async setup(engine) {
@@ -145,14 +160,16 @@ export default defineConfig({ mainScene: "menu", engine: { maxEntities: 1000 } }
 }
 
 /**
- * One write of `file`, then wait for the line of the swap of `what`. Some frames pass first: a
+ * One write of `file`, then wait for the line of each swap of `what`. Some frames pass first: a
  * second write of one path within 50 ms is lost on Linux.
  */
-async function save(page: Page, file: string, text: string, what = "scene level"): Promise<void> {
+async function save(page: Page, file: string, text: string, ...what: string[]): Promise<void> {
   await waitFrames(page, (await frameCount(page)) + 5);
-  const swapped = page.waitForEvent("console", (m) => m.text().includes(`applied ${what}`));
+  const swapped = (what.length > 0 ? what : ["scene level"]).map((each) =>
+    page.waitForEvent("console", (m) => m.text().includes(`applied ${each}`)),
+  );
   writeFileSync(join(app?.root ?? "", file), text);
-  await swapped;
+  await Promise.all(swapped);
 }
 
 /** Enter the scene from the menu: what it acquired. The menu stays on screen afterwards. */
@@ -209,6 +226,28 @@ test("plugin pool", async ({ page }) => {
   await save(page, KIT, kit(4), "plugin game:kit");
   seen.push(await acquire());
   await save(page, HERO, hero("a2", true), "plugin game:kit");
+  seen.push(await acquire());
+
+  expect(seen).toEqual(["a1/3", "a1/4", "a2/4"]);
+  expect(await loads(page)).toBe(1);
+});
+
+test("plugin and scene pool", async ({ page }) => {
+  await boot(page, {
+    [HERO]: hero("a1", true),
+    [POOL]: poolFile(3, "global"),
+    [KIT]: sharedKit,
+    [LEVEL]: level(1),
+  });
+  const acquire = () => page.evaluate(() => window.__kit?.());
+  const both = ["plugin game:kit", "scene level"];
+  await visit(page);
+  const seen = [await acquire()];
+  // The scene is left, not visited again before the plugin acquires.
+  await save(page, POOL, poolFile(4, "global"), ...both);
+  seen.push(await acquire());
+  await visit(page);
+  await save(page, HERO, hero("a2", true), ...both);
   seen.push(await acquire());
 
   expect(seen).toEqual(["a1/3", "a1/4", "a2/4"]);
