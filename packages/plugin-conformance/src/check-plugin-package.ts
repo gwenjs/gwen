@@ -29,7 +29,9 @@ import type {
 type FindingsById = Partial<Record<ConformanceCheckId, readonly ConformanceFinding[] | undefined>>;
 
 function isProfile(profile: string): profile is CheckPluginPackageOptions["profile"] {
-  return profile === "plugin" || profile === "package" || profile === "framework";
+  return (
+    profile === "plugin" || profile === "package" || profile === "framework" || profile === "kit"
+  );
 }
 
 function invalidProfileReport(profile: string): ConformanceReport {
@@ -38,15 +40,15 @@ function invalidProfileReport(profile: string): ConformanceReport {
     findings: [
       {
         code: ConformanceErrorCodes.INVALID_SPEC,
-        message: `profile ${JSON.stringify(profile)} is not valid. Allowed values: "plugin", "package", "framework"`,
-        hint: 'Pass profile "plugin", "package", or "framework".',
+        message: `profile ${JSON.stringify(profile)} is not valid. Allowed values: "plugin", "package", "framework", "kit"`,
+        hint: 'Pass profile "plugin", "package", "framework", or "kit".',
       },
     ],
   };
 }
 
 /**
- * The checks only profile `plugin` runs: what a plugin imports, augments, emits, throws, mocks and
+ * The checks only profiles `plugin` and `kit` run: what a plugin imports, augments, emits, throws, mocks and
  * declares. `error-prefix` is `undefined`, so absent from the report, without `gwen.errorPrefix`.
  * `side-effects` and `module-types` read the build, so they are `undefined` when `exports` has a
  * finding.
@@ -114,7 +116,7 @@ export async function checkPluginPackage(
     const peers = await checkPeers(context);
     return { checks: ["peers"], findings: [...peers].sort(compareFindings) };
   }
-  const pluginRules = opts.profile === "plugin";
+  const pluginRules = opts.profile !== "package";
   const exportsCheck = checkExports(context);
   const [exportsFindings, manifestFindings, rules] = await Promise.all([
     exportsCheck,

@@ -1,5 +1,12 @@
 import path from "node:path";
 import { declaredTypes, readBuilt } from "./built-exports.js";
+import {
+  foreignPlugin,
+  isInternalSegment,
+  isPluginManifest,
+  readKitImport,
+  refusesKit,
+} from "./check-kit-imports.js";
 import { contractEntryNames, unexportedNames } from "./contract-entries.js";
 import { ConformanceErrorCodes } from "./errors.generated.js";
 import { ENGINE_ENTRY_PACKAGE, engineEntryTarget, isEngineEntryId } from "./engine-entries.js";
@@ -12,6 +19,7 @@ import {
 } from "./framework-entries.generated.js";
 import { FRAMEWORK_PACKAGES } from "./framework-packages.js";
 import { resolveInstalledPackage } from "./installed-package.js";
+import type { InstalledPackage } from "./installed-package.js";
 import { scanImports } from "./import-sources.js";
 import type { ImportSite } from "./import-sources.js";
 import { isRecord } from "./json.js";
@@ -93,30 +101,6 @@ function isRelative(specifier: string): boolean {
   );
 }
 
-function isInternalSegment(segment: string): boolean {
-  return segment === "internal" || segment === "wasm";
-}
-
-/** True when a plugin manifest says so: it peers on or depends on `@gwenjs/core`, or `gwen.type`. */
-function isPluginManifest(manifest: unknown): boolean {
-  if (!isRecord(manifest)) return false;
-  const gwen = isRecord(manifest.gwen) ? manifest.gwen : {};
-  return (
-    gwen.type === "plugin" ||
-    stringKeys(manifest.peerDependencies).has("@gwenjs/core") ||
-    stringKeys(manifest.dependencies).has("@gwenjs/core")
-  );
-}
-
-/**
- * Whether `pkg`, as Node resolves it from `root` (its `node_modules` and its ancestors'), is a plugin.
- * An unparsed `package.json` is not a plugin.
- */
-async function isInstalledPlugin(root: string, pkg: string): Promise<boolean> {
-  const installed = await resolveInstalledPackage(root, pkg);
-  return installed.kind === "found" && isPluginManifest(installed.manifest);
-}
-
 function finding(
   code: ConformanceFinding["code"],
   message: string,
@@ -136,15 +120,13 @@ type ExtensionSurface =
 
 interface ImportRun {
   readonly root: string;
+  readonly profile: PackageContext["profile"];
   readonly manifest: ImportManifest;
-  /** Whether an installed package is a plugin, by package name. */
-  readonly plugins: Map<string, boolean>;
+  /** The installed packages read so far, by name. */
+  readonly installed: Map<string, InstalledPackage>;
   /** Built `./extension` names of a listed base, filled on the first import of that base. */
   readonly surfaces: Map<string, ExtensionSurface>;
 }
-
-const SHARE_HINT =
-  "Do not import another plugin. Share state through a service, or through a framework package.";
 
 function isCommunity(manifest: ImportManifest): boolean {
   return !manifest.name.startsWith("@gwenjs/");
@@ -365,27 +347,24 @@ function escapesRoot(run: ImportRun, file: SourceFile, specifier: string): boole
   return relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
 }
 
+async function installedOf(run: ImportRun, pkg: string): Promise<InstalledPackage> {
+  const cached = run.installed.get(pkg);
+  if (cached !== undefined) return cached;
+  const installed = await resolveInstalledPackage(run.root, pkg);
+  run.installed.set(pkg, installed);
+  return installed;
+}
+
 async function checkThirdParty(
   run: ImportRun,
   file: SourceFile,
   site: ImportSite,
   pkg: string,
 ): Promise<readonly ConformanceFinding[]> {
-  let plugin = run.plugins.get(pkg);
-  if (plugin === undefined) {
-    plugin = await isInstalledPlugin(run.root, pkg);
-    run.plugins.set(pkg, plugin);
-  }
-  if (!plugin) return [];
-  return [
-    finding(
-      ConformanceErrorCodes.IMPORT_FOREIGN_PLUGIN,
-      `"${site.specifier}" is another plugin package: ${pkg} peers on or depends on @gwenjs/core`,
-      SHARE_HINT,
-      file.relative,
-      site.line,
-    ),
-  ];
+  const installed = await installedOf(run, pkg);
+  if (installed.kind !== "found" || !isPluginManifest(installed.manifest)) return [];
+  const why = `is another plugin package: ${pkg} peers on or depends on @gwenjs/core`;
+  return [foreignPlugin(file, site, why)];
 }
 
 /** One IMPORT_UNDECLARED when `pkg` is in neither `peerDependencies` nor, in a test, `devDependencies`. */
@@ -461,6 +440,34 @@ function checkEngineEntry(
   return checkFrameworkEntry(run, file, kind, site, splitSpecifier(target).pkg, target);
 }
 
+/** What the rules about kits report for an import, or `undefined`: the rules of `plugin` apply. */
+async function checkKits(
+  run: ImportRun,
+  file: SourceFile,
+  kind: ScanKind,
+  site: ImportSite,
+  pkg: string,
+  rest: readonly string[],
+): Promise<readonly ConformanceFinding[] | undefined> {
+  const listed = run.manifest.extendsBases.has(pkg);
+  if (run.profile !== "kit") {
+    if (kind === "dist" || !refusesKit(pkg, rest, await installedOf(run, pkg), listed)) return;
+    return [foreignPlugin(file, site, `is another plugin package: ${pkg} is a kit`)];
+  }
+  const read = readKitImport(pkg, rest, await installedOf(run, pkg), listed);
+  if (read === "other") return;
+  if (read === "internal") return [internalEntry(file, site, pkg)];
+  if (kind === "dist") return [];
+  if (read === "dist") return [listedDeepFinding(file, site, pkg, rest)];
+  if (read === "kit")
+    return [foreignPlugin(file, site, "is a kit: a kit cannot import another kit")];
+  if (read === "not-entry") return [notAnEntry(file, site, pkg)];
+  const undeclared = undeclaredFindings(run, file, kind, site, pkg);
+  const named = isListedBase(run.manifest, pkg) && isExtensionSubpath(rest);
+  if (undeclared.length > 0 || !named) return undeclared;
+  return extensionImportFindings(run, file, site, pkg);
+}
+
 /** Findings of one import. A dist file only reports internal specifiers. */
 async function checkSite(
   run: ImportRun,
@@ -490,6 +497,8 @@ async function checkSite(
   }
 
   const { pkg, rest } = splitSpecifier(specifier);
+  const kits = await checkKits(run, file, kind, site, pkg, rest);
+  if (kits !== undefined) return kits;
   if (isListedBase(run.manifest, pkg)) return listedBaseFindings(run, file, kind, site, pkg, rest);
   if (!pkg.startsWith("@gwenjs/")) return dist ? [] : checkThirdParty(run, file, site, pkg);
   if (rest.some(isInternalSegment)) return [internalEntry(file, site, pkg)];
@@ -525,15 +534,7 @@ async function checkSite(
     return undeclaredFindings(run, file, kind, site, pkg);
   }
   if (!FRAMEWORK_PACKAGES.has(pkg)) {
-    return [
-      finding(
-        ConformanceErrorCodes.IMPORT_FOREIGN_PLUGIN,
-        `"${specifier}" is another plugin package`,
-        SHARE_HINT,
-        file.relative,
-        site.line,
-      ),
-    ];
+    return [foreignPlugin(file, site, "is another plugin package")];
   }
   return checkFrameworkEntry(run, file, kind, site, pkg);
 }
@@ -569,8 +570,9 @@ export async function checkImports(
 ): Promise<readonly ConformanceFinding[]> {
   const run: ImportRun = {
     root: context.root,
+    profile: context.profile,
     manifest: readImportManifest(context),
-    plugins: new Map(),
+    installed: new Map(),
     surfaces: new Map(),
   };
   const findings: ConformanceFinding[] = [];

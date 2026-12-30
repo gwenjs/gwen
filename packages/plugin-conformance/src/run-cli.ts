@@ -1,5 +1,5 @@
 import { checkPluginPackage } from "./check-plugin-package.js";
-import type { ConformanceFinding, ConformanceReport } from "./types.js";
+import type { CheckPluginPackageOptions, ConformanceFinding, ConformanceReport } from "./types.js";
 
 /** Streams and working directory for {@link runCli}. */
 export interface CliIo {
@@ -12,24 +12,26 @@ export interface CliIo {
 }
 
 const USAGE =
-  "Usage: gwen-conformance check [--profile plugin|package|framework] [--write] [--lockfile-base <ref>]\n";
+  "Usage: gwen-conformance check [--profile plugin|package|framework|kit] [--write] [--lockfile-base <ref>]\n";
+
+type Profile = CheckPluginPackageOptions["profile"];
 
 type Parsed =
   | { readonly kind: "usage" }
   | {
       readonly kind: "check";
-      readonly profile: "plugin" | "package" | "framework";
+      readonly profile: Profile;
       readonly write: boolean;
       readonly lockfileBase: string | undefined;
     };
 
-function isProfile(value: string | undefined): value is "plugin" | "package" | "framework" {
-  return value === "plugin" || value === "package" || value === "framework";
+function isProfile(value: string | undefined): value is Profile {
+  return value === "plugin" || value === "package" || value === "framework" || value === "kit";
 }
 
 function parseArgv(argv: readonly string[]): Parsed {
   if (argv[0] !== "check") return { kind: "usage" };
-  let profile: "plugin" | "package" | "framework" = "plugin";
+  let profile: Profile = "plugin";
   let seenProfile = false;
   let write = false;
   let seenLockfileBase = false;

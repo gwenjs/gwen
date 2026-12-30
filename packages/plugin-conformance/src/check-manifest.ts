@@ -14,7 +14,7 @@ import type { ConformanceFinding } from "./types.js";
 
 const LICENSE_FILES = ["LICENSE", "LICENSE.md", "LICENSE.txt"] as const;
 
-function gwenType(manifest: unknown): unknown {
+export function gwenType(manifest: unknown): unknown {
   if (!isRecord(manifest)) return undefined;
   const gwen = manifest.gwen;
   if (!isRecord(gwen)) return undefined;
@@ -39,15 +39,15 @@ async function hasLicenseFile(root: string): Promise<boolean> {
   return false;
 }
 
-/** Manifest rules for `plugin` (includes `gwen.type`) and `package`. */
+/** Manifest rules for `plugin` and `kit` (both include `gwen.type`) and `package`. */
 export async function checkManifest(
   context: PackageContext,
 ): Promise<readonly ConformanceFinding[]> {
   const findings: ConformanceFinding[] = [];
-  if (context.profile === "plugin" && gwenType(context.manifest) !== "plugin") {
-    findings.push(
-      manifestFinding('gwen.type must be "plugin"', 'Set gwen.type to "plugin" in package.json.'),
-    );
+  const { profile } = context;
+  if ((profile === "plugin" || profile === "kit") && gwenType(context.manifest) !== profile) {
+    const hint = `Set gwen.type to "${profile}" in package.json.`;
+    findings.push(manifestFinding(`gwen.type must be "${profile}"`, hint));
   }
   if (!hasLicense(context.manifest)) {
     findings.push(
