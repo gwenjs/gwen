@@ -400,21 +400,31 @@ describe("kit-entries", { timeout: SLOW_TEST_MS * 2 }, () => {
 
   it("module brings an unused required package", async () => {
     const PHYSICS = "@gwenjs/physics2d";
+    const ENGINE = ["core", "kit", "schema", "math"].map((name) => `@gwenjs/${name}`);
     const lines = [
-      `import "${PHYSICS}/module";`,
+      'import "#physics";',
       'import "#brought";',
-      'import "@gwenjs/core/module";',
+      ...ENGINE.map((name) => `import "${name}/module";`),
       "export default function setup() {}",
     ];
     /** The planted `./module` on a kit whose other entries are what `files` builds. */
     const planted = (files: Record<string, readonly string[]> = {}) =>
       moduleFaults(lines, async (root) => {
-        await depend(root, "@gwenjs/core");
-        await install(root, "@gwenjs/core", { exports: { "./module": "./module.js" } });
+        // `kit` is installed for real by `moduleKit`.
+        for (const name of ENGINE.filter((each) => each !== "@gwenjs/kit")) {
+          await install(root, name, { exports: { "./module": "./module.js" } }, "peerDependencies");
+          await loadable(root, name);
+        }
         await dependsOnListed(root);
-        await loadable(root, PHYSICS, "@gwenjs/core");
+        await loadable(root, PHYSICS);
         await editManifest(root, (manifest) => {
-          manifest.imports = { "#brought": "./dist/brought.js", "#in/*": "./dist/in/*.js" };
+          // An alias of a file, of a pattern of files and of a package.
+          manifest.imports = {
+            "#brought": "./dist/brought.js",
+            "#in/*": "./dist/in/*.js",
+            "#physics": `${PHYSICS}/module`,
+            "#world": PHYSICS,
+          };
           manifestExports(manifest)["./m/*"] = "./dist/m*.js";
         });
         await build(root, { "brought.js": ["export {};"], ...files });
@@ -435,6 +445,10 @@ describe("kit-entries", { timeout: SLOW_TEST_MS * 2 }, () => {
       "in/world.js": [`export { a } from "${PHYSICS}";`],
     };
     expect(await planted(usedByAlias)).toEqual([]);
+    const usedByPackageAlias = {
+      "index.js": ["export const ready = true;", 'export * from "#world";'],
+    };
+    expect(await planted(usedByPackageAlias)).toEqual([]);
   });
 
   it("module slot names an unused required package", async () => {
