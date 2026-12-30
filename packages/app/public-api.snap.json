@@ -26,6 +26,7 @@
       "GwenAppConfigError",
       "GwenConfigLoadError",
       "GwenPackageError",
+      "gameFolders",
       "inferModuleName",
       "loadRawGwenConfig",
       "readListedPackages",

@@ -76,7 +76,11 @@ function gameFolder(root: string): string {
   return existsSync(root) ? realpathSync(root) : path.resolve(root);
 }
 
-/** The folder of the game and those above it up to the root of its workspace, nearest first. */
+/**
+ * The game first, then each folder above up to the root of its workspace, nearest first, nothing
+ * above it. With no workspace, the folder of the game only. A symbolic link is followed. It does
+ * not check that the workspace lists the game.
+ */
 export function gameFolders(root: string): string[] {
   const folders = foldersUp(gameFolder(root));
   const top = folders.findIndex(isWorkspaceRoot);
