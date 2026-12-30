@@ -37,7 +37,7 @@ const NAMELESS: ReadonlySet<string> = new Set([
 ]);
 
 /** Strip the wrappers that only exist for the type checker: `( )`, `as`, `satisfies`. */
-function unwrap(node: ts.Expression): ts.Expression {
+export function unwrap(node: ts.Expression): ts.Expression {
   const wrapper =
     ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node);
   return wrapper ? unwrap(node.expression) : node;
@@ -48,7 +48,10 @@ function keyOf(name: ts.PropertyName): string | undefined {
 }
 
 /** The value of the property `key`, when `node` is an object literal that writes it. */
-function propertyOf(node: ts.Expression | undefined, key: string): ts.Expression | undefined {
+export function propertyOf(
+  node: ts.Expression | undefined,
+  key: string,
+): ts.Expression | undefined {
   const object = node === undefined ? undefined : unwrap(node);
   if (object === undefined || !ts.isObjectLiteralExpression(object)) return undefined;
   return object.properties.filter(ts.isPropertyAssignment).find((each) => keyOf(each.name) === key)
@@ -72,8 +75,44 @@ function returnedBy(node: ts.Expression | undefined): readonly ts.Expression[] {
   return returned;
 }
 
+/** The value of the `const` that `identifier` reads: the nearest scope that declares it. */
+function constantOf(identifier: ts.Identifier): ts.Expression | undefined {
+  let scope: ts.Node | undefined = identifier.parent;
+  while (scope !== undefined) {
+    if (ts.isBlock(scope) || ts.isSourceFile(scope)) {
+      for (const statement of scope.statements.filter(ts.isVariableStatement)) {
+        const { flags, declarations } = statement.declarationList;
+        const found = declarations.find(
+          ({ name }) => ts.isIdentifier(name) && name.text === identifier.text,
+        );
+        if (found) return flags & ts.NodeFlags.Const ? found.initializer : undefined;
+      }
+    } else if (
+      ts.isFunctionLike(scope) &&
+      scope.parameters.some(({ name }) => ts.isIdentifier(name) && name.text === identifier.text)
+    ) {
+      return undefined;
+    }
+    scope = scope.parent;
+  }
+  return undefined;
+}
+
+/** What `node` may be: both sides of a condition, and the value of a `const`, `seen` once. */
+function valuesOf(node: ts.Expression, seen = new Set<ts.Node>()): readonly ts.Expression[] {
+  const value = unwrap(node);
+  if (ts.isConditionalExpression(value)) {
+    return [...valuesOf(value.whenTrue, seen), ...valuesOf(value.whenFalse, seen)];
+  }
+  if (!ts.isIdentifier(value)) return [value];
+  const constant = constantOf(value);
+  if (constant === undefined || seen.has(constant)) return [];
+  seen.add(constant);
+  return valuesOf(constant, seen);
+}
+
 /** The local names that a file imports from the engine: functions, and namespaces. */
-function engineImports(source: ts.SourceFile) {
+export function engineImports(source: ts.SourceFile) {
   const functions = new Map<string, string>();
   const namespaces = new Set<string>();
   for (const statement of source.statements) {
@@ -94,7 +133,7 @@ function engineImports(source: ts.SourceFile) {
 }
 
 /** The `define*` of the engine that `callee` calls, under an alias or a namespace too. */
-function defineOf(callee: ts.Expression, imports: ReturnType<typeof engineImports>) {
+export function defineOf(callee: ts.Expression, imports: ReturnType<typeof engineImports>) {
   const local = ts.isPropertyAccessExpression(callee) ? callee.expression : callee;
   if (!ts.isIdentifier(local) || isShadowed(local)) return undefined;
   let name = imports.functions.get(local.text);
@@ -104,12 +143,20 @@ function defineOf(callee: ts.Expression, imports: ReturnType<typeof engineImport
   return name !== undefined && DEFINE.test(name) ? name : undefined;
 }
 
+/** The function that `node` names `setup`: a method, a function, a property or a variable. */
+function setupOf(node: ts.Node): ts.Node | undefined {
+  if (ts.isFunctionDeclaration(node)) return node.name?.text === "setup" ? node : undefined;
+  if (ts.isMethodDeclaration(node)) return keyOf(node.name) === "setup" ? node : undefined;
+  if (!ts.isPropertyAssignment(node) && !ts.isVariableDeclaration(node)) return undefined;
+  if (ts.isObjectBindingPattern(node.name) || ts.isArrayBindingPattern(node.name)) return undefined;
+  if (keyOf(node.name) !== "setup" || node.initializer === undefined) return undefined;
+  return unwrap(node.initializer);
+}
+
 /** The first parameter of `node`, when it is a function named `setup`. */
 function setupParameter(node: ts.Node): string | undefined {
-  if (!ts.isMethodDeclaration(node) && !ts.isPropertyAssignment(node)) return undefined;
-  if (keyOf(node.name) !== "setup") return undefined;
-  const written = ts.isPropertyAssignment(node) ? unwrap(node.initializer) : node;
-  const first = ts.isFunctionLike(written) ? written.parameters[0]?.name : undefined;
+  const written = setupOf(node);
+  const first = written && ts.isFunctionLike(written) ? written.parameters[0]?.name : undefined;
   return first !== undefined && ts.isIdentifier(first) ? first.text : undefined;
 }
 
@@ -127,9 +174,12 @@ function isEngine(receiver: ts.Expression): boolean {
 function namesIn(source: ts.SourceFile): readonly SharedName[] {
   const imports = engineImports(source);
   const names: SharedName[] = [];
+  // Two factories may return one `const`: its name is one finding.
+  const seen = new Set<ts.Node>();
   const add = (kind: string, node: ts.Expression | undefined): void => {
     const literal = node === undefined ? undefined : unwrap(node);
-    if (literal === undefined || !isStringLiteralLike(literal)) return;
+    if (literal === undefined || !isStringLiteralLike(literal) || seen.has(literal)) return;
+    seen.add(literal);
     const line = lineOf(source, literal);
     names.push({ kind, name: literal.text, file: source.fileName, line });
   };
@@ -138,7 +188,9 @@ function namesIn(source: ts.SourceFile): readonly SharedName[] {
     const kind = define.charAt(6).toLowerCase() + define.slice(7);
     // Their name is the `name` that their factory returns.
     if (define === "definePlugin" || define === "defineRendererService") {
-      for (const returned of returnedBy(args.at(-1))) add(kind, propertyOf(returned, "name"));
+      for (const returned of returnedBy(args.at(-1)).flatMap((each) => valuesOf(each))) {
+        add(kind, propertyOf(returned, "name"));
+      }
       return;
     }
     add(kind, args[0]);

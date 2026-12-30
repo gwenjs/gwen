@@ -2,6 +2,7 @@ import { realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
+import { keptDefines } from "./check-kit-defines.js";
 import { withProbe } from "./check-probe.js";
 import type { Probe } from "./check-probe.js";
 import { ConformanceErrorCodes } from "./errors.generated.js";
@@ -106,17 +107,30 @@ function bundledFiles(result: unknown, root: string): string[] {
   });
 }
 
-/** Bundle a file that only imports `specifier`, and give the package files that stay. */
-async function keptFiles(
+/** A Vite plugin that keeps the top-level effects of the package, whatever `sideEffects` says. */
+function untrusted(root: string) {
+  return {
+    name: "gwen-conformance-untrusted",
+    transform: (code: string, id: string) =>
+      packageFile(id, root) === undefined
+        ? undefined
+        : { code, map: null, moduleSideEffects: true },
+  };
+}
+
+/** Bundle a file that only imports `specifier`. */
+async function bundle(
   bundler: Bundler,
   probe: Probe,
   specifier: string,
   position: number,
-): Promise<string[]> {
+  plugins: readonly unknown[] = [],
+): Promise<unknown> {
   const input = path.join(probe.dir, `entry-${position}.js`);
   await writeFile(input, `import ${JSON.stringify(specifier)};\n`);
-  const result = await bundler.build({
+  return bundler.build({
     root: probe.dir,
+    plugins,
     configFile: false,
     logLevel: "silent",
     publicDir: false,
@@ -132,7 +146,6 @@ async function keptFiles(
       },
     },
   });
-  return bundledFiles(result, probe.root);
 }
 
 /** The line of an error that says why, without the path of the package. */
@@ -151,7 +164,7 @@ export function reason(error: unknown, root: string): string {
 /**
  * `sideEffects` of `package.json` is `false` or a list of files, and a real bundle proves it: a
  * file that only imports a code entry of `exports` keeps no code of the package but the listed
- * files.
+ * files. Profile `kit` does not trust the field for a `define*` of the engine: none may stay.
  */
 export async function checkSideEffects(
   context: PackageContext,
@@ -192,18 +205,33 @@ export async function checkSideEffects(
           if (bundler === undefined) {
             return [unbundlable(subpath, "Vite is not installed with vitest")];
           }
-          const kept = await keptFiles(bundler, probe, specifier, position);
-          const unlisted = kept.filter(
+          const trusted = await bundle(bundler, probe, specifier, position);
+          const unlisted = bundledFiles(trusted, probe.root).filter(
             (file) => !listed.some((glob) => path.posix.matchesGlob(file, glob)),
           );
-          if (unlisted.length === 0) return [];
-          return [
+          const keeps = `a bundle that only imports "${specifier}" keeps`;
+          const left =
+            unlisted.length === 0
+              ? []
+              : [
+                  finding(
+                    subpath,
+                    `${keeps} code of ${unlisted.sort().join(", ")}`,
+                    'Remove the top-level effect of the file, or list the file in "sideEffects".',
+                  ),
+                ];
+          // `./module` runs in the build, never in a game.
+          if (context.profile !== "kit" || subpath === "./module") return left;
+          const plugins = [untrusted(probe.root)];
+          const whole = await bundle(bundler, probe, specifier, position, plugins);
+          const ready = keptDefines(whole, (id) => packageFile(id, probe.root)).map((each) =>
             finding(
               subpath,
-              `a bundle that only imports "${specifier}" keeps code of ${unlisted.sort().join(", ")}`,
-              'Remove the top-level effect of the file, or list the file in "sideEffects".',
+              `${keeps} ${each.call} of ${each.file}`,
+              "Write /* @__PURE__ */ before the call, so a bundler drops it from a game that does not use it.",
             ),
-          ];
+          );
+          return [...left, ...ready];
         } catch (error) {
           return [unbundlable(subpath, reason(error, probe.root))];
         }
