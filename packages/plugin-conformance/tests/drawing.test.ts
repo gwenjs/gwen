@@ -413,3 +413,74 @@ it(
   },
   SLOW_TEST_MS,
 );
+
+it("drawing page entry is exported", async () => {
+  const manifest: unknown = JSON.parse(read("package.json"));
+  const snapshot: unknown = JSON.parse(read("public-api.snap.json"));
+  expect(manifest).toHaveProperty(["exports", "./drawing-page"], {
+    types: "./dist/drawing-page.d.ts",
+    import: "./dist/drawing-page.js",
+  });
+  expect(read("vite.config.ts")).toContain("src/drawing-page.ts");
+  expect(snapshot).toHaveProperty(["./drawing-page", "values"], ["drawingPage"]);
+  const page = await src<typeof import("../src/drawing-page.js")>("drawing-page");
+  expect(Object.keys(page)).toEqual(["drawingPage"]);
+  expect(page.drawingPage).toBeTypeOf("function");
+});
+
+it("the drawing page keeps to the browser", () => {
+  const files = [...reached("drawing-page.ts")];
+  expect(files.flatMap(nodeImports)).toEqual([]);
+  for (const file of files.filter((each) => each.startsWith("src/drawing"))) {
+    expect(read(file), file).not.toMatch(RENDERER_NAMES);
+  }
+});
+
+it(
+  "test files import the drawing page entry",
+  async () => {
+    const fixture = await openFixture();
+    await editManifest(fixture.root, (manifest) => {
+      manifest.devDependencies = { "@gwenjs/plugin-conformance": "*" };
+    });
+    const lines = [
+      'import { drawingPage } from "@gwenjs/plugin-conformance/drawing-page";',
+      "export { drawingPage };",
+      "",
+    ].join("\n");
+    await writeSource(fixture.root, "src/a.ts", lines);
+    await writeDeep(fixture.root, "tests/drawing.test.ts", lines);
+    const report = await checkPluginPackage({ root: fixture.root, profile: "plugin" });
+    const imports = report.findings
+      .filter((finding) => finding.code.startsWith("CONFORMANCE:IMPORT_"))
+      .map((finding) => `${finding.code} ${finding.file}:${finding.line}`);
+    // The entry is for tests: `src` may not import it
+    expect(imports).toEqual(["CONFORMANCE:IMPORT_FOREIGN_PLUGIN src/a.ts:1"]);
+  },
+  SLOW_TEST_MS,
+);
+
+it("a page with no drawingPage says how to fix it", async () => {
+  const checkDrawing = present((await drawing()).checkDrawing, "checkDrawing");
+  const state = { page: false, width: WIDTH, height: HEIGHT, density: 1, reference: "" };
+  const target = {
+    evaluate: () => Promise.resolve(state),
+    screenshot: () => Promise.resolve(screen(white())),
+  };
+  const [finding] = await checkDrawing(target, { density: 1 });
+  expect(finding?.hint).toContain('the scene "drawing-cover"');
+  expect(finding?.hint).toContain('{ overlay: "modal" }');
+  expect(finding?.hint).not.toContain("drawingCover");
+});
+
+it("the README names the drawing suite", () => {
+  const readme = read("README.md");
+  for (const name of [
+    "`@gwenjs/plugin-conformance/drawing`",
+    "`@gwenjs/plugin-conformance/drawing-page`",
+    "`checkDrawing`",
+    "`drawingPage(visual)`",
+  ]) {
+    expect(readme).toContain(name);
+  }
+});
