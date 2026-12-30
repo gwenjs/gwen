@@ -69,87 +69,75 @@ export function StaticSizeProvider(size: {
  * ```
  */
 export function BrowserSizeProvider(element?: HTMLElement | null): ScreenSizeProvider {
-  if (element !== undefined) return elementSizeProvider(element, false);
-  return elementSizeProvider(
-    typeof document !== "undefined" ? document.documentElement : null,
-    false,
-  );
+  const html = typeof document !== "undefined" ? document.documentElement : null;
+  const target = element !== undefined ? element : html;
+  if (!target) return StaticSizeProvider({ width: 0, height: 0 });
+  // The viewport can change without the `<html>` content box changing.
+  return elementSizeProvider(target, target === html);
 }
 
 /**
- * The client size of `root` without what its layers add to the page. A layer still at the size of
- * the last report can overflow: the page then shows scrollbars, which take a part of the root. A
+ * The client size of `element`, without what its layers add to the page. A layer still at the size
+ * of the last report can overflow: the page then shows scrollbars, which take a part of the root. A
  * fixed box adds none. The layers are put back before the browser draws.
+ * With `isRoot`, a `body` with no size of its own draws the page: each side of 0 is the one of
+ * `<html>`.
  */
-function sizeWithoutLayers(root: HTMLElement): { width: number; height: number } {
-  const layers = root.querySelectorAll<HTMLElement>(":scope > [data-gwen-layer]");
-  const positions = Array.from(layers, (layer) => layer.style.position);
-  for (const layer of layers) layer.style.position = "fixed";
-  const size = { width: root.clientWidth, height: root.clientHeight };
-  layers.forEach((layer, index) => {
-    layer.style.position = positions[index] ?? "";
-  });
-  return size;
+function sizeOf(element: HTMLElement, isRoot?: boolean): { width: number; height: number } {
+  const putBack = Array.from(
+    element.querySelectorAll<HTMLElement>(":scope>[data-gwen-layer]"),
+    ({ style }) => {
+      const { position } = style;
+      style.position = "fixed";
+      return () => (style.position = position);
+    },
+  );
+  const page = isRoot && element === document.body ? document.documentElement : element;
+  const width = element.clientWidth || page.clientWidth;
+  const height = element.clientHeight || page.clientHeight;
+  for (const put of putBack) put();
+  return { width, height };
 }
 
 /**
- * The provider of the root of a game. It follows the `resize` of the window too: that event comes
- * before the picture of the frame, a `ResizeObserver` after it. It measures the root without its
- * layers.
+ * The provider of `target`. It is measured without its layers. With `isRoot`, the root of a game or
+ * `<html>`: it follows the `resize` of the window too. That event comes before the picture of the
+ * frame, a `ResizeObserver` after it.
  * @internal
  */
-export function rootSizeProvider(root: HTMLElement): ScreenSizeProvider {
-  return elementSizeProvider(root, true);
-}
-
-function elementSizeProvider(target: HTMLElement | null, isRoot: boolean): ScreenSizeProvider {
-  const sizeOf = (element: HTMLElement): { width: number; height: number } =>
-    isRoot
-      ? sizeWithoutLayers(element)
-      : { width: element.clientWidth, height: element.clientHeight };
-
+export function elementSizeProvider(target: HTMLElement, isRoot?: boolean): ScreenSizeProvider {
   /** `window.devicePixelRatio`, or 1 when it is absent or not positive. */
   const readDpr = (): number => {
-    const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
+    const dpr = globalThis.devicePixelRatio;
     return dpr > 0 ? dpr : 1;
   };
 
   return {
     getSize() {
-      if (!target) return { width: 0, height: 0 };
-      return { ...sizeOf(target), dpr: readDpr() };
+      return { ...sizeOf(target, isRoot), dpr: readDpr() };
     },
     subscribe(callback) {
-      if (!target || typeof ResizeObserver === "undefined") return () => {};
+      if (typeof ResizeObserver === "undefined") return () => {};
       const report = (): void => {
-        const { width, height } = sizeOf(target);
+        const { width, height } = sizeOf(target, isRoot);
         callback(width, height, readDpr());
       };
-      const ro = new ResizeObserver(() => {
-        report();
-      });
+      const ro = new ResizeObserver(report);
       ro.observe(target);
-      // The viewport can change without the `<html>` content box changing.
-      const followsWindow =
-        isRoot || (typeof document !== "undefined" && target === document.documentElement);
-      if (followsWindow) window.addEventListener("resize", report);
+      if (isRoot) window.addEventListener("resize", report);
       // A query holds one ratio: at each change it is armed again on the new one.
       let density: MediaQueryList | undefined;
-      const onDensity = (): void => {
-        followDensity();
-        report();
-      };
       const followDensity = (): void => {
-        density?.removeEventListener("change", onDensity);
-        if (typeof matchMedia !== "function") return;
-        density = matchMedia(`(resolution: ${readDpr()}dppx)`);
-        density.addEventListener("change", onDensity);
+        const left = density;
+        density = globalThis.matchMedia?.(`(resolution: ${readDpr()}dppx)`);
+        density?.addEventListener("change", followDensity, { once: true });
+        if (left) report();
       };
       followDensity();
       return () => {
         ro.disconnect();
-        if (followsWindow) window.removeEventListener("resize", report);
-        density?.removeEventListener("change", onDensity);
+        if (isRoot) window.removeEventListener("resize", report);
+        density?.removeEventListener("change", followDensity);
       };
     },
   };
