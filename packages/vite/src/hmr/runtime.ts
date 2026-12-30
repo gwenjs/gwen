@@ -228,7 +228,7 @@ async function dispatch(
   if (kind === "actor" && isActor(prev) && isActor(next)) {
     return hotReplaceActor<unknown, unknown>(prev, next);
   }
-  if (kind === "scene" && isScene(prev) && isScene(next)) return swapScene(prev, next);
+  if (kind === "scene" && isScene(prev) && isScene(next)) return hotReplaceScene(prev, next);
   if (kind === "layout" && isLayout(prev) && isLayout(next)) {
     return hotReplaceLayout<Record<string, PlaceHandle<unknown>>>(prev, next);
   }
@@ -279,7 +279,7 @@ export async function applyHotUpdate(
       });
       return;
     }
-    const report = await swapping(() => dispatch(kindLabel, slot[1], value));
+    const report = await swapping(() => dispatchPruned(kindLabel, slot[1], value));
     if (report === null) {
       requestReload(hot, {
         code: ViteErrorCodes.HMR_NO_BOUNDARY,
@@ -315,7 +315,7 @@ export async function applyPluginUpdate(
     if (before === undefined || after === undefined) continue;
     if (before === after) continue;
     const previous = before();
-    const report = await swapping(() => hotReplacePlugin(engine, previous.name, after()));
+    const report = await swapping(() => pluginPruned(engine, previous.name, after()));
     publish(hot, report, "");
     if (report.status === "reload") return;
   }
@@ -371,8 +371,25 @@ export function ranActorFile(
   hot?.prune(() => void actorFiles.set(file, null));
 }
 
-/** Vite prunes a file a save drops just after the update: the swap of a scene reads that. */
-async function swapScene(prev: SceneFactory, next: SceneFactory): Promise<GwenHotReport> {
+/** Vite prunes a file a save drops just after the update: a swap that installs reads that. */
+async function afterPrune(): Promise<void> {
   if (actorFiles.size > 0) await new Promise((done) => setTimeout(done));
-  return hotReplaceScene(prev, next);
+}
+
+async function dispatchPruned(
+  kind: ExportKind,
+  prev: unknown,
+  next: unknown,
+): Promise<GwenHotReport | null> {
+  await afterPrune();
+  return dispatch(kind, prev, next);
+}
+
+async function pluginPruned(
+  engine: GwenEngine,
+  name: string,
+  next: GwenPlugin,
+): Promise<GwenHotReport> {
+  await afterPrune();
+  return hotReplacePlugin(engine, name, next);
 }
