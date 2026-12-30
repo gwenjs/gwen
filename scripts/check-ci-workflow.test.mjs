@@ -3166,6 +3166,306 @@ test("plugin-conformance.yml runs the repository tests only for the plugin profi
   }
 });
 
+/**
+ * The shell text of the one conformance step that holds `marker`.
+ *
+ * @param {string} marker
+ * @returns {string}
+ */
+function conformanceRun(marker) {
+  const steps = jobSteps(jobBlock(readConformanceWorkflow(), "conformance"));
+  const found = steps.filter((step) => step.includes(marker));
+  assert.equal(found.length, 1, marker);
+  return runTexts(found[0] ?? "")[0] ?? "";
+}
+
+const checkStep = () => conformanceRun('case "$PROFILE" in');
+const stackStep = () => conformanceRun('registry.mjs" run');
+const noStackStep = () => conformanceRun("pnpm install --frozen-lockfile");
+
+/**
+ * Runs one step as a runner does (`bash -e`), with `node` and `pnpm` replaced by recorders.
+ * `lockfile` is written in the package directory; `seen` is its text when `node` starts.
+ *
+ * @param {string} script
+ * @param {Record<string, string>} env
+ * @param {string} [lockfile]
+ */
+function runStep(script, env, lockfile) {
+  const dir = mkdtempSync(join(tmpdir(), "gwen-conformance-step-"));
+  try {
+    const bin = join(dir, "bin");
+    const workspace = join(dir, "workspace");
+    const packageDir = join(workspace, "pkg");
+    const runnerTemp = join(dir, "runner");
+    for (const path of [bin, packageDir, runnerTemp]) mkdirSync(path, { recursive: true });
+    const record = 'printf \'%s\\n\' "${0##*/}" "$@" --end-- >> "$CALLS"\n';
+    const snapshot = 'cp "$GITHUB_WORKSPACE/$WORKDIR/pnpm-lock.yaml" "$SEEN" 2>/dev/null || true\n';
+    writeFileSync(join(bin, "node"), `#!/bin/sh\n${record}${snapshot}`);
+    writeFileSync(join(bin, "pnpm"), `#!/bin/sh\n${record}`);
+    for (const name of ["node", "pnpm"]) chmodSync(join(bin, name), 0o755);
+    const lockPath = join(packageDir, "pnpm-lock.yaml");
+    if (lockfile !== undefined) writeFileSync(lockPath, lockfile);
+    const calls = join(dir, "calls");
+    const seen = join(dir, "seen");
+    const result = spawnSync("bash", ["-e", "-c", script], {
+      cwd: packageDir,
+      encoding: "utf8",
+      env: {
+        PATH: `${bin}:${process.env.PATH ?? ""}`,
+        GITHUB_WORKSPACE: workspace,
+        WORKDIR: "pkg",
+        RUNNER_TEMP: runnerTemp,
+        CALLS: calls,
+        SEEN: seen,
+        ...env,
+      },
+    });
+    const recorded = existsSync(calls) ? readFileSync(calls, "utf8") : "";
+    return {
+      status: result.status,
+      output: `${result.stdout}${result.stderr}`,
+      workspace,
+      runnerTemp,
+      calls: recorded
+        .split("\n--end--\n")
+        .filter(Boolean)
+        .map((call) => call.split("\n")),
+      seen: existsSync(seen) ? readFileSync(seen, "utf8") : undefined,
+      lockfile: existsSync(lockPath) ? readFileSync(lockPath, "utf8") : undefined,
+      files: readdirSync(packageDir),
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The arguments the harness gets, with the two runner directories named.
+ *
+ * @param {ReturnType<typeof runStep>} run
+ * @returns {string[]}
+ */
+function harnessArgs(run) {
+  assert.equal(run.status, 0, run.output);
+  assert.equal(run.calls.length, 1, run.output);
+  return (run.calls[0] ?? []).map((arg) =>
+    arg.replace(run.workspace, "$WORKSPACE").replace(run.runnerTemp, "$RUNNER_TEMP"),
+  );
+}
+
+const REPOSITORY_TESTS = ["pnpm test", "pnpm run --if-present test:wasm"];
+const HARNESS_CHECK = 'pnpm exec gwen-conformance check --profile "$PROFILE" --lockfile-base HEAD';
+
+/**
+ * The harness arguments of a profile that runs the repository tests, with these `--publish` names.
+ *
+ * @param {string[]} names
+ * @returns {string[]}
+ */
+function pluginHarnessArgs(names) {
+  return [
+    "node",
+    "$WORKSPACE/.gwen-stack/scripts/stack/registry.mjs",
+    "run",
+    "--out",
+    "$RUNNER_TEMP/stack",
+    "--satellite",
+    "$WORKSPACE/pkg",
+    ...names.flatMap((name) => ["--publish", `https://github.com/gwenjs/${name}`]),
+    ...["pnpm build", HARNESS_CHECK, ...REPOSITORY_TESTS].flatMap((cmd) => ["--cmd", cmd]),
+  ];
+}
+
+test("plugin-conformance.yml accepts the profile kit and refuses an unknown one", () => {
+  const script = checkStep();
+  for (const profile of ["kit", "plugin", "package"]) {
+    const run = runStep(script, { PROFILE: profile, PUBLISH: "" });
+    assert.equal(run.status, 0, `${profile}: ${run.output}`);
+  }
+  for (const profile of ["", "framework", "Kit"]) {
+    const run = runStep(script, { PROFILE: profile, PUBLISH: "" });
+    assert.equal(run.status, 1, profile);
+    assert.equal(run.output, `::error::profile must be plugin, package or kit, got '${profile}'\n`);
+  }
+});
+
+test("plugin-conformance.yml runs the repository tests for the profile kit, on both paths", () => {
+  for (const [profile, tests] of [
+    ["kit", REPOSITORY_TESTS],
+    ["plugin", REPOSITORY_TESTS],
+    ["package", []],
+  ]) {
+    const env = { PROFILE: String(profile), PUBLISH: "" };
+    const args = harnessArgs(runStep(stackStep(), env));
+    const cmds = args.filter((_, index) => args[index - 1] === "--cmd");
+    assert.deepEqual(cmds, ["pnpm build", HARNESS_CHECK, ...tests], `stack ${profile}`);
+    const without = runStep(noStackStep(), env);
+    assert.equal(without.status, 0, without.output);
+    assert.deepEqual(
+      without.calls.map((call) => call.join(" ")),
+      [
+        "pnpm install --frozen-lockfile",
+        "pnpm build",
+        `pnpm exec gwen-conformance check --profile ${profile}`,
+        ...tests,
+      ],
+      `no stack ${profile}`,
+    );
+  }
+});
+
+test("plugin-conformance.yml declares the publish input, empty, and passes it by env", () => {
+  const yaml = readConformanceWorkflow();
+  const inputs = childLines(childLines(yaml, "  workflow_call:"), "    inputs:");
+  const input = childLines(inputs, "      publish:").split("\n");
+  assert.equal(input.includes("        type: string"), true);
+  assert.equal(input.includes('        default: ""'), true);
+  const env = childLines(jobBlock(yaml, "conformance"), "    env:")
+    .split("\n")
+    .map((line) => line.trim());
+  assert.equal(env.includes("PUBLISH: ${{ inputs.publish }}"), true);
+});
+
+test("plugin-conformance.yml publishes each name of publish in order, none when it is empty", () => {
+  const lockfile = "lockfileVersion: '9.0'\n";
+  /** @param {string} publish */
+  const args = (publish) =>
+    harnessArgs(runStep(stackStep(), { PROFILE: "plugin", PUBLISH: publish }, lockfile));
+  for (const publish of ["", "   "]) {
+    assert.deepEqual(args(publish), pluginHarnessArgs([]), `'${publish}'`);
+  }
+  const names = ["input", "camera2D", "renderer-html", "sprite"];
+  assert.deepEqual(args(names.join(" ")), pluginHarnessArgs(names));
+  // Any white space separates two names, as in the check of the first step.
+  assert.deepEqual(args(" sprite\ninput "), pluginHarnessArgs(["sprite", "input"]));
+});
+
+test("plugin-conformance.yml stops on a publish name that is not a repository name", () => {
+  const script = checkStep();
+  // The step runs where pnpm-lock.yaml is: an unquoted list would turn `*` into that name.
+  const lockfile = "lockfileVersion: '9.0'\n";
+  /** @param {string} publish */
+  const check = (publish) => runStep(script, { PROFILE: "kit", PUBLISH: publish }, lockfile);
+  for (const publish of ["", "  ", "input camera2D renderer-html sprite", "input\nsprite"]) {
+    const run = check(publish);
+    assert.equal(run.status, 0, `'${publish}': ${run.output}`);
+  }
+  for (const [publish, name] of [
+    ["a/b", "a/b"],
+    ["a_b", "a_b"],
+    ["..", ".."],
+    ["x;id", "x;id"],
+    ["$(id)", "$(id)"],
+    ["*", "*"],
+    ["input\na_b", "a_b"],
+  ]) {
+    const run = check(String(publish));
+    assert.equal(run.status, 1, publish);
+    assert.equal(run.output, `::error::publish must hold repository names, got '${name}'\n`);
+  }
+});
+
+const KIT_LOCKFILE = `lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    devDependencies:
+      '@gwenjs/core':
+        specifier: 1.0.0-integration.1
+        version: 1.0.0-integration.1
+      typescript:
+        specifier: ^6.0.2
+        version: 6.0.2
+      '@gwenjs/input':
+        specifier: 0.1.2
+        version: 0.1.2
+
+packages:
+
+  '@gwenjs/core@1.0.0-integration.1':
+    resolution: {integrity: sha512-core}
+
+  typescript@6.0.2:
+    resolution: {integrity: sha512-ts}
+
+snapshots:
+
+  '@gwenjs/core@1.0.0-integration.1':
+    dependencies:
+      '@gwenjs/schema': 1.0.0
+
+  '@gwenjs/schema@1.0.0': {}
+
+  typescript@6.0.2: {}
+
+  uses-core@1.0.0(@gwenjs/core@1.0.0-integration.1):
+    dependencies:
+      '@gwenjs/core': 1.0.0-integration.1
+`;
+
+const KIT_LOCKFILE_FORGOTTEN = `lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    devDependencies:
+      typescript:
+        specifier: ^6.0.2
+        version: 6.0.2
+
+packages:
+
+  typescript@6.0.2:
+    resolution: {integrity: sha512-ts}
+
+snapshots:
+
+  typescript@6.0.2: {}
+
+  uses-core@1.0.0(@gwenjs/core@1.0.0-integration.1):
+    dependencies:
+      '@gwenjs/core': 1.0.0-integration.1
+`;
+
+test("plugin-conformance.yml forgets the locked @gwenjs packages only when publish is set", () => {
+  /** @param {string} script @param {string} publish */
+  const run = (script, publish) => {
+    const done = runStep(script, { PROFILE: "kit", PUBLISH: publish }, KIT_LOCKFILE);
+    assert.equal(done.status, 0, done.output);
+    assert.deepEqual(done.files, ["pnpm-lock.yaml"]);
+    return done;
+  };
+  const published = run(stackStep(), "input");
+  assert.equal(published.seen, KIT_LOCKFILE_FORGOTTEN, "when the harness starts");
+  assert.equal(published.lockfile, KIT_LOCKFILE_FORGOTTEN);
+  for (const publish of ["", "  "]) {
+    assert.equal(run(stackStep(), publish).seen, KIT_LOCKFILE, `'${publish}'`);
+  }
+  // Without the stack the install is frozen: the lockfile stays.
+  assert.equal(run(noStackStep(), "input").lockfile, KIT_LOCKFILE);
+});
+
+test("plugin-conformance-matrix runs platformer-2d with profile kit and the repositories its peers need", () => {
+  const job = jobBlock(readCi(), "plugin-conformance-matrix");
+  const include = childLines(childLines(job, "    strategy:"), "        include:")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  assert.deepEqual(include, [
+    "- repository: platformer-2d",
+    "profile: kit",
+    "publish: input camera2D renderer-html sprite",
+  ]);
+  const inputs = childLines(job, "    with:")
+    .split("\n")
+    .map((line) => line.trim());
+  // An empty profile must never reach the workflow: the other repositories have none in the matrix.
+  assert.equal(inputs.includes("profile: ${{ matrix.profile || 'plugin' }}"), true);
+  assert.equal(inputs.includes("publish: ${{ matrix.publish || '' }}"), true);
+});
+
 test("plugin-conformance-selftest calls the reusable workflow after stack-pack on the fixture", () => {
   const yaml = readCi();
   const job = jobBlock(yaml, "plugin-conformance-selftest");
