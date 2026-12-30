@@ -26,6 +26,8 @@ const VITEST = fileURLToPath(new URL("../node_modules/vitest", import.meta.url))
 const CODE = "VITE:MODULE_NOT_LISTED";
 const PHYSICS_CODE = "VITE:VARIANT_REQUIRED";
 const THREE = "@gwenjs/renderer-three";
+/** The plugin every package of `install` exports. */
+const PLUGIN = "FixturePlugin";
 
 const roots: string[] = [];
 const servers: ViteDevServer[] = [];
@@ -91,7 +93,12 @@ function install(root: string, name: string, options: Package = {}): void {
   const dir = path.join(root, "node_modules", name);
   const meta = JSON.stringify({ name: options.moduleName ?? name });
   write(dir, "package.json", manifestOf(name, options));
-  write(dir, "index.js", `export const run = () => "run:${name}";\nexport default run;\n`);
+  // As the real packages: a plugin under its name, and no default export.
+  write(
+    dir,
+    "index.js",
+    `export const run = () => "run:${name}";\nexport const ${PLUGIN} = () => ({ name: "${name}", setup() {} });\n`,
+  );
   write(
     dir,
     "module.js",
@@ -140,6 +147,40 @@ function produce(root: string, file: string): Promise<unknown> {
     plugins: gwen({ root }),
     build: { outDir: "dist", rollupOptions: { input: path.join(root, file) } },
   });
+}
+
+/** A production build of the game as its page loads it, plugins of the config included. */
+function produceGame(root: string, file: string): Promise<unknown> {
+  write(
+    root,
+    ".gwen/index.html",
+    '<!doctype html><html><body><script type="module" src="/@gwenjs/gwen-entry"></script></body></html>',
+  );
+  return build({
+    root,
+    configFile: false,
+    logLevel: "silent",
+    mode: "production",
+    plugins: gwen({ root }),
+    build: {
+      outDir: "dist",
+      rollupOptions: {
+        input: { index: path.join(root, ".gwen/index.html"), file: path.join(root, file) },
+      },
+    },
+  });
+}
+
+/** Writes in the config the `nth` import and `modules` advice of `message`, as it is written. */
+function follow(root: string, message: string, nth = 0): void {
+  const advice =
+    /(import \w+ from "[^"]+"(?:, import \w+ from "[^"]+")*) and (modules: \[[^\]]*\])/g;
+  const [, imports = "", modules = ""] = [...message.matchAll(advice)][nth] ?? [];
+  writeConfig(
+    root,
+    modules,
+    imports.split(", ").map((line) => `${line};`),
+  );
 }
 
 /** A real dev server on the game. */
@@ -192,9 +233,27 @@ describe("a build says which module a game forgot", { timeout: 240_000 }, () => 
       expect(refusal).toContain(`src/render.ts imports ${THREE}`);
       expect(refusal).toContain(`import rendererThree from "${THREE}/module"`);
       expect(refusal).toContain("modules: [rendererThree()]");
-      expect(refusal).toContain(`plugins: [{ src: "${THREE}" }]`);
+      expect(refusal).toContain(`plugins: [{ src: "${THREE}", export: "<its plugin>" }]`);
     }
     expect(built).not.toContain("Fix:");
+    const written = `plugins: [{ src: "${THREE}", export: "<its plugin>" }]`;
+    expect(built).toContain("<its plugin> is the name of the plugin the package exports");
+
+    install(root, "@me/pack", { manifest: { gwen: { type: "kit" } } });
+    const kit = await ask(await serve(root), "src/pack.ts", importing("@me/pack"));
+    expect(kit).toContain('import pack from "@me/pack/module" and modules: [pack()]');
+    expect(kit).not.toContain("plugins:");
+
+    // Both ways out, as the message writes them, build a game: a new one each, as a config is
+    // imported once per folder.
+    const byPlugin = game(`modules: [], ${written.replace("<its plugin>", PLUGIN)}`);
+    const byModule = game();
+    follow(byModule, built);
+    for (const applied of [byModule, byPlugin]) {
+      install(applied, THREE);
+      write(applied, "src/render.ts", importing(THREE));
+      expect(await outcome(produceGame(applied, "src/render.ts"))).toBe("accepted");
+    }
   });
 
   it("each form is refused", async () => {
@@ -351,6 +410,7 @@ describe("a build says which module a game forgot", { timeout: 240_000 }, () => 
     const peers = {
       peerDependencies: {
         "@me/peer": "*",
+        "@me/other": "*",
         "@me/extra": "*",
         "@gwenjs/renderer-core": "*",
       },
@@ -358,8 +418,20 @@ describe("a build says which module a game forgot", { timeout: 240_000 }, () => 
     };
     const fill = (root: string): void => {
       install(root, "@me/peer");
+      install(root, "@me/other");
       install(root, "@me/extra");
-      install(root, "@me/kit", { manifest: { gwen: { moduleOptional: true }, ...peers } });
+      install(root, "@me/kit", {
+        manifest: { gwen: { type: "kit", moduleOptional: true }, ...peers },
+        moduleSource: [
+          'import { defineGwenModule } from "@gwenjs/kit/module";',
+          'import other from "@me/other/module";',
+          'import peer from "@me/peer/module";',
+          'export default defineGwenModule({ meta: { name: "@me/kit" }, modules: () => ({ peer: peer(), other: other() }), setup() {} });',
+        ].join("\n"),
+      });
+      install(root, "@me/lib", {
+        manifest: { gwen: { moduleOptional: true }, peerDependencies: { "@me/peer": "*" } },
+      });
       install(root, "@me/off", { manifest: { gwen: { moduleOptional: false }, ...peers } });
       install(root, "@me/text", { manifest: { gwen: { moduleOptional: "true" }, ...peers } });
       // As pnpm: the peer sits beside the package, not in the `node_modules` of the game.
@@ -379,7 +451,10 @@ describe("a build says which module a game forgot", { timeout: 240_000 }, () => 
       const linked = path.join("node_modules", "@me", "linked");
       link(path.join(away, linked), path.join(root, linked));
     };
-    const listed = game("modules: [peer()]", [listing("peer", "@me/peer")]);
+    const listed = game("modules: [peer(), other()]", [
+      listing("peer", "@me/peer"),
+      listing("other", "@me/other"),
+    ]);
     const bare = game();
     fill(listed);
     fill(bare);
@@ -395,9 +470,40 @@ describe("a build says which module a game forgot", { timeout: 240_000 }, () => 
     expect(direct).not.toContain(CODE);
     const away = await ask(await serve(bare), "src/linked.ts", importing("@me/linked"));
     expect(codeOf(away)).toBe(CODE);
-    const refusal = await ask(await serve(bare), "src/kit.ts", importing("@me/kit"));
+    const bareServer = await serve(bare);
+    const refusal = await ask(bareServer, "src/kit.ts", importing("@me/kit"));
     expect(refusal).toContain('import kit from "@me/kit/module"');
-    expect(refusal).not.toContain("@me/peer");
+    expect(refusal).toContain(
+      '"@me/kit" is used without its module and needs "@me/peer" and "@me/other"',
+    );
+    expect(refusal).toContain(
+      'import peer from "@me/peer/module", import other from "@me/other/module" and modules: [peer(), other()]',
+    );
+    expect(refusal).toContain(
+      'Or list the kit, which brings them: import kit from "@me/kit/module" and modules: [kit()]',
+    );
+    expect(refusal).toContain('List "@me/peer" and "@me/other", or the kit "@me/kit", in');
+    expect(refusal).not.toContain("@me/extra");
+    expect(refusal).not.toContain("@gwenjs/renderer-core");
+    expect(refusal).not.toContain("plugins:");
+    const lib = await ask(bareServer, "src/lib.ts", importing("@me/lib"));
+    expect(lib).toContain('"@me/lib" is used without its module and needs "@me/peer"');
+    expect(lib).toContain('import peer from "@me/peer/module" and modules: [peer()]');
+    expect(lib).not.toContain("which brings");
+    expect(lib).not.toContain("@me/lib/module");
+
+    // The peers listed, then in another game the kit: both build.
+    for (const nth of [0, 1]) {
+      const applied = game();
+      fill(applied);
+      // As `gwen add` leaves the game: the package gate reads the dependencies of a kit.
+      const names = ["@me/kit", "@me/peer", "@me/other"];
+      const dependencies = Object.fromEntries(names.map((name) => [name, "1.0.0"]));
+      write(applied, "package.json", JSON.stringify({ type: "module", dependencies }));
+      write(applied, "src/kit.ts", importing("@me/kit"));
+      follow(applied, refusal, nth);
+      expect(await outcome(produceGame(applied, "src/kit.ts"))).toBe("accepted");
+    }
   });
 
   it("optional is bundled", async () => {
