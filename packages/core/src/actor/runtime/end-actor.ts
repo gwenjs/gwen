@@ -121,10 +121,12 @@ export function endActorsOnDestroy(engine: GwenPluginEngine, tables: ActorTables
           if (only && name !== only) continue;
           try {
             const ended = end(id);
-            if (__GWEN_DEV__ && ended !== false && cutting && !told) {
-              told = true;
-              const message = `Actors are still made after ${END_PASSES} end passes: the last ones are dropped.`;
-              fail(name, new GwenError(CoreErrorCodes.PLUGIN_RUNTIME_ERROR, message));
+            if (__GWEN_DEV__) {
+              if (ended !== false && cutting && !told) {
+                told = true;
+                const message = `Actors are still made after ${END_PASSES} end passes: the last ones are dropped.`;
+                fail(name, new GwenError(CoreErrorCodes.PLUGIN_RUNTIME_ERROR, message));
+              }
             }
           } catch (error) {
             fail(name, error);
