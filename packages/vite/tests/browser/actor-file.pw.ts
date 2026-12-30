@@ -171,6 +171,9 @@ async function saveAlone(file: string, text: string): Promise<void> {
 
 const ran = (page: Page, key: string) =>
   page.waitForFunction((each) => window.__ran?.includes(each) === true, key);
+/** The line of the next swap of `what`, applied or not: a module runs before its code is in. */
+const swapped = (page: Page, what: string) =>
+  page.waitForEvent("console", (m) => m.text().includes(`applied ${what}`));
 const pruned = (page: Page, file: string) =>
   page.waitForFunction((each) => window.__pruned?.includes(each) === true, `/${file}`);
 
@@ -280,8 +283,9 @@ test("deps swap", async ({ page }) => {
   expect(await enter(page)).toBe("hero>bullet");
   await page.evaluate(() => window.__visit?.("menu"));
 
+  const applied = swapped(page, "actor hero");
   write({ "src/actors/hero.ts": shooter("twin-bullet", 2) });
-  await ran(page, "hero:2");
+  await applied;
 
   expect(await enter(page, "shop")).toBe("bullet@a");
   expectRefused(await enter(page), "src/actors/bullet.ts", "src/actors/twin-bullet.ts");
@@ -345,11 +349,12 @@ test("second by save", async ({ page }) => {
   expect(await enter(page)).toBe("hero@a");
   await page.evaluate(() => window.__visit?.("menu"));
 
+  const applied = swapped(page, "scene level");
   write({
     [TWIN]: actorFile("twin:1", actor("hero@twin")),
     "src/scenes/level.ts": scene("level", "twin", 2),
   });
-  await ran(page, "level:2");
+  await applied;
 
   const result = await enter(page);
   expectRefused(result, A, TWIN);
@@ -370,9 +375,9 @@ test("saved together", async ({ page }) => {
     expect(await enter(page)).toBe("hero@a");
     await page.evaluate(() => window.__visit?.("menu"));
 
+    const applied = swapped(page, "scene level");
     write(MOVE);
-    await ran(page, "level:2");
-    await (shared ? ran(page, "a:2") : pruned(page, A));
+    await applied;
 
     expect(await enter(page)).toBe("hero@b");
     await thirdFileRefused(page, B);
@@ -466,10 +471,9 @@ test("old file unsaved", async ({ page }) => {
     if (!live) expect(await enter(page)).toBe("hero@a");
     await page.evaluate((stay) => (stay ? undefined : window.__visit?.("menu")), live);
 
-    // The line of the swap, live or not: the module runs before its code is swapped in.
-    const swapped = page.waitForEvent("console", (m) => m.text().includes("applied scene level"));
+    const applied = swapped(page, "scene level");
     write({ [B]: MOVE[B], "src/scenes/level.ts": MOVE["src/scenes/level.ts"] });
-    await swapped;
+    await applied;
 
     const refused = live
       ? await page
@@ -599,9 +603,9 @@ async function moveLevel(
   expect(await enter(page)).toBe("hero@a");
   await page.evaluate(() => window.__visit?.("menu"));
 
+  const applied = swapped(page, "scene level");
   write({ ...MOVE, "src/scenes/level.ts": level("b", 2) });
-  await ran(page, "level:2");
-  await pruned(page, A);
+  await applied;
 
   expect(await enter(page)).toBe("hero@b");
 }
@@ -633,9 +637,9 @@ window.__spawnSecond = () => globalThis.__two.run(() => ${tagOf("Hero._plugin.sp
   });
   expect(await page.evaluate(() => window.__spawnSecond?.())).toBe("hero@a");
 
+  const applied = swapped(page, "scene level");
   write({ ...MOVE, "src/scenes/level.ts": level("b", 2) });
-  await ran(page, "level:2");
-  await pruned(page, A);
+  await applied;
 
   expect(await enter(page)).toBe("hero@b");
   expect(await page.evaluate(() => window.__useSecond?.(false))).toBe("ok");
