@@ -449,7 +449,8 @@ test("map adds the allow pairs", () => {
     if (exact) assert.deepEqual(got, [...want].sort(), files[0]);
     else for (const unit of want) assert.ok(got.includes(unit), `${unit} is named by the fixtures`);
     for (const unit of got) {
-      if (unit === "core" && !exact) continue;
+      // `renderer-html` lives in another repository: it is no unit of this one.
+      if ((unit === "core" || unit === "renderer-html") && !exact) continue;
       assert.ok(allow(after, "edge:@gwenjs/integration").includes(`@gwenjs/${unit}`), unit);
     }
   }
