@@ -134,8 +134,16 @@ const rgbAt = ({ width, data }: Picture, x: number, y: number): Rgb => {
 const differs = (a: Rgb, b: Rgb): boolean =>
   a.some((channel, i) => Math.abs(channel - (b[i] ?? 0)) > TOLERANCE);
 
-/** What is wrong with case `index`: its reference at a computed point, else its pixels. */
-function compare(index: number, shot: Picture, reference: Picture, density: number): string[] {
+/**
+ * What is wrong with case `index`, with its hint: its reference at a computed point, else its
+ * pixels.
+ */
+function compare(
+  index: number,
+  shot: Picture,
+  reference: Picture,
+  density: number,
+): [what: string, hint: string][] {
   const shapes = shapesOf(index);
   const background = rgbAt(shot, 0, 0);
   const expected = (x: number, y: number): Rgb => {
@@ -145,7 +153,8 @@ function compare(index: number, shot: Picture, reference: Picture, density: numb
   for (const [x, y] of pointsOf(index)) {
     const computed = colourAt(shapes, x + 0.5 / density, y + 0.5 / density, background);
     if (differs(computed, expected(x * density, y * density))) {
-      return [`the reference is wrong at (${x}, ${y})`];
+      const hint = "The canvas of the browser or the suite is at fault, not your renderer.";
+      return [[`the reference is wrong at (${x}, ${y})`, hint]];
     }
   }
   const soft = shapes.filter((shape) => shape.round || shape.turn !== 0);
@@ -166,7 +175,8 @@ function compare(index: number, shot: Picture, reference: Picture, density: numb
   }
   if (count === 0) return [];
   const many = count === 1 ? "pixel differs" : "pixels differ";
-  return [`${count} ${many} from the reference, the first at ${first}`];
+  const hint = "Compare your renderer with the rules of #gwen/visual.";
+  return [[`${count} ${many} from the reference, the first at ${first}`, hint]];
 }
 
 /** A PNG of the viewport at `density`, in device pixels. */
@@ -208,8 +218,8 @@ export async function checkDrawing(
     ];
   }
   return CASES.flatMap(({ name }, index) =>
-    compare(index, shot, reference, density).map((what) =>
-      finding(`case "${name}": ${what}`, "Compare your renderer with the rules of #gwen/visual."),
+    compare(index, shot, reference, density).map(([what, hint]) =>
+      finding(`case "${name}": ${what}`, hint),
     ),
   );
 }
