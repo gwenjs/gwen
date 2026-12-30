@@ -18,7 +18,12 @@
  */
 import { describe, it, expect } from "vitest";
 import { entityIndex } from "@gwenjs/schema";
-import { createPhysicsPlugin, onContact, type PhysicsAdapter } from "@gwenjs/physics-core";
+import {
+  createPhysicsPlugin,
+  onContact,
+  WorldGroups,
+  type PhysicsAdapter,
+} from "@gwenjs/physics-core";
 import { defineActor, definePrefab } from "#gwen/actor";
 import type { EntityId } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
@@ -27,7 +32,6 @@ import { Physics3DPlugin } from "../src/plugin/index.js";
 import { createPluginContext } from "../src/plugin/plugin-context.js";
 import { fakeEngine } from "../tests/support/fake-engine.js";
 import { createPathfindingMethods } from "../src/plugin/pathfinding-service.js";
-import { CollisionBits } from "@gwenjs/physics-core";
 import { normalizePhysics3DConfig } from "../src/config.js";
 import { ciThreshold, measureMedianMs, reportTiming } from "./perf";
 
@@ -138,11 +142,7 @@ describe.skipIf(!BENCH_SLOW)("physics3d timing gates", () => {
   });
 
   it("finds a path across a 30x1x30 open grid in < 50ms (median)", () => {
-    const ctx = createPluginContext(
-      normalizePhysics3DConfig(),
-      new CollisionBits(),
-      fakeEngine({}),
-    );
+    const ctx = createPluginContext(normalizePhysics3DConfig(), new WorldGroups(), fakeEngine({}));
     const pathfinding = createPathfindingMethods(ctx);
     pathfinding.initNavGrid3D({
       grid: new Uint8Array(30 * 1 * 30),

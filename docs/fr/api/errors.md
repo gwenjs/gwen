@@ -480,15 +480,11 @@ Cause. `colorFromHex` a reçu une chaîne qui n'est pas `#RGB`, `#RGBA`, `#RRGGB
 <!-- errors-table:start PHYSICS | node scripts/errors-table.mjs --write -->
 ### PHYSICS:INVALID_COLLISION_GROUPS {#physics-invalid-collision-groups}
 
-Cause. `defineCollisions` a reçu une table de plus de 32 groupes, ou une liste qui contient autre chose qu'une clé de la table ou un groupe, depuis du JS simple : le message donne le nombre, ou la valeur et les groupes connus. Ou, en 2D, un collider, `setGroup` ou une requête a rencontré le 33e groupe d'un monde : le message nomme les 32 autres, et l'appel refusé ne prend aucune place. Ou le `groups` d'une requête a reçu autre chose qu'un groupe, depuis du JS simple, un élément non défini d'une liste compris : le message le donne. Ou `linkGroups` a reçu autre chose qu'un groupe, depuis du JS simple : le message le donne, et rien n'est lié. Fix. Gardez au plus 32 groupes par monde, et ne listez que des clés de la table ou des groupes d'une autre. Donnez à une requête les groupes eux-mêmes, et à `linkGroups` deux groupes de `defineCollisions`.
+Cause. `defineCollisions` a reçu une table de plus de 32 groupes, ou une liste qui contient autre chose qu'une clé de la table ou un groupe, depuis du JS simple : le message donne le nombre, ou la valeur et les groupes connus. Ou un collider, `setGroup` ou une requête a rencontré le 33e groupe d'un monde : le message nomme les 32 autres, et l'appel refusé ne prend aucune place. Ou le `groups` d'une requête a reçu autre chose qu'un groupe, depuis du JS simple, un élément non défini d'une liste compris : le message le donne. Ou `linkGroups` a reçu autre chose qu'un groupe, depuis du JS simple : le message le donne, et rien n'est lié. Fix. Gardez au plus 32 groupes par monde, et ne listez que des clés de la table ou des groupes d'une autre. Donnez à une requête les groupes eux-mêmes, et à `linkGroups` deux groupes de `defineCollisions`.
 
 ### PHYSICS:LAYER_OPTION_REMOVED {#physics-layer-option-removed}
 
 Cause. Dev seulement, niveau warn, une fois par moteur. Un collider a un `layer` ou un `mask`, laissé par du JS non typé : un collider n'en prend aucun, et ils sont sans effet. Une build de production n'écrit rien. Fix. Retirez `layer` et `mask`, et donnez au collider un `group` de `defineCollisions`.
-
-### PHYSICS:SECOND_COLLISION_TABLE {#physics-second-collision-table}
-
-Cause. 3D seulement, dev seulement. Un collider, une requête (`groups`) ou `setGroup` a reçu un groupe d'une autre table `defineCollisions` que la première utilisée dans ce monde. Deux tables avec les mêmes noms, le même ordre et les mêmes liens n'en font qu'une. Le message nomme les deux groupes. Une build de production ne vérifie pas. Un monde 2D accepte les groupes de n'importe quelle table. Fix. Gardez une seule table. Après une modification de la table, rechargez la page.
 
 ### PHYSICS:CONTACT_EXPIRED {#physics-contact-expired}
 
