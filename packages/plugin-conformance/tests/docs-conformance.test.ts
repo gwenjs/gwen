@@ -777,6 +777,44 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("both pages list the picture cases", () => {
+    const names = [
+      "picture-frame",
+      "picture-opacity",
+      "picture-rotation",
+      "picture-scale",
+      "picture-pixelated",
+      "picture-order",
+      "size-none",
+      "size-side",
+      "size-repeat",
+      "size-set",
+    ].map((name) => `\`${name}\``);
+    const places = [
+      {
+        page: EN,
+        left: "Flips, tint and smooth pictures are not checked yet",
+        gone: "Pictures (`useImage`) are not checked yet",
+      },
+      {
+        page: FR,
+        left: "Les miroirs, la teinte et les images lissées ne sont pas encore vérifiés",
+        gone: "Les images (`useImage`) ne sont pas encore vérifiées",
+      },
+    ];
+    for (const { page, left, gone } of places) {
+      const body = section(page, "drawing").join("\n");
+      expect(
+        [...names, left].filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+      expect(body, page).not.toContain(gone);
+    }
+    const readme = text("packages/plugin-conformance/README.md");
+    expect(readme).toContain("Flips, tint and smooth pictures are not checked yet");
+    expect(readme).not.toContain("Pictures are not checked");
+  });
+
   it("both pages list the new drawing cases", () => {
     const added = ["`pool-no-transform`", "`modal-pool-no-transform`", "`woke`", "`reused`"];
     for (const page of PAGES) {

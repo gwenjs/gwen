@@ -176,14 +176,24 @@ const NAMES = [
   "opacity",
   "visible",
   "round",
-  "no-transform",
   "rotation",
   "scale",
   "sleep",
   "pool",
   "modal-pool",
+  "no-transform",
   "equal-order",
   "half-order",
+  "picture-frame",
+  "picture-opacity",
+  "picture-rotation",
+  "picture-scale",
+  "picture-pixelated",
+  "picture-order",
+  "size-none",
+  "size-side",
+  "size-repeat",
+  "size-set",
   "pool-no-transform",
   "modal-pool-no-transform",
   "woke",
@@ -201,12 +211,135 @@ it("case list", async () => {
   }
 });
 
+it("picture case list", async () => {
+  const module = await cases();
+  const areaOf = present(module.areaOf, "areaOf");
+  const centreOf = present(module.centreOf, "centreOf");
+  expect(module.DRAWING_VIEWPORT).toEqual({ width: 800, height: 800 });
+  expect(module.CASES?.map((each) => each.name)).toEqual(NAMES);
+  for (const name of ["no-transform", "pool-no-transform", "modal-pool-no-transform"]) {
+    expect([name, centreOf(NAMES.indexOf(name))[0]]).toEqual([name, 400]);
+  }
+  expect(centreOf(NAMES.indexOf("no-transform"))).toEqual([400, 400]);
+  // No two cases share a pixel, and together they own the whole screen.
+  const areas = NAMES.map((_, index) => areaOf(index));
+  const shared = areas.flatMap(([left, top, right, bottom], i) =>
+    areas.flatMap(([l, t, r, b], j) =>
+      i < j && l < right && left < r && t < bottom && top < b ? [[NAMES[i], NAMES[j]]] : [],
+    ),
+  );
+  expect(shared).toEqual([]);
+  const owned = areas.reduce(
+    (sum, [left, top, right, bottom]) => sum + (right - left) * (bottom - top),
+    0,
+  );
+  expect(owned).toBe(800 * 800);
+});
+
+/** The colours of the two pictures, row by row: a square of `block` pixels of the file for each. */
+const TEXELS = [
+  [
+    [255, 0, 0],
+    [0, 255, 0],
+    [0, 0, 255],
+    [255, 255, 0],
+  ],
+  [
+    [0, 255, 255],
+    [255, 0, 255],
+    [0, 0, 0],
+    [255, 128, 0],
+  ],
+] as const;
+
+it("the pictures are data urls of their texels", async () => {
+  const all = present((await cases()).CASES, "CASES");
+  const readPng = present((await png()).readPng, "readPng");
+  const looks = all.flatMap((each) => each.actors).flatMap((actor) => actor.looks);
+  const sheets = new Map(
+    looks.flatMap((look) =>
+      look.image ? [[look.image.image.url, look.image.image.block] as const] : [],
+    ),
+  );
+  expect([...sheets.values()].sort((a, b) => a - b)).toEqual([1, 10]);
+  for (const [url, block] of sheets) {
+    const [head, data = ""] = url.split(",");
+    expect(head).toBe("data:image/png;base64");
+    const picture = readPng(Buffer.from(data, "base64"));
+    const [width, height] = [4 * block, 2 * block];
+    expect([picture?.width, picture?.height]).toEqual([width, height]);
+    const texels = Array.from({ length: width * height }, (_, i) => [
+      ...(TEXELS[Math.floor(i / width / block)]?.[Math.floor((i % width) / block)] ?? []),
+      255,
+    ]).flat();
+    expect(picture && [...picture.data]).toEqual(texels);
+  }
+});
+
+it("the sizes of a picture", async () => {
+  const shapesOf = present((await cases()).shapesOf, "shapesOf");
+  const sizes = (name: string) => shapesOf(NAMES.indexOf(name)).map(({ w, h }) => [w, h]);
+  const names = ["size-none", "size-side", "size-repeat", "size-set"];
+  expect(Object.fromEntries(names.map((name) => [name, sizes(name)]))).toEqual({
+    // The frame, then the whole file.
+    "size-none": [
+      [30, 10],
+      [40, 20],
+    ],
+    // `w` with the ratio of a frame, `h` with that of the whole file.
+    "size-side": [
+      [60, 30],
+      [80, 40],
+    ],
+    // `w`, none, `h`: the other side is that of one copy of 20 by 10.
+    "size-repeat": [
+      [80, 10],
+      [20, 10],
+      [20, 30],
+    ],
+    // After `set({ w })` and `set({ frame })`.
+    "size-set": [
+      [60, 30],
+      [40, 40],
+    ],
+  });
+});
+
+it("computed colours of the pictures", async () => {
+  const module = await cases();
+  const colourAt = present(module.colourAt, "colourAt");
+  const shapesOf = present(module.shapesOf, "shapesOf");
+  const pointsOf = present(module.pointsOf, "pointsOf");
+  const [a, b, c, d, e, f, g, h] = TEXELS.flat().map((texel) => texel.join());
+  const red = "200,30,90";
+  const known: Record<string, readonly (string | undefined)[]> = {
+    "picture-frame": [b, c, f, g],
+    "picture-opacity": ["255,128,128", "255,192,128"],
+    "picture-rotation": [a, h, d, e],
+    "picture-scale": [a, h, d, e],
+    "picture-pixelated": [a, b, g, h],
+    "picture-order": [c, red, a, red, a, red],
+    "size-none": [a, c, a, h],
+    "size-side": [a, b, a, h],
+    "size-repeat": [a, e, a, h, a, h],
+    "size-set": [a, h, a, b, f],
+  };
+  const drawn = Object.keys(known).map((name) => {
+    const index = NAMES.indexOf(name);
+    const colours = pointsOf(index).map(([x, y]) =>
+      colourAt(shapesOf(index), x + 0.5, y + 0.5, [255, 255, 255]).join(),
+    );
+    return [name, colours];
+  });
+  expect(Object.fromEntries(drawn)).toEqual(known);
+});
+
 const [RED, BLUE, GREEN] = ["#c81e5a", "#1e5ac8", "#1ea05a"];
 
 it("shapes back to front", async () => {
   const shapesOf = present((await cases()).shapesOf, "shapesOf");
   const of = (name: string) => shapesOf(NAMES.indexOf(name));
-  const colours = (name: string): string[] => of(name).map((shape) => shape.color);
+  const colours = (name: string) => of(name).map((shape) => shape.color);
   // `set` is applied: a new size, a look hidden, and the same `order` keeps the last one in front.
   expect(of("size").map(({ w, h }) => [w, h])).toEqual([
     [40, 24],
@@ -222,7 +355,7 @@ it("shapes back to front", async () => {
   for (const name of ["visible", "sleep", "pool", "modal-pool"]) {
     expect([name, ...colours(name)]).toEqual([name, BLUE]);
   }
-  expect(of("no-transform")).toMatchObject([{ x: 400, y: 240, turn: 0, sx: 1, sy: 1 }]);
+  expect(of("no-transform")).toMatchObject([{ x: 400, y: 400, turn: 0, sx: 1, sy: 1 }]);
 });
 
 it("computed colours", async () => {
@@ -255,12 +388,13 @@ it("computed colours", async () => {
     // The second life: half green over white. The place of the first one is empty.
     reused: [white, "143,208,173", blue],
   };
-  const drawn = NAMES.map((name, index) => [
-    name,
-    pointsOf(index).map(([x, y]) =>
+  const drawn = Object.keys(known).map((name) => {
+    const index = NAMES.indexOf(name);
+    const colours = pointsOf(index).map(([x, y]) =>
       colourAt(shapesOf(index), x + 0.5, y + 0.5, [255, 255, 255]).join(),
-    ),
-  ]);
+    );
+    return [name, colours];
+  });
   expect(Object.fromEntries(drawn)).toEqual(known);
 });
 
@@ -282,7 +416,7 @@ it("drawing entries are exported", async () => {
   expect(read("vite.config.ts")).toContain("src/drawing.ts");
   expect(snapshot).toHaveProperty(["./drawing", "values"], ["DRAWING_VIEWPORT", "checkDrawing"]);
   const node = await drawing();
-  expect(node.DRAWING_VIEWPORT).toEqual({ width: 800, height: 480 });
+  expect(node.DRAWING_VIEWPORT).toEqual({ width: 800, height: 800 });
   expect(node.checkDrawing).toBeTypeOf("function");
 });
 
@@ -308,7 +442,7 @@ it("platforms", () => {
   }
 });
 
-const [WIDTH, HEIGHT] = [800, 480];
+const [WIDTH, HEIGHT] = [800, 800];
 const white = (): Uint8Array => new Uint8Array(WIDTH * HEIGHT * 4).fill(255);
 const clear = (): Uint8Array => new Uint8Array(WIDTH * HEIGHT * 4);
 const screen = (pixels: Uint8Array): Buffer => encode({ width: WIDTH, height: HEIGHT, pixels });
@@ -390,18 +524,21 @@ it(
     // [density, x, y, owner], in device pixels: both sides of each limit between two cases, and
     // the top of a cell that gives a band.
     const pixels = [
-      [1, 330, 199, "pool-no-transform"],
-      [1, 330, 200, "no-transform"],
-      [1, 330, 279, "no-transform"],
-      [1, 330, 280, "modal-pool-no-transform"],
-      [1, 10, 320, "sleep"],
-      [1, 10, 439, "sleep"],
-      [1, 10, 440, "woke"],
-      [1, 170, 320, "pool"],
-      [1, 170, 439, "pool"],
-      [1, 170, 440, "reused"],
-      [2, 660, 399, "pool-no-transform"],
-      [2, 660, 400, "no-transform"],
+      [1, 330, 359, "pool-no-transform"],
+      [1, 330, 360, "no-transform"],
+      [1, 330, 439, "no-transform"],
+      [1, 330, 440, "modal-pool-no-transform"],
+      [1, 650, 160, "sleep"],
+      [1, 650, 279, "sleep"],
+      [1, 650, 280, "woke"],
+      [1, 10, 320, "pool"],
+      [1, 10, 439, "pool"],
+      [1, 10, 440, "reused"],
+      [1, 639, 799, "size-repeat"],
+      [1, 640, 799, "size-set"],
+      [1, 799, 640, "size-set"],
+      [2, 660, 719, "pool-no-transform"],
+      [2, 660, 720, "no-transform"],
     ] as const;
     const pictures = [await agreeing(1), await agreeing(2)] as const;
     const found = [];
