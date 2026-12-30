@@ -1,6 +1,5 @@
 import type { ActorDefinition } from "../actor/runtime/types.js";
 import type { EntityId } from "../engine/engine-api.js";
-import type { ScopeEngine } from "../context/scope.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
 import { CoreErrorCodes } from "../errors.generated.js";
 import { isolateTarget } from "../context/error-isolation.js";
@@ -17,7 +16,8 @@ function applied(name: string, count: number, failed = 0): GwenHotReport {
 }
 
 interface Lost {
-  readonly engine: ScopeEngine;
+  /** Compared by identity only. */
+  readonly engine: object;
   readonly id: EntityId;
 }
 
