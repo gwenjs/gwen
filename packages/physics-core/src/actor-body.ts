@@ -91,7 +91,10 @@ export interface ActorBody<B, C> {
    * Disabled, released or dormant: does nothing, so a use then reads `active`.
    */
   build(): void;
-  /** False while disabled, from a release to the next life, while dormant and once gone. */
+  /**
+   * False while disabled, from a release to the next life, while dormant and once gone. When the
+   * engine teardown ended the actor, a read throws `CORE:ENGINE_DISPOSED` once the bridge is gone.
+   */
   readonly active: boolean;
   /**
    * Removes the body until `enable()` or the next life: one called in `onReset` holds for that
@@ -131,8 +134,12 @@ export function createActorBodies<B, C extends ColliderSurface>(
     let bodyOff = false;
     let released = false;
     let gone = false;
+    /** The engine teardown ended the actor, not the game. */
+    let stopped = false;
     let stopWake: (() => void) | undefined;
-    const alive = (): boolean => !gone && !released && !dormant();
+    // An actor the teardown ended is still asked to the bridge: disposed, it throws, so a held
+    // handle tells the game. One destroyed before stays silent.
+    const alive = (): boolean => !released && !((!gone || stopped) && dormant()) && !gone;
     /** A collider change reaches the world only when no later build replaces the body. */
     const inWorld = (): boolean =>
       built && ((!past && !released) || encoder.keeps?.(entityId) === true);
@@ -253,6 +260,7 @@ export function createActorBodies<B, C extends ColliderSurface>(
     onEnable(() => record.build());
     onDestroy(() => {
       gone = true;
+      stopped = engine.state === "stopping" || engine.state === "faulted";
       stopWake?.();
       records.delete(entityId);
       touches.forget(entityId);
