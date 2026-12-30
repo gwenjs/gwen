@@ -1,19 +1,21 @@
 /**
  * @file Saved files and actor names through the real Vite plugin: a dev server (module runner with
- * HMR, `virtual:gwen/hmr`, nothing flagged by hand) and a scene that was left.
+ * HMR, `virtual:gwen/hmr`, nothing flagged by hand) and a scene that was left, then a production
+ * build.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { gwenVitePlugin } from "@gwenjs/vite";
-import { createServer, createServerModuleRunner } from "vite";
+import { build, createServer, createServerModuleRunner } from "vite";
 import type { ViteDevServer } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { gwenSourceAliases } from "../../../vitest.aliases.ts";
 
 const PACKAGE = fileURLToPath(new URL("../", import.meta.url));
+const WASM = fileURLToPath(new URL("../../core/wasm/light/", import.meta.url));
 
 /** An actor file with an export that is no definition: it does not accept its own update. */
 const heroFile = (tag: string): string => `import { defineActor } from "@gwenjs/core/actor";
@@ -90,10 +92,10 @@ afterEach(async () => {
 });
 
 /** A project under this package, so `@gwenjs/*` resolves. */
-function project(): string {
+function project(files: Readonly<Record<string, string>> = FILES): string {
   const root = mkdtempSync(path.join(PACKAGE, ".actor-name-"));
   roots.push(root);
-  for (const [file, text] of Object.entries(FILES)) {
+  for (const [file, text] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), text);
   }
@@ -118,8 +120,8 @@ async function save(server: ViteDevServer, root: string, file: string, text: str
 }
 
 /** A running project on `Menu`. `visit` enters `Level` then leaves it, `save` saves one file. */
-async function game() {
-  const root = project();
+async function game(files?: Readonly<Record<string, string>>) {
+  const root = project(files);
   const server = await createServer({
     configFile: false,
     root,
@@ -157,6 +159,16 @@ async function game() {
   };
   const saveFile = (file: string, text: string) => save(server, root, file, text);
   return { engine, load, log, visit, save: saveFile };
+}
+
+/** The code of what `run` rejects with, or `"accepted"`. */
+async function codeOf(run: Promise<unknown>): Promise<unknown> {
+  try {
+    await run;
+    return "accepted";
+  } catch (error) {
+    return error instanceof Error && "code" in error ? error.code : error;
+  }
 }
 
 /** Visit `Level`, leave it, save `file`, visit it again: the code each visit spawned. */
@@ -216,6 +228,25 @@ describe("a saved actor under the real Vite plugin", () => {
     expect(log).toEqual(["old", "new", "other"]);
   }, 120_000);
 
+  it("twin save", async () => {
+    // Every export is a definition: the file accepts its own update.
+    const hero = (tag: string): string => heroFile(tag).replace("export const HERO_HP = 10;\n", "");
+    const { engine, load, log, visit, save } = await game({
+      ...FILES,
+      "src/actors/hero.ts": hero("TAG"),
+    });
+    const { Hero } = await load("src/actors/hero.ts");
+    const { Other } = await load("src/actors/other.ts");
+    await engine.use(Hero.plugin);
+
+    expect(await codeOf(engine.use(Other.plugin))).toBe("CORE:ACTOR_NAME_DUPLICATE");
+    const report = await save("src/actors/hero.ts", hero('"new"'));
+    await visit();
+
+    expect(report).toEqual({ applied: [] });
+    expect(log).toEqual(["new"]);
+  }, 120_000);
+
   it("removed actor", async () => {
     const { log, visit, save } = await game();
     await visit();
@@ -228,4 +259,68 @@ describe("a saved actor under the real Vite plugin", () => {
 
     expect(log).toEqual(["old", "empty", "other"]);
   }, 120_000);
+});
+
+const TWIN_GAME = `import { createEngine } from "@gwenjs/core/node";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { defineComponent, Types } from "@gwenjs/core";
+const Hp = defineComponent({ name: "ActorNameProdHp", schema: { hp: Types.f32 } });
+const Prefab = definePrefab([{ def: Hp, defaults: { hp: 1 } }]);
+
+export async function twin(options: object) {
+  const engine = await createEngine(options);
+  try {
+    await engine.use(defineActor("hero", Prefab, () => ({})).plugin);
+    await engine.use(defineActor("hero", Prefab, () => ({})).plugin);
+    return "accepted";
+  } catch (error) {
+    return error;
+  } finally {
+    await engine.stop();
+  }
+}
+`;
+
+/** A build of the twin game: its entry and the text of every chunk. */
+async function built(mode: "production" | "development") {
+  const root = project({ "src/twin.ts": TWIN_GAME });
+  const out = path.join(root, "dist");
+  await build({
+    configFile: false,
+    root,
+    mode,
+    logLevel: "silent",
+    plugins: [gwenVitePlugin()],
+    resolve: { alias: gwenSourceAliases() },
+    ssr: { noExternal: true },
+    build: {
+      ssr: "src/twin.ts",
+      outDir: out,
+      minify: true,
+      rollupOptions: { output: { entryFileNames: "twin.mjs" } },
+    },
+  });
+  const chunks = readdirSync(out, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.m?js$/.test(file))
+    .map((file) => readFileSync(path.join(out, file), "utf8"));
+  return { entry: path.join(out, "twin.mjs"), text: chunks.join("\n") };
+}
+
+describe("a second actor in a production build", () => {
+  it("prod hint", async () => {
+    const production = await built("production");
+    const development = await built("development");
+    const module = await import(/* @vite-ignore */ pathToFileURL(production.entry).href);
+
+    const refused: unknown = await module.twin({
+      jsUrl: pathToFileURL(path.join(WASM, "gwen_core_factory.js")).href,
+      wasmBytes: readFileSync(path.join(WASM, "gwen_core_bg.wasm")),
+    });
+
+    expect(refused).toMatchObject({ code: "CORE:ACTOR_NAME_DUPLICATE", hint: undefined });
+    expect(String(refused)).toContain('"hero"');
+    expect(production.text).toContain("CORE:ACTOR_NAME_DUPLICATE");
+    expect(production.text).not.toContain("platformer:");
+    expect(development.text).toContain("platformer:");
+  }, 240_000);
 });
