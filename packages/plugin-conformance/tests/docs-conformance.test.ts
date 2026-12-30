@@ -659,6 +659,107 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("both pages keep the cli out of the drawing devDependencies", () => {
+    const kept = ["`@gwenjs/plugin-conformance`", "`@gwenjs/app`", "`@playwright/test`"];
+    const places: ReadonlyArray<readonly [string, readonly string[]]> = [
+      [EN, ["`package.json` only gets the script", "the lockfile does not change for the CLI"]],
+      [FR, ["`package.json` reçoit seulement le script", "le lockfile ne change pas pour la CLI"]],
+    ];
+    for (const [page, expected] of places) {
+      const lines = section(page, "drawing");
+      const paragraph = lines.find((line) => line.includes("`tests/drawing/`")) ?? "";
+      expect(
+        kept.filter((name) => !paragraph.includes(name)),
+        page,
+      ).toEqual([]);
+      expect(paragraph, page).toContain("`devDependencies`");
+      expect(paragraph, page).not.toContain("@gwenjs/cli");
+      const body = lines.join("\n");
+      expect(
+        expected.filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+  });
+
+  it("both pages add the cli only in the ci copy", () => {
+    const command = '`--cmd "pnpm add -D @gwenjs/cli"`';
+    const places: ReadonlyArray<readonly [string, readonly string[]]> = [
+      [
+        EN,
+        [
+          "just before the suite",
+          command,
+          "throw-away copy",
+          "Never commit that change",
+          "would have to publish the CLI first",
+          "`plugin-conformance.yml` needs no `publish`",
+        ],
+      ],
+      [
+        FR,
+        [
+          "juste avant la suite",
+          command,
+          "copie jetable",
+          "Ne commitez jamais ce changement",
+          "devrait d'abord publier la CLI",
+          "`plugin-conformance.yml` n'a pas besoin de `publish`",
+        ],
+      ],
+    ];
+    for (const [page, expected] of places) {
+      const body = section(page, "drawing").join("\n");
+      expect(
+        expected.filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+  });
+
+  it("both pages say the drawing folder is free", () => {
+    const places: ReadonlyArray<readonly [string, readonly string[]]> = [
+      [EN, ["is only an example", "import rules on `tests/`", "two levels deep"]],
+      [FR, ["n'est qu'un exemple", "règles d'import sur `tests/`", "deux niveaux"]],
+    ];
+    for (const [page, expected] of places) {
+      const body = section(page, "drawing").join("\n");
+      expect(
+        [...expected, "`fixtures/app-drawing/`", "`../../node_modules/.bin/gwen`"].filter(
+          (phrase) => !body.includes(phrase),
+        ),
+        page,
+      ).toEqual([]);
+    }
+  });
+
+  it("both pages serve the drawing recipe on port 4191", () => {
+    for (const page of PAGES) {
+      const body = section(page, "drawing").join("\n");
+      expect(body, page).toContain('const url = "http://localhost:4191";');
+      expect(body, page).toContain('gwen preview --port 4191",');
+      expect(body, page).not.toContain("localhost:4173");
+      expect(body, page).not.toContain("--port 4173");
+    }
+  });
+
+  it("both pages say to commit the files gwen build writes", () => {
+    const places: ReadonlyArray<readonly [string, readonly string[]]> = [
+      [EN, ["Commit `tsconfig.json` and `.gitignore`, formatted", "The next build leaves them"]],
+      [
+        FR,
+        ["Commitez `tsconfig.json` et `.gitignore`, formatés", "Le build suivant les laisse tels"],
+      ],
+    ];
+    for (const [page, expected] of places) {
+      const body = section(page, "drawing").join("\n");
+      expect(
+        expected.filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+  });
+
   it("both pages list the new drawing cases", () => {
     const added = ["`pool-no-transform`", "`modal-pool-no-transform`", "`woke`", "`reused`"];
     for (const page of PAGES) {
