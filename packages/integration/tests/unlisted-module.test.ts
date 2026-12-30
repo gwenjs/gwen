@@ -3,6 +3,7 @@
  * `vitest`, with the public `gwen()` and packages on the disk of a temp game. Needs `pnpm build:ts`.
  */
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -15,10 +16,21 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { gwen } from "@gwenjs/vite";
-import { build, createServer, type ViteDevServer } from "vite";
+import { gwen, gwenVitePlugin } from "@gwenjs/vite";
+import {
+  build,
+  createServer,
+  type HotPayload,
+  type Plugin,
+  type PluginOption,
+  type ServerOptions,
+  type ViteDevServer,
+} from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startVitest } from "vitest/node";
+
+/** The disk the watcher of vite reads: loaded before vite. */
+const disk = await vi.hoisted(() => import("./first-scan-disk.js"));
 
 /** The `@gwenjs` packages this suite depends on, and the runner it starts. */
 const LINKED = fileURLToPath(new URL("../node_modules/@gwenjs", import.meta.url));
@@ -31,9 +43,12 @@ const PLUGIN = "FixturePlugin";
 
 const roots: string[] = [];
 const servers: ViteDevServer[] = [];
+const restores: Array<() => void> = [];
 afterEach(async () => {
   vi.unstubAllEnvs();
+  for (const restore of restores.splice(0)) restore();
   for (const server of servers.splice(0)) await server.close();
+  disk.release();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
@@ -190,17 +205,27 @@ function follow(root: string, message: string, nth = 0): void {
   );
 }
 
-/** A real dev server on the game, with a file watcher when `watched`. */
-async function serve(root: string, watched = false): Promise<ViteDevServer> {
+/** A real dev server on the game, with a file watcher when `watched`: `true` or its options. */
+async function serve(
+  root: string,
+  watched: boolean | ServerOptions["watch"] = false,
+  more: Plugin[] = [],
+  base: PluginOption = gwen({ root }),
+): Promise<ViteDevServer> {
   const server = await createServer({
     root,
     configFile: false,
     logLevel: "silent",
     cacheDir: path.join(root, ".vite"),
     optimizeDeps: { noDiscovery: true },
-    server: { middlewareMode: true, hmr: false, ...(watched ? {} : { watch: null }) },
+    server: {
+      middlewareMode: true,
+      hmr: false,
+      ...(watched === true ? {} : { watch: watched || null }),
+    },
     plugins: [
-      ...gwen({ root }),
+      base,
+      ...more,
       {
         name: "test:no-prebundle",
         configResolved(config) {
@@ -235,9 +260,14 @@ async function codes(server: ViteDevServer, names: readonly string[]): Promise<o
 }
 
 /** Waits for the watcher: `file` is asked again until the server answers `expected`. */
-function answers(server: ViteDevServer, file: string, expected: string): Promise<void> {
+function answers(
+  server: ViteDevServer,
+  file: string,
+  expected: string,
+  timeout = 20_000,
+): Promise<void> {
   return vi.waitFor(async () => expect(codeOf(await ask(server, file))).toBe(expected), {
-    timeout: 20_000,
+    timeout,
     interval: 100,
   });
 }
@@ -852,5 +882,360 @@ describe("a build says which module a game forgot", { timeout: 240_000 }, () => 
     expect(logs).toContain("server restart failed");
     expect(await ask(server, "src/thing.ts", importing("@me/thing"))).toBe("accepted");
     expect(codeOf(await ask(server, "src/other.ts", importing("@me/other")))).toBe(CODE);
+  });
+});
+
+/** A watcher that reads the disk as on Linux, on every system: no fsevents. */
+const NODE_FS = { useFsEvents: false, usePolling: false };
+const PLUGIN_FILE = "src/plugins/wrapped.ts";
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Waits for `check`, while the disk is held: the watcher of vite cannot answer for long. */
+function soon(check: () => void): Promise<void> {
+  return vi.waitFor(check, { timeout: 5_000, interval: 20 });
+}
+
+/** A game whose `src/level.ts` imports `@me/wrapped`, with one plugin file of its own. */
+function levelGame(config?: string): string {
+  const root = game(config);
+  install(root, "@me/wrapped");
+  write(root, "src/level.ts", importing("@me/wrapped"));
+  write(root, "src/plugins/own.ts", OWN_PLUGIN);
+  return root;
+}
+
+/** The first scan of `root` and of its `src` does not end before the test does. */
+function holdSource(root: string): void {
+  const src = path.join(root, "src");
+  disk.hold((file) => file === root || file === src || file.startsWith(src + path.sep));
+}
+
+/** The reason of a file list change sent to the page. */
+function listChange(payload: HotPayload): string | undefined {
+  if (payload.type !== "custom") return undefined;
+  const data: unknown = payload.data;
+  if (typeof data !== "object" || data === null) return undefined;
+  if (!("code" in data) || !("reason" in data)) return undefined;
+  return data.code === "VITE:HMR_FILE_LIST_CHANGED" ? String(data.reason) : undefined;
+}
+
+/** Puts in `told` each file list change the server sends, also after a restart. */
+function recorder(told: string[]): Plugin {
+  return {
+    name: "test:record",
+    configureServer(server) {
+      const send = server.ws.send.bind(server.ws);
+      server.ws.send = (payload: HotPayload) => {
+        const reason = listChange(payload);
+        if (reason !== undefined) told.push(reason);
+        send(payload);
+      };
+    },
+  };
+}
+
+/** The reads of `folder` from now: `all` of what is in it, `lists` of the folder itself. */
+function readsOf(folder: string, onList: () => void = () => {}) {
+  const count = { all: 0, lists: 0 };
+  restores.push(
+    disk.countReads(folder, (call, file) => {
+      count.all += 1;
+      if (call !== "readdirSync" || file !== folder) return;
+      count.lists += 1;
+      onList();
+    }),
+  );
+  return count;
+}
+
+/** Waits for the end of the comparisons of a folder: 300 ms without a read of it. */
+function ended(reads: { all: number }): Promise<void> {
+  return vi.waitFor(
+    async () => {
+      const before = reads.all;
+      await pause(300);
+      expect(reads.all).toBe(before);
+    },
+    { timeout: 10_000 },
+  );
+}
+
+/** The code of a virtual list module. */
+async function listed(server: ViteDevServer, id = "virtual:gwen/local-plugins"): Promise<string> {
+  return (await server.environments.client.transformRequest(id))?.code ?? "";
+}
+
+describe("a save made while the dev server starts is followed", { timeout: 60_000 }, () => {
+  it("hole edit", async () => {
+    const root = levelGame();
+    write(root, PLUGIN_FILE, wrapping("@me/wrapped"));
+    holdSource(root);
+    const server = await serve(root, NODE_FS);
+    expect(await ask(server, "src/level.ts")).toBe("accepted");
+
+    write(root, PLUGIN_FILE, OWN_PLUGIN);
+
+    await answers(server, "src/level.ts", CODE, 5_000);
+  });
+
+  it("hole create", async () => {
+    const root = levelGame();
+    holdSource(root);
+    const told: string[] = [];
+    const server = await serve(root, NODE_FS, [recorder(told)]);
+    expect(codeOf(await ask(server, "src/level.ts"))).toBe(CODE);
+    expect(await listed(server)).not.toContain("wrapped.ts");
+
+    write(root, PLUGIN_FILE, wrapping("@me/wrapped"));
+
+    await soon(() => expect(told).toEqual([`${PLUGIN_FILE} was added`]));
+    await answers(server, "src/level.ts", "accepted", 5_000);
+    expect(await listed(server)).toContain("wrapped.ts");
+    await pause(500);
+    expect(told).toEqual([`${PLUGIN_FILE} was added`]);
+  });
+
+  it("hole remove", async () => {
+    const root = levelGame();
+    write(root, PLUGIN_FILE, wrapping("@me/wrapped"));
+    holdSource(root);
+    const told: string[] = [];
+    const server = await serve(root, NODE_FS, [recorder(told)]);
+    expect(await ask(server, "src/level.ts")).toBe("accepted");
+    expect(await listed(server)).toContain("wrapped.ts");
+
+    rmSync(path.join(root, PLUGIN_FILE));
+
+    await soon(() => expect(told).toEqual([`${PLUGIN_FILE} was removed`]));
+    await answers(server, "src/level.ts", CODE, 5_000);
+    expect(await listed(server)).not.toContain("wrapped.ts");
+    await pause(500);
+    expect(told).toEqual([`${PLUGIN_FILE} was removed`]);
+  });
+
+  it("missed file", async () => {
+    const root = game();
+    install(root, "@me/wrapped");
+    write(root, "src/level.ts", importing("@me/wrapped"));
+    const level = path.join(root, "src/level.ts");
+    disk.hold((file) => file === level);
+    const folder = path.join(root, "src/plugins");
+    const reads = readsOf(folder);
+    const server = await serve(root, { usePolling: true, interval: 50 });
+    // `src` is listed by now, and not watched yet: `level.ts` is still to be read.
+    await pause(300);
+
+    write(root, PLUGIN_FILE, wrapping("@me/wrapped"));
+
+    await soon(() => expect(server.watcher.getWatched()[folder] ?? []).toContain("wrapped.ts"));
+    await ended(reads);
+    expect(await ask(server, "src/level.ts")).toBe("accepted");
+    write(root, PLUGIN_FILE, OWN_PLUGIN);
+    await answers(server, "src/level.ts", CODE, 5_000);
+  });
+
+  it("hole actor", async () => {
+    const root = game();
+    write(root, "src/actors/hero.ts", "export const Hero = 1;\n");
+    holdSource(root);
+    const told: string[] = [];
+    const plugins = gwenVitePlugin({ actors: {}, layout: {} });
+    const server = await serve(root, NODE_FS, [recorder(told)], plugins);
+    expect(await listed(server, "virtual:gwen/actors")).not.toContain("boss.ts");
+
+    write(root, "src/actors/enemies/boss.ts", "export const Boss = 1;\n");
+
+    const added = ["src/actors/enemies/boss.ts was added"];
+    await soon(() => expect(told).toEqual(added));
+    await pause(500);
+    expect(told).toEqual(added);
+    expect(await listed(server, "virtual:gwen/actors")).toContain("enemies/boss.ts");
+  });
+
+  it("idle after end", async () => {
+    const root = levelGame();
+    holdSource(root);
+    const folder = path.join(root, "src/plugins");
+    let server: ViteDevServer | undefined;
+    // At each comparison: did the watcher hold the file of the folder?
+    const holding: boolean[] = [];
+    const reads = readsOf(folder, () => {
+      holding.push(server?.watcher.getWatched()[folder]?.includes("own.ts") === true);
+    });
+    server = await serve(root, NODE_FS);
+    await soon(() => expect(holding.length).toBeGreaterThan(2));
+
+    disk.release();
+
+    await ended(reads);
+    expect(holding.filter(Boolean)).toHaveLength(2);
+    const after = reads.all;
+    await pause(500);
+    expect(reads.all).toBe(after);
+  });
+
+  it("gives up unheld", async () => {
+    const told: string[] = [];
+    const watched = (root: string): string => path.join(root, "src/plugins");
+
+    // Ignored by the watcher: never held. 1 s of comparisons with nothing new, then none.
+    const ignored = levelGame();
+    const never = readsOf(watched(ignored));
+    await serve(ignored, { ...NODE_FS, ignored: [watched(ignored)] }, [recorder(told)]);
+    await ended(never);
+    expect(never.lists).toBeGreaterThan(20);
+
+    const unreadable = levelGame();
+    holdSource(unreadable);
+    const locked = readsOf(watched(unreadable));
+    await serve(unreadable, NODE_FS, [recorder(told)]);
+    try {
+      chmodSync(watched(unreadable), 0o000);
+      disk.release();
+      await ended(locked);
+      expect(locked.lists).toBeGreaterThan(20);
+    } finally {
+      chmodSync(watched(unreadable), 0o755);
+    }
+
+    const brief = levelGame();
+    holdSource(brief);
+    const gone = readsOf(watched(brief));
+    await serve(brief, NODE_FS, [recorder(told)]);
+    write(brief, PLUGIN_FILE, OWN_PLUGIN);
+    rmSync(path.join(brief, PLUGIN_FILE));
+    disk.release();
+    await ended(gone);
+    expect(gone.lists).toBeGreaterThan(1);
+
+    expect(told).toEqual([]);
+  });
+
+  it("gives up missing", async () => {
+    const root = game('modules: [], localPluginsDir: "src/ext/deep"');
+    const reads = readsOf(path.join(root, "src/ext/deep"));
+    const told: string[] = [];
+    await serve(root, NODE_FS, [recorder(told)]);
+
+    await ended(reads);
+
+    expect(reads.lists).toBeGreaterThan(20);
+    expect(told).toEqual([]);
+  });
+
+  it("close stops it", async () => {
+    const root = levelGame();
+    holdSource(root);
+    const reads = readsOf(path.join(root, "src/plugins"));
+    const server = await serve(root, NODE_FS);
+    await soon(() => expect(reads.lists).toBeGreaterThan(1));
+
+    await server.close();
+
+    const closed = reads.all;
+    await pause(500);
+    expect(reads.all).toBe(closed);
+  });
+
+  it("off when disabled", async () => {
+    // The watcher holds nothing, so a comparison that started would still run.
+    const comparisons = async (
+      config: string | undefined,
+      watched: boolean | ServerOptions["watch"],
+      base?: PluginOption,
+    ): Promise<number> => {
+      const root = levelGame(config);
+      holdSource(root);
+      const reads = readsOf(path.join(root, "src/plugins"));
+      await serve(root, watched, [], base);
+      // The start reads the folder too: only what comes after counts.
+      const atStart = reads.lists;
+      await pause(300);
+      return reads.lists - atStart;
+    };
+
+    expect(await comparisons(undefined, NODE_FS)).toBeGreaterThan(1);
+    expect(await comparisons(undefined, false)).toBe(0);
+    expect(await comparisons("modules: [], localPluginsDir: false", NODE_FS)).toBe(0);
+    const unfollowed = gwenVitePlugin({ localPlugins: { hmr: false } });
+    expect(await comparisons(undefined, NODE_FS, unfollowed)).toBe(0);
+  });
+
+  it("told once when live", async () => {
+    const root = levelGame();
+    write(root, "src/plugins/o.ts", OWN_PLUGIN);
+    const folder = path.join(root, "src/plugins");
+    const added = path.join(folder, "p.ts");
+    disk.hold((file) => file === added);
+    const told: string[] = [];
+    // `o.ts` is never held, so the comparisons go on while the watcher follows the folder.
+    const ignored = [path.join(folder, "o.ts")];
+    const server = await serve(root, { ...NODE_FS, ignored }, [recorder(told)]);
+    await soon(() => expect(server.watcher.getWatched()[folder] ?? []).toContain("own.ts"));
+    await pause(100);
+    const expected = ["src/plugins/p.ts was added"];
+
+    write(root, "src/plugins/p.ts", OWN_PLUGIN);
+    await soon(() => expect(told).toEqual(expected));
+    disk.release();
+    await pause(500);
+    expect(told).toEqual(expected);
+
+    write(root, "src/plugins/q.ts", OWN_PLUGIN);
+    expected.push("src/plugins/q.ts was added");
+    await pause(500);
+    expect(told).toEqual(expected);
+
+    rmSync(path.join(folder, "q.ts"));
+    expected.push("src/plugins/q.ts was removed");
+    await pause(500);
+    expect(told).toEqual(expected);
+  });
+
+  it("once after restart", async () => {
+    const root = levelGame();
+    holdSource(root);
+    const told: string[] = [];
+    const server = await serve(root, NODE_FS, [recorder(told)]);
+    const old = server.watcher;
+
+    await server.restart();
+
+    // What the comparisons of the old server ask its watcher, from now.
+    let asked = 0;
+    const getWatched = old.getWatched.bind(old);
+    old.getWatched = () => {
+      asked += 1;
+      return getWatched();
+    };
+    write(root, PLUGIN_FILE, OWN_PLUGIN);
+    await soon(() => expect(told).toEqual([`${PLUGIN_FILE} was added`]));
+    await pause(500);
+    expect(told).toEqual([`${PLUGIN_FILE} was added`]);
+    expect(asked).toBe(0);
+  });
+
+  it("moved folder", async () => {
+    const root = levelGame();
+    write(root, "src/ext/z.ts", OWN_PLUGIN);
+    holdSource(root);
+    const told: string[] = [];
+    const server = await serve(root, NODE_FS, [recorder(told)]);
+
+    writeConfig(root, 'modules: [], localPluginsDir: "src/ext"');
+    await server.restart();
+    await pause(300);
+    expect(told).toEqual([]);
+    write(root, "src/ext/y.ts", OWN_PLUGIN);
+    await soon(() => expect(told).toEqual(["src/ext/y.ts was added"]));
+
+    writeConfig(root, "modules: [], localPluginsDir: false");
+    await server.restart();
+    const reads = readsOf(path.join(root, "src"));
+    write(root, "src/ext/x.ts", OWN_PLUGIN);
+    await pause(500);
+    expect(reads.all).toBe(0);
+    expect(told).toEqual(["src/ext/y.ts was added"]);
   });
 });
