@@ -400,12 +400,14 @@ it("the refusal of an undeclared package names a kit in its message and hint", a
   const id = join(fixtureRoot, "src", "a.ts");
   const refusal =
     'src/a.ts imports @gwenjs/physics2d, but "@gwenjs/physics2d" is not in modules and brought by no module (the build is "physics2d").';
+  const listing =
+    'In gwen.config.ts: import physics2d from "@gwenjs/physics2d/module" and modules: [physics2d()].';
   const hint =
     'Fix: Add "@gwenjs/physics2d", or a kit that brings it, to modules in gwen.config.ts, or remove the import.';
   await expect(
     runPipeline(BODY_2D, { id, root: fixtureRoot, units: [guard] }),
   ).rejects.toMatchObject({
     code: CODE,
-    message: expect.stringContaining(`${refusal}\n${hint}`),
+    message: expect.stringContaining(`${refusal} ${listing}\n${hint}`),
   });
 });

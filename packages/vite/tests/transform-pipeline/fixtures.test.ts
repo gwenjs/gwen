@@ -399,7 +399,7 @@ async function expectGuardError(name: string, source: string, what: string, fix:
 
 it("variant-guard/value-import-3d-in-2d raises with the exact message, hint and position", async () => {
   const name = "value-import-3d-in-2d";
-  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics3d, which needs the "physics3d" variant; the build is "physics2d".`;
+  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics3d, which needs the "physics3d" variant; the build is "physics2d". In gwen.config.ts: import physics3d from "@gwenjs/physics3d/module" and modules: [physics3d()].`;
   const fix =
     'Fix: Add "@gwenjs/physics3d" to modules in gwen.config.ts (the variant follows), or remove the import.';
   await expectGuardError(name, "@gwenjs/physics3d", what, fix);
@@ -407,7 +407,7 @@ it("variant-guard/value-import-3d-in-2d raises with the exact message, hint and 
 
 it("variant-guard/define-layers-3d-in-2d raises with the exact message, hint and position", async () => {
   const name = "define-layers-3d-in-2d";
-  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics3d, which needs the "physics3d" variant; the build is "physics2d".`;
+  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics3d, which needs the "physics3d" variant; the build is "physics2d". In gwen.config.ts: import physics3d from "@gwenjs/physics3d/module" and modules: [physics3d()].`;
   const fix =
     'Fix: Add "@gwenjs/physics3d" to modules in gwen.config.ts (the variant follows), or remove the import.';
   await expectGuardError(name, "@gwenjs/physics3d", what, fix);
@@ -415,7 +415,7 @@ it("variant-guard/define-layers-3d-in-2d raises with the exact message, hint and
 
 it("variant-guard/undeclared-2d-in-2d raises with the exact message, hint and position", async () => {
   const name = "undeclared-2d-in-2d";
-  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics2d, but "@gwenjs/physics2d" is not in modules and brought by no module (the build is "physics2d").`;
+  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics2d, but "@gwenjs/physics2d" is not in modules and brought by no module (the build is "physics2d"). In gwen.config.ts: import physics2d from "@gwenjs/physics2d/module" and modules: [physics2d()].`;
   const fix =
     'Fix: Add "@gwenjs/physics2d", or a kit that brings it, to modules in gwen.config.ts, or remove the import.';
   await expectGuardError(name, "@gwenjs/physics2d", what, fix);
@@ -423,7 +423,7 @@ it("variant-guard/undeclared-2d-in-2d raises with the exact message, hint and po
 
 it("variant-guard/light-imports-2d raises with the exact message, hint and position", async () => {
   const name = "light-imports-2d";
-  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics2d, which needs the "physics2d" variant; the build is "light".`;
+  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics2d, which needs the "physics2d" variant; the build is "light". In gwen.config.ts: import physics2d from "@gwenjs/physics2d/module" and modules: [physics2d()].`;
   const fix =
     'Fix: Add "@gwenjs/physics2d" to modules in gwen.config.ts (the variant follows), or remove the import.';
   await expectGuardError(name, "@gwenjs/physics2d", what, fix);

@@ -3,6 +3,8 @@
  * package (or a subpath of one) whose `./module` declares a core build (`meta.coreBuild.id`)
  * and the resolved build differs from it, or no module of the app has the package's name: it is
  * not in `modules` and brought by no module.
+ * It raises `VITE:MODULE_NOT_LISTED` for a package that only exports a module and that nothing
+ * installs (`unlisted-module.ts`).
  * It never edits the source.
  *
  * Checked: `import`, `export ... from`, `export * from`, `import("literal")` (a string or a
@@ -21,6 +23,9 @@ import { walk, type Node } from "../oxc/index.js";
 import { pathWithoutQuery } from "../pipeline/parse.js";
 import type { GwenSourceTransform, TransformEdit } from "../pipeline/types.js";
 import { bareName, createPackageBuildLookup } from "./package-build.js";
+import { createUnlistedCheck, listingLines, type UnlistedOptions } from "./unlisted-module.js";
+
+export { installedBy } from "./unlisted-module.js";
 
 type Variant = GwenEngineConfig["variant"];
 
@@ -31,6 +36,8 @@ export interface VariantGuardOptions {
   readonly variant: Variant;
   /** Names of `GwenApp.modules`: the modules listed in `modules` and those they bring. */
   readonly declaredModules: readonly string[];
+  /** Absent: a module left out of `modules` is not refused. */
+  readonly unlisted?: UnlistedOptions;
 }
 
 /** One module reference: the node to point at and the specifier text. */
@@ -120,6 +127,8 @@ export function createVariantGuard(options: VariantGuardOptions): GwenSourceTran
   const root = normalizeRoot(options.root);
   const lookup = createPackageBuildLookup(root);
   const declared = new Set(options.declaredModules);
+  const { unlisted } = options;
+  const isUnlisted = unlisted && createUnlistedCheck(lookup, declared, unlisted);
   return {
     name: "gwen:variant-guard",
     async run(program, ctx) {
@@ -135,14 +144,25 @@ export function createVariantGuard(options: VariantGuardOptions): GwenSourceTran
       // In source order: the first offender raises, so an earlier allowed import never moves it.
       for (const reference of references) {
         const { spec } = reference;
+        const pkg = bareName(spec);
+        if (pkg === null) continue;
         const build = await lookup.buildOf(spec);
-        if (build === null) continue;
-        const pkg = bareName(spec) ?? spec;
+        if (build === null) {
+          if (isUnlisted === undefined || !(await isUnlisted(rel, pkg))) continue;
+          ctx.raise(
+            ViteErrorCodes.MODULE_NOT_LISTED,
+            reference.node,
+            `${rel} imports ${spec}, but "${pkg}" is not in modules and brought by no module. ` +
+              `In gwen.config.ts: ${listingLines(pkg)}. Or, for its plugin alone: plugins: [{ src: "${pkg}" }].`,
+            `List "${pkg}" in gwen.config.ts, or remove the import.`,
+          );
+        }
+        const listing = declared.has(pkg) ? "" : ` In gwen.config.ts: ${listingLines(pkg)}.`;
         if (build !== options.variant) {
           ctx.raise(
             ViteErrorCodes.VARIANT_REQUIRED,
             reference.node,
-            `${rel} imports ${spec}, which needs the "${build}" variant; the build is "${options.variant}".`,
+            `${rel} imports ${spec}, which needs the "${build}" variant; the build is "${options.variant}".${listing}`,
             `Add "${pkg}" to modules in gwen.config.ts (the variant follows), or remove the import.`,
           );
         }
@@ -150,7 +170,7 @@ export function createVariantGuard(options: VariantGuardOptions): GwenSourceTran
           ctx.raise(
             ViteErrorCodes.VARIANT_REQUIRED,
             reference.node,
-            `${rel} imports ${spec}, but "${pkg}" is not in modules and brought by no module (the build is "${options.variant}").`,
+            `${rel} imports ${spec}, but "${pkg}" is not in modules and brought by no module (the build is "${options.variant}").${listing}`,
             `Add "${pkg}", or a kit that brings it, to modules in gwen.config.ts, or remove the import.`,
           );
         }

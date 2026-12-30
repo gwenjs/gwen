@@ -53,7 +53,7 @@ import {
 import { createTransformPipeline } from "./pipeline/transform-pipeline.js";
 import { entryIds } from "./plugins/engine-entry.js";
 import { prebundleExternals, prebundlePlugin, providerIncludes } from "./provider-prebundle.js";
-import { createVariantGuard } from "./transforms/variant-guard.js";
+import { createVariantGuard, installedBy } from "./transforms/variant-guard.js";
 import { coversCore, enginePluginPackages } from "./ssr-no-external.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -212,7 +212,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       createVariantGuard({
         root,
         variant: gwenConfig.engine.variant,
-        declaredModules: app.modules.map(({ name }) => name),
+        ...installedBy(gwenConfig, app, APP_PACKAGE_JSON, () => _underVitest),
       }),
     );
     const rooted = rootPlugins(root, gwenConfig, app);
@@ -236,7 +236,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   }
 
   const _moduleVitePlugins: Plugin[] = [];
-
+  let _underVitest = false;
   /** Release and dev factory of the resolved core build: the only ones the project loads. */
   function prebundleExclude(): string[] {
     const build = _next?.rooted.config.engine.variant ?? "light";
@@ -297,6 +297,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
     configResolved(config) {
       const replaced = _next?.app.replacedLists;
+      _underVitest = config.plugins?.some(({ name }) => name === "vitest:mocks") === true;
       // Said of the config that runs: a refused restart warns of nothing.
       swap.take(() => {
         projectRoot = config.root;
@@ -308,7 +309,6 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
         config.logger.warn(SSR_NO_EXTERNAL_WARNING);
       }
     },
-
     async buildStart() {
       // Fallback when `config` did not run. `config` registers the kit transforms and the variant
       // guard: this `buildStart` runs after the pipeline froze, so the registration always throws.

@@ -1,5 +1,10 @@
 [
   {
+    "file": "packages/vite/src/transforms/unlisted-module.ts",
+    "pattern": "/[^A-Za-z0-9_$]+(.)?/g",
+    "on": "package name"
+  },
+  {
     "file": "packages/vite/src/engine-entry-aliases.ts",
     "pattern": "new RegExp(`^${entry.id}$`)",
     "on": "module id"
