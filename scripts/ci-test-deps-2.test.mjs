@@ -184,7 +184,7 @@ const BASE_TITLES = {
     "D13 module export: import('@gwenjs/physics3d/module') resolves",
     "setup declares Physics3DPlugin with JSON-serializable options",
     "the declared export exists on the package entry",
-    "the module hands the app a vite plugin named gwen:physics3d that has no transform hook",
+    "the module hands the app a vite plugin named gwen:physics3d that leaves a file with layers as it is, in serve and in a build",
     "the module setup registers the plugin, auto-imports and vite plugin only",
   ],
   "packages/physics3d/tests/types-compat/compat.test-d.ts": [
