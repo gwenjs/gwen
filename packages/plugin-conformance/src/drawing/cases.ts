@@ -102,9 +102,14 @@ const [WIDE, TALL] = [
   { w: 120, h: 60 },
 ];
 const BLUISH = "#8080ff";
-/** Points of an actor turned by 30 degrees, and of texels of 30 by 30. */
+/**
+ * The angle of a 3 4 5 triangle: at density 1 and 2, no pixel centre of a picture of `WIDE` is
+ * then nearer than 0.1 device px to a texel border. WebGL2 promises 1/16 for a corner.
+ */
+const TURN = Math.atan(3 / 4);
+/** Points of an actor turned by `TURN`, and of texels of 30 by 30. */
 // prettier-ignore
-const TURNED: Case["points"] = [[-21, -24], [21, 24], [31, 6], [-31, -6]];
+const TURNED: Case["points"] = [[-18, -26], [18, 26], [30, 10], [-30, -10]];
 // prettier-ignore
 const FOUR: Case["points"] = [[-45, -15], [-15, -15], [15, 15], [45, 15]];
 
@@ -163,7 +168,7 @@ export const CASES: readonly Case[] = [
     pic(SHEET, { frame: [0, 0, 20, 20], w: 40, h: 40, anchor: [0, 1], flipX: true }),
     pic(SHEET, { frame: [20, 0, 20, 20], w: 40, h: 40, anchor: [1, 0], flipY: true })),
   { name: "picture-rotation", points: TURNED, actors: [
-    actor([pic(SHEET, WIDE)], { turn: Math.PI / 6 }),
+    actor([pic(SHEET, WIDE)], { turn: TURN }),
   ] },
   { name: "picture-scale", points: [[-30, -15], [30, 15], [30, -15], [-30, 15]], actors: [
     actor([pic(SHEET, { w: 40, h: 20 })], { scale: [2, 3] }),
@@ -183,7 +188,7 @@ export const CASES: readonly Case[] = [
   one("picture-reorder", [[-5, -5], [20, -5], [0, 20]],
     raised(pic(SHEET, { w: 60, h: 30, order: 1 }), 3), box(30, 60, BLUE, { order: 2 })),
   { name: "tint-turned", points: TURNED, actors: [
-    actor([pic(TINY, { ...WIDE, tint: BLUISH })], { turn: Math.PI / 6 }),
+    actor([pic(TINY, { ...WIDE, tint: BLUISH })], { turn: TURN }),
   ] },
   { name: "size-none", points: [[-10, -30], [10, -30], [-15, 25], [15, 35]], actors: [
     actor([pic(SHEET, { frame: [0, 0, 30, 10] })], { at: [0, -30] }),
