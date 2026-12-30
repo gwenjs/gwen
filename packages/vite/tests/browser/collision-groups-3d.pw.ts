@@ -4,11 +4,21 @@
  */
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { close, drop, fallen, open } from "./collision-groups-support";
+import {
+  arrived,
+  close,
+  drop,
+  dropPairs,
+  fallen,
+  linkFile,
+  noCall,
+  open,
+} from "./collision-groups-support";
 import { countLoads, loads, type AppOptions } from "./support";
 
 const FLOOR_KIT = fileURLToPath(new URL("fixtures/collision-floor-kit-3d", import.meta.url));
 const BALL_KIT = fileURLToPath(new URL("fixtures/collision-ball-kit-3d", import.meta.url));
+const LINK_KIT = fileURLToPath(new URL("fixtures/collision-link-kit-3d", import.meta.url));
 
 /** The game with a table of its own, mixed with the one of the floor kit, and its crate. */
 const CRATE_GAME: AppOptions = {
@@ -111,6 +121,59 @@ export const Main = defineScene("main", () => {
   },
 };
 
+/** A game with a link file that a system imports, and a floor and a body of one pair on demand. */
+const LINK_GAME: AppOptions = {
+  modules: ["@gwenjs/physics3d"],
+  packages: [
+    { name: "fixture-link-kit-3d-a", from: LINK_KIT },
+    { name: "fixture-link-kit-3d-b", from: LINK_KIT },
+  ],
+  files: {
+    "src/links/one.ts": linkFile("physics3d", "fixture-link-kit-3d", "v1", "A.hero, B.foe"),
+    "src/systems/Pairs.ts": `
+import { useEngine } from "@gwenjs/core";
+import { defineSystem, onUpdate } from "@gwenjs/core/system";
+import { Kit as A } from "fixture-link-kit-3d-a";
+import { Kit as B } from "fixture-link-kit-3d-b";
+import { version } from "../links/one";
+
+export const Pairs = defineSystem("Pairs", () => {
+  const engine = useEngine();
+  const physics = engine.inject("physics3d");
+  const bodies = (globalThis.__bodies ??= []);
+  onUpdate(() => {
+    globalThis.__steps = (globalThis.__steps ?? 0) + 1;
+  });
+  globalThis.__groups = {
+    versions: [version],
+    steps: () => globalThis.__steps ?? 0,
+    heights: () => bodies.map((id) => physics.getBodyState(id)?.position.y),
+    // A floor and a body, both made now, in a place of their own.
+    dropPairs(column) {
+      const x = column * 40;
+      const box = { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 };
+      const ground = engine.createEntity();
+      physics.createBody(ground, { kind: "fixed", initialPosition: { x, y: 0, z: 0 } });
+      physics.addCollider(ground, { shape: { ...box, halfX: 5, halfZ: 5 }, group: B.foe });
+      const id = engine.createEntity();
+      physics.createBody(id, { kind: "dynamic", initialPosition: { x, y: 5, z: 0 } });
+      physics.addCollider(id, { shape: box, group: A.hero });
+      bodies.push(id);
+    },
+  };
+});
+`,
+    "src/scenes/main.ts": `
+import { defineScene, useSystem } from "@gwenjs/core/scene";
+import { Pairs } from "../systems/Pairs";
+
+export const Main = defineScene("main", () => {
+  useSystem(Pairs());
+});
+`,
+  },
+};
+
 test.afterEach(() => close());
 
 /** Within 0.05 of `y`. */
@@ -168,4 +231,23 @@ test("in 3D, two pre-bundled kits with the same table text never meet", async ({
     "/node_modules/.vite/deps/fixture-ball-kit-3d-a.js",
     "/node_modules/.vite/deps/fixture-ball-kit-3d-b.js",
   ]);
+});
+
+test("in 3D, an edit that removes a linkGroups call lets a body made later through", async ({
+  page,
+}) => {
+  await countLoads(page);
+  const opened = await open(page, LINK_GAME);
+  await dropPairs(page, 0);
+  expect(await fallen(page)).toEqual([at(ON_THE_FLOOR)]);
+
+  opened.edit("src/links/one.ts", () => noCall("v2"));
+  await arrived(page, "v2");
+  await dropPairs(page, 1);
+
+  // The body made before stays on its old floor, the one made now goes through its own.
+  const [before, after] = await fallen(page);
+  expect(before).toEqual(at(ON_THE_FLOOR));
+  expect(after).toBeLessThan(0);
+  expect(await loads(page)).toBe(1);
 });

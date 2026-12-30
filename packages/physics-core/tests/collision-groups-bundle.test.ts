@@ -134,6 +134,31 @@ describe("linkGroups in a bundle", () => {
   }, 60_000);
 });
 
+describe("a removed linkGroups call in a bundle", () => {
+  it("no unlink code shipped", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "gwen-collision-bundle-"));
+    try {
+      const game = [
+        `import { defineCollisions, linkGroups } from ${JSON.stringify(dist)};`,
+        "const Kit = defineCollisions({ hero: [], foe: [] });",
+        'console.log("game", Kit.hero.name);',
+      ];
+      const linking = [...game, "linkGroups(Kit.hero, Kit.foe);"];
+      const dev = await bundle(root, linking, true);
+      expect(dev).toContain("gwen.physicsUnlink");
+      const prod = await bundle(root, linking);
+      expect(prod).toContain("linkGroups");
+      expect(prod).not.toContain("gwen.physicsUnlink");
+      expect(prod).not.toMatch(/\.stack\b/);
+      // Nothing keeps who made a link: the call adds no store to the game.
+      const maps = (code: string) => code.match(/new (?:Weak)?Map\b/g)?.length;
+      expect(maps(prod)).toBe(maps(await bundle(root, game)));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
 describe("linkGroups in a 3D bundle", () => {
   it("an unused linkGroups leaves the physics3d bundle", async () => {
     const entry = path.join(pkgRoot, "../physics3d/dist/index.js");

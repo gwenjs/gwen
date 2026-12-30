@@ -14,6 +14,10 @@ declare global {
         drop?(y: number): void;
         /** Crate game only: the groups of its table. */
         table?: string[];
+        /** Link game only: what each of its two link files exports, to see an edit arrive. */
+        versions?: string[];
+        /** Link game only: makes each pair, a floor and a body on it, in this column. */
+        dropPairs?(column: number): void;
       }
     | undefined;
 }
@@ -51,3 +55,29 @@ export async function fallen(page: Page): Promise<number[]> {
 /** Crate game only: makes a crate at this y. */
 export const drop = (page: Page, y: number): Promise<void> =>
   page.evaluate((from) => globalThis.__groups?.drop?.(from), y);
+
+/** A file of a link game: its version and its `linkGroups` calls on groups of kits `A` and `B`. */
+export const linkFile = (
+  physics: "physics2d" | "physics3d",
+  kit: string,
+  version: string,
+  ...pairs: string[]
+): string => `
+import { linkGroups } from "@gwenjs/${physics}";
+import { Kit as A } from "${kit}-a";
+import { Kit as B } from "${kit}-b";
+
+export const version = "${version}";
+${pairs.map((pair) => `linkGroups(${pair});\n`).join("")}`;
+
+/** What an edit leaves of a {@link linkFile} once its last call is gone: not even the word. */
+export const noCall = (version: string): string => `export const version = "${version}";\n`;
+
+/** Link game only: makes each pair of the game in this column. */
+export const dropPairs = (page: Page, column: number): Promise<void> =>
+  page.evaluate((of) => globalThis.__groups?.dropPairs?.(of), column);
+
+/** Link game only: waits for the edit that gave this version to a link file. */
+export async function arrived(page: Page, version: string): Promise<void> {
+  await page.waitForFunction((of) => globalThis.__groups?.versions?.includes(of), version);
+}
