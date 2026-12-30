@@ -88,7 +88,7 @@ function readReload(raw: string): GwenHmrReload | null {
 function hintFor(code: ViteHmrCode): string {
   switch (code) {
     case ViteErrorCodes.HMR_NO_BOUNDARY:
-      return "This update cannot be applied in place. Export GWEN definitions from the module, keep their export and actor names, or let the page reload.";
+      return "This update cannot be applied in place. Export GWEN definitions from the module, keep their export, actor, system and zone names, or let the page reload.";
     case ViteErrorCodes.HMR_FILE_LIST_CHANGED:
       return "A file was added, removed, or renamed. The page reloads so the new file list is loaded.";
     case ViteErrorCodes.HMR_SCENE_SET_CHANGED:
@@ -232,7 +232,7 @@ async function dispatch(
   if (kind === "layout" && isLayout(prev) && isLayout(next)) {
     return hotReplaceLayout<Record<string, PlaceHandle<unknown>>>(prev, next);
   }
-  if (kind === "zone" && isZone(prev) && isZone(next)) return hotReplaceZone(next);
+  if (kind === "zone" && isZone(prev) && isZone(next)) return hotReplaceZone(next, prev);
   if (kind === "component" && isComponent(prev) && isComponent(next)) {
     return hotCompareComponent(prev, next);
   }
@@ -265,19 +265,19 @@ export async function applyHotUpdate(
       });
       return;
     }
-    const before = prev[name]?.[1];
-    const after = next[name];
-    if (!isActor(before) || !isActor(after) || before.__actorName__ === after.__actorName__) {
-      continue;
+    // A rename reloads: no swap carries one name to another, and what holds the old definition
+    // would keep its code.
+    // Every export is read before the first swap: a file that renames one swaps none of them.
+    // The docs cite lines below this loop: its length does not change.
+    const reason = renameOf(prev[name], next[name]);
+    if (reason !== undefined) {
+      requestReload(hot, {
+        code: ViteErrorCodes.HMR_NO_BOUNDARY,
+        file,
+        reason,
+      });
+      return;
     }
-    // The build cannot name every actor: such a one gets a new `actor-<n>` at each module run.
-    if (isGenerated(before.__actorName__) && isGenerated(after.__actorName__)) continue;
-    requestReload(hot, {
-      code: ViteErrorCodes.HMR_NO_BOUNDARY,
-      file,
-      reason: `actor "${before.__actorName__}" was renamed "${after.__actorName__}"`,
-    });
-    return;
   }
   for (const name of Object.keys(prev)) {
     const slot = prev[name];
@@ -431,4 +431,29 @@ async function pluginPruned(
 function isGenerated(name: string): boolean {
   const digits = name.startsWith("actor-") ? name.slice("actor-".length) : "";
   return digits !== "" && [...digits].every((digit) => digit >= "0" && digit <= "9");
+}
+
+/** Why the save of an export reloads: it renames the actor, system or zone it defines. */
+function renameOf(
+  slot: readonly [string, unknown] | undefined,
+  after: unknown,
+): string | undefined {
+  const kind = slot?.[0];
+  const before = slot?.[1];
+  if (isActor(before) && isActor(after)) {
+    // The build cannot name every actor: such a one gets a new `actor-<n>` at each module run.
+    if (isGenerated(before.__actorName__) && isGenerated(after.__actorName__)) return undefined;
+    return renamed("actor", before.__actorName__, after.__actorName__);
+  }
+  if (kind === "system" && isSystem(before) && isSystem(after)) {
+    return renamed("system", before.name, after.name);
+  }
+  if (kind === "zone" && isZone(before) && isZone(after)) {
+    return renamed("zone", before.zoneName, after.zoneName);
+  }
+  return undefined;
+}
+
+function renamed(kind: string, from: string, to: string): string | undefined {
+  return from === to ? undefined : `${kind} "${from}" was renamed "${to}"`;
 }

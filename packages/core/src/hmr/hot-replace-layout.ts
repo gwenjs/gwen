@@ -16,8 +16,9 @@ function applied(name: string, count: number, failed = 0): GwenHotReport {
  * handler outlives its entity. A handle nobody loaded stays unloaded. A handle whose new
  * load throws stays inactive, emits `CORE:LAYOUT_LOAD_FAILED`, counts in `failed` and is loaded
  * again by the next swap, unless the game disposes it first. After the swap
- * `prev` and `next` both reach the handles, and both read the factory the root holds. Another
- * layout name, a layout nothing loaded and a production build apply with count 0. A swap asked
+ * `prev` and `next` both reach the handles, and both read the factory the root holds. A layout
+ * nothing loaded applies with count 0, and its next load runs the new factory. Another layout
+ * name and a production build apply with count 0 and change nothing. A swap asked
  * during a frame applies after that frame.
  *
  * @param prev - The definition `defineLayout` returned before the edit.
@@ -32,9 +33,7 @@ export async function hotReplaceLayout<Refs extends Record<string, PlaceHandle<u
 ): Promise<GwenHotReport> {
   const name = prev.__layoutName__;
   const record = layoutRecordOf(prev);
-  if (record === undefined || record.installs.size === 0 || next.__layoutName__ !== name) {
-    return applied(name, 0);
-  }
+  if (record === undefined || next.__layoutName__ !== name) return applied(name, 0);
   const engines = Array.from(record.engines);
   const reload = (): GwenHotReport => ({
     status: "reload",
@@ -44,10 +43,8 @@ export async function hotReplaceLayout<Refs extends Record<string, PlaceHandle<u
   });
   if (!engines.every(isLive)) return reload();
 
-  let count = 0;
-  let failed = 0;
-  for (const engine of engines) {
-    if (!(await settle(engine))) return reload();
+  /** Every handle of `prev`, loaded or still to make, reads the factory of `next`. */
+  const adopt = (): void => {
     const factory = next._factory;
     record.root._factory = factory;
     // `next` keeps reading the root. A getter on the root would call itself.
@@ -58,6 +55,15 @@ export async function hotReplaceLayout<Refs extends Record<string, PlaceHandle<u
       });
     }
     Object.defineProperty(next, HOT_LAYOUT, { configurable: true, value: record });
+  };
+  // No engine loaded it: nothing to wait for.
+  if (engines.length === 0) adopt();
+
+  let count = 0;
+  let failed = 0;
+  for (const engine of engines) {
+    if (!(await settle(engine))) return reload();
+    adopt();
     for (const install of Array.from(record.installs)) {
       if (install.engine !== engine) continue;
       const outcome = await install.reload();

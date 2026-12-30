@@ -72,6 +72,9 @@ function swapInstall<Args extends unknown[]>(
  * A phase the old body did not use runs last. Closure state is not kept. Entities are untouched.
  * A swap asked during a frame applies after that frame.
  *
+ * Installed or not, `prev` runs the setup of `next` from now on: a scene that no save ran again
+ * installs the new code at its next visit, and so does a plugin made before the swap.
+ *
  * A body whose setup throws stays isolated, emits `CORE:PLUGIN_RUNTIME_ERROR` and counts in
  * `failed`.
  * An `onCleanup` of the old body, or of the scope a throwing setup leaves, that throws does not
@@ -91,8 +94,10 @@ export async function hotReplaceSystem<Args extends unknown[]>(
 ): Promise<GwenHotReport> {
   const name = prev.name;
   const record = recordOf(prev);
-  if (record === undefined || record.installs.size === 0) return applied(name, 0);
-  if (recordOf(next) === undefined || next.name !== name) return applied(name, 0);
+  const saved = recordOf(next);
+  if (record === undefined || saved === undefined || next.name !== name) return applied(name, 0);
+  const early = record.saveAs(saved);
+  if (record.installs.size === 0) return applied(name, 0);
 
   const engines: EngineParts12[] = [];
   for (const install of record.installs) {
@@ -112,7 +117,7 @@ export async function hotReplaceSystem<Args extends unknown[]>(
     // A stop can land while the frame ends.
     if (!(await settle(engine))) return reload();
     for (const install of Array.from(record.installs)) {
-      if (install.engine !== engine) continue;
+      if (install.engine !== engine || early.has(install)) continue;
       const ran = swapInstall(install, next, name);
       if (ran === true) count++;
       else if (ran === false) failed++;

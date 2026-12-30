@@ -70,11 +70,37 @@ export interface SystemInstall<Args extends unknown[]> {
   again(): DiscoverablePlugin;
 }
 
-/** Every install of one `defineSystem` factory. */
+/** The installs of one `defineSystem` factory, and the setup a new one runs. */
 export class DefinitionRecord<Args extends unknown[]> {
-  readonly installs = new Set<SystemInstall<Args>>();
+  /** One set for every version of the definition that a save linked. */
+  installs = new Set<SystemInstall<Args>>();
+  /** Shared by those versions: the setup saved last. */
+  private shared: { setup: (...args: Args) => void };
 
-  constructor(readonly name: string) {}
+  constructor(
+    readonly name: string,
+    private readonly setup: (...args: Args) => void,
+  ) {
+    this.shared = { setup };
+  }
+
+  get latest(): (...args: Args) => void {
+    return this.shared.setup;
+  }
+
+  /**
+   * `next` is the saved version of this definition: every version runs its setup from now on. A
+   * version that comes back is the latest again.
+   * @returns the installs `next` made before this call: they run it already.
+   */
+  saveAs(next: DefinitionRecord<Args>): ReadonlySet<SystemInstall<Args>> {
+    const early = new Set(next.installs === this.installs ? [] : next.installs);
+    for (const install of early) this.installs.add(install);
+    next.installs = this.installs;
+    this.shared.setup = next.setup;
+    next.shared = this.shared;
+    return early;
+  }
 }
 
 /** What one engine knows of one installed system. `scope` supplies phases and pause. */
