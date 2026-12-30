@@ -3,6 +3,7 @@
 import type { SpawnPlace } from "@gwenjs/schema";
 
 import { engineContext } from "../../engine/context.js";
+import { engineDev } from "../../engine/dev-seam.js";
 import { unwrapEngine } from "../../engine/engine-local.js";
 import { uncheckedAt } from "@gwenjs/kit";
 import { afterPendingEntityOps } from "../../engine/engine-entities.js";
@@ -54,6 +55,7 @@ export function createActorSpawn<Props, PublicAPI>(
     } else if (_engines.size === 1) {
       for (const only of _engines) return only;
     }
+    if (__GWEN_DEV__ && current) engineDev().refuseSecond(unwrapEngine(current), core._plugin);
     throw new GwenActorError(
       ActorErrorCodes.PLUGIN_NOT_READY,
       "Spawn was called before the actor plugin was installed.",

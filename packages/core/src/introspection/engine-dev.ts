@@ -6,10 +6,10 @@
  */
 
 import { fillEngineDev } from "../engine/dev-seam.js";
-import { claimName } from "../hmr/actor-names.js";
+import { claimName, refuseSecond } from "../hmr/actor-names.js";
 import { noteEngineLocal } from "../hmr/engine-local-count.js";
 import { systemInstalls } from "../hmr/installs.js";
-import { rememberPluginHost } from "../hmr/plugin-host.js";
+import { pluginHostOf, rememberPluginHost } from "../hmr/plugin-host.js";
 import { hotServiceReason } from "../hmr/plugin-swap.js";
 import { createIntrospection } from "./provider.js";
 import { entityRows } from "./rows.js";
@@ -23,6 +23,8 @@ export function installEngineDev(): void {
     noteEngineLocal,
     serviceReason: hotServiceReason,
     claimName,
+    refuseSecond: (engine, plugin) =>
+      refuseSecond(pluginHostOf(engine)?.named(plugin.name), plugin),
     attach(host) {
       const { engine } = host;
       if (__GWEN_DEV__) {
