@@ -101,11 +101,11 @@ export function deadline(ms: number): Deadline {
     timer = setTimeout(resolve, ms);
   });
   return {
-    wait: (_name, promise) =>
+    wait: (name, promise) =>
       Promise.race([
         promise,
         passed.then((): never => {
-          throw new Error(`a wait did not end in ${ms} ms`);
+          throw new Error(`${name}: the wait did not end before the deadline of ${ms} ms`);
         }),
       ]),
     end: () => clearTimeout(timer),
