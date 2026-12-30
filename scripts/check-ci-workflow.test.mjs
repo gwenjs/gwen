@@ -38,6 +38,11 @@ async function loadPicomatch() {
 
 const picomatch = await loadPicomatch();
 
+// Without the finder the tests fail on their assertions, not on this import.
+const { allocReach, unheldPackages } = existsSync(join(root, "scripts/alloc-reach.mjs"))
+  ? await import("./alloc-reach.mjs")
+  : { allocReach: () => [], unheldPackages: () => [] };
+
 // A git hook exports these. Fixture git must use `cwd`, not the parent repo.
 const GIT_HOOK_VARS = [
   "GIT_DIR",
@@ -2156,6 +2161,123 @@ test("the alloc filter lists camera-core source", () => {
     assert.equal(matches("alloc", file), true);
     assert.equal(matches("code", file), true);
   }
+});
+
+test("a source change in renderer-core, math or schema starts the Allocation gate", () => {
+  const owner = filterOwner(jobBlock(readCi(), "changes"), "alloc");
+  for (const name of ["renderer-core", "math", "schema"]) {
+    assert.ok((owner.filters.alloc ?? []).includes(`packages/${name}/src/**`), name);
+    if (picomatch) {
+      const file = [`packages/${name}/src/index.ts`];
+      assert.equal(matches("alloc", file), true, name);
+      assert.equal(matches("code", file), true, name);
+    }
+  }
+});
+
+test("the alloc filter holds every package an allocation bench runs", () => {
+  const owner = filterOwner(jobBlock(readCi(), "changes"), "alloc");
+  const reach = allocReach(root);
+  assert.ok(reach.includes("core"), "the benches run core");
+  const unheld = unheldPackages(reach, owner.filters.alloc ?? []);
+  assert.deepEqual(unheld, [], `the alloc filter does not hold: ${unheld.join(", ")}`);
+});
+
+/**
+ * Writes a made-up repository, then returns the packages its allocation benches run.
+ * @param {Record<string, string>} files sources by path
+ * @param {Record<string, object>} manifests fields of `package.json`, by package folder
+ * @returns {string[]}
+ */
+function reachOf(files, manifests) {
+  const dir = mkdtempSync(join(tmpdir(), "alloc-reach-"));
+  try {
+    const all = { ...files };
+    for (const [name, fields] of Object.entries(manifests))
+      all[`packages/${name}/package.json`] = JSON.stringify({ name: `@gwenjs/${name}`, ...fields });
+    for (const [file, text] of Object.entries(all)) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), text);
+    }
+    return allocReach(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("the alloc reach names a package that a new bench imports", () => {
+  const reach = reachOf(
+    {
+      "packages/a/bench/alloc/old.gate.ts": 'import { a } from "@gwenjs/a";\n',
+      "packages/a/bench/alloc/new.gate.ts": 'import { b } from "@gwenjs/b/testing";\n',
+    },
+    { a: {}, b: {}, unused: {} },
+  );
+  assert.deepEqual(unheldPackages(reach, ["packages/a/src/**"]), ["b"]);
+  assert.deepEqual(unheldPackages(reach, ["packages/a/src/**", "packages/b/**"]), []);
+});
+
+test("the alloc reach names a package reached through another package", () => {
+  const reach = reachOf(
+    { "packages/a/bench/alloc/x.gate.ts": 'import { a } from "@gwenjs/a";\n' },
+    {
+      a: { dependencies: { "@gwenjs/b": "*" } },
+      b: { peerDependencies: { "@gwenjs/c": "*", vitest: "*" } },
+      c: { dependencies: { "@gwenjs/a": "*" } },
+    },
+  );
+  assert.deepEqual(reach, ["a", "b", "c"]);
+});
+
+test("the alloc reach ignores a type-only import", () => {
+  const bench = [
+    'import type { A } from "@gwenjs/typed";',
+    'export type { B } from "@gwenjs/exported";',
+    'import {\n  type C,\n  type D,\n} from "@gwenjs/braced";',
+    'type E = typeof import("@gwenjs/queried");',
+    "/**",
+    ' * await import("@gwenjs/commented");',
+    " */",
+    '// await import("@gwenjs/commented");',
+    'import { f, type G } from "@gwenjs/valued";',
+  ];
+  const reach = reachOf(
+    { "packages/a/bench/alloc/x.gate.ts": bench.join("\n") },
+    { a: {}, typed: {}, exported: {}, braced: {}, queried: {}, commented: {}, valued: {} },
+  );
+  assert.deepEqual(reach, ["valued"]);
+});
+
+test("the alloc reach ignores a development dependency", () => {
+  const reach = reachOf(
+    { "packages/a/bench/alloc/x.gate.ts": 'import { a } from "@gwenjs/a";\n' },
+    {
+      a: { dependencies: { "@gwenjs/run": "*" }, devDependencies: { "@gwenjs/dev": "*" } },
+      run: {},
+      dev: {},
+    },
+  );
+  assert.deepEqual(reach, ["a", "run"]);
+});
+
+test("the alloc reach follows a local helper, a dynamic import, a new URL and #gwen", () => {
+  const reach = reachOf(
+    {
+      "packages/x/bench/alloc/x.gate.ts": [
+        'import { world } from "../../tests/support/world.js";',
+        'import { system } from "#gwen/core";',
+        'import "@gwenjs/side";',
+        "import {\n  one, // the first\n  two,\n} from '@gwenjs/multi';",
+        'const SOURCE = new URL("../../src/code.ts", import.meta.url);',
+        'const lazy = await import("@gwenjs/lazy");',
+      ].join("\n"),
+      "packages/x/tests/support/world.ts": 'export * from "../../../y/src";\n',
+      "packages/x/src/code.ts": "export const code = 1;\n",
+      "packages/y/src/index.ts": 'import { z } from "@gwenjs/undeclared";\n',
+    },
+    { x: {}, y: {}, core: {}, side: {}, multi: {}, lazy: {}, undeclared: {} },
+  );
+  assert.deepEqual(reach, ["core", "lazy", "multi", "side", "undeclared", "x", "y"]);
 });
 
 test("the alloc filter lists the integration package and every gate folder", () => {
