@@ -36,15 +36,15 @@ function write(dir: string, file: string, text: string): void {
   writeFileSync(path.join(dir, file), text);
 }
 
-/** The files of the kit, in `dir`. */
-function writeKit(dir: string): void {
+/** The files of the kit, in `dir`, with `peers` as its `peerDependencies`. */
+function writeKit(dir: string, peers: object = { "fix-plugin": "^1.0.0" }): void {
   const manifest = {
     name: "fix-kit",
     version: "1.0.0",
     type: "module",
     exports: { "./module": "./module.js" },
     gwen: { type: "kit" },
-    peerDependencies: { "fix-plugin": "^1.0.0" },
+    peerDependencies: peers,
   };
   write(dir, "package.json", JSON.stringify(manifest));
   write(dir, "module.js", KIT_MODULE);
@@ -135,5 +135,34 @@ describe("a kit whose plugin the game does not list", { timeout: 240_000 }, () =
 
     expect(line).toContain('run "gwen add fix-kit"');
     expect(line).toContain('"fix-plugin"');
+  });
+});
+
+/** A kit that brings a camera in an optional slot, from a package the game does not have. */
+const SLOT_KIT_MODULE = `
+import { defineGwenModule, optionalModule } from "@gwenjs/kit/module";
+export default defineGwenModule({
+  meta: { name: "fix-kit" },
+  modules: () => ({
+    camera: optionalModule(async () => (await import("fix-camera/module")).default(), {
+      package: "fix-camera",
+    }),
+  }),
+  setup() {},
+});
+`;
+
+describe("a kit whose optional package the game does not have", { timeout: 240_000 }, () => {
+  it("build names the optional package", async () => {
+    const root = game();
+    const dir = path.join(root, "node_modules", "fix-kit");
+    writeKit(dir, {});
+    write(dir, "module.js", SLOT_KIT_MODULE);
+
+    const line = await firstLine(root);
+
+    expect(line).toContain('"fix-kit" needs "fix-camera"');
+    expect(line).toContain('run "gwen add fix-kit"');
+    expect(line).toContain("turn it off with `fixKit({ modules: { camera: false } })`");
   });
 });
