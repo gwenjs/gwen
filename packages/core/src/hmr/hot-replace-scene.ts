@@ -8,6 +8,7 @@
  */
 
 import type { ActorDefinition } from "../actor/runtime/types.js";
+import type { GwenPlugin } from "../engine/engine-types.js";
 import { actorOwnerOf } from "./actor-installs.js";
 import { hotReplaceActor } from "./hot-replace-actor.js";
 import { planCascade } from "./plugin-cascade.js";
@@ -39,18 +40,31 @@ function reload(
   return { status: "reload", kind: "scene", name, reason, detail };
 }
 
-/** The inline actors of `instances`, by actor name. */
-function actorsOf(
-  instances: readonly SceneInstance[],
-): Map<string, ActorDefinition<unknown, unknown>> {
+/** The actor definitions behind `plugins`, by actor name. */
+function actorsOf(plugins: readonly GwenPlugin[]): Map<string, ActorDefinition<unknown, unknown>> {
   const found = new Map<string, ActorDefinition<unknown, unknown>>();
-  for (const instance of instances) {
-    for (const plugin of instance.actors ?? []) {
-      const definition = actorOwnerOf(plugin);
-      if (definition !== undefined) found.set(definition.__actorName__, definition);
-    }
+  for (const plugin of plugins) {
+    const definition = actorOwnerOf(plugin);
+    if (definition !== undefined) found.set(definition.__actorName__, definition);
   }
   return found;
+}
+
+/**
+ * A pool the new code defines again installs under the name the old one holds: the old one is
+ * removed, and the new scene installs its own.
+ */
+async function dropPools(
+  engine: HeldEngine,
+  old: readonly GwenPlugin[],
+  built: SceneInstance,
+): Promise<void> {
+  const held = new Map(old.map((plugin) => [plugin.name, plugin]));
+  for (const plugin of built.actorPlugins) {
+    const before = held.get(plugin.name);
+    if (before === undefined || before === plugin || actorOwnerOf(plugin) !== undefined) continue;
+    if (engine.getStats().plugins.includes(plugin.name)) await engine.unuse(plugin.name);
+  }
 }
 
 /**
@@ -58,17 +72,20 @@ function actorsOf(
  * Runs once the new factory ran and before the new scene enters: `onEnter` can spawn it then.
  * @returns true when an instance failed to respawn.
  */
-async function swapActors(
-  before: ReadonlyMap<string, ActorDefinition<unknown, unknown>>,
-  built: SceneInstance,
-): Promise<boolean> {
+async function swapActors(old: readonly GwenPlugin[], built: SceneInstance): Promise<boolean> {
+  const before = actorsOf(old);
   let broken = false;
-  for (const [actor, definition] of actorsOf([built])) {
-    const previous = before.get(actor);
-    if (previous !== undefined && previous !== definition) {
-      const report = await hotReplaceActor(previous, definition);
-      if (report.status === "applied" && report.failed !== undefined) broken = true;
-    }
+  // An actor the new factory still uses is not taken.
+  const used = new Set((built.actors ?? []).map(actorOwnerOf));
+  const paired = new Set<string>();
+  for (const plugin of built.actorPlugins) {
+    const definition = actorOwnerOf(plugin);
+    if (definition === undefined || paired.has(definition.__actorName__)) continue;
+    const previous = before.get(definition.__actorName__);
+    if (previous === undefined || previous === definition || used.has(previous)) continue;
+    paired.add(definition.__actorName__);
+    const report = await hotReplaceActor(previous, definition);
+    if (report.status === "applied" && report.failed !== undefined) broken = true;
   }
   return broken;
 }
@@ -111,11 +128,12 @@ async function swapInRuntime(
     if (blocker !== undefined) {
       return { count, failed, report: reload(name, "plugin-in-use", blocker) };
     }
-    const before = actorsOf(sceneInstancesOf(engine, name));
+    const old = sceneInstancesOf(engine, name).flatMap((each) => each.actorPlugins);
     let actorFailed = false;
     try {
       const rebuilt = await sceneRuntimeOf(engine).hotReplace(next, async (built) => {
-        actorFailed = await swapActors(before, built);
+        actorFailed = await swapActors(old, built);
+        await dropPools(engine, old, built);
       });
       if (actorFailed) failed += 1;
       else if (rebuilt > 0) count += 1;

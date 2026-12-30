@@ -13,7 +13,13 @@ import type { GwenErrorTarget } from "@gwenjs/schema";
 import type { EntityId } from "../../engine/engine-api.js";
 import type { ScopeEngine } from "../../context/scope.js";
 import type { ComponentDef } from "../../system/runtime/define-system.js";
-import type { ActorDefinition, LayoutDefinition, PlaceHandle, PrefabDefinition } from "./types.js";
+import type {
+  ActorDefinition,
+  ActorPlugin,
+  LayoutDefinition,
+  PlaceHandle,
+  PrefabDefinition,
+} from "./types.js";
 
 /** Key of the {@link HotActorControl} on a definition `defineActor` returned. */
 export const HOT_ACTOR: unique symbol = Symbol("gwen.hot.actor");
@@ -38,7 +44,12 @@ export type RespawnResult =
 /** What a `defineActor` closure lets a swap do. It acts on state nobody else sees. */
 export interface HotActorControl<Props, PublicAPI> {
   readonly definition: ActorDefinition<Props, PublicAPI>;
-  /** Control of the first definition, the one whose plugin the engines hold. Unset on that one. */
+  /** The plugin and instances this closure made. `definition` reads those of its root. */
+  readonly own: {
+    readonly plugin: ActorPlugin<Props>;
+    readonly instances: ActorDefinition<Props, PublicAPI>["_instances"];
+  };
+  /** Control this one was linked to, whose plugin the engines hold. Unset on that one. */
   root: HotActorControl<Props, PublicAPI> | undefined;
   /** Engines the plugin is installed on. */
   engines(): readonly ScopeEngine[];
