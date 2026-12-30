@@ -181,15 +181,24 @@ const NAMES = [
   "sleep",
   "pool",
   "modal-pool",
-  "no-transform",
   "equal-order",
   "half-order",
   "picture-frame",
+  "picture-flip-x",
+  "picture-flip-y",
+  "no-transform",
+  "picture-tint",
   "picture-opacity",
+  "picture-repeat",
+  "picture-anchor",
   "picture-rotation",
   "picture-scale",
   "picture-pixelated",
+  "picture-smooth",
   "picture-order",
+  "reorder",
+  "picture-reorder",
+  "tint-turned",
   "size-none",
   "size-side",
   "size-repeat",
@@ -215,12 +224,12 @@ it("picture case list", async () => {
   const module = await cases();
   const areaOf = present(module.areaOf, "areaOf");
   const centreOf = present(module.centreOf, "centreOf");
-  expect(module.DRAWING_VIEWPORT).toEqual({ width: 800, height: 800 });
+  expect(module.DRAWING_VIEWPORT).toEqual({ width: 800, height: 1120 });
   expect(module.CASES?.map((each) => each.name)).toEqual(NAMES);
   for (const name of ["no-transform", "pool-no-transform", "modal-pool-no-transform"]) {
     expect([name, centreOf(NAMES.indexOf(name))[0]]).toEqual([name, 400]);
   }
-  expect(centreOf(NAMES.indexOf("no-transform"))).toEqual([400, 400]);
+  expect(centreOf(NAMES.indexOf("no-transform"))).toEqual([400, 560]);
   // No two cases share a pixel, and together they own the whole screen.
   const areas = NAMES.map((_, index) => areaOf(index));
   const shared = areas.flatMap(([left, top, right, bottom], i) =>
@@ -233,7 +242,9 @@ it("picture case list", async () => {
     (sum, [left, top, right, bottom]) => sum + (right - left) * (bottom - top),
     0,
   );
-  expect(owned).toBe(800 * 800);
+  expect(owned).toBe(800 * 1120);
+  // The last cell case owns the spare cell.
+  expect(areaOf(NAMES.indexOf("size-set"))).toEqual([480, 960, 800, 1120]);
 });
 
 /** The colours of the two pictures, row by row: a square of `block` pixels of the file for each. */
@@ -334,6 +345,80 @@ it("computed colours of the pictures", async () => {
   expect(Object.fromEntries(drawn)).toEqual(known);
 });
 
+/** The cases of the paint of a picture and of a later `order`, in their order. */
+const PAINT = [
+  "picture-flip-x",
+  "picture-flip-y",
+  "picture-tint",
+  "picture-repeat",
+  "picture-anchor",
+  "picture-smooth",
+  "reorder",
+  "picture-reorder",
+  "tint-turned",
+];
+
+it("paint and order case list", async () => {
+  const module = await cases();
+  const areaOf = present(module.areaOf, "areaOf");
+  const all = present(module.CASES, "CASES");
+  const names = all.map((each) => each.name);
+  expect(names.filter((name) => PAINT.includes(name))).toEqual(PAINT);
+  expect(module.DRAWING_VIEWPORT).toEqual({ width: 800, height: 1120 });
+  // 34 cell cases on 7 rows of 5: `no-transform` is the 18th, the last one owns the spare cell.
+  const cells = all.filter((each) => !each.band).map((each) => each.name);
+  expect([cells.length, cells.indexOf("no-transform")]).toEqual([34, 17]);
+  expect(areaOf(33)).toEqual([480, 960, 800, 1120]);
+  const looks = (name: string) =>
+    all.find((each) => each.name === name)?.actors.flatMap((actor) => actor.looks) ?? [];
+  expect(looks("picture-tint").map((look) => look.image?.tint)).toEqual(["#8080ff", "#ffffff"]);
+  // The kind of each look, its `order`, then the one `set` gives it once it was on the screen.
+  const orders = (name: string) =>
+    looks(name).map((look) => [
+      look.image ? "picture" : "box",
+      (look.image ?? look.box).order,
+      look.later?.order,
+    ]);
+  expect(orders("reorder")).toEqual([
+    ["box", 1, 3],
+    ["box", 2, undefined],
+  ]);
+  expect(orders("picture-reorder")).toEqual([
+    ["picture", 1, 3],
+    ["box", 2, undefined],
+  ]);
+});
+
+it("computed colours of paint and order", async () => {
+  const module = await cases();
+  const colourAt = present(module.colourAt, "colourAt");
+  const shapesOf = present(module.shapesOf, "shapesOf");
+  const pointsOf = present(module.pointsOf, "pointsOf");
+  const [a, b, c, d, e, f, g, h] = TEXELS.flat().map((texel) => texel.join());
+  const [red, blue] = ["200,30,90", "30,90,200"];
+  const known: Record<string, readonly (string | undefined)[]> = {
+    "picture-flip-x": [d, a, h, e],
+    "picture-flip-y": [e, a, h, d],
+    // Tinted with #8080ff above; below, a white tint changes no colour.
+    "picture-tint": ["128,0,0", "0,128,0", c, "128,128,0", a, h],
+    "picture-repeat": [a, d, a, h, e],
+    "picture-anchor": [b, a, f, g, h, c],
+    "picture-smooth": [a, b, g, h],
+    // The look raised by the late `set` is in front where the two cross.
+    reorder: [red, red, blue],
+    "picture-reorder": [b, d, blue],
+    "tint-turned": ["128,0,0", "128,64,0", "128,128,0", "0,128,255"],
+  };
+  const drawn = Object.keys(known).map((name) => {
+    const index = NAMES.indexOf(name);
+    const colours = pointsOf(index).map(([x, y]) =>
+      colourAt(shapesOf(index), x + 0.5, y + 0.5, [255, 255, 255]).join(),
+    );
+    return [name, colours];
+  });
+  expect(Object.fromEntries(drawn)).toEqual(known);
+});
+
 const [RED, BLUE, GREEN] = ["#c81e5a", "#1e5ac8", "#1ea05a"];
 
 it("shapes back to front", async () => {
@@ -355,7 +440,7 @@ it("shapes back to front", async () => {
   for (const name of ["visible", "sleep", "pool", "modal-pool"]) {
     expect([name, ...colours(name)]).toEqual([name, BLUE]);
   }
-  expect(of("no-transform")).toMatchObject([{ x: 400, y: 400, turn: 0, sx: 1, sy: 1 }]);
+  expect(of("no-transform")).toMatchObject([{ x: 400, y: 560, turn: 0, sx: 1, sy: 1 }]);
 });
 
 it("computed colours", async () => {
@@ -416,7 +501,7 @@ it("drawing entries are exported", async () => {
   expect(read("vite.config.ts")).toContain("src/drawing.ts");
   expect(snapshot).toHaveProperty(["./drawing", "values"], ["DRAWING_VIEWPORT", "checkDrawing"]);
   const node = await drawing();
-  expect(node.DRAWING_VIEWPORT).toEqual({ width: 800, height: 800 });
+  expect(node.DRAWING_VIEWPORT).toEqual({ width: 800, height: 1120 });
   expect(node.checkDrawing).toBeTypeOf("function");
 });
 
@@ -442,7 +527,7 @@ it("platforms", () => {
   }
 });
 
-const [WIDTH, HEIGHT] = [800, 800];
+const [WIDTH, HEIGHT] = [800, 1120];
 const white = (): Uint8Array => new Uint8Array(WIDTH * HEIGHT * 4).fill(255);
 const clear = (): Uint8Array => new Uint8Array(WIDTH * HEIGHT * 4);
 const screen = (pixels: Uint8Array): Buffer => encode({ width: WIDTH, height: HEIGHT, pixels });
@@ -524,21 +609,22 @@ it(
     // [density, x, y, owner], in device pixels: both sides of each limit between two cases, and
     // the top of a cell that gives a band.
     const pixels = [
-      [1, 330, 359, "pool-no-transform"],
-      [1, 330, 360, "no-transform"],
-      [1, 330, 439, "no-transform"],
-      [1, 330, 440, "modal-pool-no-transform"],
+      [1, 330, 519, "pool-no-transform"],
+      [1, 330, 520, "no-transform"],
+      [1, 330, 599, "no-transform"],
+      [1, 330, 600, "modal-pool-no-transform"],
       [1, 650, 160, "sleep"],
       [1, 650, 279, "sleep"],
       [1, 650, 280, "woke"],
       [1, 10, 320, "pool"],
       [1, 10, 439, "pool"],
       [1, 10, 440, "reused"],
-      [1, 639, 799, "size-repeat"],
-      [1, 640, 799, "size-set"],
-      [1, 799, 640, "size-set"],
-      [2, 660, 719, "pool-no-transform"],
-      [2, 660, 720, "no-transform"],
+      [1, 479, 960, "size-repeat"],
+      [1, 480, 960, "size-set"],
+      [1, 640, 960, "size-set"],
+      [1, 799, 1119, "size-set"],
+      [2, 660, 1039, "pool-no-transform"],
+      [2, 660, 1040, "no-transform"],
     ] as const;
     const pictures = [await agreeing(1), await agreeing(2)] as const;
     const found = [];
@@ -558,6 +644,79 @@ it(
         refusal(`case "${name}": 1 pixel differs from the reference, the first at (${x}, ${y})`),
       ),
     );
+  },
+  SLOW_TEST_MS,
+);
+
+type Mix = (from: number, to: number, at: number) => number;
+
+const srgb: Mix = (from, to, at) => from + (to - from) * at;
+const toLight = (value: number): number =>
+  value <= 10 ? value / 3294.6 : ((value / 255 + 0.055) / 1.055) ** 2.4;
+const toSrgb = (light: number): number =>
+  light <= 0.0031308 ? light * 3294.6 : (1.055 * light ** (1 / 2.4) - 0.055) * 255;
+const linear: Mix = (from, to, at) => toSrgb(srgb(toLight(from), toLight(to), at));
+const hard: Mix = (from, to, at) => (at < 0.5 ? from : to);
+
+/**
+ * Draws `picture-smooth` on `pixels` from its data: the picture of 4 by 2 texels at 120 by 60,
+ * its box at (20, 850).
+ */
+function smoothed(pixels: Uint8Array, mix: Mix, mirrored = false): Uint8Array {
+  const copy = pixels.slice();
+  for (let y = 0; y < 60; y++) {
+    for (let x = 0; x < 120; x++) {
+      const u = mirrored ? 119.5 - x : x + 0.5;
+      const [tx, ty] = [
+        Math.min(3, Math.max(0, u / 30 - 0.5)),
+        Math.min(1, Math.max(0, (y + 0.5) / 30 - 0.5)),
+      ];
+      const [x0, y0] = [Math.floor(tx), Math.floor(ty)];
+      const texel = (column: number, row: number, channel: number): number =>
+        TEXELS[Math.min(1, row)]?.[Math.min(3, column)]?.[channel] ?? 0;
+      const rgb = [0, 1, 2].map((channel) => {
+        const line = (row: number): number =>
+          mix(texel(x0, row, channel), texel(x0 + 1, row, channel), tx - x0);
+        return Math.round(mix(line(y0), line(y0 + 1), ty - y0));
+      });
+      copy.set([...rgb, 255], ((850 + y) * WIDTH + 20 + x) * 4);
+    }
+  }
+  return copy;
+}
+
+it(
+  "a smooth picture between its texels",
+  async () => {
+    const checkDrawing = present((await drawing()).checkDrawing, "checkDrawing");
+    const { reference, shot } = await agreeing();
+    const bilinear = screen(smoothed(reference, srgb));
+    const check = (pixels: Uint8Array) =>
+      checkDrawing(page(bilinear, screen(pixels)), { density: 1 });
+    expect(await check(smoothed(shot, srgb))).toEqual([]);
+    expect(await check(smoothed(shot, linear))).toEqual([]);
+    for (const wrong of [smoothed(shot, hard), smoothed(shot, srgb, true)]) {
+      const findings = await check(wrong);
+      expect(findings.map((finding) => finding.message.split(":")[0])).toEqual([
+        'case "picture-smooth"',
+      ]);
+    }
+    /** One channel of one pixel of the bilinear picture, changed. */
+    const touched = (x: number, y: number, channel: number, value: number): Uint8Array => {
+      const copy = smoothed(shot, srgb);
+      copy[(y * WIDTH + x) * 4 + channel] = value;
+      return copy;
+    };
+    const one = (x: number, y: number) =>
+      refusal(
+        `case "picture-smooth": 1 pixel differs from the reference, the first at (${x}, ${y})`,
+      );
+    // Midway between red and green: 25 from red passes, 24 from red is a hard pixel.
+    expect(await check(touched(49, 854, 0, 230))).toEqual([]);
+    expect(await check(touched(49, 854, 0, 231))).toEqual(one(49, 854));
+    // No texel around has blue: 24 passes, 25 is outside.
+    expect(await check(touched(40, 854, 2, 24))).toEqual([]);
+    expect(await check(touched(40, 854, 2, 25))).toEqual(one(40, 854));
   },
   SLOW_TEST_MS,
 );
