@@ -463,6 +463,11 @@ describe("virtual:gwen/hmr", () => {
     const Knight = defineActor("knight", definePrefab([]), () => ({}));
     await applyHotUpdate(fakeHot(), { Hero: ["actor", Hero] }, { Hero: Knight });
     expect(reloads).toBe(1);
+    // One written name is enough: from a generated name to a written one, and back.
+    await applyHotUpdate(fakeHot(), { Hero: ["actor", before] }, { Hero: Knight });
+    expect(reloads).toBe(2);
+    await applyHotUpdate(fakeHot(), { Hero: ["actor", Knight] }, { Hero: after });
+    expect(reloads).toBe(3);
   });
 
   it("the applied line appends the detail of the report", async () => {
