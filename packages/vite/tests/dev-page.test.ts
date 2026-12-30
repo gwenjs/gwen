@@ -10,7 +10,7 @@ import { createServer, withoutPrebundle } from "./isolated-server.js";
 const ENTRY = 'src="/@gwenjs/gwen-entry"';
 
 let root: string;
-let server: ViteDevServer | undefined;
+const servers: ViteDevServer[] = [];
 
 function write(file: string, text: string): void {
   const full = join(root, file);
@@ -24,30 +24,42 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await server?.close();
-  server = undefined;
+  await Promise.all(servers.splice(0).map((server) => server.close()));
   rmSync(root, { recursive: true, force: true });
 });
 
 /** A listening dev server of the project. Returns what reads one of its paths. */
-async function start() {
+async function start(base?: string) {
   const started = await createServer({
     root,
+    ...(base === undefined ? {} : { base }),
     configFile: false,
     logLevel: "silent",
     optimizeDeps: { noDiscovery: true },
     server: { port: 0, preTransformRequests: false, watch: null },
     plugins: [...gwen(), withoutPrebundle()],
   });
-  server = started;
+  servers.push(started);
   await started.listen();
   const address = started.httpServer?.address();
   if (typeof address !== "object" || address === null) throw new Error("no server address");
   return async (path: string) => {
-    const answer = await fetch(`http://127.0.0.1:${address.port}${path}`);
+    const url = `http://127.0.0.1:${address.port}${path}`;
+    const answer = await fetch(url, { redirect: "manual" });
     const type = answer.headers.get("content-type") ?? "";
-    return { status: answer.status, type, body: await answer.text() };
+    const location = answer.headers.get("location");
+    return { status: answer.status, type, location, body: await answer.text() };
   };
+}
+
+type Read = Awaited<ReturnType<typeof start>>;
+
+/** Reads the page of a game with no `index.html` at its base: 200, with the entry under the base. */
+async function generatedPage(get: Read, base: string) {
+  const page = await get(base);
+  expect(page.status, base).toBe(200);
+  expect(page.body, base).toContain(`src="${base}@gwenjs/gwen-entry"`);
+  return page;
 }
 
 describe("the generated page of the dev server", { timeout: 60_000 }, () => {
@@ -102,5 +114,74 @@ describe("the generated page of the dev server", { timeout: 60_000 }, () => {
     expect(script.body).toContain('window.inline = "here"');
     // A request of Vite's own on the page path is not answered with the page.
     expect((await get("/index.html?html-proxy&index=0.js")).type).not.toContain("text/html");
+  });
+
+  it("under a base the generated page answers at the base with and without a query", async () => {
+    const get = await start("/sub/");
+    const page = await generatedPage(get, "/sub/");
+    expect(page.body).toContain("@layer gwen");
+    for (const path of ["/sub/index.html", "/sub/?level=2", "/sub/index.html?level=2"]) {
+      expect(await get(path), path).toEqual(page);
+    }
+    expect((await get("/sub/@gwenjs/gwen-entry")).type).toContain("javascript");
+  });
+
+  it("a full URL base gives the generated page under its path", async () => {
+    const get = await start("https://cdn.x.io/g/");
+    const page = await generatedPage(get, "/g/");
+    expect(await get("/g/index.html")).toEqual(page);
+  });
+
+  it("an inline script of the generated page loads under a base", async () => {
+    write(
+      ".gwen/index.html",
+      `<!doctype html><html><body><script type="module">window.inline = "here";</script></body></html>`,
+    );
+    const get = await start("/sub/");
+    const page = await get("/sub/?level=2");
+    expect(page.status).toBe(200);
+    const src = /src="([^"]*html-proxy[^"]*)"/.exec(page.body)?.[1] ?? "/no-inline-script";
+    expect(src).toMatch(/^\/sub\//);
+    const script = await get(src.replaceAll("&amp;", "&"));
+    expect(script.type).toContain("javascript");
+    expect(script.body).toContain('window.inline = "here"');
+  });
+
+  it("a root or relative base serves the generated page at the root as before", async () => {
+    for (const base of ["/", undefined, "./", ""]) {
+      const get = await start(base);
+      const page = await get("/");
+      expect(page.status, `${base}`).toBe(200);
+      expect(page.body, `${base}`).toContain(ENTRY);
+      expect(await get("/index.html"), `${base}`).toEqual(page);
+    }
+    await generatedPage(await start("/sub/"), "/sub/");
+  });
+
+  it("under a base no other address gets the generated page", async () => {
+    const get = await start("/sub/");
+    await generatedPage(get, "/sub/");
+    const others = ["/sub/missing.js", "/other/", "/sub", "/sub/index.html?html-proxy&index=0.js"];
+    for (const path of others) {
+      const { body } = await get(path);
+      expect(body, path).not.toContain("@layer gwen");
+      expect(body, path).not.toContain("gwen-entry");
+    }
+    for (const path of ["/", "/index.html"]) {
+      expect(await get(path), path).toMatchObject({ status: 302, location: "/sub/" });
+    }
+  });
+
+  it("under a base an own index.html is served by Vite", async () => {
+    const get = await start("/sub/");
+    await generatedPage(get, "/sub/");
+
+    write("index.html", "<!doctype html><html><body><p>own page</p></body></html>");
+    for (const path of ["/sub/", "/sub/index.html"]) {
+      const own = await get(path);
+      expect(own.status, path).toBe(200);
+      expect(own.body, path).toContain("own page");
+      expect(own.body, path).not.toContain("@layer gwen");
+    }
   });
 });

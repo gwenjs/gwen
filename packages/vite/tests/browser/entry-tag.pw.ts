@@ -127,3 +127,8 @@ test("an importing page with a later hook tag starts once in dev and build", asy
     expect(await play(context, options)).toMatchObject(ONCE);
   }
 });
+
+test("a game with no index.html and a base starts once in dev", async ({ context }) => {
+  const options = { base: "/sub/", without: ["index.html"] };
+  expect(await play(context, options)).toMatchObject(ONCE);
+});
