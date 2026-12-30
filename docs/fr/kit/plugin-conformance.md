@@ -9,11 +9,12 @@ description: Ce que vérifie @gwenjs/plugin-conformance, les fichiers qu'un dép
 
 ## Vue d'ensemble {#overview}
 
-Le paquet a trois parties.
+Le paquet a quatre parties.
 
 - Les vérifications statiques, lancées par la commande `gwen-conformance`.
 - Les vérifications runtime. `describePluginConformance`, de `@gwenjs/plugin-conformance/vitest`, les enregistre dans la suite de tests du plugin. `runPluginConformance`, de `@gwenjs/plugin-conformance/runtime`, renvoie les mêmes constats sous forme de données.
 - Le workflow réutilisable `plugin-conformance.yml`, qui lance les deux parties en CI.
+- La [suite de dessin](#drawing), pour un renderer. Le workflow ne la lance pas.
 
 Le paquet vit dans le monorepo gwen. C'est un outil de développement, pas un plugin runtime : un dépôt de plugin le déclare dans `devDependencies`.
 
@@ -247,6 +248,76 @@ La vérification `peers` compare chaque peer du framework avec sa plage dans `FR
 Un plugin posé sur un autre plugin nomme la base dans `gwen.extends` et n'importe que `<base>/extension` depuis elle. La règle complète est la règle 7 de [CONTRIBUTING.md](https://github.com/gwenjs/gwen/blob/v1-alpha/CONTRIBUTING.md). [Étendre un plugin](/fr/kit/extending-a-plugin) l'explique avec un exemple.
 
 Les vérifications qui lisent `gwen.extends` signalent `EXTENSION_ENTRY`, `EXTENSION_PEER`, `EXTENSION_OFFICIAL` et `BASE_NOT_EXTENSIBLE`. Les lignes runtime RX1 à RX6 s'exécutent quand `spec.bases` liste les bases compilées. La ligne RB1 s'exécute quand le paquet exporte `./extension`.
+
+## Suite de dessin {#drawing}
+
+Un renderer de [`#gwen/visual`](/fr/api/visual) lance cette suite. Elle compare les pixels d'une vraie page à une référence canvas 2D dessinée par le même navigateur. Les images (`useImage`) ne sont pas encore vérifiées.
+
+L'application de test est un dossier du dépôt du renderer, par exemple `tests/drawing/`, avec les cinq fichiers ci-dessous. Le dépôt liste `@gwenjs/plugin-conformance`, `@gwenjs/app`, `@gwenjs/cli` et `@playwright/test` dans `devDependencies`. La config apporte le module qui [implémente](/fr/kit/custom-module#contract-entries) `visual`.
+
+```ts
+// gwen.config.ts
+import { defineConfig } from "@gwenjs/app";
+import renderer from "@my-scope/renderer/module";
+
+export default defineConfig({ modules: [renderer()], mainScene: "main" });
+```
+
+```ts
+// src/scenes/main.ts
+import { defineScene } from "@gwenjs/core/scene";
+import { drawingPage } from "@gwenjs/plugin-conformance/drawing-page";
+import * as visual from "#gwen/visual";
+
+export const Main = defineScene("main", drawingPage(visual));
+```
+
+```ts check
+// src/scenes/cover.ts
+import { defineScene } from "@gwenjs/core/scene";
+
+export const Cover = defineScene("drawing-cover", () => {}, { overlay: "modal" });
+```
+
+```ts
+// playwright.config.ts
+import { defineConfig } from "@playwright/test";
+
+const url = "http://localhost:4173";
+
+export default defineConfig({
+  testMatch: "*.pw.ts",
+  use: { baseURL: url },
+  webServer: {
+    command: "../../node_modules/.bin/gwen build && ../../node_modules/.bin/gwen preview --port 4173",
+    url,
+  },
+});
+```
+
+```ts
+// drawing.pw.ts
+import { expect, test } from "@playwright/test";
+import { checkDrawing, DRAWING_VIEWPORT } from "@gwenjs/plugin-conformance/drawing";
+
+for (const density of [1, 2]) {
+  test.describe(`density ${density}`, () => {
+    test.use({ viewport: DRAWING_VIEWPORT, deviceScaleFactor: density });
+
+    test("the renderer draws the boxes", async ({ page }) => {
+      await page.goto("/");
+      expect(await checkDrawing(page, { density })).toEqual([]);
+    });
+  });
+}
+```
+
+- Lancez `../../node_modules/.bin/gwen` : dans ce dossier, `pnpm exec gwen` est introuvable.
+- `gwen build` écrit `.gwen/`, `dist/`, `tsconfig.json` et `.gitignore` dans le dossier de test.
+- Une vérification des types de `tests/` lancée avant le build de `dist` laisse ce dossier de côté : la config importe le renderer compilé.
+- Dans une CI avec la stack, `@gwenjs/cli` n'est pas dans `stack-tarballs` : publiez-le avec `--publish https://github.com/gwenjs/cli` de `scripts/stack/registry.mjs run`.
+
+Chaque constat a le code `CONFORMANCE:DRAWING` et nomme un cas : `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `no-transform`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`. Un constat sans nom de cas dit pourquoi rien n'a été comparé. Un canal d'un pixel peut différer de 24 sur 255, et plus à moins de 1 px CSS du bord d'une forme ronde ou tournée.
 
 ## Erreurs {#errors}
 

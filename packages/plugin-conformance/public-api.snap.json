@@ -33,5 +33,9 @@
   "./drawing": {
     "values": ["DRAWING_VIEWPORT", "checkDrawing"],
     "types": ["CheckDrawingOptions", "DrawingTarget"]
+  },
+  "./drawing-page": {
+    "values": ["drawingPage"],
+    "types": []
   }
 }

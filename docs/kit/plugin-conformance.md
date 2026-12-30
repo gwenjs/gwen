@@ -9,11 +9,12 @@ description: What @gwenjs/plugin-conformance checks, which files a plugin reposi
 
 ## Overview {#overview}
 
-The package has three parts.
+The package has four parts.
 
 - The static checks, run by the `gwen-conformance` command.
 - The runtime checks. `describePluginConformance` from `@gwenjs/plugin-conformance/vitest` registers them in the test suite of the plugin. `runPluginConformance` from `@gwenjs/plugin-conformance/runtime` returns the same findings as data.
 - The reusable workflow `plugin-conformance.yml`, which runs both parts in CI.
+- The [drawing suite](#drawing), for a renderer. The workflow does not run it.
 
 The package lives in the gwen monorepo. It is a dev tool, not a runtime plugin: a plugin repository lists it in `devDependencies`.
 
@@ -247,6 +248,76 @@ The `peers` check compares each framework peer with its range in `FRAMEWORK_RANG
 A plugin layered on another plugin names the base in `gwen.extends` and imports only `<base>/extension` from it. The full rule is rule 7 of [CONTRIBUTING.md](https://github.com/gwenjs/gwen/blob/v1-alpha/CONTRIBUTING.md). [Extending a Plugin](/kit/extending-a-plugin) explains it with an example.
 
 The checks that read `gwen.extends` report `EXTENSION_ENTRY`, `EXTENSION_PEER`, `EXTENSION_OFFICIAL` and `BASE_NOT_EXTENSIBLE`. The runtime rows RX1 to RX6 run when `spec.bases` lists the built bases. The row RB1 runs when the package exports `./extension`.
+
+## Drawing suite {#drawing}
+
+A renderer of [`#gwen/visual`](/api/visual) runs this suite. It compares the pixels of a real page with a canvas 2D reference drawn by the same browser. Pictures (`useImage`) are not checked yet.
+
+The test app is a folder of the renderer repository, for example `tests/drawing/`, with the five files below. The repository lists `@gwenjs/plugin-conformance`, `@gwenjs/app`, `@gwenjs/cli` and `@playwright/test` in `devDependencies`. The config brings the module that [implements](/kit/custom-module#contract-entries) `visual`.
+
+```ts
+// gwen.config.ts
+import { defineConfig } from "@gwenjs/app";
+import renderer from "@my-scope/renderer/module";
+
+export default defineConfig({ modules: [renderer()], mainScene: "main" });
+```
+
+```ts
+// src/scenes/main.ts
+import { defineScene } from "@gwenjs/core/scene";
+import { drawingPage } from "@gwenjs/plugin-conformance/drawing-page";
+import * as visual from "#gwen/visual";
+
+export const Main = defineScene("main", drawingPage(visual));
+```
+
+```ts check
+// src/scenes/cover.ts
+import { defineScene } from "@gwenjs/core/scene";
+
+export const Cover = defineScene("drawing-cover", () => {}, { overlay: "modal" });
+```
+
+```ts
+// playwright.config.ts
+import { defineConfig } from "@playwright/test";
+
+const url = "http://localhost:4173";
+
+export default defineConfig({
+  testMatch: "*.pw.ts",
+  use: { baseURL: url },
+  webServer: {
+    command: "../../node_modules/.bin/gwen build && ../../node_modules/.bin/gwen preview --port 4173",
+    url,
+  },
+});
+```
+
+```ts
+// drawing.pw.ts
+import { expect, test } from "@playwright/test";
+import { checkDrawing, DRAWING_VIEWPORT } from "@gwenjs/plugin-conformance/drawing";
+
+for (const density of [1, 2]) {
+  test.describe(`density ${density}`, () => {
+    test.use({ viewport: DRAWING_VIEWPORT, deviceScaleFactor: density });
+
+    test("the renderer draws the boxes", async ({ page }) => {
+      await page.goto("/");
+      expect(await checkDrawing(page, { density })).toEqual([]);
+    });
+  });
+}
+```
+
+- Run `../../node_modules/.bin/gwen`: in this folder `pnpm exec gwen` is not found.
+- `gwen build` writes `.gwen/`, `dist/`, `tsconfig.json` and `.gitignore` in the test folder.
+- A type check of `tests/` that runs before `dist` is built skips this folder: the config imports the built renderer.
+- In a CI with the stack, `@gwenjs/cli` is not in `stack-tarballs`: publish it with `--publish https://github.com/gwenjs/cli` of `scripts/stack/registry.mjs run`.
+
+Each finding has the code `CONFORMANCE:DRAWING` and names a case: `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `no-transform`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`. A finding with no case name says why nothing was compared. A channel of a pixel may differ by 24 of 255, and more within 1 CSS px of the edge of a round or turned shape.
 
 ## Errors {#errors}
 

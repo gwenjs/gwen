@@ -41,7 +41,12 @@ describe("core-free packages", () => {
 
     const files = walkScripts(path.join(packageRoot, "src"), () => false);
     expect(files.length).toBeGreaterThan(0);
-    expect(offenders(files, allowedInSource)).toEqual([]);
+    // The drawing page runs in a game: it alone imports these two engine entries
+    const page = path.join(packageRoot, "src", "drawing-page.ts");
+    const inGame = ["#gwen/actor", "#gwen/scene"];
+    expect(offenders([page], (s) => inGame.includes(s) || allowedInSource(s))).toEqual([]);
+    const others = files.filter((file) => file !== page);
+    expect(offenders(others, allowedInSource)).toEqual([]);
   });
 
   it("tests and helpers of both packages import only testing and node from core, fixture trees skipped", () => {
