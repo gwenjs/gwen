@@ -107,10 +107,10 @@ Add `conformance` to the `needs` of the `ci-status` job of your repository. gwen
 ## The gwen-conformance command {#cli}
 
 ```sh
-pnpm exec gwen-conformance check [--profile plugin|package|framework] [--write] [--lockfile-base <ref>]
+pnpm exec gwen-conformance check [--profile plugin|package|framework|kit] [--write] [--lockfile-base <ref>]
 ```
 
-The default profile is `plugin`. Each option may be given once, in any order. `--write` rewrites `public-api.snap.json` from the build before the checks compare it. `--lockfile-base` takes a git ref. The value is required, and it must not be empty or start with `-`.
+The default profile is `plugin`. Each option may be given once, in any order. `--write` rewrites `public-api.snap.json` from the build before the checks compare it. `--lockfile-base` takes a git ref. The value is required, and it must not be empty or start with `-`. Profile `kit` runs all the checks of `plugin`, but `gwen.type` is `"kit"`, a kit imports plugins by their public entries, no kit imports a kit and no plugin imports a kit.
 
 The command prints one line per finding, then a summary line:
 
@@ -145,7 +145,7 @@ The checks run in the order of this table. The report lists only the checks that
 | `peers` | `peerDependencies` hold the framework range, and `dependencies` hold no framework package except `@gwenjs/math`. A framework `devDependencies` entry is an exact version. Every declared peer is used in `src`. | `plugin` |
 | `side-effects` | `sideEffects` of `package.json` is `false` or a list of files. A bundle of a file that only imports a code entry keeps no code of the package, except the listed files. Only script code is checked, not CSS. | `plugin` |
 | `module-types` | A module file that imports the built `./module` and returns a call of it emits its declarations: `./module` exports the types of the call. | `plugin` |
-| `manifest` | `gwen.type` is `"plugin"` for profile `plugin`. `license` and a LICENSE file are present. `gwen.extends`, `gwen.provides` and `gwen.requires` are well formed. | `plugin`, `package` |
+| `manifest` | `gwen.type` is `"plugin"` for profile `plugin` and `"kit"` for profile `kit`. `license` and a LICENSE file are present. `gwen.extends`, `gwen.provides` and `gwen.requires` are well formed. | `plugin`, `package` |
 | `lockfile` | With `--lockfile-base`, no third-party package of `pnpm-lock.yaml` is added, removed or resolved to other versions. Without `pnpm-lock.yaml`, or with a `lockfileVersion` other than 9.0, it reports `INVALID_SPEC`. | `plugin`, `package` |
 
 ## Runtime checks {#runtime-checks}
