@@ -423,6 +423,8 @@ Les `plugins` sont vérifiés d'abord, puis les `services`, chacun dans l'ordre 
 
 Si un nom manque, `engine.use()` rejette `GwenPluginDependencyError` avec le code `CORE:PLUGIN_DEPENDENCY_MISSING` et n'appelle pas `setup()`. Appeler `use()` une seconde fois avec un nom déjà installé réussit. Dans un build de développement avec `debug: true`, un avertissement est aussi écrit.
 
+Un nom d'acteur désigne une seule définition sur un moteur. La même définition, reprise, réussit sans avertissement. `use()` rejette un autre `defineActor` sous un nom déjà tenu avec [`CORE:ACTOR_NAME_DUPLICATE`](/fr/api/errors#core-actor-name-duplicate). Un build de développement ne le rejette pas quand un rechargement à chaud peut expliquer les deux définitions.
+
 `optional` nomme des services qui peuvent être absents. `use()` ne les vérifie pas. `unuse()` ne les compte pas comme dépendants.
 
 ## Services optionnels
