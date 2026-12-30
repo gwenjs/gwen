@@ -128,8 +128,7 @@ export function watchFileList(
   /** `flat`: no sub-folder, and a file saved during the first scan is told as a `change`. */
   spec: { dir: () => string | false; virtual: string; flat?: boolean },
 ): () => void {
-  // The watcher and the first comparisons can both tell an event. And the first read of the
-  // watcher drops a file given to it meanwhile: a file told as added that is there was not removed.
+  // Told twice, or "removed" while there: the watcher's first read drops a file given meanwhile.
   const last = new Map<string, string>();
   const off = listen(server, ["add", "unlink"], (event, file) => {
     const dir = spec.dir();
@@ -147,10 +146,7 @@ export function watchFileList(
   });
   // After the listener: what the comparisons send reaches it.
   const stop = followFirstScan(server, spec);
-  return () => {
-    off();
-    stop();
-  };
+  return () => [off, stop].forEach((end) => end());
 }
 
 const VERB = { change: "changed", add: "was added", unlink: "was removed" } as const;
