@@ -92,6 +92,7 @@ macro_rules! unsupported {
         })*
     };
 }
+pub(super) use unsupported;
 
 impl QueryDispatcher for DropContactPoints {
     unsupported! {

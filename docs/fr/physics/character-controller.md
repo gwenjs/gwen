@@ -87,6 +87,10 @@ Avec l'une ou l'autre valeur de `slideOnSteepSlopes`, un héros qu'une porte éc
 
 Un ascenseur 3D qui descend sur un héros le traverse : le héros s'enfonce dans le sol, puis finit sur l'ascenseur. Pour arrêter l'ascenseur, mettez un capteur dessous et arrêtez-le quand le capteur signale le héros. Le capteur signale aussi le sol : triez par entité ou utilisez un groupe.
 
+Un sol en boîte de plus de 10 m de demi-taille porte un héros en boîte, avec ou sans `stepHeight` et `snapToGround`. Avec `snapToGround` actif, une capsule peut s'enfoncer dans un sol plat en boîte à partir d'environ 9 m de demi-taille. Certaines tailles la portent et d'autres non : sur 300 chutes avec les options par défaut, 253 s'enfoncent à 10.1 m et aucune à 500 m. Avec `snapToGround: 0`, aucune ne s'enfonce jusqu'à 50 m, mais 96 à 200 m. Un héros en boîte peut aussi s'enfoncer dans un sol de moins de 10 m (vu à 5 m de demi-taille).
+
+Sur un sol en triangles, un héros en boîte peut reposer quelques millimètres trop bas, et rarement plus : 0.08 m pour 1 chute sur 300 à 500 m de demi-taille. Non essayés : un héros en enveloppe convexe, et un sol composé, en carte de hauteurs ou en maillage convexe. Un grand sol incliné n'a pas été essayé non plus.
+
 ## En 2D
 
 En 2D, `+Y` va vers le bas avec la gravité par défaut. Les signes de la boucle s'inversent quand `gravity.y < 0`.

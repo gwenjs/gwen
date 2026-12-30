@@ -1,6 +1,8 @@
 //! What a 3D character of each shape does on big boxes, on a real world with real steps.
 
+use super::character_cast::NearCasts;
 use super::*;
+use rapier3d::parry::query::{NonlinearRigidMotion, QueryDispatcher, ShapeCastHit, Unsupported};
 
 type Checked<T = ()> = Result<T, Physics3DError>;
 
@@ -131,4 +133,85 @@ fn a_hero_of_boxes_in_one_shape_rests_on_a_big_floor() -> Checked {
     };
     let stacked = ColliderBuilder::compound(vec![part(-0.5), part(0.5)]);
     rests(floor(100.0), NEITHER, stacked, BOX_REST, 0.002)
+}
+
+/// `NearCasts` asked for the cast of `g2`, at `(x, y, z)` from the centre of `g1`, 100 m down.
+fn cast(
+    g1: &dyn Shape,
+    g2: &dyn Shape,
+    [x, y, z]: [f32; 3],
+    max: f32,
+) -> Result<Option<ShapeCastHit>, Unsupported> {
+    let at = Pose::from_translation(Vector::new(x, y, z));
+    let options = ShapeCastOptions {
+        target_distance: 0.02,
+        stop_at_penetration: false,
+        max_time_of_impact: max,
+        compute_impact_geometry_on_penetration: true,
+    };
+    NearCasts.cast_shapes(&at, -Vector::Y, g1, g2, options)
+}
+
+#[test]
+fn only_a_big_box_of_the_world_is_cut() {
+    let slab = |half: f32| SharedShape::cuboid(half, 0.5, half);
+    let hero = SharedShape::cuboid(0.4, 1.0, 0.4);
+    let ball = SharedShape::ball(0.4);
+    let capsule = SharedShape::capsule_y(0.5, 0.3);
+    let compound = |part: &SharedShape| SharedShape::compound(vec![(Pose::IDENTITY, part.clone())]);
+    let above = [0.0, 2.0, 0.0];
+    // What `NearCasts` says of a pair: a hit, a miss, or nothing.
+    let says = |g1: &SharedShape, g2: &SharedShape, at: [f32; 3]| {
+        cast(g1.as_ref(), g2.as_ref(), at, 100.0).map(|hit| u8::from(hit.is_some()))
+    };
+    let (hit, miss, left) = (Ok(1), Ok(0), Err(Unsupported));
+
+    assert_eq!(says(&slab(10.1), &hero, above), hit);
+    assert_eq!(
+        says(&slab(10.0), &hero, above),
+        left,
+        "10 m is not over 10 m"
+    );
+    assert_eq!(says(&slab(50.0), &compound(&hero), above), hit);
+    assert_eq!(says(&slab(50.0), &compound(&ball), above), left);
+    assert_eq!(says(&slab(50.0), &ball, above), left);
+    assert_eq!(says(&slab(50.0), &capsule, above), left);
+    assert_eq!(
+        says(&ball, &hero, above),
+        left,
+        "the box of the world is `g1`"
+    );
+    assert_eq!(says(&compound(&slab(50.0)), &hero, above), left);
+    // Past the edge, the cast cannot reach the box: a miss, not the whole box for parry.
+    assert_eq!(says(&slab(50.0), &hero, [200.0, 2.0, 0.0]), miss);
+
+    let (big, hero, at) = (slab(50.0), hero.as_ref(), Pose::IDENTITY);
+    let big = big.as_ref();
+    let still = NonlinearRigidMotion::constant_position(at);
+    let others = [
+        NearCasts.intersection_test(&at, big, hero).is_err(),
+        NearCasts.distance(&at, big, hero).is_err(),
+        NearCasts.contact(&at, big, hero, 0.1).is_err(),
+        NearCasts.closest_points(&at, big, hero, 0.1).is_err(),
+        NearCasts
+            .cast_shapes_nonlinear(&still, big, &still, hero, 0.0, 1.0, false)
+            .is_err(),
+    ];
+    assert_eq!(others, [true; 5], "only `cast_shapes` answers");
+}
+
+#[test]
+fn a_hit_is_given_in_the_frame_of_the_whole_box() -> Result<(), Unsupported> {
+    let slab = Cuboid::new(Vector::new(50.0, 0.5, 50.0));
+    let hero = Cuboid::new(Vector::new(0.4, 1.0, 0.4));
+    // A cast with no end.
+    let found = cast(&slab, &hero, [30.0, 3.0, -20.0], f32::MAX)?;
+    let seen = found.map(|hit| (hit.time_of_impact, hit.witness1));
+    // The top of the slab is 0.5 over its centre, the bottom of the hero 2 over it.
+    let right = seen.is_some_and(|(toi, touch)| {
+        let under = (touch.x - 30.0).abs() < 0.41 && (touch.z + 20.0).abs() < 0.41;
+        (toi - 1.48).abs() < 0.001 && under && (touch.y - 0.5).abs() < 0.001
+    });
+    assert!(right, "{seen:?}");
+    Ok(())
 }
