@@ -79,12 +79,14 @@ The server sends five codes. The page raises the other six. `gwen()` sends all f
 | [`VITE:HMR_MODULE_CHANGED`](/api/errors#vite-hmr-module-changed) | Server. A file under the local modules folder. The server restarts. The page keeps the reason and does not reload by itself (`packages/vite/src/index.ts:446`, `packages/vite/src/hmr/runtime.ts:197`). |
 | [`VITE:HMR_CONFIG_CHANGED`](/api/errors#vite-hmr-config-changed) | Server. `gwen.config.ts` changed. The server restarts. The page keeps the reason and does not reload by itself (`packages/vite/src/index.ts:436`, `packages/vite/src/hmr/runtime.ts:197`). |
 | [`VITE:HMR_WASM_REBUILT`](/api/errors#vite-hmr-wasm-rebuilt) | Server. The dev core binary was rewritten (`packages/vite/src/hmr/wasm.ts:32`). |
-| [`VITE:HMR_NO_BOUNDARY`](/api/errors#vite-hmr-no-boundary) | Page. No module accepted the update (`packages/vite/src/hmr/runtime.ts:174`). |
+| [`VITE:HMR_NO_BOUNDARY`](/api/errors#vite-hmr-no-boundary) | Page. No module accepted the update (`packages/vite/src/hmr/runtime.ts:148`), or the written name of an actor changed in a save its file accepts (`applyHotUpdate`). |
 | [`VITE:HMR_COMPONENT_LAYOUT_CHANGED`](/api/errors#vite-hmr-component-layout-changed) | Page. A component field layout changed (`packages/core/src/hmr/hot-compare-component.ts:46`, `packages/vite/src/hmr/runtime.ts:261`). |
 | [`VITE:HMR_PLUGIN_IN_USE`](/api/errors#vite-hmr-plugin-in-use) | Page. A plugin that does not name the swapped plugin requires its service, or a scene or a plugin outside it and the plugins that name it read it, or the plugin was renamed (`packages/core/src/hmr/hot-replace-plugin.ts:112`, `packages/vite/src/hmr/runtime.ts:154`). |
 | [`VITE:HMR_EXTENSION_API_MISMATCH`](/api/errors#vite-hmr-extension-api-mismatch) | Page. The new plugin no longer matches the extension API a plugin that requires it was built for (`packages/core/src/hmr/hot-replace-plugin.ts:233`, `packages/vite/src/hmr/runtime.ts:158`). |
 | [`VITE:HMR_PLUGIN_SWAP_FAILED`](/api/errors#vite-hmr-plugin-swap-failed) | Page. A plugin that requires the swapped plugin could not be installed again (`packages/core/src/hmr/hot-replace-plugin.ts:152`, `packages/vite/src/hmr/runtime.ts:156`). |
-| [`VITE:HMR_ENGINE_NOT_RUNNING`](/api/errors#vite-hmr-engine-not-running) | Page. The engine is not running (`packages/vite/src/hmr/runtime.ts:321`). |
+| [`VITE:HMR_ENGINE_NOT_RUNNING`](/api/errors#vite-hmr-engine-not-running) | Page. The engine is not running (`packages/vite/src/hmr/runtime.ts:318`). |
+
+In dev, GWEN sets `import.meta.hot.prune` in a file that calls `defineActor`, unless its folder has `hmr: false`, so a `prune` callback you set there is replaced (Vite keeps one per module); `onDestroy` and `onCleanup` do not stand in for it, because they run when an instance is destroyed and not when a save drops the file.
 
 ### The `optimizer` option
 

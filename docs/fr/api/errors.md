@@ -408,7 +408,7 @@ Cause. `gwen:hoist-chunk-columns` journalise cet avertissement de dev, jamais un
 
 ### VITE:HMR_NO_BOUNDARY {#vite-hmr-no-boundary}
 
-Cause. La page se recharge parce qu'aucun module n'a accepté la mise à jour sur place. `recordNoBoundary` enregistre ce code quand Vite envoie `vite:beforeFullReload` et que la clé de rechargement est vide (`packages/vite/src/hmr/runtime.ts:148`). `applyHotUpdate` l'enregistre quand un export a été retiré ou renommé (`packages/vite/src/hmr/runtime.ts:262`) ou a changé de sorte (`packages/vite/src/hmr/runtime.ts:276`, `packages/vite/src/hmr/runtime.ts:285`). Fix. Exportez des définitions GWEN depuis le module pour qu'il accepte la mise à jour, ou gardez les noms exportés. Un dossier avec `hmr: false` se recharge volontairement.
+Cause. La page se recharge parce que la mise à jour ne peut pas être appliquée sur place. `recordNoBoundary` enregistre ce code quand Vite envoie `vite:beforeFullReload` et que la clé de rechargement est vide (`packages/vite/src/hmr/runtime.ts:148`). `applyHotUpdate` l'enregistre quand un export a été retiré ou renommé (`packages/vite/src/hmr/runtime.ts:262`) ou a changé de sorte (`packages/vite/src/hmr/runtime.ts:289`, `packages/vite/src/hmr/runtime.ts:298`). Il l'enregistre aussi quand le nom écrit d'un acteur exporté a changé dans une sauvegarde que son fichier accepte : aucun échange ne porte un nom d'acteur vers un autre. Deux noms générés (`actor-<n>`) ne sont pas un renommage. Fix. Exportez des définitions GWEN depuis le module pour qu'il accepte la mise à jour, ou gardez les noms exportés et les noms d'acteurs. Un dossier avec `hmr: false` se recharge volontairement.
 
 ### VITE:HMR_FILE_LIST_CHANGED {#vite-hmr-file-list-changed}
 
@@ -436,7 +436,7 @@ Cause. Un plugin qui requiert le plugin échangé n'a pas pu être installé de 
 
 ### VITE:HMR_ENGINE_NOT_RUNNING {#vite-hmr-engine-not-running}
 
-Cause. Le moteur ne tourne pas, donc un échange de plugin ne s'est pas terminé. `applyPluginUpdate` envoie ce code quand `engine` est indéfini (`packages/vite/src/hmr/runtime.ts:301`). `removeMember` renvoie la même raison quand le moteur n'est plus actif après le démontage d'un membre (`packages/core/src/hmr/hot-replace-plugin.ts:218`). `reloadCodeOf` associe `engine-not-running` (`packages/vite/src/hmr/runtime.ts:123`). Fix. Laissez la page se recharger pour que le moteur démarre avec le nouveau code.
+Cause. Le moteur ne tourne pas, donc un échange de plugin ne s'est pas terminé. `applyPluginUpdate` envoie ce code quand `engine` est indéfini (`packages/vite/src/hmr/runtime.ts:318`). `removeMember` renvoie la même raison quand le moteur n'est plus actif après le démontage d'un membre (`packages/core/src/hmr/hot-replace-plugin.ts:218`). `reloadCodeOf` associe `engine-not-running` (`packages/vite/src/hmr/runtime.ts:123`). Fix. Laissez la page se recharger pour que le moteur démarre avec le nouveau code.
 
 ### VITE:HMR_MODULE_CHANGED {#vite-hmr-module-changed}
 

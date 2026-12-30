@@ -416,7 +416,7 @@ export const GamePlugin = definePlugin(() => ({
 
 When a name is missing, `engine.use()` rejects `GwenPluginDependencyError` with code `CORE:PLUGIN_DEPENDENCY_MISSING` and does not call `setup()`. Calling `use()` again with a name that is already installed resolves. In a development build with `debug: true` it also logs a warning.
 
-An actor name is one definition on an engine. The same definition again resolves with no warning. `use()` rejects another `defineActor` under a held name with [`CORE:ACTOR_NAME_DUPLICATE`](/api/errors#core-actor-name-duplicate). A development build does not reject it when a hot reload may explain the two definitions.
+An actor name is one definition on an engine. The same definition again resolves with no warning. `use()` rejects another `defineActor` under a held name with [`CORE:ACTOR_NAME_DUPLICATE`](/api/errors#core-actor-name-duplicate). A development build may let such a definition pass until the page reloads; a release build always refuses it.
 
 `optional` names services that may be absent. `use()` does not check them. `unuse()` does not count them as dependents.
 
