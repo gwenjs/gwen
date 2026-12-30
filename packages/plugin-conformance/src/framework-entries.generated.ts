@@ -794,6 +794,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "useVeil",
     "useViewportManager",
     "writeCameraViews",
+    "writeViewportRect",
   ],
   "@gwenjs/renderer-core/module": ["default"],
   "@gwenjs/renderer-core/testing": [

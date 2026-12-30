@@ -27,7 +27,8 @@
       "useScreen",
       "useVeil",
       "useViewportManager",
-      "writeCameraViews"
+      "writeCameraViews",
+      "writeViewportRect"
     ],
     "types": [
       "CameraManager",

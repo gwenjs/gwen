@@ -388,6 +388,9 @@ const same: Same<RenderView, Real> = true
 Appartient à l'appelant et réutilisée d'une frame à l'autre. `eye` reprend `XRViewData.eye`.
 Les vues hors XR utilisent `'none'`.
 
+`pixelRect` est en pixels device entiers. Deux viewports qui partagent un côté partagent son pixel,
+et un côté à 1 finit avec le canvas, à `Math.round(size * dpr)`.
+
 ### `writeCameraViews()`
 
 ```ts check
@@ -431,6 +434,30 @@ Une coupure prend le nouveau zoom tout de suite. Un quart exact est interpolé, 
 Une caméra peut poser `pixelPerfect` sur son `CameraState`.
 Avec `pixelPerfect: true`, les x et y dessinés sont des nombres entiers.
 Le zoom n'est jamais arrondi : pendant qu'il s'interpole, un point tenu peut s'écarter d'une demi-unité monde au plus.
+
+### `writeViewportRect()`
+
+```ts check
+import { writeViewportRect as real } from '@gwenjs/renderer-core'
+import type { RenderView } from '@gwenjs/renderer-core'
+import type { GwenPluginEngine } from '@gwenjs/schema'
+
+declare function writeViewportRect(
+  engine: Pick<GwenPluginEngine, 'tryInject'>,
+  viewportId: string,
+  out: RenderView['pixelRect']): void
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+
+const same: Same<typeof writeViewportRect, typeof real> = true
+```
+
+Écrit dans `out` le `pixelRect` d'un viewport, avec ou sans caméra. `writeCameraViews` l'utilise.
+Chaque côté vient de sa propre place dans la page, `x` et `x + width`, arrondie une fois : un
+renderer n'arrondit rien. Avec une densité et une taille de page entières, `width` vaut
+`pixels.width * dpr` de `useScreen()`. Avec un `screenService` qui n'est pas celui de GWEN, la place
+vient des pixels du viewport. Un viewport inconnu, un service absent ou une page sans taille donne
+des zéros. Il n'alloue rien.
 
 ### `readCameraPose()`
 

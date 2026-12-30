@@ -5,11 +5,12 @@
  * Matrices are column-major Float32Arrays. `@gwenjs/math` Mat4 is not used here.
  */
 
-import type { EngineFrame, GwenPluginEngine } from "@gwenjs/schema";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import { cameraHistoryOf, type CameraHistory, type CameraPose } from "./camera-history.js";
 import type { CameraState, ViewportContext } from "./camera-types.js";
 import type { ScreenService } from "./screen-service.js";
 import type { RenderView } from "./types.js";
+import { writeViewportRect } from "./write-viewport-rect.js";
 
 /**
  * Fill `out` from cameras, viewports, and screen info.
@@ -37,7 +38,7 @@ export function writeCameraViews(
     if (camera === undefined || !camera.active) continue;
     const slot = out[count];
     if (slot !== undefined && slot.viewMatrix.length >= 16 && slot.projectionMatrix.length >= 16) {
-      writeOne(slot, viewport, camera, screen, history, engine.frame);
+      writeOne(slot, viewport, camera, screen, history, engine);
     }
     count += 1;
   }
@@ -50,22 +51,17 @@ function writeOne(
   camera: CameraState,
   screen: ScreenService,
   history: CameraHistory,
-  frame: EngineFrame,
+  engine: Pick<GwenPluginEngine, "tryInject" | "frame">,
 ): void {
   const info = screen.getOrCreateInfo(viewport.id);
   const cssW = info.pixels.width;
   const cssH = info.pixels.height;
-  const dpr = info.dpr;
-  const region = viewport.region;
 
   slot.viewportId = viewport.id;
   slot.eye = "none";
-  slot.pixelRect.x = (region.width !== 0 ? (region.x / region.width) * cssW : 0) * dpr;
-  slot.pixelRect.y = (region.height !== 0 ? (region.y / region.height) * cssH : 0) * dpr;
-  slot.pixelRect.width = cssW * dpr;
-  slot.pixelRect.height = cssH * dpr;
+  writeViewportRect(engine, viewport.id, slot.pixelRect);
 
-  const pose = history.read(viewport.id, frame, camera, cssW, cssH);
+  const pose = history.read(viewport.id, engine.frame, camera, cssW, cssH);
   writeViewMatrix(pose, slot.viewMatrix);
 
   slot.projectionMatrix.fill(0, 0, 16);
