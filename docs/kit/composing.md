@@ -66,7 +66,7 @@ GWEN installs in this order:
 5. those of the modules in `src/modules/`;
 6. the plugins of `src/plugins/`.
 
-GWEN never reorders `plugins`, and never moves a module declaration to meet its `requires`. For a module declaration with `requires`, the build fails with `APP:PLUGIN_REQUIREMENT_ORDER` when the provider is declared later, and with `APP:PLUGIN_REQUIREMENT_MISSING` when nothing installs it. The only plugin the build adds for a `requires` is `camera-core`, before the first module declaration that names it.
+GWEN never reorders `plugins`, and never moves a module declaration to meet its `requires`. The build does not load plugin code: it matches a `requires.plugins` name against the `name` of a declaration. So a `plugins` entry that a module requires must set it, for example `name: 'input'`. For a module declaration with `requires`, the build fails with `APP:PLUGIN_REQUIREMENT_ORDER` when the provider is declared later, and with `APP:PLUGIN_REQUIREMENT_MISSING` when no declaration has that name. The only plugin the build adds for a `requires` is `camera-core`, before the first module declaration that names it.
 
 `requires` guarantees the plugins are installed, but `current` is still `T | undefined`. The runtime checks of `@gwenjs/plugin-conformance` report a plugin whose `setup()` installs another one (row `R2`, `CONFORMANCE:RUNTIME_REQUIRES`). To build a plugin on a plugin of another package, see [Extending a Plugin](/kit/extending-a-plugin).
 
@@ -255,6 +255,8 @@ Example in `gwen.config.ts`:
 import { defineConfig } from '@gwenjs/app'
 
 export default defineConfig({
+  // Physics2DPlugin needs this core build
+  engine: { variant: 'physics2d' },
   plugins: [
     // Infrastructure
     { src: './src/input-plugin', export: 'InputPlugin' },
