@@ -466,8 +466,10 @@ test("old file unsaved", async ({ page }) => {
     if (!live) expect(await enter(page)).toBe("hero@a");
     await page.evaluate((stay) => (stay ? undefined : window.__visit?.("menu")), live);
 
+    // The line of the swap, live or not: the module runs before its code is swapped in.
+    const swapped = page.waitForEvent("console", (m) => m.text().includes("applied scene level"));
     write({ [B]: MOVE[B], "src/scenes/level.ts": MOVE["src/scenes/level.ts"] });
-    await ran(page, "level:2");
+    await swapped;
 
     const refused = live
       ? await page
