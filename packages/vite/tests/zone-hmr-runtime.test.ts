@@ -93,4 +93,22 @@ describe.runIf(__GWEN_DEV__)("a zone export", () => {
       1,
     ]);
   });
+
+  it("a renamed zone reloads", async () => {
+    const Old = defineZone("a", { area: AREA, setup: () => {} });
+    const Renamed = defineZone("b", { area: AREA, setup: () => {} });
+    const hot = fakeHot();
+
+    await applyHotUpdate(hot, { Forest: ["zone", Old] }, { Forest: Renamed }, FILE);
+
+    const renamed = {
+      code: "VITE:HMR_NO_BOUNDARY",
+      file: FILE,
+      reason: 'zone "a" was renamed "b"',
+    };
+    expect({ sent: hot.sent, reloads }).toStrictEqual({
+      sent: [["gwen:hmr-report", renamed]],
+      reloads: 1,
+    });
+  });
 });
