@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach } from "vitest";
+import { removeFolder } from "../../src/pack-directory.js";
 
 const fixtureDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -203,13 +204,19 @@ export async function withPrivateTmpdir<T>(body: (dir: string) => Promise<T>): P
   const dir = await mkdtemp(path.join(tmpdir(), "gwen-conformance-tmp-"));
   const previous = process.env.TMPDIR;
   process.env.TMPDIR = dir;
+  let result: T;
   try {
-    return await body(dir);
+    result = await body(dir);
+  } catch (error) {
+    // The error of the body says why the test failed: a failed removal must not replace it.
+    await removeFolder(dir).catch(() => undefined);
+    throw error;
   } finally {
     if (previous === undefined) delete process.env.TMPDIR;
     else process.env.TMPDIR = previous;
-    await rm(dir, { recursive: true, force: true });
   }
+  await removeFolder(dir);
+  return result;
 }
 
 export const BARE_MANIFEST_MESSAGES = [

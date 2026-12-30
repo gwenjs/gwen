@@ -12,13 +12,14 @@ async function makeWritable(directory: string): Promise<void> {
 
 /** Removes a temp folder, also when its copy kept a read-only directory of the package. */
 export async function removeFolder(folder: string): Promise<void> {
-  const remove = () => rm(folder, { recursive: true, force: true });
+  // `rm` rejects at its first error while its other removals still run: unlock first, remove once.
   try {
-    await remove();
-  } catch {
     await makeWritable(folder);
-    await remove();
+  } catch (error) {
+    // An absent folder has nothing to unlock.
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
   }
+  await rm(folder, { recursive: true, force: true });
 }
 
 /**
