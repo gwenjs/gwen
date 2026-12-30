@@ -91,16 +91,20 @@ function use<L extends BoxLook | ImageLook>(
       const { y } = pose.world;
       if (fault === "no-transform" && x === 0 && y === 0) x = 40;
       if (is("rotation")) rotation = 0;
+      if (is("reversed")) rotation = -rotation;
       if (fault === "tilt" && rotation !== 0) rotation += Math.PI / 36;
       if (is("scale")) [scaleX, scaleY] = [1, 1];
       if (fault === "nudge") x += 0.5;
       if (fault === "shift") x += 2;
       const shown = awake && fault !== "blank" && (visible || fault === "visible");
+      const offset = (sx: number, sy: number) => `translate(${-ax * w * sx}px,${-ay * h * sy}px)`;
+      const turn = `rotate(${rotation}rad) scale(${scaleX},${scaleY})`;
+      // "picture-pivot": turned about the top left corner. With no turn, the place is the same.
+      const posed = is("pivot") ? `${offset(scaleX, scaleY)} ${turn}` : `${turn} ${offset(1, 1)}`;
       div.style.cssText = [
         "position:fixed;left:0;top:0;transform-origin:0 0",
         `width:${w}px;height:${h}px;z-index:${z};${style}`,
-        `transform:translate(${innerWidth / 2 + x}px,${innerHeight / 2 + y}px)` +
-          ` rotate(${rotation}rad) scale(${scaleX},${scaleY}) translate(${-ax * w}px,${-ay * h}px)`,
+        `transform:translate(${innerWidth / 2 + x}px,${innerHeight / 2 + y}px) ${posed}`,
         `opacity:${is("opacity") ? 1 : opacity}`,
         `visibility:${shown ? "visible" : "hidden"}`,
       ].join(";");
