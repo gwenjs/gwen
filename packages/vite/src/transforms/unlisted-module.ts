@@ -20,6 +20,8 @@ export interface UnlistedOptions {
   readonly pluginDeclarations: readonly { readonly src: string }[];
   /** The folder of the local plugins: what a file there imports by value is installed. */
   readonly pluginsDir: string | false;
+  /** The optional slots of the modules: one that is off says who turned it off. */
+  readonly optionalSlots: GwenApp["optionalSlots"];
   /** A test run mocks what it wants: nothing is refused. Read on each import. */
   readonly underVitest: () => boolean;
 }
@@ -27,7 +29,7 @@ export interface UnlistedOptions {
 /** What one load of the config installs, as the guard takes it. */
 export function installedBy(
   config: Pick<ResolvedGwenConfig, "plugins" | "logger" | "localPluginsDir">,
-  app: Pick<GwenApp, "modules" | "pluginDeclarations" | "bootstrapDeclarations">,
+  app: Pick<GwenApp, "modules" | "pluginDeclarations" | "bootstrapDeclarations" | "optionalSlots">,
   appManifest: string,
   underVitest: () => boolean,
 ): { declaredModules: string[]; unlisted: UnlistedOptions } {
@@ -42,6 +44,7 @@ export function installedBy(
         ...app.bootstrapDeclarations,
       ],
       pluginsDir: config.localPluginsDir ?? "src/plugins",
+      optionalSlots: app.optionalSlots,
       underVitest,
     },
   };
@@ -87,6 +90,27 @@ function refusal(pkg: string, manifest: unknown, peers: readonly string[]) {
     why: kit ? why + own : why,
     fix: list(kit ? `${needed}, or the kit "${pkg}",` : needed),
   };
+}
+
+/** What the refusal of `pkg` adds when a write turned off its optional slot, else nothing. */
+function turnedOff(pkg: string, slots: GwenApp["optionalSlots"]): string {
+  const slot = slots.find((each) => each.package === pkg && each.state === "off");
+  if (slot?.state !== "off") return "";
+  const { offBy } = slot;
+  const brings = ` ${bindingName(slot.askedBy)}() brings it, and`;
+  if (offBy.from === "module") {
+    return `${brings} the module "${offBy.module}" turns it off: list the module.`;
+  }
+  // `modules.0.modules.kit.modules.camera` is written `kit: { modules: { camera: false } }`.
+  const keys = offBy.at
+    .split(".modules.")
+    .slice(1)
+    .map((key) => (bindingName(key) === key ? key : JSON.stringify(key)));
+  const leaf = `${keys.at(-1)}: false`;
+  const written = keys
+    .slice(0, -1)
+    .reduceRight((inner, key) => `${key}: { modules: { ${inner} } }`, leaf);
+  return `${brings} ${written} turns it off: remove ${leaf}, or list the module.`;
 }
 
 function frameworkPackages(appManifest: string): ReadonlySet<string> {
@@ -142,6 +166,7 @@ export function createUnlistedCheck(
       }
       if (missing.length === 0) return null;
     }
-    return refusal(name, found.manifest, missing);
+    const refused = refusal(name, found.manifest, missing);
+    return { ...refused, why: refused.why + turnedOff(name, options.optionalSlots) };
   };
 }

@@ -11,6 +11,7 @@ import { formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
 import { isPlainRecord } from "./merge";
 import { byEntry, codeName, codeRecord } from "./module-conflicts";
 import { readEntry } from "./module-entry-value";
+import type { Writer } from "./module-sources";
 
 /** One place that asks for a module: the entry of the list, or a slot of another module. */
 export interface Request {
@@ -49,8 +50,8 @@ interface Write {
 export interface Given {
   /** Made by `optionalModule`: a write can be `false`. */
   readonly optional: boolean;
-  /** Called when a write turns the slot off. */
-  readonly off: () => void;
+  /** Called when a write turns the slot off, with the one who writes it. */
+  readonly off: (by: Writer) => void;
   /** The module of the slot, `undefined` when it has none or it is not loaded yet. */
   readonly entry: () => GwenModuleCall | GwenModuleBare | undefined;
 }
@@ -194,8 +195,12 @@ export function changedSlot(
   refuseConflicts(owner, changes, above, issues);
   const on = changes.filter((change) => !change.off);
   // A `false` holds unless a write above it turns the slot on again.
-  if (changes.some((change) => change.off && !on.some((high) => above(high, change)))) {
-    given.off();
+  const offs = changes.filter((change) => change.off && !on.some((high) => above(high, change)));
+  // The one above all is named, so the game over a module. Two neither above: the first.
+  const off = offs.find((low) => !offs.some((high) => above(high, low)));
+  if (off !== undefined) {
+    const { by, path: at } = off;
+    given.off(by === undefined ? { from: "game", at } : { from: "module", module: by, at });
     return [];
   }
   const replacers = replacersOf(on, above);

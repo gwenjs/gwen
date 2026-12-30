@@ -85,6 +85,7 @@ export class GwenApp {
   private _contractLinks: ReadonlyMap<string, string> = new Map();
   private _contractClashes: ReadonlyMap<string, ContractClash> = new Map();
   private _modules: readonly InstalledModule[] = [];
+  private _optionalSlots: ProjectInspection["optionalSlots"] = [];
   private _replacedLists: readonly ReplacedList[] = [];
   private readonly _providers: FrameworkProviderTable;
   private readonly _packages = new PackageGate();
@@ -164,6 +165,14 @@ export class GwenApp {
    */
   get modules(): readonly InstalledModule[] {
     return [...this._modules];
+  }
+
+  /**
+   * Returns each slot of `optionalModule` that names its package, as `inspect` gives them. Empty
+   * before {@link setupModules}. Each call returns a fresh array.
+   */
+  get optionalSlots(): ProjectInspection["optionalSlots"] {
+    return [...this._optionalSlots];
   }
 
   /** The versions out of range of a copy the game named. Empty before setup. A fresh array. */
@@ -272,6 +281,7 @@ export class GwenApp {
     this._contractLinks = linked.links;
     this._contractClashes = linked.clashes;
     this._modules = installedModules(graph, runs);
+    this._optionalSlots = graph.optional;
     this._replacedLists = graph.replaced;
     config.engine.variant = picked.resolution.build;
 
