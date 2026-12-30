@@ -74,12 +74,14 @@ afterEach(() => {
   while (temps.length > 0) fs.rmSync(temps.pop(), { recursive: true, force: true });
 });
 
-// Copy the script and its lib into a temp root that holds a fixture manifest, then dry run.
-function dryRun(manifest, args = []) {
-  const tmp = fs.mkdtempSync(join(tmpdir(), "gwen-wasm-manifest-"));
-  temps.push(tmp);
+// Copy the script and its lib into a temp root called `name` that holds a fixture manifest, then
+// dry run.
+function dryRun(manifest, args = [], name = "repo") {
+  const temp = fs.mkdtempSync(join(tmpdir(), "gwen-wasm-manifest-"));
+  temps.push(temp);
+  const tmp = join(temp, name);
   const bin = join(tmp, "bin");
-  fs.mkdirSync(join(tmp, "scripts"));
+  fs.mkdirSync(join(tmp, "scripts"), { recursive: true });
   fs.mkdirSync(bin);
   for (const name of ["build-wasm.sh", "lib-wasm-pin.sh"]) {
     fs.copyFileSync(join(root, "scripts", name), join(tmp, "scripts", name));
@@ -116,6 +118,30 @@ const isOpt = (run) => /^wasm-opt(\s|$)/.test(run.argv);
 const isBrowser = (run) => isPack(run) && run.argv.includes("packages/core/wasm/");
 const inDir = (run, name) => new RegExp(`/wasm/${name}(?![-\\w])`).test(run.argv);
 const manifest = (builds) => ({ toolchain: TOOLCHAIN, builds });
+
+/** The `--out-dir` value of a wasm-pack run: the `%q`-quoted word before `--out-name`. */
+function outDirOf(run) {
+  const word = / --out-dir (.+?) --out-name /.exec(run.argv)?.[1];
+  assert.ok(word, `no --out-dir value: ${run.argv}`);
+  return word.replace(/^\$'(.*)'$/, "$1");
+}
+/** True when the wasm-pack run writes in no `-dev` folder. */
+const writesNoDevDir = (run) => !/-dev(\/|\s|$)/.test(run.argv);
+
+/** What a `--cell P2:S1` dry run of `WITH_EXTRA` gives, wherever the repository copy lives. */
+function assertCellRuns(result) {
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const packs = result.runs.filter(isPack);
+  assert.equal(packs.length, 4);
+  for (const run of packs) {
+    assert.equal(run.env.includes("-C target-feature=+simd128"), true, run.env);
+    assert.equal(writesNoDevDir(run), true, run.argv);
+  }
+  const opts = result.runs.filter(isOpt);
+  assert.equal(opts.length, 4);
+  for (const run of opts) assert.match(run.argv, /(^|\s)-O3(\s|$)/);
+  assert.equal(opts.filter((run) => inDir(run, "extra")).length, 1);
+}
 
 test("a fourth browser build in the manifest gives eight wasm-pack runs", () => {
   const result = dryRun(manifest(WITH_EXTRA));
@@ -191,18 +217,34 @@ test("a row whose targetFeature is not a string exits 1 naming targetFeature", (
 });
 
 test("--cell P2:S1 without --only builds every factory row with simd128 and -O3", () => {
-  const result = dryRun(manifest(WITH_EXTRA), ["--cell", "P2:S1"]);
+  assertCellRuns(dryRun(manifest(WITH_EXTRA), ["--cell", "P2:S1"]));
+});
+
+test("--cell P2:S1 from a copy folder ending in -dev writes in no -dev folder", () => {
+  const name = "copy-dev";
+  const result = dryRun(manifest(WITH_EXTRA), ["--cell", "P2:S1"], name);
+  assertCellRuns(result);
+  const rows = WITH_EXTRA.filter((entry) => entry.factory);
+  result.runs.filter(isPack).forEach((run, i) => {
+    assert.equal(outDirOf(run).endsWith(`/${name}/${rows[i]?.outDir}`), true, run.argv);
+  });
+});
+
+test("the out-dir check refuses the -dev folder of every dev copy", () => {
+  const result = dryRun(manifest(WITH_EXTRA));
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const packs = result.runs.filter(isPack);
-  assert.equal(packs.length, 4);
-  for (const run of packs) {
-    assert.equal(run.env.includes("-C target-feature=+simd128"), true, run.env);
-    assert.doesNotMatch(run.argv, /-dev(\/|\s|$)/);
-  }
-  const opts = result.runs.filter(isOpt);
-  assert.equal(opts.length, 4);
-  for (const run of opts) assert.match(run.argv, /(^|\s)-O3(\s|$)/);
-  assert.equal(opts.filter((run) => inDir(run, "extra")).length, 1);
+  assert.equal(packs.length, 11);
+  const refused = packs.filter((run) => !writesNoDevDir(run));
+  assert.deepEqual(
+    refused.map((run) => outDirOf(run).replace(/^.*\/repo\//, "")),
+    [
+      "packages/core/wasm/light-dev",
+      "packages/core/wasm/physics2d-dev",
+      "packages/core/wasm/physics3d-dev",
+      "packages/core/wasm/extra-dev",
+    ],
+  );
 });
 
 test("the real wasm-size.json lists the six full build rows in order", () => {
