@@ -289,7 +289,7 @@ export class GwenApp {
     this._defaultModuleNames = new Set(defaults.map((each) => each.name));
 
     const graph = await resolveModuleGraph(loaded, defaults, config);
-    this._packages.checkBrought(root, graph.loaded);
+    this._packages.checkBrought(root, graph);
     const sources = await loadProviderModules(this._providers);
     const prepared = prepareModules(config, defaults, graph.loaded, this.features, sources);
     const picked = resolveCoreBuild(graph.loaded, readExplicitVariant(config));

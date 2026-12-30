@@ -19,10 +19,7 @@ export function isPackageError({ optional, problem }: PackageIssue): boolean {
   return problem.kind === "copies" || !optional;
 }
 
-/**
- * True when `error` is the one of Node for a module it does not find, and that module is of a
- * package that `issues` say is absent.
- */
+/** True when Node says it finds no module of a package that `issues` say is absent. */
 export function missesPackage(error: unknown, issues: readonly PackageIssue[]): boolean {
   if (!(error instanceof Error) || !("code" in error)) return false;
   if (error.code !== "ERR_MODULE_NOT_FOUND" && error.code !== "MODULE_NOT_FOUND") return false;

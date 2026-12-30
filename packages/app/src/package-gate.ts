@@ -2,7 +2,7 @@
 
 import type { LoadedModule } from "./module-prepare";
 import { GwenPackageError, isPackageError } from "./package-error";
-import { readPackageIssues, type PackageIssue } from "./package-issues";
+import { readIssues, type Bringers, type PackageIssue } from "./package-issues";
 
 /** The check of the packages of one `GwenApp`. */
 export class PackageGate {
@@ -16,16 +16,16 @@ export class PackageGate {
   /** The kits the game lists. Runs before a local module or a slot loads. */
   checkListed(root: string): void {
     this._read = [];
-    this.check(root, readPackageIssues(root));
+    this.check(root, readIssues(root, new Map()));
   }
 
   /** The modules of the graph that bring modules: a kit of a kit, a kit with no `gwen.type`. */
-  checkBrought(root: string, graph: readonly LoadedModule[]): void {
+  checkBrought(root: string, graph: { loaded: readonly LoadedModule[]; authors: Bringers }): void {
     const done = new Set(this._read.map((issue) => issue.askedBy));
-    const names = graph.flatMap(({ mod }) =>
+    const names = graph.loaded.flatMap(({ mod }) =>
       mod.modules === undefined || done.has(mod.meta.name) ? [] : [mod.meta.name],
     );
-    this.check(root, readPackageIssues(root, [...new Set(names)]));
+    this.check(root, readIssues(root, graph.authors, [...new Set(names)]));
   }
 
   private check(root: string, issues: readonly PackageIssue[]): void {

@@ -176,6 +176,16 @@ function kitIssues(
   });
 }
 
+/** By name, the module of a graph that brings each module. */
+export type Bringers = ReadonlyMap<string, { readonly broughtBy?: string | undefined }>;
+
+/** A kit from the folder of the module that brings it, then from the game: pnpm hides it there. */
+function findKit(game: string, name: string, bringers: Bringers): Found | undefined {
+  const by = bringers.get(name)?.broughtBy;
+  const from = by === undefined ? undefined : findKit(game, by, bringers);
+  return (from && findPackage(from.dir, name)) ?? findPackage(game, name);
+}
+
 /**
  * The peers that the kits of a game miss or get wrong.
  *
@@ -194,11 +204,16 @@ function kitIssues(
  *   `optional: true`: the caller decides.
  */
 export function readPackageIssues(root: string, kits?: readonly string[]): PackageIssue[] {
+  return readIssues(root, new Map(), kits);
+}
+
+/** `readPackageIssues` for the modules of a graph, where a module may bring another one. */
+export function readIssues(root: string, by: Bringers, kits?: readonly string[]): PackageIssue[] {
   const game = gameFolder(root);
   const listed = readListedPackages(game);
   const folders = gameFolders(game).map((dir) => ({ dir, manifest: readManifest(dir) }));
   return (kits ?? [...listed.keys()]).flatMap((name) => {
-    const kit = findPackage(game, name);
+    const kit = findKit(game, name, by);
     if (!kit) return [];
     if (kits === undefined && record(kit.manifest["gwen"])["type"] !== "kit") return [];
     return kitIssues(name, kit, game, listed, folders);
