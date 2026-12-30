@@ -524,15 +524,27 @@ fn a_false_hit_along_a_face_is_dropped() -> Result<(), Unsupported> {
     };
     let hits = |gap: f32, velocity: Vector| found(gap, velocity, 0.37);
     // The skin of the cast is 0.02.
-    assert!(!hits(0.02, Vector::Y)?, "along the face");
-    assert!(!hits(0.0199, Vector::Y)?, "0.1 mm into the skin");
-    assert!(hits(0.0196, Vector::Y)?, "0.4 mm into the skin");
-    assert!(hits(0.02, Vector::new(-0.04, 1.0, 0.0))?, "a little toward");
-    assert!(hits(0.02, -Vector::X)?, "toward");
+    assert_eq!(u8::from(hits(0.02, Vector::Y)?), 0, "along the face");
+    assert_eq!(
+        u8::from(hits(0.0199, Vector::Y)?),
+        0,
+        "0.1 mm into the skin"
+    );
+    assert_eq!(
+        u8::from(hits(0.0196, Vector::Y)?),
+        1,
+        "0.4 mm into the skin"
+    );
+    assert_eq!(
+        u8::from(hits(0.02, Vector::new(-0.04, 1.0, 0.0))?),
+        1,
+        "a little toward"
+    );
+    assert_eq!(u8::from(hits(0.02, -Vector::X)?), 1, "toward");
     // A move too short to reach the face: only one nearly along it is asked about.
     let short = |toward: f32| found(0.02, Vector::new(-toward, 1.0, 0.0), 0.002);
-    assert!(!short(0.04)?, "4 cm toward per metre");
-    assert!(short(0.06)?, "6 cm toward per metre");
+    assert_eq!(u8::from(short(0.04)?), 0, "4 cm toward per metre");
+    assert_eq!(u8::from(short(0.06)?), 1, "6 cm toward per metre");
     Ok(())
 }
 
