@@ -208,6 +208,9 @@ describe("profile kit", { timeout: SLOW_TEST_MS * 2 }, () => {
       "lib-plugin/internal",
       "lib-kit/internal",
     );
+    // The check runs `dist/module.js`: under vitest, each `import()` of it must name a real entry.
+    const exports = { ...ENTRIES, "./internal": "./internal.js" };
+    await install(root, "lib-plugin", { exports, peerDependencies: { "@gwenjs/core": "*" } });
     await writeSource(
       root,
       "dist/module.js",

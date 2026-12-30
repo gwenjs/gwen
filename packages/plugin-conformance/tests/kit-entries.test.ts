@@ -415,7 +415,7 @@ describe("kit-entries", { timeout: SLOW_TEST_MS * 2 }, () => {
         await loadable(root, PHYSICS, "@gwenjs/core");
         await editManifest(root, (manifest) => {
           manifest.imports = { "#brought": "./dist/brought.js", "#in/*": "./dist/in/*.js" };
-          manifestExports(manifest)["./*"] = "./dist/*.js";
+          manifestExports(manifest)["./m/*"] = "./dist/m*.js";
         });
         await build(root, { "brought.js": ["export {};"], ...files });
       });
@@ -428,7 +428,7 @@ describe("kit-entries", { timeout: SLOW_TEST_MS * 2 }, () => {
     // Value or type, from `.`, from a `*` entry or behind a `#` alias: the kit imports it.
     const usedByTypes = { "index.d.ts": [`import type { P } from "${PHYSICS}";`, READY] };
     expect(await planted(usedByTypes)).toEqual([]);
-    const usedByPattern = { "other.js": [`export const lazy = () => import("${PHYSICS}");`] };
+    const usedByPattern = { "more.js": [`export const lazy = () => import("${PHYSICS}");`] };
     expect(await planted(usedByPattern)).toEqual([]);
     const usedByAlias = {
       "index.js": ["export const ready = true;", 'export * from "#in/world";'],

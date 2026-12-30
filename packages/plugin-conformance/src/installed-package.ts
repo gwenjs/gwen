@@ -14,11 +14,11 @@ export type InstalledPackage =
   | { readonly kind: "found"; readonly manifest: unknown; readonly directory: string };
 
 /** Node's order of `*` patterns: the longest part before the `*`, then the longest key. */
-function bySpecificity(left: string, right: string): number {
+export function bySpecificity(left: string, right: string): number {
   return right.indexOf("*") - left.indexOf("*") || right.length - left.length;
 }
 
-function matchesPattern(key: string, subpath: string): boolean {
+export function matchesPattern(key: string, subpath: string): boolean {
   const [prefix = "", suffix, more] = key.split("*");
   if (suffix === undefined || more !== undefined) return false;
   return subpath.length >= key.length && subpath.startsWith(prefix) && subpath.endsWith(suffix);

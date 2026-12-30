@@ -135,8 +135,8 @@ async function keptFiles(
   return bundledFiles(result, probe.root);
 }
 
-/** The line of a bundler error that says why, without the path of the package. */
-function reason(error: unknown, root: string): string {
+/** The line of an error that says why, without the path of the package. */
+export function reason(error: unknown, root: string): string {
   const text = stripVTControlCharacters(error instanceof Error ? error.message : String(error));
   const lines = text.split("\n").flatMap((each) => each.trim() || []);
   const first = lines.find((each) => !each.startsWith("Build failed")) ?? text;
