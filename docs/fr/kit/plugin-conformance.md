@@ -86,7 +86,8 @@ Toutes les entrées sont facultatives.
 | `gwen-ref` | string | `v1-alpha` | Ref de gwenjs/gwen pour `scripts/stack`. Un nom de branche quand le run de la stack est recherché. |
 | `stack` | boolean | `true` | Installer le framework depuis les tarballs de la stack. `false` installe depuis le lockfile. |
 | `stack-from-current-run` | boolean | `false` | Prendre `stack-tarballs` dans le run de workflow courant. Le test interne de gwen l'utilise. |
-| `profile` | string | `plugin` | Profil de `gwen-conformance`, `plugin` ou `package`. |
+| `profile` | string | `plugin` | Profil de `gwen-conformance`, `plugin`, `package` ou `kit`. |
+| `publish` | string | `""` | Noms de dépôts de gwenjs, séparés par des espaces, publiés dans le registre jetable avant l'installation. Avec la stack seulement. |
 | `node-version` | string | `"22"` | Version de Node.js. |
 | `working-directory` | string | `"."` | Dossier du paquet, relatif à la racine du dépôt. |
 | `repository` | string | `""` | Dépôt à récupérer, sous la forme `owner/name`. Vide récupère le dépôt appelant. Le job matriciel de gwen l'utilise. |
@@ -97,10 +98,10 @@ Le workflow définit `permissions: contents: read`. Le job expire après dix min
 
 ### Ce que fait le job
 
-Le job s'arrête aussitôt quand `profile` n'est ni `plugin` ni `package`. Ensuite :
+Le job s'arrête aussitôt quand `profile` n'est ni `plugin`, ni `package`, ni `kit`, ou quand un nom de `publish` ne correspond pas à `[A-Za-z0-9-]+`. Ensuite :
 
-- Avec `stack: true`, il récupère `scripts/stack` de gwenjs/gwen et cherche le dernier run push vert de `ci.yml` sur `gwen-ref`. Une liste de runs de GitHub peut être périmée : il lit donc dans git les 60 derniers commits de la branche et demande le run de chaque commit. Il s'arrête avec `old answer of GitHub` quand un commit a une vérification GitHub Actions et aucun run push. Il télécharge `stack-tarballs` depuis ce run. Dans le registre jetable que sert `scripts/stack/registry.mjs`, il lance `pnpm build` et `pnpm exec gwen-conformance check --profile "$PROFILE" --lockfile-base HEAD`. Pour le profil `plugin`, il lance ensuite `pnpm test` et `pnpm run --if-present test:wasm`.
-- Avec `stack: false`, il lance `pnpm install --frozen-lockfile` et `pnpm build`. Puis il lance la même vérification sans `--lockfile-base`, et les mêmes tests pour le profil `plugin`.
+- Avec `stack: true`, il récupère `scripts/stack` de gwenjs/gwen et cherche le dernier run push vert de `ci.yml` sur `gwen-ref`. Une liste de runs de GitHub peut être périmée : il lit donc dans git les 60 derniers commits de la branche et demande le run de chaque commit. Il s'arrête avec `old answer of GitHub` quand un commit a une vérification GitHub Actions et aucun run push. Il télécharge `stack-tarballs` depuis ce run. Dans le registre jetable que sert `scripts/stack/registry.mjs`, il lance `pnpm build` et `pnpm exec gwen-conformance check --profile "$PROFILE" --lockfile-base HEAD`. Pour les profils `plugin` et `kit`, il lance ensuite `pnpm test` et `pnpm run --if-present test:wasm`. Quand `publish` est défini, chaque dépôt nommé est d'abord compilé et publié dans ce registre, et le job retire les entrées `@gwenjs` de `pnpm-lock.yaml` avant l'installation. Les autres entrées restent.
+- Avec `stack: false`, il lance `pnpm install --frozen-lockfile` et `pnpm build`. Puis il lance la même vérification sans `--lockfile-base`, et les mêmes tests pour les profils `plugin` et `kit`. Il n'utilise pas `publish`.
 
 Ajoutez `conformance` aux `needs` du job `ci-status` de votre dépôt. gwen fait de même pour son propre test interne dans `.github/workflows/ci.yml`.
 
