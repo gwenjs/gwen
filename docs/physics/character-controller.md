@@ -87,6 +87,10 @@ With either value of `slideOnSteepSlopes`, a hero that a door crushes against a 
 
 A 3D lift that comes down on a hero goes through it: the hero sinks into the floor, then ends on top of the lift. To stop the lift, put a sensor under it and stop it when the sensor tells of the hero. The sensor tells of the floor too: sort by entity, or use a group.
 
+A box floor with a half size over 10 m holds a box hero, with or without `stepHeight` and `snapToGround`. With `snapToGround` on, a capsule can sink into a flat box floor from about 9 m of half size. Some sizes hold it and others do not: in 300 drops with the default options, 253 sank at 10.1 m and none at 500 m. With `snapToGround: 0`, none sank up to 50 m, but 96 did at 200 m. A box hero can sink into a floor smaller than 10 m too (seen at 5 m of half size).
+
+On a triangle floor, a box hero can rest a few millimetres low, and rarely more: 0.08 m in 1 of 300 drops at 500 m of half size. Not tried: a convex hull hero, and a floor that is a compound, a heightfield or a convex mesh. A tilted big floor was not tried either.
+
 ## In 2D
 
 In 2D, `+Y` is down with the default gravity. The signs of the loop flip when `gravity.y < 0`.

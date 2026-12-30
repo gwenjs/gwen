@@ -1,8 +1,10 @@
+use super::character_cast::NearCasts;
 use super::character_comers::{crushed_from_the_side, move_cast, none_comes};
 use super::character_ground::{ground_under, length, step_ahead};
 use super::character_meets::Lookout;
 use super::*;
 use rapier3d::control::CharacterCollision;
+use rapier3d::parry::query::QueryDispatcher;
 
 /// Seconds for which the fall stays dropped after a climb rose.
 const CLIMB_GRACE: f32 = 0.1;
@@ -230,8 +232,10 @@ impl PhysicsWorld3D {
         // How far Rapier looks for `grounded`: the skin and 0.05 more.
         let reach = length(cc.offset) + 0.05;
 
+        // The casts of the character, and of no one else: the step keeps its own dispatcher.
+        let casts = NearCasts.chain(DefaultQueryDispatcher);
         let all = self.broad_phase.as_query_pipeline(
-            self.narrow_phase.query_dispatcher(),
+            &casts,
             &self.rigid_body_set,
             &self.collider_set,
             filter,
