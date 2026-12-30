@@ -1,7 +1,8 @@
 /** @file A real growth of the WASM memory in a step is told, and a failing handler is reported. */
 import { expect, test } from "vitest";
-import { CoreErrorCodes, defineComponent, Types } from "#gwen/core";
+import { defineComponent } from "#gwen/core";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import { CoreErrorCodes, Types } from "@gwenjs/schema";
 
 const STEP = 1 / 60;
 
