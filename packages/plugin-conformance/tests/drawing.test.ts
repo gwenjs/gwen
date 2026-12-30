@@ -1,10 +1,18 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import ts from "typescript";
 import { expect, it } from "vitest";
+import { checkPluginPackage } from "@gwenjs/plugin-conformance";
+import {
+  editManifest,
+  fixtureOpener,
+  SLOW_TEST_MS,
+  writeDeep,
+  writeSource,
+} from "./helpers/fixture.js";
 import { importSpecifiers } from "./helpers/import-scan.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -17,6 +25,41 @@ const src = async <T>(name: string): Promise<Partial<T>> => {
 };
 const png = () => src<typeof import("../src/drawing/png.js")>("drawing/png");
 const cases = () => src<typeof import("../src/drawing/cases.js")>("drawing/cases");
+const drawing = () => src<typeof import("../src/drawing.js")>("drawing");
+const openFixture = fixtureOpener();
+
+const BROWSER_GLOBALS = new Set([
+  "window",
+  "document",
+  "navigator",
+  "location",
+  "globalThis",
+  "requestAnimationFrame",
+  "devicePixelRatio",
+  "innerWidth",
+  "innerHeight",
+  "performance",
+  "Image",
+  "HTMLCanvasElement",
+  "OffscreenCanvas",
+]);
+const RENDERER_NAMES = /renderer-(html|canvas|three)|\b(pixi|three)\b/i;
+
+/** The browser globals that `file` names in its code, comments excepted. */
+function browserGlobals(file: string): string[] {
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isIdentifier(node) && BROWSER_GLOBALS.has(node.text)) found.push(node.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true));
+  return found;
+}
+
+const nodeImports = (file: string): string[] =>
+  importSpecifiers(read(file)).filter(
+    (specifier) => specifier.startsWith("node:") || builtinModules.includes(specifier),
+  );
 
 function present<T>(value: T | undefined, name: string): T {
   expect(value, `${name} is exported`).toBeDefined();
@@ -215,31 +258,180 @@ it("computed colours", async () => {
 it("cases keep to no platform", async () => {
   present((await cases()).CASES, "CASES");
   const file = "src/drawing/cases.ts";
-  const node = importSpecifiers(read(file)).filter(
-    (specifier) => specifier.startsWith("node:") || builtinModules.includes(specifier),
-  );
-  expect(node).toEqual([]);
-  const browser = new Set([
-    "window",
-    "document",
-    "navigator",
-    "location",
-    "globalThis",
-    "requestAnimationFrame",
-    "devicePixelRatio",
-    "innerWidth",
-    "innerHeight",
-    "performance",
-    "Image",
-    "HTMLCanvasElement",
-    "OffscreenCanvas",
-  ]);
-  const found: string[] = [];
-  const visit = (each: ts.Node): void => {
-    if (ts.isIdentifier(each) && browser.has(each.text)) found.push(each.text);
-    ts.forEachChild(each, visit);
+  expect(nodeImports(file)).toEqual([]);
+  expect(browserGlobals(file)).toEqual([]);
+  expect(read(file)).not.toMatch(RENDERER_NAMES);
+});
+
+it("drawing entries are exported", async () => {
+  const manifest: unknown = JSON.parse(read("package.json"));
+  const snapshot: unknown = JSON.parse(read("public-api.snap.json"));
+  for (const name of ["drawing", "drawing-page"]) {
+    expect(manifest).toHaveProperty(["exports", `./${name}`], {
+      types: `./dist/${name}.d.ts`,
+      import: `./dist/${name}.js`,
+    });
+    expect(read("vite.config.ts")).toContain(`src/${name}.ts`);
+  }
+  expect(snapshot).toHaveProperty(["./drawing", "values"], ["DRAWING_VIEWPORT", "checkDrawing"]);
+  expect(snapshot).toHaveProperty(["./drawing-page", "values"], ["drawingCover", "drawingPage"]);
+  const node = await drawing();
+  expect(node.DRAWING_VIEWPORT).toEqual({ width: 800, height: 480 });
+  expect(node.checkDrawing).toBeTypeOf("function");
+  const page = await src<typeof import("../src/drawing-page.js")>("drawing-page");
+  expect(page.drawingPage).toBeTypeOf("function");
+  expect(page.drawingCover?.sceneName).toBe("drawing-cover");
+  expect(page.drawingCover?.options).toEqual({ overlay: "modal" });
+});
+
+/** `entry` and every file of `src` it reaches by a relative import. */
+function reached(entry: string, seen = new Set<string>()): Set<string> {
+  const file = `src/${entry}`;
+  expect(existsSync(path.join(root, file)), `${file} exists`).toBe(true);
+  if (seen.has(file)) return seen;
+  seen.add(file);
+  for (const specifier of importSpecifiers(read(file))) {
+    if (!specifier.startsWith(".")) continue;
+    reached(path.join(path.dirname(entry), specifier.replace(/\.js$/, ".ts")), seen);
+  }
+  return seen;
+}
+
+it("platforms", () => {
+  const page = [...reached("drawing-page.ts")];
+  const node = [...reached("drawing.ts")];
+  expect(page.flatMap(nodeImports)).toEqual([]);
+  expect(node.flatMap(browserGlobals)).toEqual([]);
+  // The files of the drawing suite: a shared table may hold the English word "three".
+  for (const file of [...page, ...node].filter((each) => each.startsWith("src/drawing"))) {
+    expect(read(file), file).not.toMatch(RENDERER_NAMES);
+  }
+});
+
+const [WIDTH, HEIGHT] = [800, 480];
+const white = (): Uint8Array => new Uint8Array(WIDTH * HEIGHT * 4).fill(255);
+const clear = (): Uint8Array => new Uint8Array(WIDTH * HEIGHT * 4);
+const screen = (pixels: Uint8Array): Buffer => encode({ width: WIDTH, height: HEIGHT, pixels });
+const dataUrl = (png: Buffer): string => `data:image/png;base64,${png.toString("base64")}`;
+
+/** A page whose reference and screenshot are the PNG files given. */
+function page(reference: Buffer, shot: Buffer, density = 1) {
+  const state = {
+    page: true,
+    width: WIDTH,
+    height: HEIGHT,
+    density,
+    reference: dataUrl(reference),
   };
-  visit(ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true));
-  expect(found).toEqual([]);
-  expect(read(file)).not.toMatch(/renderer-(html|canvas|three)|\b(pixi|three)\b/i);
+  return {
+    evaluate: () => Promise.resolve(state),
+    screenshot: () => Promise.resolve(shot),
+  };
+}
+
+const refusal = (message: string) => [
+  { code: "CONFORMANCE:DRAWING", message, hint: expect.any(String) },
+];
+
+it("wrong reference", async () => {
+  const checkDrawing = present((await drawing()).checkDrawing, "checkDrawing");
+  // The reference and the screen agree, on nothing: only the computed points can tell.
+  const findings = await checkDrawing(page(screen(clear()), screen(white())), { density: 1 });
+  expect(findings.map((finding) => finding.message.split(" at ")[0])).toEqual(
+    NAMES.map((name) => `case "${name}": the reference is wrong`),
+  );
+  // The first computed point of the first case, in CSS pixels.
+  expect(findings[0]?.message).toBe('case "size": the reference is wrong at (45, 80)');
+});
+
+it("tolerance", async () => {
+  const checkDrawing = present((await drawing()).checkDrawing, "checkDrawing");
+  const module = await cases();
+  const colourAt = present(module.colourAt, "colourAt");
+  const shapesOf = present(module.shapesOf, "shapesOf");
+  const pointsOf = present(module.pointsOf, "pointsOf");
+  // A reference that is right at the computed points, and nothing elsewhere.
+  const reference = clear();
+  const shot = white();
+  for (const index of NAMES.keys()) {
+    for (const [x, y] of pointsOf(index)) {
+      const colour = [...colourAt(shapesOf(index), x + 0.5, y + 0.5, [255, 255, 255]), 255];
+      reference.set(colour, (y * WIDTH + x) * 4);
+      shot.set(colour, (y * WIDTH + x) * 4);
+    }
+  }
+  const off = (by: number): Buffer => {
+    const copy = shot.slice();
+    copy[(5 * WIDTH + 7) * 4] = 255 - by;
+    return screen(copy);
+  };
+  expect(await checkDrawing(page(screen(reference), off(24)), { density: 1 })).toEqual([]);
+  expect(await checkDrawing(page(screen(reference), off(25)), { density: 1 })).toEqual(
+    refusal('case "size": 1 pixel differs from the reference, the first at (7, 5)'),
+  );
+});
+
+it("refused screenshot", async () => {
+  const checkDrawing = present((await drawing()).checkDrawing, "checkDrawing");
+  const good = screen(white());
+  const bad = Buffer.from("not a PNG");
+  const small = encode({ width: 2, height: 2, pixels: new Uint8Array(16) });
+  const check = (reference: Buffer, shot: Buffer) =>
+    checkDrawing(page(reference, shot), { density: 1 }).catch((error: unknown) => String(error));
+  expect(await check(good, bad)).toEqual(refusal("the screenshot is not a PNG that can be read"));
+  expect(await check(good, small)).toEqual(refusal("the screenshot is 2x2"));
+  const reference = refusal("the reference of the page is not a PNG of the viewport");
+  expect(await check(bad, good)).toEqual(reference);
+  expect(await check(small, good)).toEqual(reference);
+});
+
+it("density other than 1 or 2", async () => {
+  const checkDrawing = present((await drawing()).checkDrawing, "checkDrawing");
+  for (const density of [0, 1.5, 3]) {
+    const findings = await checkDrawing(page(screen(clear()), screen(white()), density), {
+      density,
+    });
+    expect(findings).toEqual(refusal(`density ${density} is not 1 or 2`));
+  }
+});
+
+it(
+  "test files import the drawing entries",
+  async () => {
+    const fixture = await openFixture();
+    await editManifest(fixture.root, (manifest) => {
+      manifest.devDependencies = { "@gwenjs/plugin-conformance": "*" };
+    });
+    const lines = [
+      'import { checkDrawing } from "@gwenjs/plugin-conformance/drawing";',
+      'import { drawingPage } from "@gwenjs/plugin-conformance/drawing-page";',
+      "export { checkDrawing, drawingPage };",
+      "",
+    ].join("\n");
+    await writeSource(fixture.root, "src/a.ts", lines);
+    await writeDeep(fixture.root, "tests/drawing.test.ts", lines);
+    const report = await checkPluginPackage({ root: fixture.root, profile: "plugin" });
+    const imports = report.findings
+      .filter((finding) => finding.code.startsWith("CONFORMANCE:IMPORT_"))
+      .map((finding) => `${finding.code} ${finding.file}:${finding.line}`);
+    // The entries are for tests: `src` may not import them.
+    expect(imports).toEqual([
+      "CONFORMANCE:IMPORT_FOREIGN_PLUGIN src/a.ts:1",
+      "CONFORMANCE:IMPORT_FOREIGN_PLUGIN src/a.ts:2",
+    ]);
+  },
+  SLOW_TEST_MS,
+);
+
+it("the README names the drawing suite", () => {
+  const readme = read("README.md");
+  for (const name of [
+    "`@gwenjs/plugin-conformance/drawing`",
+    "`@gwenjs/plugin-conformance/drawing-page`",
+    "`checkDrawing`",
+    "`drawingPage(visual)`",
+    "`drawingCover`",
+  ]) {
+    expect(readme).toContain(name);
+  }
 });
