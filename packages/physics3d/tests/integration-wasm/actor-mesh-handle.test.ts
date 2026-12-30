@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { setEntityDormant } from "@gwenjs/core/testing";
+import { onDestroy } from "#gwen/actor";
 import { entityIndex, type EntityId } from "@gwenjs/schema";
 import { usePhysics3D } from "../../src/composables";
 import { _bvhWorkerCallbacks } from "../../src/plugin/bvh";
@@ -412,6 +413,25 @@ describe("mesh handle of the actor body", () => {
       expect([form, await holds(world, 4, 8)]).toEqual([form, [false, true]]);
       await world.close();
     }
+  });
+
+  it("a faulted stop ends a held load with the engine", async () => {
+    gateLoads();
+    const world = await openActorWorld();
+    let ended = 0;
+    let mesh: Mesh | undefined;
+    let ready = watch(undefined);
+    await world.spawn(() => {
+      useRecord();
+      mesh = useMesh(optionsOf("big"));
+      ready = watch(mesh);
+      onDestroy(() => void (ended += 1));
+    });
+    await world.advance(1);
+    world.engine.errors.emit({ level: "fatal", code: "TEST:FATAL", message: "down" });
+    await world.close();
+    await tick();
+    expect([ended, mesh?.status, ready.is]).toEqual([1, "error", "PHYSICS3D:NOT_INITIALIZED"]);
   });
 
   it("engine ends first", async () => {
