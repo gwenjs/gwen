@@ -6,6 +6,7 @@
  *   feature set to `false` fails with `VITE:FEATURE_OFF`, in the build and on the dev server.
  *   A use the scan cannot read does not fail: the build warns and leaves the code out.
  * - Dev server: only the values the option fixes are defined. An absent flag reads as on.
+ *   A pre-bundled chunk is package code, never the game: no use is read there.
  * - Build: every module of the graph is read, `node_modules` included. A use turns its flag on.
  *   The modules that read a flag wait for the end of the scan, then get the value: the flag
  *   follows what is bundled, not what is under `src/`. A module that fails lets them go.
@@ -83,8 +84,6 @@ export function gwenFeaturesPlugin(
   /** The rules that apply to a module: not the ones of its own package. */
   const rulesFor = (id: string, { rules } = plan): readonly DeclaredRule[] => {
     if (rules.length === 0 || id.startsWith("\0")) return rules;
-    // A pre-bundled chunk holds the code of packages, maybe several: no rule is read there.
-    if (isPrebundled(id)) return [];
     const owner = packageOf(pathWithoutQuery(id));
     if (owner === undefined) return rules;
     return rules.filter((rule) => rule.module !== owner && !rule.packages.includes(owner));
@@ -94,8 +93,6 @@ export function gwenFeaturesPlugin(
     id.startsWith("\0") ? undefined : packageOf(pathWithoutQuery(id));
   /** The features the package of a module declares rules for: its own code does not turn them on. */
   const ownedBy = (id: string, { rules } = plan): ReadonlySet<string> => {
-    // A pre-bundled chunk holds package code only, never the game: no feature with a rule is a use.
-    if (isPrebundled(id)) return new Set(rules.map((rule) => rule.feature));
     const owner = ownerOf(id);
     if (owner === undefined) return new Set();
     return new Set(
@@ -214,6 +211,8 @@ export function gwenFeaturesPlugin(
       async handler(code, id) {
         if (!build) {
           // Dev reads no scan: only a module that uses a feature the config sets to `false` fails.
+          // A pre-bundled chunk mixes packages, core included: it is never the game.
+          if (isPrebundled(id)) return null;
           const own = served.get(this.environment.getTopLevelConfig()) ?? { plan, guarded };
           if (own.guarded) {
             const rules = rulesFor(id, own.plan);
