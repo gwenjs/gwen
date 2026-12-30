@@ -628,9 +628,9 @@ describe("checkPluginPackage", () => {
     expect(finding.code).toBe(ConformanceErrorCodes.INVALID_SPEC);
     expect(finding.code).toBe("CONFORMANCE:INVALID_SPEC");
     expect(finding.message).toBe(
-      'profile "plugins" is not valid. Allowed values: "plugin", "package", "framework"',
+      'profile "plugins" is not valid. Allowed values: "plugin", "package", "framework", "kit"',
     );
-    expect(finding.hint).toBe('Pass profile "plugin", "package", or "framework".');
+    expect(finding.hint).toBe('Pass profile "plugin", "package", "framework", or "kit".');
     expect(finding.file).toBeUndefined();
     expect(finding.line).toBeUndefined();
   });

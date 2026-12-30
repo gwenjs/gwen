@@ -13,6 +13,34 @@ export type InstalledPackage =
   | { readonly kind: "unparsed" }
   | { readonly kind: "found"; readonly manifest: unknown; readonly directory: string };
 
+/** Node's order of `*` patterns: the longest part before the `*`, then the longest key. */
+function bySpecificity(left: string, right: string): number {
+  return right.indexOf("*") - left.indexOf("*") || right.length - left.length;
+}
+
+function matchesPattern(key: string, subpath: string): boolean {
+  const [prefix = "", suffix, more] = key.split("*");
+  if (suffix === undefined || more !== undefined) return false;
+  return subpath.length >= key.length && subpath.startsWith(prefix) && subpath.endsWith(suffix);
+}
+
+/**
+ * Whether `rest`, the segments after the package name, is an entry of the `exports` of `manifest`,
+ * matched as Node does: an exact key, else the closest `*` pattern, and a `null` target is no entry.
+ * A string, conditions only or no `exports` give the root only.
+ */
+export function hasEntry(manifest: unknown, rest: readonly string[]): boolean {
+  const subpath = [".", ...rest].join("/");
+  const map = isRecord(manifest) ? manifest.exports : undefined;
+  if (!isRecord(map) || !Object.keys(map).some((key) => key.startsWith("."))) {
+    return rest.length === 0;
+  }
+  if (Object.hasOwn(map, subpath) && !subpath.includes("*")) return map[subpath] !== null;
+  const patterns = Object.keys(map).filter((key) => matchesPattern(key, subpath));
+  const [closest] = patterns.sort(bySpecificity);
+  return closest !== undefined && map[closest] !== null;
+}
+
 /** Non-empty `gwen.hookNamespace` string of an installed manifest, or `undefined`. */
 export function installedHookNamespace(manifest: unknown): string | undefined {
   if (!isRecord(manifest)) return undefined;

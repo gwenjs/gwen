@@ -226,12 +226,13 @@ export async function checkExports(
     visitExportValue(scan, ".", exportsValue, EXPORTS_PATH);
   }
 
-  if (context.profile === "plugin") {
+  const { profile } = context;
+  if (profile === "plugin" || profile === "kit") {
     for (const subpath of PLUGIN_SUBPATHS) {
       if (present.has(subpath)) continue;
       findings.push(
         exportsFinding(
-          `subpath ${JSON.stringify(subpath)} is required for profile plugin`,
+          `subpath ${JSON.stringify(subpath)} is required for profile ${profile}`,
           `Add an exports entry for ${JSON.stringify(subpath)}.`,
           scan.index.keyLine([...EXPORTS_PATH, subpath]) ?? 1,
         ),
