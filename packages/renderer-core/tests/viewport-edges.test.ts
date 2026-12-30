@@ -167,6 +167,15 @@ const CUTS: Readonly<Record<string, Cut>> = {
     [0.3, 0.6],
     [0.9, 0.1],
   ],
+  // 4/6 + 1/6 is one unit in the last place under 5/6.
+  sixths: [
+    [0, 1 / 6],
+    [1 / 6, 1 / 6],
+    [2 / 6, 1 / 6],
+    [3 / 6, 1 / 6],
+    [4 / 6, 1 / 6],
+    [5 / 6, 1 / 6],
+  ],
 };
 
 describe("the sides of a pixelRect", () => {
@@ -245,6 +254,33 @@ describe("the sides of a pixelRect", () => {
     });
   });
 
+  it("a side keeps its half pixel", async () => {
+    const { engine, resize } = await page(1203, 1203, 1, {
+      wide: { x: 0, y: 0, width: 5 / 6, height: 1 },
+      rest: { x: 5 / 6, y: 0, width: 1 / 6, height: 1 },
+      tall: { x: 0, y: 0, width: 1, height: 5 / 6 },
+      part: { x: 0, y: 0, width: 0.7, height: 1 },
+      full: { x: 0, y: 0, width: 1, height: 1 },
+    });
+    const screen = engine.inject("screenService");
+
+    // 5/6 of 1203 is 1002.5: the side is not rounded before it is in pixels.
+    expect(screen.getOrCreateInfo("wide").pixels.width).toBe(1003);
+    expect(screen.getOrCreateInfo("tall").pixels.height).toBe(1003);
+    expect([rectOf(engine, "wide"), rectOf(engine, "rest"), rectOf(engine, "tall")]).toEqual([
+      { x: 0, y: 0, width: 1003, height: 1203 },
+      { x: 1003, y: 0, width: 200, height: 1203 },
+      { x: 0, y: 0, width: 1203, height: 1003 },
+    ]);
+
+    // 0.7 of 45 is 31.499999999999996 in floats: it stays 31.
+    resize(45, 45, 1);
+    expect(rectOf(engine, "part").width).toBe(31);
+    // So is a page of 45 at density 0.7: its canvas is 31 wide, and so is a full viewport.
+    resize(45, 45, 0.7);
+    expect(rectOf(engine, "full")).toEqual({ x: 0, y: 0, width: 31, height: 31 });
+  });
+
   it("pixels span the rounded sides", async () => {
     const { engine, resize } = await page(1001, 600, 1, {
       left: { x: 0, y: 0, width: 0.5, height: 1 },
@@ -268,6 +304,8 @@ describe("the sides of a pixelRect", () => {
       flat: { x: 0, y: 0.5, width: 1, height: 0 },
     };
     const { engine, resize } = await page(0, 0, 1, viewports);
+    expect([rectOf(engine, "main"), rectOf(engine, "half")]).toEqual([zeros, zeros]);
+    resize(800, 600, 0);
     expect([rectOf(engine, "main"), rectOf(engine, "half")]).toEqual([zeros, zeros]);
 
     resize(800, 600, 1);
