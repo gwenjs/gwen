@@ -515,16 +515,24 @@ fn a_normal_along_an_axis_is_exact() -> Result<(), Unsupported> {
 
 #[test]
 fn a_false_hit_along_a_face_is_dropped() -> Result<(), Unsupported> {
-    let slab = Cuboid::new(Vector::new(2.0, 0.25, 2.0));
+    // A step, and a hero beside its face at +x, moving up as Rapier does to climb.
+    let step = Cuboid::new(Vector::new(20.0, 0.15, 2.0));
     let hero = Cuboid::new(Vector::new(0.3, 0.8, 0.3));
-    // The hero rests 0.0201 over the floor, the skin of the cast is 0.02.
-    let at = Vector::new(-0.34999976, 1.0701, -7.4675614e-7);
-    let hits = |velocity: Vector| -> Result<bool, Unsupported> {
-        Ok(chained(&slab, &hero, at, velocity, 0.05)?.is_some())
+    let found = |gap: f32, velocity: Vector, max: f32| -> Result<bool, Unsupported> {
+        let at = Vector::new(20.3 + gap, 0.67009985, 0.0);
+        Ok(chained(&step, &hero, at, velocity, max)?.is_some())
     };
-    assert!(!hits(-Vector::X)?, "along the floor");
-    assert!(hits(Vector::new(-1.0, -0.04, 0.0))?, "a little down");
-    assert!(hits(-Vector::Y)?, "down");
+    let hits = |gap: f32, velocity: Vector| found(gap, velocity, 0.37);
+    // The skin of the cast is 0.02.
+    assert!(!hits(0.02, Vector::Y)?, "along the face");
+    assert!(!hits(0.0199, Vector::Y)?, "0.1 mm into the skin");
+    assert!(hits(0.0196, Vector::Y)?, "0.4 mm into the skin");
+    assert!(hits(0.02, Vector::new(-0.04, 1.0, 0.0))?, "a little toward");
+    assert!(hits(0.02, -Vector::X)?, "toward");
+    // A move too short to reach the face: only one nearly along it is asked about.
+    let short = |toward: f32| found(0.02, Vector::new(-toward, 1.0, 0.0), 0.002);
+    assert!(!short(0.04)?, "4 cm toward per metre");
+    assert!(short(0.06)?, "6 cm toward per metre");
     Ok(())
 }
 
