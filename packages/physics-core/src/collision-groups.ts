@@ -68,7 +68,7 @@ function remember(list: PhysicsGroup[], to: PhysicsGroup, file: string | undefin
     if (file === undefined) entries?.delete(to);
     else entries?.get(to)?.add(file);
   } else if (file !== undefined) {
-    linkedBy.set(list, (entries ?? new Map()).set(to, new Set([file])));
+    linkedBy.set(list, (entries ?? new Map<PhysicsGroup, Set<string>>()).set(to, new Set([file])));
   }
 }
 
@@ -81,6 +81,8 @@ function unlink(url: string): void {
       entries.delete(group);
       list.splice(list.indexOf(group), 1);
     }
+    // A list with no record left is not kept: its table may be gone with a hot reload.
+    if (entries.size === 0) linkedBy.delete(list);
   }
 }
 
@@ -170,7 +172,7 @@ export function defineCollisions(
  * what it had, until `setGroup` with the same group. A link is not membership. A second call with
  * the same pair adds nothing, and `linkGroups(a, a)` makes a group touch itself.
  *
- * In dev, with the Vite plugin of physics2d or physics3d, a call removed from its file takes its
+ * In dev, with the module of physics2d or physics3d, a call removed from its file takes its
  * link with it at the hot reload. A collider already made keeps what it had.
  *
  * @throws {GwenError} `PHYSICS:INVALID_COLLISION_GROUPS` for a value that is not a group. Nothing
