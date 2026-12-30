@@ -11,6 +11,7 @@ import {
   type GwenBroughtModules,
   type GwenModuleBare,
   type GwenModuleCall,
+  type GwenModuleFactory,
 } from "@gwenjs/kit/module";
 import type { GwenSlotOverrides } from "@gwenjs/schema";
 import { describe, expect, it } from "vitest";
@@ -98,6 +99,41 @@ describe("offBy says who turned an optional slot off", () => {
     const at = "modules.0.modules.platformer.modules.camera";
 
     expect(await slots([changed(muting, OFF)])).toStrictEqual(both(at, game(at)));
+  });
+
+  it("a false holds while a module reaches itself", async () => {
+    const back = "modules.0.modules.b.modules.back";
+    // Until `d` mutes `a`, a read holds the cycle `a`, `b`, `a`. The mute then removes it.
+    const a: GwenModuleFactory<{ mute?: boolean }, GwenBroughtModules> = defineGwenModule({
+      meta: { name: "a" },
+      modules: ({ mute }: { mute?: boolean }): GwenBroughtModules => ({
+        b: mute === true ? changed(b, { back: false }) : b(),
+      }),
+      setup() {},
+    });
+    const b: GwenModuleBare = kit("b", () => ({
+      back: optionalModule(async () => a(), { package: "@gwenjs/kit" }),
+    }));
+    const d = kit("d", () => ({ a: a({ mute: true }) }));
+    const e = kit("e", () => ({
+      d: optionalModule(async () => d(), { package: "@gwenjs/kit" }),
+    }));
+    const app = new GwenApp();
+
+    const inspected = await app.inspect(config([a(), e()]), { root: ROOT });
+    expect(inspected.issues).toStrictEqual([]);
+    await app.setupModules(config([a(), e()]), { root: ROOT });
+
+    const off = {
+      at: back,
+      package: "@gwenjs/kit",
+      askedBy: "b",
+      state: "off",
+      offBy: from("a", back),
+    };
+    expect(inspected.optionalSlots).toContainEqual(off);
+    expect(app.optionalSlots).toStrictEqual(inspected.optionalSlots);
+    expect(app.modules.map(({ name }) => name).sort()).toStrictEqual(["a", "b", "d", "e"]);
   });
 
   it("no offBy unless off", async () => {
