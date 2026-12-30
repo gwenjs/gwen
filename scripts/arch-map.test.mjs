@@ -462,3 +462,67 @@ test("A3 map rejects a rule without fix", () => {
     },
   );
 });
+
+/** A tree of one package per `[name, role]`, with the edges of `allow` and, if given, `roles`. */
+function roleTree(packages, allow, roles) {
+  const units = packages.map(([name, role]) => unit(`@gwenjs/${name}`, `packages/${name}`, role));
+  const rules = packages.map(([name]) =>
+    edge(name, `@gwenjs/${name}`, (allow[name] ?? []).map((to) => `@gwenjs/${to}`)),
+  );
+  const tree = { "architecture/map.json": `${JSON.stringify({ roles, units, rules })}\n` };
+  for (const [name] of packages) tree[`packages/${name}/package.json`] = "{}\n";
+  return { ...tree, ...adrFile, ...cargo };
+}
+function refused(tree, lines) {
+  withTree(tree, (dir) => {
+    const result = run(dir, ["--check"]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.deepEqual(result.stderr.trim().split("\n"), lines);
+  });
+}
+function accepted(tree) {
+  withTree(tree, (dir) => {
+    const written = run(dir, ["--write"]);
+    assert.equal(written.status, 0, written.stderr);
+    const checked = run(dir, ["--check"]);
+    assert.equal(checked.status, 0, checked.stderr);
+  });
+}
+const ROLES = ["core", "plugin", "bridge", "contract", "schema", "tooling", "kit"];
+
+test("a unit with a role outside the roles list is refused", () => {
+  const packages = [
+    ["a", "core"],
+    ["b", "gadget"],
+  ];
+  refused(roleTree(packages, {}, ROLES), ["unit @gwenjs/b: unknown role gadget"]);
+  refused(roleTree(packages, {}, []), [
+    "unit @gwenjs/a: unknown role core",
+    "unit @gwenjs/b: unknown role gadget",
+  ]);
+  accepted(roleTree(packages, {}, undefined));
+});
+
+test("only a kit may be allowed to import a kit", () => {
+  const packages = [
+    ["plug", "plugin"],
+    ["tool", "tooling"],
+    ["base", "plugin"],
+    ["one", "kit"],
+    ["two", "kit"],
+  ];
+  const allow = { plug: ["one"], tool: ["two"], one: ["base", "two"] };
+  refused(roleTree(packages, allow, ROLES), [
+    "rule plug: @gwenjs/plug must not import the kit @gwenjs/one",
+    "rule tool: @gwenjs/tool must not import the kit @gwenjs/two",
+  ]);
+  accepted(roleTree(packages, { one: ["base", "two"] }, ROLES));
+  accepted(roleTree(packages, allow, undefined));
+});
+
+test("the real map lists the role kit and passes check", () => {
+  const parsed = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
+  assert.deepEqual(parsed.roles, ROLES);
+  const checked = run(root, ["--check"]);
+  assert.equal(checked.status, 0, checked.stderr);
+});
