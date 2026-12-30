@@ -68,7 +68,8 @@ fn rests(
     let mut world = scene(ground, 3.0, options, shape)?;
     let at = travel(&mut world, 0.0, -3.0)?;
     let off = (at.y - rest).abs();
-    assert!(off <= tolerance, "rest {rest}, options {options:?}: {at}");
+    let held = u8::from(off <= tolerance);
+    assert_eq!(held, 1, "rest {rest}, options {options:?}: {at}");
     Ok(())
 }
 
@@ -121,7 +122,8 @@ fn a_box_stops_at_the_skin_of_a_big_wall() -> Checked {
     let mut world = scene(wall, 0.0, NEITHER, box_hero())?;
     let at = travel(&mut world, 2.0, 0.0)?;
     // The face of the wall is at 5: less the half width of the box and its skin.
-    assert!((at.x - 4.58).abs() <= 0.002, "{at}");
+    let held = u8::from((at.x - 4.58).abs() <= 0.002);
+    assert_eq!(held, 1, "{at}");
     Ok(())
 }
 
@@ -212,6 +214,6 @@ fn a_hit_is_given_in_the_frame_of_the_whole_box() -> Result<(), Unsupported> {
         let under = (touch.x - 30.0).abs() < 0.41 && (touch.z + 20.0).abs() < 0.41;
         (toi - 1.48).abs() < 0.001 && under && (touch.y - 0.5).abs() < 0.001
     });
-    assert!(right, "{seen:?}");
+    assert_eq!(u8::from(right), 1, "{seen:?}");
     Ok(())
 }
