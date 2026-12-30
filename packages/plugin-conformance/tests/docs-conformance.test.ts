@@ -817,21 +817,19 @@ describe("plugin conformance docs", () => {
         page: EN,
         rule: [
           "between the texels around it",
-          "104 of 255",
-          "540 of 2,304",
+          "540 pixels differ by more than 24, at density 1, by up to 104 of 255",
           "`probe-1.log`, not in this repository",
         ],
-        dropped: "not checked yet",
+        dropped: ["not checked yet", "2,304"],
       },
       {
         page: FR,
         rule: [
           "entre les texels qui l'entourent",
-          "104 sur 255",
-          "540 sur 2 304",
+          "540 pixels diffèrent de plus de 24, à la densité 1, jusqu'à 104 sur 255",
           "`probe-1.log`, hors de ce dépôt",
         ],
-        dropped: "pas encore vérifié",
+        dropped: ["pas encore vérifié", "2 304"],
       },
     ];
     for (const { page, rule, dropped } of places) {
@@ -840,7 +838,10 @@ describe("plugin conformance docs", () => {
         [...names, ...rule].filter((phrase) => !body.includes(phrase)),
         page,
       ).toEqual([]);
-      expect(body, page).not.toContain(dropped);
+      expect(
+        dropped.filter((phrase) => body.includes(phrase)),
+        page,
+      ).toEqual([]);
     }
     const readme = text("packages/plugin-conformance/README.md");
     expect(readme).toContain(
