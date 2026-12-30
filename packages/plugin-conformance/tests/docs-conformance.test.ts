@@ -217,6 +217,29 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("each page names the profile kit and the publish input of the workflow", () => {
+    for (const rel of PAGES) {
+      const lines = section(rel, "workflow");
+      const starting = (start: string): string =>
+        lines.find((line) => line.startsWith(start)) ?? "";
+      const missing = (line: string, needles: readonly string[]): string[] =>
+        needles.filter((needle) => !line.includes(needle));
+      const profiles = ["`plugin`", "`package`", "`kit`"];
+      expect(missing(starting("| `profile` |"), profiles), `${rel} profile row`).toEqual([]);
+      const publishRow = starting("| `publish` |");
+      expect(missing(publishRow, ["| string |", '| `""` |']), `${rel} publish row`).toEqual([]);
+      const refusal = lines.find((line) => !/^[|-]/.test(line) && line.includes("`package`")) ?? "";
+      expect(missing(refusal, [...profiles, "`publish`"]), `${rel} first step`).toEqual([]);
+      const withStack = ["`plugin`", "`kit`", "`publish`", "`@gwenjs`", "`pnpm-lock.yaml`"];
+      const stackPath = lines.find((line) => /^- .*`stack: true`/.test(line)) ?? "";
+      expect(missing(stackPath, withStack), `${rel} stack path`).toEqual([]);
+      const frozenPath = lines.find((line) => /^- .*`stack: false`/.test(line)) ?? "";
+      expect(missing(frozenPath, ["`plugin`", "`kit`", "`publish`"]), `${rel} no stack`).toEqual(
+        [],
+      );
+    }
+  });
+
   it("each page lists the files a plugin repository adds", () => {
     expect(existsSync(path.join(root, SELFTEST)), SELFTEST).toBe(true);
     const needles = [
