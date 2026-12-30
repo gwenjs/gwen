@@ -1,15 +1,11 @@
-/**
- * The disk of the first scan (#2246). Vite takes `fs.stat` and `fs.lstat` when it loads: they are
- * replaced before it and put back after, so only its watcher waits, on the paths a test holds.
- * Import it with `vi.hoisted`, before anything imports vite.
- */
+/** The disk of the first scan (#2246): vite takes `fs.stat` and `fs.lstat` as it loads, so they are
+ * replaced before and put back after. Import with `vi.hoisted`, before anything imports vite. */
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
 
 let held: (file: string) => boolean = () => false;
 const waiting: Array<() => void> = [];
-
 const slow: ProxyHandler<object> = {
   apply(real, self, args: unknown[]) {
     const run = (): void => {

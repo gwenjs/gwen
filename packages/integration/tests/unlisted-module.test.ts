@@ -17,15 +17,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gwen, gwenVitePlugin } from "@gwenjs/vite";
-import {
-  build,
-  createServer,
-  type HotPayload,
-  type Plugin,
-  type PluginOption,
-  type ServerOptions,
-  type ViteDevServer,
-} from "vite";
+import { build, createServer, type ViteDevServer } from "vite";
+import type { HotPayload, Plugin, PluginOption, ServerOptions } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startVitest } from "vitest/node";
 
@@ -260,12 +253,7 @@ async function codes(server: ViteDevServer, names: readonly string[]): Promise<o
 }
 
 /** Waits for the watcher: `file` is asked again until the server answers `expected`. */
-function answers(
-  server: ViteDevServer,
-  file: string,
-  expected: string,
-  timeout = 20_000,
-): Promise<void> {
+function answers(server: ViteDevServer, file: string, expected: string, timeout = 20_000) {
   return vi.waitFor(async () => expect(codeOf(await ask(server, file))).toBe(expected), {
     timeout,
     interval: 100,
@@ -911,28 +899,28 @@ function holdSource(root: string): void {
   disk.hold((file) => file === root || file === src || file.startsWith(src + path.sep));
 }
 
-/** The reason of a file list change sent to the page. */
-function listChange(payload: HotPayload): string | undefined {
-  if (payload.type !== "custom") return undefined;
-  const data: unknown = payload.data;
-  if (typeof data !== "object" || data === null) return undefined;
-  if (!("code" in data) || !("reason" in data)) return undefined;
-  return data.code === "VITE:HMR_FILE_LIST_CHANGED" ? String(data.reason) : undefined;
-}
-
-/** Puts in `told` each file list change the server sends, also after a restart. */
+/** Puts in `told` the reason of each file list change the server sends, also after a restart. */
 function recorder(told: string[]): Plugin {
   return {
     name: "test:record",
     configureServer(server) {
       const send = server.ws.send.bind(server.ws);
       server.ws.send = (payload: HotPayload) => {
-        const reason = listChange(payload);
-        if (reason !== undefined) told.push(reason);
+        const data: unknown = payload.type === "custom" ? payload.data : undefined;
+        if (typeof data === "object" && data !== null && "code" in data && "reason" in data) {
+          if (data.code === "VITE:HMR_FILE_LIST_CHANGED") told.push(String(data.reason));
+        }
         send(payload);
       };
     },
   };
+}
+
+/** `told` is `expected` soon, and still 500 ms later. */
+async function toldOnce(told: string[], ...expected: string[]): Promise<void> {
+  await soon(() => expect(told).toEqual(expected));
+  await pause(500);
+  expect(told).toEqual(expected);
 }
 
 /** The reads of `folder` from now: `all` of what is in it, `lists` of the folder itself. */
@@ -996,11 +984,9 @@ describe("a save made while the dev server starts is followed", { timeout: 60_00
 
     write(root, PLUGIN_FILE, wrapping("@me/wrapped"));
 
-    await soon(() => expect(told).toEqual([`${PLUGIN_FILE} was added`]));
+    await toldOnce(told, `${PLUGIN_FILE} was added`);
     await answers(server, "src/level.ts", "accepted", 5_000);
     expect(await listed(server)).toContain("wrapped.ts");
-    await pause(500);
-    expect(told).toEqual([`${PLUGIN_FILE} was added`]);
   });
 
   it("given while read", async () => {
@@ -1037,11 +1023,9 @@ describe("a save made while the dev server starts is followed", { timeout: 60_00
 
     rmSync(path.join(root, PLUGIN_FILE));
 
-    await soon(() => expect(told).toEqual([`${PLUGIN_FILE} was removed`]));
+    await toldOnce(told, `${PLUGIN_FILE} was removed`);
     await answers(server, "src/level.ts", CODE, 5_000);
     expect(await listed(server)).not.toContain("wrapped.ts");
-    await pause(500);
-    expect(told).toEqual([`${PLUGIN_FILE} was removed`]);
   });
 
   it("missed file", async () => {
@@ -1065,43 +1049,31 @@ describe("a save made while the dev server starts is followed", { timeout: 60_00
     await answers(server, "src/level.ts", CODE, 5_000);
   });
 
-  it("hole actor", async () => {
+  /** A file of a list created in a sub-folder in the hole: one message, and listed. */
+  async function createdDeep(list: string, plugins: PluginOption, code: (name: string) => string) {
     const root = game();
-    write(root, "src/actors/hero.ts", "export const Hero = 1;\n");
+    write(root, `src/${list}/first.ts`, code("First"));
     holdSource(root);
     const told: string[] = [];
-    const plugins = gwenVitePlugin({ actors: {}, layout: {} });
     const server = await serve(root, NODE_FS, [recorder(told)], plugins);
-    expect(await listed(server, "virtual:gwen/actors")).not.toContain("boss.ts");
+    const id = `virtual:gwen/${list}`;
+    expect(await listed(server, id)).not.toContain("deep/arena.ts");
+    write(root, `src/${list}/deep/arena.ts`, code("Arena"));
+    await toldOnce(told, `src/${list}/deep/arena.ts was added`);
+    expect(await listed(server, id)).toContain("deep/arena.ts");
+  }
 
-    write(root, "src/actors/enemies/boss.ts", "export const Boss = 1;\n");
-
-    const added = ["src/actors/enemies/boss.ts was added"];
-    await soon(() => expect(told).toEqual(added));
-    await pause(500);
-    expect(told).toEqual(added);
-    expect(await listed(server, "virtual:gwen/actors")).toContain("enemies/boss.ts");
+  it("hole actor", async () => {
+    const plugins = gwenVitePlugin({ actors: {}, layout: {} });
+    await createdDeep("actors", plugins, (name) => `export const ${name} = 1;\n`);
   });
 
   it("hole layout", async () => {
-    const root = game();
-    const layout = (name: string): string =>
-      `import { defineLayout } from "@gwenjs/core/actor";\nexport const ${name} = defineLayout(() => ({}));\n`;
-    write(root, "src/layouts/first.ts", layout("First"));
-    holdSource(root);
-    const told: string[] = [];
     // No actors and no local plugins: only the lists of the layouts can tell the page.
     const plugins = gwenVitePlugin({ layout: {}, localPlugins: false });
-    const server = await serve(root, NODE_FS, [recorder(told)], plugins);
-    expect(await listed(server, "virtual:gwen/layouts")).not.toContain("Arena");
-
-    write(root, "src/layouts/levels/arena.ts", layout("Arena"));
-
-    const added = ["src/layouts/levels/arena.ts was added"];
-    await soon(() => expect(told).toEqual(added));
-    await pause(500);
-    expect(told).toEqual(added);
-    expect(await listed(server, "virtual:gwen/layouts")).toContain("Arena");
+    const from = `import { defineLayout } from "@gwenjs/core/actor";\nexport const `;
+    const code = (name: string) => `${from}${name} = defineLayout(Object);\n`;
+    await createdDeep("layouts", plugins, code);
   });
 
   it("idle after end", async () => {
@@ -1271,9 +1243,7 @@ describe("a save made while the dev server starts is followed", { timeout: 60_00
       return getWatched();
     };
     write(root, PLUGIN_FILE, OWN_PLUGIN);
-    await soon(() => expect(told).toEqual([`${PLUGIN_FILE} was added`]));
-    await pause(500);
-    expect(told).toEqual([`${PLUGIN_FILE} was added`]);
+    await toldOnce(told, `${PLUGIN_FILE} was added`);
     expect(asked).toBe(0);
   });
 
