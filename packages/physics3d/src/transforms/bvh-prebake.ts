@@ -29,6 +29,22 @@ import type {
 import { GwenError } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
 
+/**
+ * What a baker rejects with when its tool does not start: the mesh is not the reason, `cause` is.
+ * The unit tells the two apart by this class, never by a text.
+ */
+export class BakeToolStartError extends GwenError {
+  /** What the load threw. */
+  readonly reason: unknown;
+
+  constructor(reason: unknown) {
+    super(Physics3DErrorCodes.BVH_PREBAKE_FAILED, TOOL_DOWN, { cause: reason });
+    this.reason = reason;
+  }
+}
+
+const TOOL_DOWN = "The bake tool of @gwenjs/physics3d could not start.";
+
 /** What the unit needs from its host: the baker, and the map the dev middleware serves from. */
 export interface BvhPrebakeDeps {
   bake(glb: Uint8Array, mesh: string | undefined): Promise<Uint8Array>;
@@ -245,6 +261,13 @@ function failBake(
   rel: string,
   caught: unknown,
 ): never {
+  if (caught instanceof BakeToolStartError) {
+    ctx.raise(Physics3DErrorCodes.BVH_PREBAKE_FAILED, call, TOOL_DOWN, {
+      composable: "gwen",
+      hint: "Install @gwenjs/physics3d again.",
+      cause: caught.reason,
+    });
+  }
   ctx.raise(Physics3DErrorCodes.BVH_PREBAKE_FAILED, call, `BVH pre-bake failed for ${rel}.`, {
     composable: "gwen",
     hint: "Export the mesh as triangles; see the physics3d docs.",

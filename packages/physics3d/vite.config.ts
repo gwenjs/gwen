@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
@@ -68,11 +68,41 @@ function bvhWorkerUrl(): Plugin {
   };
 }
 
+/** Where `dist` holds the bake tool, from `module.js`. */
+const BAKE_TOOL = "bake-tool";
+
+/**
+ * Writes the Node tool that bakes a `.glb` into `dist`, unbundled: the glue as CommonJS, which it is,
+ * and its wasm beside it, which the glue reads from its own folder.
+ */
+function bakeTool(): Plugin {
+  return {
+    name: "physics3d:bake-tool",
+    buildStart() {
+      for (const [built, written] of [
+        ["gwen_core.js", "gwen_core.cjs"],
+        ["gwen_core_bg.wasm", "gwen_core_bg.wasm"],
+      ]) {
+        const file = fileURLToPath(new URL(`build-tools/${built}`, import.meta.url));
+        if (!existsSync(file)) {
+          this.error(`${file} is missing: run scripts/build-wasm-tools.sh, then build again.`);
+        }
+        this.emitFile({
+          type: "asset",
+          fileName: `${BAKE_TOOL}/${written}`,
+          source: readFileSync(file),
+        });
+      }
+    },
+  };
+}
+
 const vitePackageJson = fileURLToPath(new URL("../vite/package.json", import.meta.url));
 
 export default defineConfig({
   plugins: [
     gwenLibDevGuard(vitePackageJson),
+    bakeTool(),
     bvhWorkerUrl(),
     dts({
       include: ["src"],
@@ -94,6 +124,7 @@ export default defineConfig({
   // ES format keeps `import.meta.url` in the worker: an iife worker reads `self.location.href`, which an
   // app build does not recognize as an asset reference.
   worker: { format: "es", plugins: () => [bvhWasmFile()] },
+  define: { __PHYSICS3D_BAKE_GLUE__: JSON.stringify(`./${BAKE_TOOL}/gwen_core.cjs`) },
   build: {
     lib: {
       entry: {
