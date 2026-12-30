@@ -15,6 +15,7 @@ import {
 
 const READ = `export { heard } from "./scenes/level";
 export { Door } from "./actors/Door";
+export { Score } from "coins-kit/score";
 `;
 
 const closers: (() => Promise<unknown>)[] = [];
@@ -68,5 +69,10 @@ describe("the first kit stays open", { timeout: 240_000 }, () => {
     await handle.advance(90, 1 / 60);
 
     expect(run.texts).toEqual(["0", "5"]);
+
+    // A score that comes after the coin, as in a next level: it starts at the count of the purse.
+    handle.engine.run(() => run.useActor(run.Score).spawn());
+
+    expect(run.texts).toEqual(["0", "5", "5"]);
   });
 });
