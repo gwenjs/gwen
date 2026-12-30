@@ -251,7 +251,7 @@ Les vérifications qui lisent `gwen.extends` signalent `EXTENSION_ENTRY`, `EXTEN
 
 ## Suite de dessin {#drawing}
 
-Un renderer de [`#gwen/visual`](/fr/api/visual) lance cette suite. Elle compare les pixels d'une vraie page à une référence canvas 2D dessinée par le même navigateur. Les images (`useImage`) ne sont pas encore vérifiées.
+Un renderer de [`#gwen/visual`](/fr/api/visual) lance cette suite. Elle compare les pixels d'une vraie page à une référence canvas 2D dessinée par le même navigateur. Elle vérifie les boîtes et les images (`useImage`) : la page charge ses images avec `preloadImage` avant de se dire prête. Les miroirs, la teinte et les images lissées ne sont pas encore vérifiés.
 
 L'application de test est un dossier du dépôt du renderer, par exemple `tests/drawing/`, avec les cinq fichiers ci-dessous. Le dépôt liste `@gwenjs/plugin-conformance`, `@gwenjs/app` et `@playwright/test` dans `devDependencies`. En plus, `package.json` reçoit seulement le script de la suite, `"test:drawing": "playwright test -c tests/drawing"`. La CI ajoute la CLI (voir plus bas) : le lockfile ne change pas pour la CLI. La config apporte le module qui [implémente](/fr/kit/custom-module#contract-entries) `visual`.
 
@@ -321,7 +321,7 @@ for (const density of [1, 2]) {
 - Vous devez retirer ce dossier d'une vérification des types de `tests/` lancée avant le build de `dist` : la config importe le renderer compilé.
 - Dans une CI avec la stack, `@gwenjs/cli` n'est pas dans `stack-tarballs`. Le job qui lance la suite la publie avec `--publish https://github.com/gwenjs/cli` de `scripts/stack/registry.mjs run`. Il l'ajoute ensuite juste avant la suite avec `--cmd "pnpm add -D @gwenjs/cli"`, dans sa copie jetable du dépôt. Ne commitez jamais ce changement : sinon, tout dépôt qui installe ce renderer depuis la stack devrait d'abord publier la CLI. `plugin-conformance.yml` n'a pas besoin de `publish`.
 
-Chaque constat a le code `CONFORMANCE:DRAWING` et nomme un cas : `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `no-transform`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`, `pool-no-transform`, `modal-pool-no-transform`, `woke`, `reused`. Un constat sans nom de cas dit pourquoi rien n'a été comparé. Un canal d'un pixel peut différer de 24 sur 255, et plus à moins de 1 px CSS du bord d'une forme ronde ou tournée.
+Chaque constat a le code `CONFORMANCE:DRAWING` et nomme un cas : `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `no-transform`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`, `picture-frame`, `picture-opacity`, `picture-rotation`, `picture-scale`, `picture-pixelated`, `picture-order`, `size-none`, `size-side`, `size-repeat`, `size-set`, `pool-no-transform`, `modal-pool-no-transform`, `woke`, `reused`. Un constat sans nom de cas dit pourquoi rien n'a été comparé. Un canal d'un pixel peut différer de 24 sur 255, et plus à moins de 1 px CSS du bord d'une forme ronde ou tournée.
 
 ## Erreurs {#errors}
 

@@ -251,7 +251,7 @@ The checks that read `gwen.extends` report `EXTENSION_ENTRY`, `EXTENSION_PEER`, 
 
 ## Drawing suite {#drawing}
 
-A renderer of [`#gwen/visual`](/api/visual) runs this suite. It compares the pixels of a real page with a canvas 2D reference drawn by the same browser. Pictures (`useImage`) are not checked yet.
+A renderer of [`#gwen/visual`](/api/visual) runs this suite. It compares the pixels of a real page with a canvas 2D reference drawn by the same browser. It checks boxes and pictures (`useImage`): the page loads its pictures with `preloadImage` before it says it is ready. Flips, tint and smooth pictures are not checked yet.
 
 The test app is a folder of the renderer repository, for example `tests/drawing/`, with the five files below. The repository lists `@gwenjs/plugin-conformance`, `@gwenjs/app` and `@playwright/test` in `devDependencies`. Besides them, `package.json` only gets the script of the suite, `"test:drawing": "playwright test -c tests/drawing"`. The CI adds the CLI (see below): the lockfile does not change for the CLI. The config brings the module that [implements](/kit/custom-module#contract-entries) `visual`.
 
@@ -321,7 +321,7 @@ for (const density of [1, 2]) {
 - You must leave this folder out of a type check of `tests/` that runs before `dist` is built: the config imports the built renderer.
 - In a CI with the stack, `@gwenjs/cli` is not in `stack-tarballs`. The job that runs the suite publishes it with `--publish https://github.com/gwenjs/cli` of `scripts/stack/registry.mjs run`. It then adds it just before the suite with `--cmd "pnpm add -D @gwenjs/cli"`, in its throw-away copy of the repository. Never commit that change: else every repository that installs this renderer from the stack would have to publish the CLI first. `plugin-conformance.yml` needs no `publish`.
 
-Each finding has the code `CONFORMANCE:DRAWING` and names a case: `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `no-transform`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`, `pool-no-transform`, `modal-pool-no-transform`, `woke`, `reused`. A finding with no case name says why nothing was compared. A channel of a pixel may differ by 24 of 255, and more within 1 CSS px of the edge of a round or turned shape.
+Each finding has the code `CONFORMANCE:DRAWING` and names a case: `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `no-transform`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`, `picture-frame`, `picture-opacity`, `picture-rotation`, `picture-scale`, `picture-pixelated`, `picture-order`, `size-none`, `size-side`, `size-repeat`, `size-set`, `pool-no-transform`, `modal-pool-no-transform`, `woke`, `reused`. A finding with no case name says why nothing was compared. A channel of a pixel may differ by 24 of 255, and more within 1 CSS px of the edge of a round or turned shape.
 
 ## Errors {#errors}
 
