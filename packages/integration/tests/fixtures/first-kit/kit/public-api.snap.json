@@ -1,0 +1,14 @@
+{
+  ".": {
+    "values": ["CoinsPlugin", "useCoinPickup", "useCoins"],
+    "types": ["CoinPurse"]
+  },
+  "./coin": {
+    "values": ["Coin"],
+    "types": []
+  },
+  "./module": {
+    "values": ["default"],
+    "types": []
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "name": "coins-kit",
+  "version": "1.0.0",
+  "license": "MPL-2.0",
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./coin": {
+      "types": "./dist/coin.d.ts",
+      "import": "./dist/coin.js"
+    },
+    "./module": {
+      "types": "./dist/module.d.ts",
+      "import": "./dist/module.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@gwenjs/renderer-html": "*",
+    "typescript": "^6.0.2"
+  },
+  "peerDependencies": {
+    "@gwenjs/core": "^1.0.0-alpha.0",
+    "@gwenjs/kit": "^1.0.0-alpha.0",
+    "@gwenjs/physics2d": "^1.0.0-alpha.0",
+    "@gwenjs/renderer-html": "*",
+    "@gwenjs/schema": "^1.0.0-alpha.0"
+  },
+  "peerDependenciesMeta": {
+    "@gwenjs/renderer-html": {
+      "optional": true
+    }
+  },
+  "gwen": {
+    "type": "kit",
+    "hookNamespace": "coins"
+  }
+}

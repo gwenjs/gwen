@@ -187,6 +187,7 @@ test("the integration manifest and tsconfig follow the contract", () => {
     "@gwenjs/physics2d": "workspace:*",
     "@gwenjs/physics3d": "workspace:*",
     "@gwenjs/physics3d-fracture": "workspace:*",
+    "@gwenjs/plugin-conformance": "workspace:*",
     "@gwenjs/renderer-core": "workspace:*",
     "@gwenjs/schema": "workspace:*",
     "@gwenjs/vite": "workspace:*",
