@@ -84,9 +84,9 @@ export let atStop = false;
  *
  * That end runs the `despawn` of each live actor named `only`, or of all of them for a stop. Their
  * callbacks may make more: those end in a next pass. After {@link END_PASSES} passes the ones left
- * are dropped with no callback, and in a dev build that is one failure. A failure stops nothing.
- * At stop each one goes to the error bus; else the first is thrown at the end, so the engine
- * reports it with the plugin of `only` as the target.
+ * are dropped with no callback, and that is one failure. A failure stops nothing. At stop each one
+ * goes to the error bus; else the first is thrown at the end, so the engine reports it with the
+ * plugin of `only` as the target, and the later ones are logged.
  * @internal
  */
 export function endActorsOnDestroy(engine: GwenPluginEngine, tables: ActorTables): void {
@@ -107,26 +107,25 @@ export function endActorsOnDestroy(engine: GwenPluginEngine, tables: ActorTables
   };
   setEntityOwner(engine, end);
   actorEnds.set(engine, (only) => {
+    const stop = only === undefined;
     let failure: { error: unknown } | undefined;
     let told = false;
     const fail = (name: string, error: unknown): void => {
-      if (!only) emitHookFailure(full, name, "engine:stop", error);
-      else failure ??= { error };
+      if (stop) emitHookFailure(full, `actor:${name}`, "engine:stop", error);
+      else if (failure) full.logger.error("actor threw during unuse", { error: String(error) });
+      else failure = { error };
     };
-    atStop = !only;
+    atStop = stop;
     try {
       for (let pass = 0; pass <= END_PASSES; pass++) {
         cutting = pass === END_PASSES;
         for (const [id, { name }] of [...tables.actors]) {
-          if (only && name !== only) continue;
+          if (!stop && name !== only) continue;
           try {
-            const ended = end(id);
-            if (__GWEN_DEV__) {
-              if (ended !== false && cutting && !told) {
-                told = true;
-                const message = `Actors are still made after ${END_PASSES} end passes: the last ones are dropped.`;
-                fail(name, new GwenError(CoreErrorCodes.PLUGIN_RUNTIME_ERROR, message));
-              }
+            if (end(id) !== false && cutting && !told) {
+              told = true;
+              const message = `Actors are still made after ${END_PASSES} end passes: the last ones are dropped.`;
+              fail(name, new GwenError(CoreErrorCodes.PLUGIN_RUNTIME_ERROR, message));
             }
           } catch (error) {
             fail(name, error);
