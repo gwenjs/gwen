@@ -2,7 +2,9 @@
 
 use super::character_cast::NearCasts;
 use super::*;
-use rapier3d::parry::query::{NonlinearRigidMotion, QueryDispatcher, ShapeCastHit, Unsupported};
+use rapier3d::parry::query::{
+    DefaultQueryDispatcher, NonlinearRigidMotion, QueryDispatcher, ShapeCastHit, Unsupported,
+};
 
 type Checked<T = ()> = Result<T, Physics3DError>;
 
@@ -123,22 +125,22 @@ fn falls(
 }
 
 /// Half sizes of floor, in metres.
-const SIZES: [f32; 13] = [
-    1.0, 2.0, 4.99, 5.0, 8.0, 9.0, 9.9, 10.0, 10.1, 20.0, 50.0, 200.0, 500.0,
+const SIZES: [f32; 19] = [
+    1.0, 2.0, 3.5, 3.75, 3.85, 3.99, 4.0, 4.1, 4.99, 5.0, 8.0, 9.0, 9.9, 10.0, 10.1, 20.0, 50.0,
+    200.0, 500.0,
 ];
 
-/// `shape` rests at `BOX_REST` on a floor of each of `SIZES`, at each step and snap setting. Each
-/// of `drops`, a floor half size, a height and a `vy`, is a fall that sank into a box parry cast
+/// `shape` rests at `rest` on a floor of each of `SIZES`, at each step and snap setting. Each of
+/// `drops`, a floor half size, a height and a `vy`, is a fall that sank into a box parry cast
 /// whole.
 #[track_caller]
-fn rests_on_every_floor(shape: ColliderBuilder, drops: &[(f32, f32, f32)]) -> Checked {
+fn rests_on_every_floor(shape: ColliderBuilder, rest: f32, drops: &[(f32, f32, f32)]) -> Checked {
     for options in [NEITHER, NO_SNAP, NO_STEP, BOTH] {
         for &(half, y, vy) in drops {
-            let drop = (y, vy);
-            falls(floor(half), options, shape.clone(), drop, BOX_REST, 0.02)?;
+            falls(floor(half), options, shape.clone(), (y, vy), rest, 0.02)?;
         }
         for half in SIZES {
-            rests(floor(half), options, shape.clone(), BOX_REST, 0.02)?;
+            rests(floor(half), options, shape.clone(), rest, 0.02)?;
         }
     }
     Ok(())
@@ -147,7 +149,18 @@ fn rests_on_every_floor(shape: ColliderBuilder, drops: &[(f32, f32, f32)]) -> Ch
 #[test]
 fn a_box_rests_on_a_box_floor_of_any_size() -> Checked {
     let drops = [(4.99, 1.32, -9.81), (5.0, 1.72, -9.81)];
-    rests_on_every_floor(box_hero(), &drops)
+    rests_on_every_floor(box_hero(), BOX_REST, &drops)?;
+    let others: [([f32; 3], &[(f32, f32, f32)]); 4] = [
+        ([0.3, 0.9, 0.3], &[(4.0, 1.668, -9.81)]),
+        ([0.4, 0.5, 0.4], &[]),
+        ([0.3, 0.5, 0.3], &[]),
+        ([0.5, 1.0, 0.5], &[]),
+    ];
+    for ([x, y, z], drops) in others {
+        let shape = ColliderBuilder::cuboid(x, y, z);
+        rests_on_every_floor(shape, y + 0.02, drops)?;
+    }
+    Ok(())
 }
 
 #[test]
@@ -158,40 +171,94 @@ fn a_compound_box_hero_rests_on_a_box_floor_of_any_size() -> Checked {
         (9.9, 1.07, -3.0),
         (10.0, 1.22, -9.81),
     ];
-    rests_on_every_floor(stacked_hero(), &drops)
+    rests_on_every_floor(stacked_hero(), BOX_REST, &drops)
 }
 
-/// A step 0.3 m high on a lift of 2 m of half size, its face 1 m from the hero.
+/// Where a walk starts and how it goes: how far back, the rate, the speed and `vy`.
+type Walk = (f32, f32, f32, f32);
+
+/// Two seconds toward `dir` at a step 0.3 m high and of half size `step`, its face 1 m ahead, on
+/// a lift of half size `lift`. The hero ends on the step.
+#[track_caller]
+fn climbs(
+    shape: ColliderBuilder,
+    lift: f32,
+    step: f32,
+    dir: f32,
+    (from, hz, walk, vy): Walk,
+) -> Checked {
+    let dt = 1.0 / hz;
+    let mut world = PhysicsWorld3D::new(0.0, -9.81, 0.0);
+    let base = ColliderBuilder::cuboid(lift, 0.25, lift);
+    kinematic(&mut world, 5, Vector::ZERO, base);
+    let ahead = Vector::new((step + 1.0) * dir, 0.4, 0.0);
+    let step_shape = ColliderBuilder::cuboid(step, 0.15, 2.0).translation(ahead);
+    attach(&mut world, 5, step_shape);
+    let start = Vector::new(-dir * from, 0.25 + CAPSULE_REST, 0.0);
+    kinematic(&mut world, 0, start, shape);
+    world.add_character_controller(0, 0.35, 45.0, 0.02, 0.2, true, true)?;
+    for _ in 0..(2.0 * hz) as usize {
+        world.step(dt)?;
+        world.character_controller_move(0, walk * dir, vy, 0.0, dt)?;
+    }
+    let at = pos(&world, 0);
+    let up = at.x * dir > 1.5 && (at.y - 0.55 - CAPSULE_REST).abs() < 0.03;
+    let held = u8::from(up && ground_of_hero(&world) == Some(5));
+    assert_eq!(
+        held, 1,
+        "lift {lift}, step {step}, {dir}, from {from}, {hz} Hz, walk {walk}, vy {vy}: {at}"
+    );
+    Ok(())
+}
+
 #[test]
 fn a_box_hero_climbs_a_step_on_a_small_lift() -> Checked {
     for dir in [1.0, -1.0] {
         for from in [0.0, 0.013, 0.03, 0.05, 0.07, 0.09] {
             for (hz, walk, vy) in [(30.0, 2.0, 0.0), (60.0, 3.0, -3.0)] {
-                let dt = 1.0 / hz;
-                let mut world = PhysicsWorld3D::new(0.0, -9.81, 0.0);
-                let lift = ColliderBuilder::cuboid(2.0, 0.25, 2.0);
-                kinematic(&mut world, 5, Vector::ZERO, lift);
-                let step = ColliderBuilder::cuboid(4.0, 0.15, 2.0);
-                attach(
-                    &mut world,
-                    5,
-                    step.translation(Vector::new(5.0 * dir, 0.4, 0.0)),
-                );
-                let start = Vector::new(-dir * from, 0.25 + CAPSULE_REST, 0.0);
-                kinematic(&mut world, 0, start, slim_hero());
-                world.add_character_controller(0, 0.35, 45.0, 0.02, 0.2, true, true)?;
-                for _ in 0..(2.0 * hz) as usize {
-                    world.step(dt)?;
-                    world.character_controller_move(0, walk * dir, vy, 0.0, dt)?;
-                }
-                let at = pos(&world, 0);
-                let up = at.x * dir > 1.5 && (at.y - 0.55 - CAPSULE_REST).abs() < 0.03;
-                let held = u8::from(up && ground_of_hero(&world) == Some(5));
-                assert_eq!(held, 1, "{dir}, from {from}, {hz} Hz: {at}");
+                climbs(slim_hero(), 2.0, 4.0, dir, (from, hz, walk, vy))?;
             }
         }
     }
     Ok(())
+}
+
+/// Each step on each lift, both ways, then each of `missed`: a walk that stopped at the step, as
+/// a lift, a step, a way and a `Walk`.
+#[track_caller]
+fn climbs_every_step(shape: ColliderBuilder, missed: &[(f32, f32, f32, Walk)]) -> Checked {
+    for &(lift, step, dir, walk) in missed {
+        climbs(shape.clone(), lift, step, dir, walk)?;
+    }
+    for step in [3.0, 4.0, 4.1, 5.0, 6.0, 8.0, 9.9, 20.0] {
+        for lift in [2.0, 3.0, 5.0, 8.0, 50.0] {
+            for dir in [1.0, -1.0] {
+                climbs(shape.clone(), lift, step, dir, (0.0, 60.0, 3.0, -3.0))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_box_hero_climbs_every_step_on_every_lift() -> Checked {
+    let missed = [
+        (2.0, 20.0, -1.0, (0.0, 60.0, 3.0, -3.0)),
+        (50.0, 4.0, 1.0, (0.194, 60.0, 3.0, -3.0)),
+    ];
+    climbs_every_step(slim_hero(), &missed)
+}
+
+#[test]
+fn a_compound_hero_climbs_every_step_on_every_lift() -> Checked {
+    let part = || SharedShape::cuboid(0.3, 0.4, 0.3);
+    let at = |y: f32| Pose::from_translation(Vector::Y * y);
+    let two = ColliderBuilder::compound(vec![(at(0.4), part()), (at(-0.4), part())]);
+    let missed = [
+        (3.0, 3.0, 1.0, (0.0485, 60.0, 2.0, 0.0)),
+        (50.0, 9.9, 1.0, (0.1261, 60.0, 3.0, -3.0)),
+    ];
+    climbs_every_step(two, &missed)
 }
 
 #[test]
@@ -265,7 +332,7 @@ fn a_capsule_rests_on_a_big_floor() -> Checked {
 
 #[test]
 fn a_box_rests_on_both_sides_of_the_cut() -> Checked {
-    for half in [3.9, 4.0, 4.1, 50.0] {
+    for half in [1.0, 1.01, 9.9, 10.0, 10.1, 50.0] {
         rests(floor(half), NEITHER, box_hero(), BOX_REST, 0.02)?;
     }
     Ok(())
@@ -324,6 +391,8 @@ fn only_a_big_box_of_the_world_is_cut() {
     };
     let (hit, miss, left) = (Ok(1), Ok(0), Err(Unsupported));
 
+    assert_eq!(says(&slab(10.1), &hero, above), hit);
+    assert_eq!(says(&slab(10.0), &hero, above), hit);
     assert_eq!(says(&slab(50.0), &compound(&hero), above), hit);
     assert_eq!(says(&slab(50.0), &compound(&ball), above), left);
     assert_eq!(says(&slab(50.0), &ball, above), left);
@@ -352,27 +421,117 @@ fn only_a_big_box_of_the_world_is_cut() {
     assert_eq!(others, [true; 5], "only `cast_shapes` answers");
 }
 
+/// The cast a character makes: `NearCasts`, then parry.
+fn chained(
+    g1: &dyn Shape,
+    g2: &dyn Shape,
+    at: Vector,
+    velocity: Vector,
+    max: f32,
+) -> Result<Option<ShapeCastHit>, Unsupported> {
+    let options = ShapeCastOptions {
+        target_distance: 0.02,
+        stop_at_penetration: false,
+        max_time_of_impact: max,
+        compute_impact_geometry_on_penetration: true,
+    };
+    let at = Pose::from_translation(at);
+    let casts = NearCasts.chain(DefaultQueryDispatcher);
+    casts.cast_shapes(&at, velocity, g1, g2, options)
+}
+
 #[test]
-fn a_box_over_the_limit_is_cut() {
-    let slab = |half: f32| SharedShape::cuboid(half, 0.5, half);
-    let hero = SharedShape::cuboid(0.4, 1.0, 0.4);
+fn every_box_over_one_metre_is_cut() -> Result<(), Unsupported> {
+    let hero = Cuboid::new(Vector::new(0.4, 1.0, 0.4));
+    // How many of 50 falls onto a floor of half size `half` end at other bits than parry's on
+    // the whole box.
+    let differs = |half: f32| -> Result<usize, Unsupported> {
+        let slab = Cuboid::new(Vector::new(half, 0.5, half));
+        let mut count = 0;
+        for i in 0..50 {
+            let at = Vector::new(0.0013 * i as f32, 1.7 + 0.0071 * i as f32, 0.0);
+            let near = chained(&slab, &hero, at, -Vector::Y, 1.0)?;
+            let options = ShapeCastOptions {
+                target_distance: 0.02,
+                stop_at_penetration: false,
+                max_time_of_impact: 1.0,
+                compute_impact_geometry_on_penetration: true,
+            };
+            let at = Pose::from_translation(at);
+            let whole =
+                DefaultQueryDispatcher.cast_shapes(&at, -Vector::Y, &slab, &hero, options)?;
+            let bits = |hit: Option<ShapeCastHit>| hit.map(|hit| hit.time_of_impact.to_bits());
+            count += usize::from(bits(near) != bits(whole));
+        }
+        Ok(count)
+    };
+    assert_eq!(differs(1.0)?, 0, "1 m is not over 1 m");
+    let over = differs(1.01)?;
+    assert_eq!(u8::from(over > 0), 1, "no other bits at 1.01 m");
+
+    let slab = Cuboid::new(Vector::new(1.01, 0.5, 1.01));
     let ball = SharedShape::ball(0.4);
     let capsule = SharedShape::capsule_y(0.5, 0.3);
     let compound = |part: &SharedShape| SharedShape::compound(vec![(Pose::IDENTITY, part.clone())]);
-    // What `NearCasts` says of a hero 2 m over a floor of half size `half`.
-    let says = |half: f32, g2: &SharedShape| {
-        let found = cast(slab(half).as_ref(), g2.as_ref(), [0.0, 2.0, 0.0], 100.0);
-        found.map(|hit| u8::from(hit.is_some()))
-    };
-    let (hit, left) = (Ok(1), Err(Unsupported));
-
-    assert_eq!(says(4.1, &hero), hit);
-    assert_eq!(says(4.1, &compound(&hero)), hit);
-    assert_eq!(says(4.0, &hero), left, "4 m is not over 4 m");
-    assert_eq!(says(4.0, &compound(&hero)), left);
     for other in [&ball, &capsule, &compound(&ball), &compound(&capsule)] {
-        assert_eq!(says(4.1, other), left);
+        let found = cast(&slab, other.as_ref(), [0.0, 2.0, 0.0], 100.0);
+        assert_eq!(found.map(|_| ()), Err(Unsupported));
     }
+    Ok(())
+}
+
+#[test]
+fn a_normal_along_an_axis_is_exact() -> Result<(), Unsupported> {
+    let slab = Cuboid::new(Vector::new(2.0, 0.25, 2.0));
+    let hero = Cuboid::new(Vector::new(0.3, 0.8, 0.3));
+    let normal = |at: Vector| -> Result<Option<Vector>, Unsupported> {
+        let found = chained(&slab, &hero, at, -Vector::Y, 0.2)?;
+        Ok(found.map(|hit| hit.normal1))
+    };
+    // Parry's own answer here is (7e-6, 0.99999994, -2e-6).
+    let on_top = normal(Vector::new(-0.050000004, 1.07, 0.0))?;
+    assert_eq!(on_top, Some(Vector::Y));
+    // And here 0.004 away from the axis, more than 0.001: left as it is.
+    let off = normal(Vector::new(-0.10000001, 1.0701001, 0.0))?;
+    let kept = off.is_some_and(|n| n != Vector::Y && (n - Vector::Y).length() < 0.01);
+    assert_eq!(u8::from(kept), 1, "{off:?}");
+    Ok(())
+}
+
+#[test]
+fn a_false_hit_along_a_face_is_dropped() -> Result<(), Unsupported> {
+    let slab = Cuboid::new(Vector::new(2.0, 0.25, 2.0));
+    let hero = Cuboid::new(Vector::new(0.3, 0.8, 0.3));
+    // The hero rests 0.0201 over the floor, the skin of the cast is 0.02.
+    let at = Vector::new(-0.34999976, 1.0701, -7.4675614e-7);
+    let hits = |velocity: Vector| -> Result<bool, Unsupported> {
+        Ok(chained(&slab, &hero, at, velocity, 0.05)?.is_some())
+    };
+    assert_eq!(hits(-Vector::X)?, false, "along the floor");
+    assert_eq!(hits(Vector::new(-1.0, -0.04, 0.0))?, true, "a little down");
+    assert_eq!(hits(-Vector::Y)?, true, "down");
+    Ok(())
+}
+
+#[test]
+fn a_hit_on_a_part_is_given_in_the_frame_of_the_compound() -> Result<(), Unsupported> {
+    let slab = Cuboid::new(Vector::new(50.0, 0.5, 50.0));
+    let part = SharedShape::cuboid(0.5, 0.2, 0.2);
+    // The second part is the lower one. It stands on end: its own +x is the up of the compound.
+    let turned = Rotation::from_rotation_z(std::f32::consts::FRAC_PI_2);
+    let low = Pose::from_parts(Vector::new(1.0, -1.0, 0.0), turned);
+    let high = Pose::from_translation(Vector::Y);
+    let hero = SharedShape::compound(vec![(high, part.clone()), (low, part)]);
+    let at = Vector::new(0.0, 3.0, 0.0);
+    let found = chained(&slab, hero.as_ref(), at, -Vector::Y, 5.0)?;
+    let seen = found.map(|hit| (hit.time_of_impact, hit.witness2, hit.normal2));
+    // The low part ends 1.5 under the compound, the floor tops at 0.5.
+    let right = seen.is_some_and(|(toi, touch, normal)| {
+        let under = (touch.y + 1.5).abs() < 0.001 && (touch.x - 1.0).abs() < 0.21;
+        (toi - 0.98).abs() < 0.001 && under && normal.y < -0.99
+    });
+    assert_eq!(u8::from(right), 1, "{seen:?}");
+    Ok(())
 }
 
 #[test]
