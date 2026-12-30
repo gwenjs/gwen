@@ -38,12 +38,13 @@ function leftGame(step: number): string {
 }
 
 /** The files of the game that name the kit: every one but what is installed or generated. */
-function naming(root: string): string[] {
-  return readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)))
-    .filter((file) => !/^(node_modules|\.gwen|dist)\//.test(file))
-    .filter((file) => readFileSync(path.join(root, file), "utf8").includes("coins-kit"));
+function naming(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (["node_modules", ".gwen", "dist"].includes(entry.name)) return [];
+    if (entry.isDirectory()) return naming(full);
+    return readFileSync(full, "utf8").includes("coins-kit") ? [full] : [];
+  });
 }
 
 describe("leaving the first kit", { timeout: 240_000 }, () => {

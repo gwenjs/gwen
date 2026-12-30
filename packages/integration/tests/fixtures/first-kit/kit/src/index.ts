@@ -1,3 +1,4 @@
+import { emit } from "@gwenjs/core";
 import { useSelf } from "@gwenjs/core/actor";
 import { useService } from "@gwenjs/core/system";
 import { definePlugin } from "@gwenjs/kit/plugin";
@@ -13,20 +14,26 @@ declare module "@gwenjs/schema" {
   interface GwenProvides {
     "coins:purse": CoinPurse;
   }
+  interface GwenRuntimeHooks {
+    "coins:taken": (count: number) => void;
+  }
 }
 
-export const CoinsPlugin = /* @__PURE__ */ definePlugin({ provides: ["coins:purse"] }, () => ({
-  name: "coins",
-  setup(engine) {
-    let count = 0;
-    engine.provide("coins:purse", {
-      get count() {
-        return count;
-      },
-      add: () => void (count += 1),
-    });
-  },
-}));
+export const CoinsPlugin = /* @__PURE__ */ definePlugin(
+  { provides: ["coins:purse"], options: { defaults: { worth: 1 } } },
+  (options) => ({
+    name: "coins",
+    setup(engine) {
+      let count = 0;
+      engine.provide("coins:purse", {
+        get count() {
+          return count;
+        },
+        add: () => void (count += options.worth),
+      });
+    },
+  }),
+);
 
 export function useCoins(): CoinPurse {
   return useService("coins:purse");
@@ -39,5 +46,6 @@ export function useCoinPickup(radius: number): void {
   useSphereCollider({ radius, sensor: true }).onEnter(() => {
     self.release();
     coins.add();
+    emit("coins:taken", coins.count);
   });
 }

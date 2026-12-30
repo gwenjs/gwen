@@ -7,6 +7,14 @@
     "values": ["Coin"],
     "types": []
   },
+  "./score": {
+    "values": ["Score"],
+    "types": []
+  },
+  "./shake": {
+    "values": ["useCoinShake"],
+    "types": []
+  },
   "./module": {
     "values": ["default"],
     "types": []

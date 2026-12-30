@@ -1,0 +1,17 @@
+{
+  "name": "coins-game",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@gwenjs/app": "^0.3.0",
+    "@gwenjs/core": "^1.0.0-alpha.0",
+    "@gwenjs/kit": "^1.0.0-alpha.0",
+    "@gwenjs/math": "^1.0.0-alpha.0",
+    "@gwenjs/physics-core": "^1.0.0-alpha.0",
+    "@gwenjs/physics2d": "^1.0.0-alpha.0",
+    "@gwenjs/renderer-html": "*",
+    "@gwenjs/schema": "^1.0.0-alpha.0",
+    "@gwenjs/vite": "^0.2.0",
+    "vite": "^8.0.0"
+  }
+}

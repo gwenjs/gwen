@@ -17,6 +17,14 @@
       "types": "./dist/coin.d.ts",
       "import": "./dist/coin.js"
     },
+    "./score": {
+      "types": "./dist/score.d.ts",
+      "import": "./dist/score.js"
+    },
+    "./shake": {
+      "types": "./dist/shake.d.ts",
+      "import": "./dist/shake.js"
+    },
     "./module": {
       "types": "./dist/module.d.ts",
       "import": "./dist/module.js"
@@ -30,6 +38,7 @@
     "typescript": "^6.0.2"
   },
   "peerDependencies": {
+    "@gwenjs/camera-core": "^1.0.0-alpha.0",
     "@gwenjs/core": "^1.0.0-alpha.0",
     "@gwenjs/kit": "^1.0.0-alpha.0",
     "@gwenjs/physics2d": "^1.0.0-alpha.0",
@@ -37,6 +46,9 @@
     "@gwenjs/schema": "^1.0.0-alpha.0"
   },
   "peerDependenciesMeta": {
+    "@gwenjs/camera-core": {
+      "optional": true
+    },
     "@gwenjs/renderer-html": {
       "optional": true
     }

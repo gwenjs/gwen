@@ -31,6 +31,7 @@ const STRICT = `strict-peer-dependencies=true
 auto-install-peers=false
 hoist=false
 public-hoist-pattern=
+dedupe-peer-dependents=false
 `;
 afterEach(removeFolders);
 
