@@ -18,6 +18,9 @@ export interface Build {
   readonly replaced?: boolean;
 }
 
+/** The builds that asked for one definition: by their files, each with its saves then. */
+export type Builds = Map<string, readonly (readonly [key: string, saves: number])[]>;
+
 const NONE: Build = { keys: [] };
 let current: Build = NONE;
 const setups = /* @__PURE__ */ new WeakMap<object, Build>();
@@ -65,6 +68,21 @@ export function saveBuild(engine: object, key: string): void {
   const real = unwrapEngine(engine);
   const counts = saves.get(real) ?? new Map<string, number>();
   saves.set(real, counts.set(key, savesOf(real, key) + 1));
+}
+
+/** Record in `builds` the build of the files `keys`, with their saves now. */
+export function recordBuild(engine: object, builds: Builds, keys: readonly string[]): void {
+  builds.set(
+    keys.join("\n"),
+    keys.map((key) => [key, savesOf(engine, key)] as const),
+  );
+}
+
+/** True while a build of `builds` has no file saved since it was recorded. */
+export function hasUnsaved(engine: object, builds: Builds): boolean {
+  return [...builds.values()].some((files) =>
+    files.every(([key, saves]) => savesOf(engine, key) === saves),
+  );
 }
 
 /** How many saves `engine` recorded, all files together. */

@@ -170,6 +170,7 @@ export function createPluginInstaller(
       if (__GWEN_DEV__) {
         claim = engineDev().claimName(receiver, held, plugin);
         if (claim === "same") return Promise.resolve();
+        if (typeof claim !== "string") return claim;
       }
       // A second definition of an actor name. Dev lets it be when a save may explain it.
       if (claim === "other" && held !== plugin) held?._twin?.(plugin);

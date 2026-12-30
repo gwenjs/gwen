@@ -54,10 +54,11 @@ export interface EngineDevHost {
 }
 
 /**
- * What dev says of a `use()` whose name may be held. `same`: the holder is this actor already.
+ * What dev says of a `use()` whose name may be held. `same`: there is nothing to install.
  * `unsure`: a save may explain the two definitions. `other`: the engine's own rule applies.
+ * A promise: a save replaced the holder, and `use()` returns it.
  */
-export type NameClaim = "same" | "unsure" | "other";
+export type NameClaim = "same" | "unsure" | "other" | Promise<void>;
 
 /** What the engine asks of the dev side. */
 export interface EngineDev {
@@ -76,7 +77,7 @@ export interface EngineDev {
   /** Provide the introspection service and remember the plugin registry access. */
   attach(host: EngineDevHost): void;
   /** A `use(plugin)` on `engine`, whose name `held` may hold. */
-  claimName(engine: object, held: GwenPlugin | undefined, plugin: GwenPlugin): NameClaim;
+  claimName(engine: ScopeEngine, held: GwenPlugin | undefined, plugin: GwenPlugin): NameClaim;
   /** A spawn of `plugin`, which `engine` did not install. */
   refuseSecond(engine: ScopeEngine, plugin: GwenPlugin): void;
 }

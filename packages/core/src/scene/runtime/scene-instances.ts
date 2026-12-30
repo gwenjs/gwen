@@ -415,7 +415,12 @@ export async function enterInstance(
     for (const plugin of instance.actorPlugins) {
       // One the game or an earlier scene installed stays as it is: no second `use`, no warning.
       // An actor still asks: a second definition of its name is refused, a saved one takes it.
-      if ("_twin" in plugin || !engine.getStats().plugins.includes(plugin.name)) {
+      // In dev a pool asks too: a saved one replaces the held one.
+      if (
+        "_twin" in plugin ||
+        (__GWEN_DEV__ && "_destroyActors" in plugin) ||
+        !engine.getStats().plugins.includes(plugin.name)
+      ) {
         await useInScene(engine, instance, plugin);
       }
     }
