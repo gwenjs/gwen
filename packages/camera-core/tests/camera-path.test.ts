@@ -1,6 +1,7 @@
 /** @file A path plays every field of its waypoints, from the values its segment started with. */
 
 import { afterEach, describe, expect, it } from "vitest";
+import { wrapAngle } from "@gwenjs/math";
 import type { EntityId, GwenEngine } from "#gwen/core";
 import { Camera, CameraBounds, CameraPath } from "../src/components.js";
 import type { CameraWaypoint, EasingName } from "../src/types.js";
@@ -109,6 +110,26 @@ describe("CameraSystem — a path plays its waypoints", () => {
     expect(turned()).toEqual(exact);
     const pushed = engine.inject("cameraManager").get("main")?.worldTransform.rotation;
     expect([pushed?.x, pushed?.y, pushed?.z]).toEqual(exact);
+
+    // Differences of exactly PI and -PI both turn negative, and whole turns are dropped.
+    const goals = [
+      { x: Math.PI, y: -Math.PI, z: 3 * Math.PI * 2 + 0.5 },
+      { x: -2 * Math.PI * 2 - 1, y: 5 * Math.PI * 2 + 3, z: -3 * Math.PI },
+    ];
+    const spun = goals.map((goal) => {
+      const camera = addCamera(engine);
+      play(engine, camera, [to(0, { rotation: goal })]);
+      return camera;
+    });
+    await steps(engine, 2);
+    const halves = spun.map((camera) => {
+      const { rotX, rotY, rotZ } = cameraOf(engine, camera);
+      return [rotX, rotY, rotZ];
+    });
+    const half0 = (angle: number) => Math.fround(wrapAngle(angle) * 0.5);
+    expect(halves).toEqual(goals.map(({ x, y, z }) => [half0(x), half0(y), half0(z)]));
+    const back = Math.fround(-Math.PI / 2);
+    expect(halves[0]?.slice(0, 2)).toEqual([back, back]);
   });
 
   it("zoom and fov follow the easing", async () => {
@@ -171,6 +192,27 @@ describe("CameraSystem — a path plays its waypoints", () => {
     engine.addComponent(deep, Camera, { fov: 1.5, rotZ: 0.75 });
     await steps(engine, 2);
     expect(values()).toEqual([5, 0.25, 1.5, 0.75]);
+
+    // In one pass, after cameras that had every field: the next ones keep their own.
+    const pair = () => [addCamera(engine), addPerspective(engine)];
+    const held = { rotX: 0.125, rotY: 0.25, rotZ: 0.375, zoom: 1.5, fov: 1.25 };
+    for (const id of pair()) play(engine, id, [to(64, { rotation, zoom: 3, fov: 2 })]);
+    const bare = pair();
+    const looking = pair();
+    for (const id of [...bare, ...looking]) engine.addComponent(id, Camera, held);
+    for (const id of bare) play(engine, id, [to(64)]);
+    for (const id of looking) {
+      play(engine, id, [to(64, { rotation, lookAt: { x: 0, y: 0, z: 0 } })]);
+    }
+    const kept = () =>
+      [...bare, ...looking].map((id) => {
+        const { rotX, rotY, rotZ, zoom, fov } = cameraOf(engine, id);
+        return { rotX, rotY, rotZ, zoom, fov };
+      });
+    await steps(engine, 2);
+    expect(kept()).toEqual([held, held, held, held]);
+    await steps(engine, 2);
+    expect(kept()).toEqual([held, held, held, held]);
   });
 
   it("each path and engine starts anew", async () => {
@@ -228,6 +270,25 @@ describe("CameraSystem — a path plays its waypoints", () => {
     start(one, next, shared);
     await steps(one, 1);
     expect(cameraOf(one, next).zoom).toBe(2.75);
+
+    // Two engines that play different paths in turn, each from its own start.
+    const left = addCamera(one);
+    const right = addCamera(two);
+    two.addComponent(right, Camera, { x: 1000, rotZ: 1, zoom: 2 });
+    play(one, left, [to(64, { rotation: { x: 0, y: 0, z: 0.5 }, zoom: 5 })]);
+    play(two, right, [to(1256, { rotation: { x: 0.25, y: 0, z: 0 }, zoom: 4 })]);
+    const shown = (engine: GwenEngine, id: EntityId) => {
+      const { x, rotX, rotZ, zoom } = cameraOf(engine, id);
+      return [x, rotX, rotZ, zoom];
+    };
+    for (let frame = 0; frame < 2; frame += 1) {
+      await steps(one, 1);
+      await steps(two, 1);
+    }
+    expect([shown(one, left), shown(two, right)]).toEqual([
+      [32, 0, 0.25, 3],
+      [1128, 0.125, 0.5, 3],
+    ]);
   });
 
   it("duration 0 jumps every field", async () => {
