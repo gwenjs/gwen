@@ -1,6 +1,6 @@
 /** On real wasm, what the actors of an engine hear when it stops or unuses their plugin. */
 import { describe, expect, it, vi } from "vitest";
-import type { GwenErrorPayload } from "@gwenjs/schema";
+import type { GwenErrorPayload, GwenLogEntry } from "@gwenjs/schema";
 
 import { defineComponent, Types } from "../../src/schema";
 import type { EntityId } from "../../src/engine/engine-api";
@@ -38,9 +38,16 @@ const prefab = definePrefab([{ def: Body, defaults: { x: 0 } }]);
 const boom = new Error("boom");
 const boom2 = new Error("boom 2");
 
-/** Build a real engine, run `body` on it, then dispose the engine. */
-async function withEngine(body: (engine: GwenEngine) => Promise<void>): Promise<void> {
-  const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+/** Build a real engine whose logger fills `entries`, run `body` on it, then dispose the engine. */
+async function withEngine(
+  body: (engine: GwenEngine) => Promise<void>,
+  entries: GwenLogEntry[] = [],
+): Promise<void> {
+  const handle = await createRealEngine({
+    variant: "light",
+    maxEntities: 64,
+    logger: { providers: [{ handle: (entry) => entries.push(entry) }] },
+  });
   try {
     await handle.advance(0, STEP);
     await body(handle.engine);
@@ -359,10 +366,10 @@ describe("stop() ends the live actors", () => {
         events.map((event) => [event.code, event.target, event.context?.["hook"]]),
       ]).toEqual([
         { made: 9, destroyed: 8, cleaned: 8 },
-        __GWEN_DEV__ ? [["CORE:PLUGIN_RUNTIME_ERROR", undefined, "engine:stop"]] : [],
+        [["CORE:PLUGIN_RUNTIME_ERROR", undefined, "engine:stop"]],
       ]);
       expect([events[0]?.message, engine.state]).toEqual([
-        __GWEN_DEV__ ? expect.stringContaining("after 8 end passes") : undefined,
+        expect.stringContaining("after 8 end passes"),
         "stopped",
       ]);
     }));
@@ -420,6 +427,7 @@ describe("stop() ends the live actors", () => {
         [atStop(boom)],
         "faulted",
       ]);
+      expect(events[0]?.source).toBe("actor:broken");
     }));
 });
 
@@ -456,8 +464,21 @@ describe("unuse() of an actor plugin", () => {
       ]).toEqual([[...family, ...family], [false, false], true, []]);
     }));
 
-  it("unuse survives a throw and a remake", () =>
+  it("unuse of an actor with an empty name keeps the others", () =>
     withEngine(async (engine) => {
+      const log: string[] = [];
+      const Nameless = logged(log, "");
+      const Other = logged(log, "other");
+      for (const actor of [Nameless, Other]) await engine.use(actor._plugin);
+      engine.run(() => Nameless._plugin.spawn());
+      const kept = engine.run(() => Other._plugin.spawn());
+      await engine.unuse("");
+      expect([log, engine.isAlive(kept)]).toEqual([once(""), true]);
+    }));
+
+  it("unuse survives a throw and a remake", () => {
+    const entries: GwenLogEntry[] = [];
+    return withEngine(async (engine) => {
       const calls = { made: 0, destroyed: 0 };
       const Actor = defineActor(prefab, (props: { error?: Error; remake?: boolean }) => {
         const current = useEngine();
@@ -488,6 +509,12 @@ describe("unuse() of an actor plugin", () => {
         { made: 12, destroyed: 11 },
         [Phoenix._plugin.name],
       ]);
+      // Only the first failure is told. The second cleanup and the cut go to the log.
+      expect(
+        entries
+          .filter((entry) => entry.message === "actor threw during unuse")
+          .map((entry) => entry.payload?.error),
+      ).toEqual(["Error: boom 2", expect.stringContaining("after 8 end passes")]);
       const target = (name: string) => ({ kind: "plugin", id: name, name });
       expect(told(events)).toEqual([
         ["CORE:PLUGIN_RUNTIME_ERROR", target(Actor._plugin.name), "teardown", boom],
@@ -501,8 +528,9 @@ describe("unuse() of an actor plugin", () => {
       await engine.advance(STEP);
       expect([heard, updates]).toEqual([1, 0]);
       expect([events.map((event) => [event.code, event.target]), events[0]?.message]).toEqual([
-        __GWEN_DEV__ ? [["CORE:PLUGIN_RUNTIME_ERROR", target(Phoenix._plugin.name)]] : [],
-        __GWEN_DEV__ ? expect.stringContaining("after 8 end passes") : undefined,
+        [["CORE:PLUGIN_RUNTIME_ERROR", target(Phoenix._plugin.name)]],
+        expect.stringContaining("after 8 end passes"),
       ]);
-    }));
+    }, entries);
+  });
 });
