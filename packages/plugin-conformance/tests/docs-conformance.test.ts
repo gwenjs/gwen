@@ -736,10 +736,27 @@ describe("plugin conformance docs", () => {
   it("both pages serve the drawing recipe on port 4191", () => {
     for (const page of PAGES) {
       const body = section(page, "drawing").join("\n");
-      expect(body, page).toContain('const url = "http://localhost:4191";');
+      expect(body, page).toContain('use: { baseURL: "http://127.0.0.1:4191" },');
       expect(body, page).toContain('gwen preview --port 4191",');
-      expect(body, page).not.toContain("localhost:4173");
-      expect(body, page).not.toContain("--port 4173");
+      expect(body, page).not.toContain("4173");
+    }
+  });
+
+  it("both pages refuse another program on the port", () => {
+    const places: ReadonlyArray<readonly [string, string]> = [
+      [EN, "another program on the port would pass for the game"],
+      [FR, "un autre programme sur le port passerait pour le jeu"],
+    ];
+    for (const [page, reason] of places) {
+      const body = section(page, "drawing").join("\n");
+      const codes = extractFences(body, page).map((fence) => fence.code);
+      const game = codes.find((code) => code.startsWith("// gwen.config.ts")) ?? "";
+      const runner = codes.find((code) => code.startsWith("// playwright.config.ts")) ?? "";
+      expect(game, page).toContain('vite: { preview: { host: "127.0.0.1", strictPort: true } }');
+      expect(runner, page).toContain("wait: { stdout: /Preview ready at/ }");
+      expect(runner, page).not.toMatch(/\burl\b/);
+      expect(body, page).not.toContain("reuseExistingServer");
+      expect(body, page).toContain(reason);
     }
   });
 
