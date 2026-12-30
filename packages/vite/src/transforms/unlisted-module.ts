@@ -59,10 +59,30 @@ function bindingName(pkg: string): string {
   return RESERVED.includes(camel) ? `${camel}Module` : camel;
 }
 
-/** The import and the entry that list the module of `pkg`. */
-export function listingLines(pkg: string): string {
-  const name = bindingName(pkg);
-  return `import ${name} from "${pkg}/module" and modules: [${name}()]`;
+/** The imports and the `modules` entry that list the module of each of `pkgs`. */
+export function listingLines(...pkgs: readonly string[]): string {
+  const imports = pkgs.map((pkg) => `import ${bindingName(pkg)} from "${pkg}/module"`);
+  const entries = pkgs.map((pkg) => `${bindingName(pkg)}()`);
+  return `${imports.join(", ")} and modules: [${entries.join(", ")}]`;
+}
+
+/** What the refusal of `pkg` says after `<file> imports <spec>`, and its `Fix:` line. */
+function refusal(pkg: string, manifest: unknown, peers: readonly string[]) {
+  const kit = field(field(manifest, "gwen"), "type") === "kit";
+  const list = (what: string) => `List ${what} in gwen.config.ts, or remove the import.`;
+  if (peers.length === 0) {
+    // A kit is not a plugin. The name of a plugin cannot be read without running the package.
+    const plugin = ` Or, for its plugin alone: plugins: [{ src: "${pkg}", export: "<its plugin>" }], where <its plugin> is the name of the plugin the package exports, to fill in.`;
+    const why = `, but "${pkg}" is not in modules and brought by no module. In gwen.config.ts: ${listingLines(pkg)}.`;
+    return { why: kit ? why : why + plugin, fix: list(`"${pkg}"`) };
+  }
+  const needed = peers.map((peer) => `"${peer}"`).join(" and ");
+  const why = `: "${pkg}" is used without its module and needs ${needed}. In gwen.config.ts: ${listingLines(...peers)}.`;
+  const own = ` Or list the kit, which brings ${peers.length > 1 ? "them" : "it"}: ${listingLines(pkg)}.`;
+  return {
+    why: kit ? why + own : why,
+    fix: list(kit ? `${needed}, or the kit "${pkg}",` : needed),
+  };
 }
 
 function frameworkPackages(appManifest: string): ReadonlySet<string> {
@@ -78,12 +98,12 @@ function requiredPeers(manifest: unknown): string[] {
   );
 }
 
-/** True when the file `rel` of the root may not import the package `name` by value. */
+/** The refusal of a value import of `spec` by the file `rel` of the root, or `null`. */
 export function createUnlistedCheck(
   lookup: PackageBuildLookup,
   declared: ReadonlySet<string>,
   options: UnlistedOptions,
-): (rel: string, name: string) => Promise<boolean> {
+): (rel: string, spec: string) => Promise<ReturnType<typeof refusal> | null> {
   const framework = frameworkPackages(options.appManifest);
   const planned = new Set(options.pluginDeclarations.map(({ src }) => bareName(src)));
 
@@ -97,17 +117,21 @@ export function createUnlistedCheck(
     return typeof own === "string" && own !== "" && !declared.has(own) ? found : null;
   }
 
-  return async (rel, name) => {
+  return async (rel, spec) => {
+    const name = bareName(spec);
     const file = basename(rel);
     const exempt = rel === "gwen.config.ts" || file.includes(".test.") || file.includes(".spec.");
-    if (exempt || options.underVitest()) return false;
+    if (name === null || exempt || options.underVitest()) return null;
     const found = await missingModule(name);
-    if (found === null) return false;
+    if (found === null) return null;
+    const missing: string[] = [];
     // An optional module: the package asks only for the modules of its required peers.
-    if (field(field(found.manifest, "gwen"), "moduleOptional") !== true) return true;
-    for (const peer of requiredPeers(found.manifest)) {
-      if ((await missingModule(peer, found.folder)) !== null) return true;
+    if (field(field(found.manifest, "gwen"), "moduleOptional") === true) {
+      for (const peer of requiredPeers(found.manifest)) {
+        if ((await missingModule(peer, found.folder)) !== null) missing.push(peer);
+      }
+      if (missing.length === 0) return null;
     }
-    return false;
+    return refusal(name, found.manifest, missing);
   };
 }

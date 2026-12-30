@@ -127,8 +127,7 @@ export function createVariantGuard(options: VariantGuardOptions): GwenSourceTran
   const root = normalizeRoot(options.root);
   const lookup = createPackageBuildLookup(root);
   const declared = new Set(options.declaredModules);
-  const { unlisted } = options;
-  const isUnlisted = unlisted && createUnlistedCheck(lookup, declared, unlisted);
+  const unlisted = options.unlisted && createUnlistedCheck(lookup, declared, options.unlisted);
   return {
     name: "gwen:variant-guard",
     async run(program, ctx) {
@@ -144,19 +143,18 @@ export function createVariantGuard(options: VariantGuardOptions): GwenSourceTran
       // In source order: the first offender raises, so an earlier allowed import never moves it.
       for (const reference of references) {
         const { spec } = reference;
-        const pkg = bareName(spec);
-        if (pkg === null) continue;
         const build = await lookup.buildOf(spec);
         if (build === null) {
-          if (isUnlisted === undefined || !(await isUnlisted(rel, pkg))) continue;
+          const refused = await unlisted?.(rel, spec);
+          if (!refused) continue;
           ctx.raise(
             ViteErrorCodes.MODULE_NOT_LISTED,
             reference.node,
-            `${rel} imports ${spec}, but "${pkg}" is not in modules and brought by no module. ` +
-              `In gwen.config.ts: ${listingLines(pkg)}. Or, for its plugin alone: plugins: [{ src: "${pkg}" }].`,
-            `List "${pkg}" in gwen.config.ts, or remove the import.`,
+            `${rel} imports ${spec}${refused.why}`,
+            refused.fix,
           );
         }
+        const pkg = bareName(spec) ?? spec;
         const listing = declared.has(pkg) ? "" : ` In gwen.config.ts: ${listingLines(pkg)}.`;
         if (build !== options.variant) {
           ctx.raise(
