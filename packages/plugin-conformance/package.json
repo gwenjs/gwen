@@ -35,6 +35,10 @@
       "types": "./dist/drawing-page.d.ts",
       "import": "./dist/drawing-page.js"
     },
+    "./hud-page": {
+      "types": "./dist/hud-page.d.ts",
+      "import": "./dist/hud-page.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
