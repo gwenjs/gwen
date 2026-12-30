@@ -3,30 +3,16 @@
  * production build and after an edit of the table. y grows down, a floor is 20 units high.
  */
 import { fileURLToPath } from "node:url";
-import { expect, test, type Page } from "@playwright/test";
-import { countLoads, loads, openApp, type App, type AppOptions } from "./support";
-
-declare global {
-  /** What a game of these tests gives its page. */
-  var __groups:
-    | {
-        /** Fixed steps since the page load. */
-        steps(): number;
-        /** The y of each falling body, in the order it was made. */
-        heights(): number[];
-        /** Crate game only: makes a crate at this y. */
-        drop?(y: number): void;
-        /** Crate game only: the groups of its table. */
-        table?: string[];
-      }
-    | undefined;
-}
+import { expect, test } from "@playwright/test";
+import { close, drop, fallen, open } from "./collision-groups-support";
+import { countLoads, loads, type AppOptions } from "./support";
 
 const FLOOR_KIT = fileURLToPath(new URL("fixtures/collision-floor-kit", import.meta.url));
 const BALL_KIT = fileURLToPath(new URL("fixtures/collision-ball-kit", import.meta.url));
 
 /** The game with a table of its own, mixed with the one of the floor kit, and its crate. */
 const CRATE_GAME: AppOptions = {
+  modules: ["@gwenjs/physics2d"],
   packages: [{ name: "fixture-floor-kit", from: FLOOR_KIT }],
   files: {
     "src/groups.ts": `
@@ -81,6 +67,7 @@ export const Main = defineScene("main", () => {
  * ball of B falls beside it, on the same floor.
  */
 const BALL_GAME: AppOptions = {
+  modules: ["@gwenjs/physics2d"],
   packages: [
     { name: "fixture-ball-kit-a", from: BALL_KIT },
     { name: "fixture-ball-kit-b", from: BALL_KIT },
@@ -123,57 +110,27 @@ export const Main = defineScene("main", () => {
   },
 };
 
-/** Two seconds of game. The longest fall here takes less than one. */
-const FALL_STEPS = 120;
-
-let app: App | undefined;
-
-test.afterEach(async () => {
-  await app?.close();
-  app = undefined;
-});
-
-async function open(page: Page, game: AppOptions): Promise<App> {
-  const opened = await openApp({
-    fixture: "collider-overlay-app",
-    modules: ["@gwenjs/physics2d"],
-    ...game,
-  });
-  app = opened;
-  await page.goto(opened.url);
-  // `waitForFunction` outlives the one reload Vite may do when it finds a package.
-  await page.waitForFunction(() => (globalThis.__groups?.steps() ?? 0) > 0);
-  return opened;
-}
-
-/** Waits the steps of a fall, then reads where the bodies are. */
-async function fallen(page: Page): Promise<number[]> {
-  const until = await page.evaluate(
-    (steps) => (globalThis.__groups?.steps() ?? 0) + steps,
-    FALL_STEPS,
-  );
-  await page.waitForFunction((last) => (globalThis.__groups?.steps() ?? 0) >= last, until);
-  return page.evaluate(() => globalThis.__groups?.heights() ?? []);
-}
-
-const drop = (page: Page): Promise<void> => page.evaluate(() => globalThis.__groups?.drop?.(-100));
+test.afterEach(() => close());
 
 /** Within 0.5 of `y`. */
 const at = (y: number) => expect.closeTo(y, 0);
+
+/** Where a crate starts, above the floor. */
+const DROP_Y = -100;
 
 /** At rest on a floor whose centre is at 0: its top is -10, the half crate is 10. */
 const ON_THE_FLOOR = -20;
 
 test("the crate rests on the floor of a kit on the dev server", async ({ page }) => {
   await open(page, CRATE_GAME);
-  await drop(page);
+  await drop(page, DROP_Y);
 
   expect(await fallen(page)).toEqual([at(ON_THE_FLOOR)]);
 });
 
 test("the crate rests on the floor of a kit in a production build", async ({ page }) => {
   await open(page, { ...CRATE_GAME, built: true });
-  await drop(page);
+  await drop(page, DROP_Y);
 
   expect(await fallen(page)).toEqual([at(ON_THE_FLOOR)]);
 });
@@ -181,12 +138,12 @@ test("the crate rests on the floor of a kit in a production build", async ({ pag
 test("a crate made after an edit of the table rests on the crate made before", async ({ page }) => {
   await countLoads(page);
   const opened = await open(page, CRATE_GAME);
-  await drop(page);
+  await drop(page, DROP_Y);
   expect(await fallen(page)).toEqual([at(ON_THE_FLOOR)]);
 
   opened.edit("src/groups.ts", (text) => text.replace('"crate"] }', '"crate"], coin: [] }'));
   await page.waitForFunction(() => globalThis.__groups?.table?.includes("coin"));
-  await drop(page);
+  await drop(page, DROP_Y);
 
   // One crate height, 20, above the crate made before: the two still meet.
   expect(await fallen(page)).toEqual([at(ON_THE_FLOOR), at(ON_THE_FLOOR - 20)]);
