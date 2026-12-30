@@ -221,8 +221,13 @@ fn a_box_hero_rides_a_moving_floor() -> Checked {
                 }
                 let moved = pos(&world, 0) - from;
                 let carried = (moved - velocity).abs().max_element() < 0.01;
-                let held = u8::from(carried && grounded == 60);
-                assert_eq!(held, 1, "{half}, {velocity}, {vy}: {moved}, {grounded}");
+                // The top of the floor is 0.5 over its body.
+                let gap = pos(&world, 0).y - pos(&world, 5).y - 0.5 - CAPSULE_REST;
+                let held = u8::from(carried && grounded == 60 && gap.abs() < 0.02);
+                assert_eq!(
+                    held, 1,
+                    "{half}, {velocity}, {vy}: {moved}, {grounded}, {gap}"
+                );
             }
         }
     }
