@@ -221,7 +221,8 @@ export async function serveBuild(root: string, pages: readonly string[] = []): P
     page,
     '<!doctype html><html><body><script type="module" src="/@gwenjs/gwen-entry"></script></body></html>',
   );
-  // Vite sets NODE_ENV for a build: the next dev server of this process must not inherit it.
+  // Vite sets NODE_ENV for a build and for a preview: the next dev server of this process must not
+  // inherit it.
   const mode = process.env["NODE_ENV"];
   const input = ["index.html", ...pages].map((name) => join(root, name));
   try {
@@ -232,19 +233,19 @@ export async function serveBuild(root: string, pages: readonly string[] = []): P
       plugins: gwen(),
       build: { rolldownOptions: { input } },
     });
+    const port = await freePort();
+    const server = await preview({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      preview: { host: "127.0.0.1", port, strictPort: true },
+    });
+    return { url: `http://127.0.0.1:${port}/`, terminal: [], close: () => server.close() };
   } finally {
     rmSync(page);
     if (mode === undefined) delete process.env["NODE_ENV"];
     else process.env["NODE_ENV"] = mode;
   }
-  const port = await freePort();
-  const server = await preview({
-    root,
-    configFile: false,
-    logLevel: "silent",
-    preview: { host: "127.0.0.1", port, strictPort: true },
-  });
-  return { url: `http://127.0.0.1:${port}/`, terminal: [], close: () => server.close() };
 }
 
 /** The path of every file the page asks for from now on, without its query. */
