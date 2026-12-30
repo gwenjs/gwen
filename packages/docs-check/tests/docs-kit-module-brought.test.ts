@@ -15,6 +15,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 const PAGES = [
   {
     file: "docs/kit/custom-module.md",
+    errorsPage: "docs/api/errors.md",
+    optionalSlot: "optional slot",
     heading: "## Bring other modules",
     next: "## Contract Entries",
     summary: "## API Summary",
@@ -33,6 +35,8 @@ const PAGES = [
   },
   {
     file: "docs/fr/kit/custom-module.md",
+    errorsPage: "docs/fr/api/errors.md",
+    optionalSlot: "emplacement optionnel",
     heading: "## Apporter d'autres modules",
     next: "## Entrées de contrat {#contract-entries}",
     summary: "## Résumé de l'API",
@@ -196,6 +200,20 @@ describe("the guide of the brought modules", () => {
       ({ file, heading }, index) => !prose(section(file, heading)).includes(said[index] ?? file),
     ).map(({ file }) => file);
     expect(missing).toEqual([]);
+  });
+
+  it("the pages give the slot package", () => {
+    const given = PAGES.map(({ file, heading, errorsPage, optionalSlot }) => {
+      const code = section(errorsPage, "### APP:PACKAGE_ISSUES {#app-package-issues}");
+      return {
+        file,
+        example: examples(file, heading).platformer.code.includes(
+          '{ package: "@gwenjs/camera-core" }',
+        ),
+        errors: code.includes(optionalSlot),
+      };
+    });
+    expect(given).toEqual(PAGES.map(({ file }) => ({ file, example: true, errors: true })));
   });
 
   it("the API summaries list modules", () => {
