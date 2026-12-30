@@ -46,34 +46,37 @@ describe("the game of the first kit", { timeout: 240_000 }, () => {
     closers.push(() => runner.close());
     const run = await runner.import("/src/run.ts");
     const handle = await run.createRealEngine({ variant: "physics2d", maxEntities: 64 });
-    closers.push(() => handle.dispose());
-    const { engine } = handle;
-    // The plugins the build declares for the game, installed in its order.
-    for (const declared of app.pluginDeclarations) {
-      if (declared.src !== "@gwenjs/physics2d" && declared.src !== "coins-kit") continue;
-      const loaded = await runner.import(declared.src);
-      await engine.use(loaded[declared.export ?? "default"](declared.options));
+    try {
+      const { engine } = handle;
+      // The plugins the build declares for the game, installed in its order.
+      for (const declared of app.pluginDeclarations) {
+        if (declared.src !== "@gwenjs/physics2d" && declared.src !== "coins-kit") continue;
+        const loaded = await runner.import(declared.src);
+        await engine.use(loaded[declared.export ?? "default"](declared.options));
+      }
+      await handle.advance(0, 1 / 60);
+      await run.startScenes(
+        engine,
+        (registry: { register(scene: unknown): void }) => registry.register(run.level),
+        "level",
+      );
+      const state = () => ({
+        coins: engine.run(() => run.useActor(run.Coin).count()),
+        taken: engine.inject("coins:purse").count,
+      });
+      expect(state()).toEqual({ coins: 2, taken: 0 });
+      expect(run.drawn.map((look: { color: string }) => look.color).sort()).toEqual([
+        "#e53935",
+        "#fdd835",
+        "#fdd835",
+      ]);
+
+      await handle.advance(90, 1 / 60);
+
+      // The coin on the way of the hero is gone and counted. The other one stays.
+      expect(state()).toEqual({ coins: 1, taken: 1 });
+    } finally {
+      await handle.dispose();
     }
-    await handle.advance(0, 1 / 60);
-    await run.startScenes(
-      engine,
-      (registry: { register(scene: unknown): void }) => registry.register(run.level),
-      "level",
-    );
-    const state = () => ({
-      coins: engine.run(() => run.useActor(run.Coin).count()),
-      taken: engine.inject("coins:purse").count,
-    });
-    expect(state()).toEqual({ coins: 2, taken: 0 });
-    expect(run.drawn.map((look: { color: string }) => look.color).sort()).toEqual([
-      "#e53935",
-      "#fdd835",
-      "#fdd835",
-    ]);
-
-    await handle.advance(90, 1 / 60);
-
-    // The coin on the way of the hero is gone and counted. The other one stays.
-    expect(state()).toEqual({ coins: 1, taken: 1 });
   });
 });
