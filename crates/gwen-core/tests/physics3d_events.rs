@@ -220,3 +220,45 @@ fn a_sensor_pair_keeps_bit_3_3d() -> Result<(), Physics3DError> {
     assert_eq!(world.get_sensor_state(1, 0), 0);
     Ok(())
 }
+
+#[test]
+fn one_side_is_enough() -> Result<(), Physics3DError> {
+    const DYNAMIC: u8 = 1;
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    // In every linked pair, only the first collider lists the other one.
+    add_box(&mut world, 1, 0.0, DYNAMIC, false, (0b001, 0b010))?;
+    add_box(&mut world, 2, 0.0, DYNAMIC, false, (0b010, 0))?;
+    for (slot, (layers, mask)) in [(3, (0b001, 0b010)), (4, (0b010, 0))] {
+        assert!(world.add_body(slot, 10.0, 0.0, 0.0, DYNAMIC, 1.0, 0.0, 0.0));
+        world.add_sphere_collider(slot, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, layers, mask, 0)?;
+    }
+    add_box(&mut world, 5, 20.0, DYNAMIC, false, (0b001, 0))?;
+    add_box(&mut world, 6, 20.0, DYNAMIC, false, (0b010, 0))?;
+    world.set_collider_groups(5, 0, 0b001, 0b010)?;
+    // No side lists the other.
+    add_box(&mut world, 7, 30.0, DYNAMIC, false, (0b001, 0))?;
+    add_box(&mut world, 8, 30.0, DYNAMIC, false, (0b010, 0b100))?;
+    assert_eq!(steps(&mut world, 1)?, [[1, 2, 1], [3, 4, 1], [5, 6, 1]]);
+
+    // A query is in no group: its `mask` alone says what it sees, not what a collider lists.
+    let mut found = [0; 4];
+    let count = world.overlap_shape(
+        20.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        1,
+        1.0,
+        0.0,
+        0.0,
+        u32::MAX,
+        0b010,
+        &mut found,
+        u32::MAX,
+    );
+    assert_eq!(found[..count as usize], [6]);
+    Ok(())
+}
