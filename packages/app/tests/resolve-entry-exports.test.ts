@@ -63,4 +63,20 @@ describe("@gwenjs/app/resolve entry", () => {
     );
     expect(prose?.split("`readListedPackages(root)`")).toHaveLength(2);
   });
+
+  it("lists ProjectInspection", () => {
+    expect(new resolveEntry.GwenApp()).toHaveProperty("inspect", expect.any(Function));
+    const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    const snapshot: unknown = JSON.parse(read("public-api.snap.json"));
+    const regions = read("README.md").split("<!-- readme-exports:start ");
+
+    expect(read("src/resolve.ts")).toMatch(/export type \{[^}]*\bProjectInspection\b/);
+    expect(snapshot).toHaveProperty(
+      ["./resolve", "types"],
+      expect.arrayContaining(["ProjectInspection"]),
+    );
+    expect(regions.find((region) => region.startsWith("./resolve "))).toContain(
+      "`ProjectInspection`",
+    );
+  });
 });
