@@ -37,7 +37,7 @@ export function followFirstScan(
   let stalled = 0;
   // What the watcher excludes (`ignored`, editor swap files) is never held: never told.
   const { ignored = [], atomic } = watcher.options;
-  const excluded = [ignored, atomic ? /\..*\.sw[px]$|~$|\.subl.*\.tmp/ : []].flat().map((rule) => {
+  const excluded = [ignored, atomic ? "**/{*.sw[px],*~,*.subl*.tmp}" : []].flat().map((rule) => {
     if (typeof rule === "function") return rule;
     const globs = typeof rule === "string" ? [rule, `${rule}/**`] : rule;
     const kept = createFilter(null, globs, { resolve: false });
