@@ -134,6 +134,31 @@ describe("linkGroups in a bundle", () => {
   }, 60_000);
 });
 
+describe("linkGroups in a 3D bundle", () => {
+  it("an unused linkGroups leaves the physics3d bundle", async () => {
+    const entry = path.join(pkgRoot, "../physics3d/dist/index.js");
+    expect(existsSync(entry), `${entry} is missing: run pnpm build first`).toBe(true);
+    expect(readFileSync(entry, "utf8"), entry).toMatch(/\blinkGroups\b/);
+    const root = mkdtempSync(path.join(tmpdir(), "gwen-collision-bundle-"));
+    try {
+      const game = [
+        `import { defineCollisions, linkGroups } from ${JSON.stringify(entry)};`,
+        "const Kit = defineCollisions({ hero: [] });",
+        "const Foes = defineCollisions({ enemy: [] });",
+      ];
+
+      const unused = await bundle(root, [...game, 'console.log("game", Kit.hero.name);']);
+      // Nothing reads the two tables but the call: it stays.
+      const called = await bundle(root, [...game, "linkGroups(Kit.hero, Foes.enemy);"]);
+
+      expect(unused).not.toContain("linkGroups");
+      expect(called).toContain("linkGroups");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
 describe("the code of a world's groups in a bundle", () => {
   it("no dev key shipped", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "gwen-collision-bundle-"));
