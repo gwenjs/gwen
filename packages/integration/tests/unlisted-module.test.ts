@@ -109,6 +109,13 @@ function install(root: string, name: string, options: Package = {}): void {
 
 const importing = (pkg: string): string => `import { run } from "${pkg}";\nconsole.log(run());\n`;
 
+/** A plugin file of the game that wraps the plugin of `pkg`. */
+const wrapping = (pkg: string): string =>
+  `import { ${PLUGIN} } from "${pkg}";\nexport default ${PLUGIN};\n`;
+
+/** A plugin file that imports no package. */
+const OWN_PLUGIN = 'export default () => ({ name: "own", setup() {} });\n';
+
 /** `"accepted"`, or `code` and message of the guard error. Any other failure is thrown. */
 async function outcome(run: Promise<unknown>): Promise<string> {
   try {
@@ -183,15 +190,15 @@ function follow(root: string, message: string, nth = 0): void {
   );
 }
 
-/** A real dev server on the game. */
-async function serve(root: string): Promise<ViteDevServer> {
+/** A real dev server on the game, with a file watcher when `watched`. */
+async function serve(root: string, watched = false): Promise<ViteDevServer> {
   const server = await createServer({
     root,
     configFile: false,
     logLevel: "silent",
     cacheDir: path.join(root, ".vite"),
     optimizeDeps: { noDiscovery: true },
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: false, ...(watched ? {} : { watch: null }) },
     plugins: [
       ...gwen({ root }),
       {
@@ -217,6 +224,23 @@ function ask(server: ViteDevServer, file: string, source?: string): Promise<stri
 
 /** The first line of an outcome: `"accepted"` or the code. */
 const codeOf = (text: string): string => text.split("\n")[0] ?? "";
+
+/** The code of each of `src/<name>.ts`, written as an import of `@me/<name>`. */
+async function codes(server: ViteDevServer, names: readonly string[]): Promise<object> {
+  const found: Record<string, string> = {};
+  for (const name of names) {
+    found[name] = codeOf(await ask(server, `src/${name}.ts`, importing(`@me/${name}`)));
+  }
+  return found;
+}
+
+/** Waits for the watcher: `file` is asked again until the server answers `expected`. */
+function answers(server: ViteDevServer, file: string, expected: string): Promise<void> {
+  return vi.waitFor(async () => expect(codeOf(await ask(server, file))).toBe(expected), {
+    timeout: 20_000,
+    interval: 100,
+  });
+}
 
 describe("a build says which module a game forgot", { timeout: 240_000 }, () => {
   it("unlisted is refused", async () => {
@@ -620,6 +644,149 @@ describe("a build says which module a game forgot", { timeout: 240_000 }, () => 
     await server.restart();
     expect(codeOf(await ask(server, "src/late3.ts", importing("@me/late")))).toBe(CODE);
     expect(await ask(server, "src/early3.ts", importing("@me/early"))).toBe("accepted");
+  });
+
+  it("a plugin file installs its package", async () => {
+    const root = game();
+    const installed = ["wrapped", "deep", "peer", "lib"];
+    const left = ["typed", "nested", "tested"];
+    for (const name of [...installed.slice(0, 3), ...left]) install(root, `@me/${name}`);
+    install(root, "@me/lib", {
+      manifest: { gwen: { moduleOptional: true }, peerDependencies: { "@me/peer": "*" } },
+    });
+    write(root, "src/plugins/wrapped.ts", wrapping("@me/wrapped"));
+    write(root, "src/plugins/deep.ts", 'export { run as default } from "@me/deep/sub";\n');
+    write(root, "src/plugins/peer.tsx", wrapping("@me/peer"));
+    write(root, "src/plugins/typed.ts", `import type { A } from "@me/typed";\n${OWN_PLUGIN}`);
+    write(root, "src/plugins/sub/nested.ts", wrapping("@me/nested"));
+    write(root, "src/plugins/tested.test.ts", wrapping("@me/tested"));
+
+    expect(await codes(await serve(root), [...installed, ...left])).toEqual({
+      ...Object.fromEntries(installed.map((name) => [name, "accepted"])),
+      ...Object.fromEntries(left.map((name) => [name, CODE])),
+    });
+    vi.stubEnv("NODE_ENV", "production");
+    expect(await outcome(produceGame(root, "src/lib.ts"))).toBe("accepted");
+  });
+
+  it("plugins are read first", async () => {
+    const root = game();
+    install(root, "@me/wrapped");
+    write(root, "src/plugins/wrapped.ts", wrapping("@me/wrapped"));
+    write(root, "src/level.ts", importing("@me/wrapped"));
+    // The importer is transformed before the plugin file it imports after the package.
+    write(root, "src/main.ts", `${importing("@me/wrapped")}import "./plugins/wrapped";\n`);
+    const server = await serve(root);
+
+    expect(await ask(server, "src/level.ts")).toBe("accepted");
+    expect(await ask(server, "src/plugins/wrapped.ts")).toBe("accepted");
+    vi.stubEnv("NODE_ENV", "production");
+    expect(await outcome(produce(root, "src/main.ts"))).toBe("accepted");
+    // The plugin file is not in this build.
+    expect(await outcome(produce(root, "src/level.ts"))).toBe("accepted");
+  });
+
+  it("a plugin file is followed live", async () => {
+    const root = game();
+    install(root, "@me/wrapped");
+    write(root, "src/level.ts", importing("@me/wrapped"));
+    const server = await serve(root, true);
+    const plugin = "src/plugins/wrapped.ts";
+
+    expect(codeOf(await ask(server, "src/level.ts"))).toBe(CODE);
+    write(root, plugin, wrapping("@me/wrapped"));
+    await answers(server, "src/level.ts", "accepted");
+    write(root, plugin, OWN_PLUGIN);
+    await answers(server, "src/level.ts", CODE);
+    write(root, plugin, wrapping("@me/wrapped"));
+    await answers(server, "src/level.ts", "accepted");
+    rmSync(path.join(root, plugin));
+    await answers(server, "src/level.ts", CODE);
+  });
+
+  it("the plugins folder is followed", async () => {
+    const moved = game('modules: [], localPluginsDir: "src/ext"');
+    const off = game("modules: [], localPluginsDir: false");
+    for (const root of [moved, off]) {
+      for (const name of ["a", "b"]) install(root, `@me/${name}`);
+    }
+    write(moved, "src/ext/a.ts", wrapping("@me/a"));
+    write(moved, "src/plugins/b.ts", wrapping("@me/b"));
+    write(off, "src/plugins/a.ts", wrapping("@me/a"));
+
+    expect(await codes(await serve(moved), ["a", "b"])).toEqual({ a: "accepted", b: CODE });
+    expect(await codes(await serve(off), ["a"])).toEqual({ a: CODE });
+  });
+
+  it("a broken plugin file shows itself", async () => {
+    const root = game();
+    for (const name of ["named", "other"]) install(root, `@me/${name}`);
+    const plugin = "src/plugins/own.ts";
+    write(root, plugin, OWN_PLUGIN);
+    const server = await serve(root, true);
+    expect(await codes(server, ["named"])).toEqual({ named: CODE });
+
+    // The syntax error is typed on the running server.
+    write(root, plugin, `${wrapping("@me/named")}const = ;\n`);
+    expect(await codes(server, ["named", "other"])).toEqual({
+      named: "accepted",
+      other: "accepted",
+    });
+    vi.stubEnv("NODE_ENV", "production");
+    const built = await produceGame(root, "src/other.ts").then(() => "accepted", String);
+    expect(built).toContain("VITE:TRANSFORM_PARSE_FAILED");
+    expect(built).toContain(plugin);
+
+    write(root, plugin, OWN_PLUGIN);
+    await answers(server, "src/named.ts", CODE);
+    await answers(server, "src/other.ts", CODE);
+  });
+
+  it("logger providers install", async () => {
+    const root = game('modules: [], logger: { providers: [{ src: "@me/log/sub" }] }');
+    for (const name of ["log", "other"]) install(root, `@me/${name}`);
+
+    expect(await codes(await serve(root), ["log", "other"])).toEqual({
+      log: "accepted",
+      other: CODE,
+    });
+  });
+
+  it("a wrapped physics stays refused", async () => {
+    const root = game('modules: [], engine: { variant: "physics2d" }');
+    install(root, "@me/wrapped");
+    write(
+      root,
+      "src/plugins/physics.ts",
+      `import { useDynamicBody } from "@gwenjs/physics2d";\n${wrapping("@me/wrapped")}export const body = useDynamicBody;\n`,
+    );
+    const body =
+      'import { useDynamicBody } from "@gwenjs/physics2d";\nexport const b = useDynamicBody;\n';
+    const server = await serve(root);
+
+    expect(codeOf(await ask(server, "src/body.ts", body))).toBe(PHYSICS_CODE);
+    expect(await codes(server, ["wrapped"])).toEqual({ wrapped: "accepted" });
+  });
+
+  it("refused restart keeps the folder", async () => {
+    const root = game();
+    install(root, "@me/wrapped");
+    write(root, "src/plugins/wrapped.ts", wrapping("@me/wrapped"));
+    const server = await serve(root);
+    const logs: string[] = [];
+    server.config.logger.error = (message) => {
+      logs.push(message);
+    };
+
+    // It loads, then a Vite plugin of the game refuses the new server.
+    writeConfig(
+      root,
+      'modules: [], localPluginsDir: false, vite: { plugins: [{ name: "x", configureServer() { throw new Error("late"); } }] }',
+    );
+    await server.restart();
+
+    expect(logs).toContain("server restart failed");
+    expect(await codes(server, ["wrapped"])).toEqual({ wrapped: "accepted" });
   });
 
   it("refused restart keeps", async () => {
