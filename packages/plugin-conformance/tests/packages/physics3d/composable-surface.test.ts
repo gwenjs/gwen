@@ -14,6 +14,7 @@ const ALLOW: Readonly<Record<string, string>> = {
   default: "default export, an alias of Physics3DPlugin",
   applyDirectionalImpulse: "helper function, not a composable",
   dedupeContactsByPair: "helper function, not a composable",
+  linkGroups: "links two groups; it does not touch an engine",
   moveKinematicByVelocity: "helper function, not a composable",
   preloadMeshCollider: "takes a url and returns a preload handle, not a composable",
   selectContactsForEntityId: "helper function, not a composable",
