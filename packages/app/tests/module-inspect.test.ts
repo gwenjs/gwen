@@ -402,10 +402,14 @@ describe("app.inspect", () => {
       askedBy: "fix-platformer",
       state,
     });
+    const off = (name: string, by: object) => {
+      const slot = entry(name, "off");
+      return { ...slot, offBy: { ...by, at: slot.at } };
+    };
     expect(found.optionalSlots).toStrictEqual([
       entry("on", "on"),
-      entry("off", "off"),
-      entry("muted", "off"),
+      off("off", { from: "game" }),
+      off("muted", { from: "module", module: "fix-world" }),
       entry("gone", "missing"),
       entry("swapped", "on"),
       entry("broken", "on"),

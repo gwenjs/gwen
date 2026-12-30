@@ -17,7 +17,13 @@ import { isModuleEntryValue, readEntry } from "./module-entry-value";
 import { loadSlot } from "./module-load";
 import type { LoadedModule } from "./module-prepare";
 import { changedSlot, writesOf, type Above, type Request, type Slot } from "./module-slots";
-import { bringsOf, sourcesOf, type Authors, type OptionSource } from "./module-sources";
+import {
+  bringsOf,
+  sourcesOf,
+  type Authors,
+  type OptionSource,
+  type Writer,
+} from "./module-sources";
 import type { PackageGate, RefusedSlot } from "./package-gate";
 import { readSlotIssue, type Bringers, type SlotPackage } from "./package-issues";
 
@@ -53,14 +59,17 @@ export interface InstalledModule {
   readonly sources: readonly OptionSource[];
 }
 
+/** `off`: turned off, `offBy` says who did. `missing`: its package keeps it empty. `on`: else. */
+type SlotState =
+  | { readonly state: "on" | "missing" }
+  | { readonly state: "off"; readonly offBy: Writer };
+
 /** One slot made by `optionalModule` that names its package. */
-export interface InspectedSlot {
+export type InspectedSlot = {
   readonly at: string;
   readonly package: string;
   readonly askedBy: string;
-  /** `off`: turned off. `missing`: its package keeps it empty. `on`: else. */
-  state: "on" | "off" | "missing";
-}
+} & SlotState;
 
 /** For a slot or a local file that does not load. `slots` are the ones with a wrong package. */
 export type LoadFailure = (
@@ -208,7 +217,7 @@ function loadedEntry(
   options: string,
   loads: Loads,
   issues: GwenConfigIssue[],
-  listed: InspectedSlot | undefined,
+  missing: () => void,
 ) {
   const { owner, path } = at;
   return () => {
@@ -218,7 +227,7 @@ function loadedEntry(
         ? readSlotIssue(loads.root, loads.bringers, owner, slot.package)
         : undefined;
     if (found !== undefined) {
-      if (listed !== undefined) listed.state = "missing";
+      missing();
       // A required peer has no slot: `checkBrought` reports it.
       if (found.issue.optional) {
         loads.refused.push({ issue: { ...found.issue, at: path }, add: found.add, path });
@@ -292,21 +301,23 @@ async function slotsOf(
       refuse(path, "a module, called or bare, false or undefined", formatReceived(value));
       continue;
     }
-    let listed: InspectedSlot | undefined;
-    if (typeof lazy?.package === "string") {
-      listed = { at: path, package: lazy.package, askedBy: owner, state: "on" };
-      loads.optional.push(listed);
-    }
+    let state: SlotState = { state: "on" };
+    const missing = () => {
+      state = { state: "missing" };
+    };
     const entry =
       lazy === undefined
         ? () => held
-        : loadedEntry(lazy, { owner, name: slot, path }, asked, loads, issues, listed);
+        : loadedEntry(lazy, { owner, name: slot, path }, asked, loads, issues, missing);
     const writes = written.filter((write) => write.slot === slot);
-    const off = () => {
-      if (listed !== undefined) listed.state = "off";
+    const off = (offBy: Writer) => {
+      state = { state: "off", offBy };
     };
     const from = { optional: lazy !== undefined, entry, off };
     slots.push(...changedSlot(owner, path, from, writes, higher, issues));
+    if (typeof lazy?.package === "string") {
+      loads.optional.push({ at: path, package: lazy.package, askedBy: owner, ...state });
+    }
   }
   return slots;
 }

@@ -8,11 +8,15 @@ import { isPlainRecord } from "./merge";
 import { byEntry } from "./module-conflicts";
 import type { Above, Request, Slot } from "./module-slots";
 
+/** Who writes a value in `modules`: the game, or a module. `at` is where the author writes it. */
+export type Writer =
+  | { readonly from: "module"; readonly module: string; readonly at: string }
+  | { readonly from: "game"; readonly at: string };
+
 /** Who gave one final option, the one at the keys `path`. `at` is where the author writes it. */
 export type OptionSource = { readonly path: readonly string[] } & (
   | { readonly from: "default" }
-  | { readonly from: "module"; readonly module: string; readonly at: string }
-  | { readonly from: "game"; readonly at: string }
+  | Writer
 );
 
 /** What the graph knows of one module: who brings it, what it brings and who writes its options. */
