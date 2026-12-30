@@ -142,6 +142,7 @@ export function installHotActor<Props, PublicAPI>(
   const cell = { set: swapListeners };
   const control: HotActorControl<Props, PublicAPI> = {
     definition,
+    own: { plugin: core._plugin, instances: definition._instances },
     root: undefined,
     engines: () => Array.from(_engines),
     ids: (engine) => Array.from(_buckets.get(engine)?.keys() ?? []),

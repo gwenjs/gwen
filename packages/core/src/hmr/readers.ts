@@ -9,7 +9,7 @@ import { actorTablesFor } from "../actor/runtime/define-actor.js";
 import { CoreErrorCodes } from "../errors.generated.js";
 import { isolateTarget } from "../context/error-isolation.js";
 import { actorControlOf, actorOwnerOf } from "./actor-installs.js";
-import { reportRespawnFailure } from "./hot-replace-actor.js";
+import { reportRespawnFailure, rootOf } from "./hot-replace-actor.js";
 import { rebuildInstall } from "./hot-replace-system.js";
 import { systemInstalls } from "./installs.js";
 import { readersOf, type ServiceReader } from "./service-readers.js";
@@ -34,7 +34,7 @@ function retireActor(
     const definition = actorOwnerOf(plugin);
     const control = definition === undefined ? undefined : actorControlOf(definition);
     if (definition === undefined || control === undefined) return undefined;
-    const again = (control.root ?? control).retire(engine, id);
+    const again = rootOf(control).retire(engine, id);
     return () => {
       const result = again();
       if (!result.ok) reportRespawnFailure(engine, definition.__actorName__, result);

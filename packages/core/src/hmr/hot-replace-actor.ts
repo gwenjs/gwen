@@ -1,8 +1,9 @@
 import type { ActorDefinition } from "../actor/runtime/types.js";
+import type { GwenPlugin } from "../engine/engine-types.js";
 import { CoreErrorCodes } from "../errors.generated.js";
 import { isolateTarget } from "../context/error-isolation.js";
 import { isLive, settle } from "./frame.js";
-import { actorControlOf } from "./actor-installs.js";
+import { actorControlOf, actorOwnerOf } from "./actor-installs.js";
 import type { HotActorControl, RespawnResult } from "../actor/runtime/dev-seam.js";
 import type { GwenHotReport } from "./types.js";
 
@@ -32,30 +33,71 @@ export function reportRespawnFailure(
   });
 }
 
-/**
- * Make `next` share the plugin the engines hold: `next` and `prev` spawn, list and despawn
- * through it, and it runs `next`'s factory and prefab from now on.
- */
-function adopt<Props, PublicAPI>(
-  root: HotActorControl<Props, PublicAPI>,
-  to: HotActorControl<Props, PublicAPI>,
+/** The control a definition is linked to, or `control` itself. */
+export function rootOf<Props, PublicAPI>(
+  control: HotActorControl<Props, PublicAPI>,
+): HotActorControl<Props, PublicAPI> {
+  return control.root === undefined ? control : rootOf(control.root);
+}
+
+/** True when the two definitions are one actor: the same one, or linked by a swap. */
+function sameActor<Props, PublicAPI>(
+  a: ActorDefinition<Props, PublicAPI>,
+  b: ActorDefinition<Props, PublicAPI>,
+): boolean {
+  const first = actorControlOf(a);
+  const second = actorControlOf(b);
+  if (first === undefined || second === undefined) return a === b;
+  return rootOf(first) === rootOf(second);
+}
+
+/** Make `guest` and `host` share the plugin of `host`: they spawn, list and despawn through it. */
+function link<Props, PublicAPI>(
+  host: HotActorControl<Props, PublicAPI>,
+  guest: HotActorControl<Props, PublicAPI>,
 ): void {
-  root.retarget(to.body());
-  if (to === root) return;
-  to.root = root;
-  to.rehome(root);
-  const installed = root.definition;
-  for (const definition of [root.definition, to.definition]) {
+  if (guest === host) return;
+  guest.root = host;
+  guest.rehome(host);
+  // `_deps` and pools kept the guest's plugin object: its install is the install of the held one.
+  guest.own.plugin.setup = (engine) => rootOf(guest).own.plugin.setup(engine);
+  const plugin = { configurable: true, get: () => rootOf(guest).own.plugin };
+  Object.defineProperty(guest.definition, "plugin", plugin);
+  Object.defineProperty(guest.definition, "_plugin", plugin);
+  Object.defineProperty(guest.definition, "_instances", {
+    configurable: true,
+    get: () => rootOf(guest).own.instances,
+  });
+  for (const definition of [host.definition, guest.definition]) {
     Object.defineProperty(definition, "_prefab", {
       configurable: true,
-      get: () => root.body().prefab,
+      get: () => rootOf(guest).body().prefab,
     });
   }
-  Object.defineProperty(to.definition, "plugin", { configurable: true, value: installed.plugin });
-  Object.defineProperty(to.definition, "_plugin", { configurable: true, value: installed._plugin });
-  Object.defineProperty(to.definition, "_instances", {
-    configurable: true,
-    value: installed._instances,
+}
+
+/** Link `from`, `to` and their roots under `host`, which takes the dependencies `to` names. */
+function adopt<Props, PublicAPI>(
+  host: HotActorControl<Props, PublicAPI>,
+  from: HotActorControl<Props, PublicAPI>,
+  to: HotActorControl<Props, PublicAPI>,
+): void {
+  link(host, rootOf(from));
+  link(host, rootOf(to));
+  link(host, to);
+  const { _deps } = to.own.plugin;
+  if (_deps !== undefined) host.own.plugin._deps = _deps;
+  else delete host.own.plugin._deps;
+}
+
+/** Swap the dependencies of `held` that `saved` names with a new definition, by name. */
+function swapDeps(held: GwenPlugin[], saved: GwenPlugin[]): Promise<GwenHotReport>[] {
+  return saved.flatMap((dep) => {
+    const old = held.find((each) => each.name === dep.name);
+    const from = old === undefined ? undefined : actorOwnerOf(old);
+    const to = actorOwnerOf(dep);
+    if (from === undefined || to === undefined || sameActor(from, to)) return [];
+    return [hotReplaceActor(from, to)];
   });
 }
 
@@ -68,7 +110,8 @@ function adopt<Props, PublicAPI>(
  * props the instance was spawned or last acquired with, then the new `onStart` callbacks. A
  * dormant pooled instance is rebuilt paused: no `onStart`, no `onReset`, and its dormancy flag
  * stays as it was. Afterwards `prev` and `next` both use the plugin the engines hold, so `spawn`,
- * `useActor` and `spawnOnce` on either one build `next`'s actors. Closure state is not kept.
+ * `useActor` and `spawnOnce` on either one build `next`'s actors, also when nothing installed the
+ * actor yet. A dependency `next` names with a new definition is swapped too. Closure state is not kept.
  * A swap asked during a frame applies after that frame.
  *
  * A factory or onStart that throws leaves that instance isolated and without handlers, emits
@@ -94,9 +137,11 @@ export async function hotReplaceActor<Props, PublicAPI>(
   if (from === undefined || to === undefined || next.__actorName__ !== name) {
     return applied(name, 0);
   }
-  const root = from.root ?? from;
-  const engines = root.engines();
-  if (engines.length === 0) return applied(name, 0);
+  const root = rootOf(from);
+  const tail = rootOf(to);
+  // The side an engine holds stays: its plugin is the installed one.
+  const host = root.engines().length === 0 && tail.engines().length > 0 ? tail : root;
+  const engines = host.engines();
   const reload = (): GwenHotReport => ({
     status: "reload",
     kind: "actor",
@@ -104,15 +149,19 @@ export async function hotReplaceActor<Props, PublicAPI>(
     reason: "engine-not-running",
   });
   if (!engines.every(isLive)) return reload();
+  // Linked before any wait, also with nothing installed: a `use` meanwhile gets the held plugin.
+  const deps = swapDeps(host.own.plugin._deps ?? [], to.own.plugin._deps ?? []);
+  adopt(host, from, to);
+  if (engines.length === 0) host.retarget(to.body());
 
   let count = 0;
   let failed = 0;
   for (const engine of engines) {
     // A stop can land while the frame ends.
     if (!(await settle(engine))) return reload();
-    adopt(root, to);
-    for (const id of root.ids(engine)) {
-      const result = root.respawn(engine, id);
+    host.retarget(to.body());
+    for (const id of host.ids(engine)) {
+      const result = host.respawn(engine, id);
       if (result.ok) {
         count++;
         continue;
@@ -122,6 +171,7 @@ export async function hotReplaceActor<Props, PublicAPI>(
     }
   }
   // A `useActor` handle cached the methods of the old public API: it reads the new one now.
-  for (const control of new Set([from, to, root])) control.notify();
+  for (const control of new Set([from, to, host])) control.notify();
+  await Promise.all(deps);
   return applied(name, count, failed);
 }
