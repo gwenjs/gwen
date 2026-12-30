@@ -1,6 +1,29 @@
+import { build, createServer, type InlineConfig, type Plugin } from "vite";
 import { describe, expect, it } from "vitest";
 import type { GwenKit } from "@gwenjs/schema";
+import { gwen } from "@gwenjs/vite";
 import { resolveConfigOf } from "./resolve-config";
+
+const LAYERS_FILE = "/src/layers.js";
+
+/** A file of a game that makes a table of layers and links nothing. */
+const LAYERS = [
+  'import { defineCollisions } from "@gwenjs/physics3d";',
+  'const Layers = defineCollisions({ wall: [], hero: ["wall"] });',
+  "useDynamicBody({ layer: Layers.wall });",
+].join("\n");
+
+function layersFile(): Plugin {
+  return {
+    name: "test:layers-file",
+    resolveId: (id) => (id === LAYERS_FILE ? id : null),
+    load: (id) => (id === LAYERS_FILE ? LAYERS : null),
+  };
+}
+
+function isVitePlugin(value: object): value is Plugin {
+  return "name" in value;
+}
 
 function isKit(value: object): value is GwenKit {
   return "options" in value;
@@ -70,7 +93,7 @@ describe("@gwenjs/physics3d module export", () => {
     expect(typeof entry.Physics3DPlugin).toBe("function");
   });
 
-  it("the module hands the app a vite plugin named gwen:physics3d that has no transform hook", async () => {
+  it("the module hands the app a vite plugin named gwen:physics3d that leaves a file with layers as it is, in serve and in a build", async () => {
     const { GwenApp } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics3d/module");
     const resolved = { ...(await resolveConfigOf({})), modules: [loaded.default] };
@@ -78,8 +101,46 @@ describe("@gwenjs/physics3d module export", () => {
     await app.setupModules(resolved);
     const [plugin] = app.vitePlugins;
     expect(plugin?.name).toBe("gwen:physics3d");
-    expect(plugin?.transform).toBeUndefined();
+    expect(typeof plugin?.transform).toBe("function");
     expect(typeof plugin?.configResolved).toBe("function");
+    if (!plugin || !isVitePlugin(plugin)) throw new Error("the module added no vite plugin");
+    const pipeline = gwen().find(({ name }) => name === "gwen:transform-pipeline");
+    if (!pipeline) throw new Error("gwen() has no transform pipeline");
+
+    // What the file is on each side of the 3D plugin, in the order Vite runs them.
+    const seen: string[] = [];
+    const reader = (name: string): Plugin => ({
+      name,
+      transform(code, id) {
+        if (id === LAYERS_FILE) seen.push(code);
+      },
+    });
+    const config = {
+      configFile: false,
+      logLevel: "silent",
+      plugins: [layersFile(), pipeline, reader("test:before"), plugin, reader("test:after")],
+    } satisfies InlineConfig;
+
+    const server = await createServer({
+      ...config,
+      optimizeDeps: { noDiscovery: true },
+      server: { middlewareMode: true, hmr: false, watch: null },
+    });
+    try {
+      await server.transformRequest(LAYERS_FILE);
+    } finally {
+      await server.close();
+    }
+    expect(seen.splice(0)).toEqual([LAYERS, LAYERS]);
+
+    await build({
+      ...config,
+      build: {
+        write: false,
+        rolldownOptions: { input: LAYERS_FILE, external: ["@gwenjs/physics3d"] },
+      },
+    });
+    expect(seen).toEqual([LAYERS, LAYERS]);
   });
 
   it("the module setup registers the plugin, auto-imports and vite plugin only", async () => {
