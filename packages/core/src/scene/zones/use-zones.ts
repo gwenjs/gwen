@@ -9,6 +9,8 @@ import type { GwenPlugin } from "../../engine/engine-types.js";
 import { entityIndex } from "../../types/entity.js";
 import type { EntityId } from "../../types/entity.js";
 import { unwrapEngine, useEngine } from "../../engine/engine-local.js";
+import { inBuild } from "../../engine/builds.js";
+import { HOT_ACTOR_OWNER } from "../../actor/runtime/dev-seam.js";
 import { onEnter, onExit } from "../runtime/scene-context.js";
 import type { ZoneContext, ZoneDefinition } from "./define-zone.js";
 import { ZoneErrorCodes } from "./zone-codes.js";
@@ -278,9 +280,13 @@ export function useZones(
     // The scene registrar only collects plugins for a scene that is being built: this one installs.
     engine.provide(SCENE_REGISTRAR_KEY, {
       register(plugin: GwenPlugin): void {
-        if (installed.has(plugin)) return;
+        // Dev asks for an actor at each build: who holds its name is recorded there.
+        const claims = __GWEN_DEV__ ? HOT_ACTOR_OWNER in plugin : false;
+        if (!claims && installed.has(plugin)) return;
         installed.add(plugin);
-        engine.use(plugin).catch((error: unknown) => {
+        const use = (): Promise<void> => engine.use(plugin);
+        const used = __GWEN_DEV__ ? inBuild([`scene:${sceneScope?.sceneName}`, name], use) : use();
+        used.catch((error: unknown) => {
           installed.delete(plugin);
           fail(zone, attempt, error);
         });

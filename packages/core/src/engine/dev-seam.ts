@@ -69,6 +69,11 @@ export interface EngineDev {
   ): ServiceChangeReason;
   /** Provide the introspection service and remember the plugin registry access. */
   attach(host: EngineDevHost): void;
+  /**
+   * A `use(plugin)` on `engine`, whose name `held` may hold. True when `held` is already the actor
+   * of `plugin`, saved or not: the `use` has nothing to do.
+   */
+  claimName(engine: object, held: GwenPlugin | undefined, plugin: GwenPlugin): boolean;
 }
 
 const idle: EngineDev = {
@@ -77,6 +82,7 @@ const idle: EngineDev = {
   noteEngineLocal: () => {},
   serviceReason: (_engine, _owner, reason) => reason,
   attach: () => {},
+  claimName: () => false,
 };
 
 let current: EngineDev = idle;

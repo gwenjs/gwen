@@ -19,6 +19,8 @@ import {
   GwenPluginShapeError,
   type GwenExtensionApiMismatch,
 } from "../core/error-classes/plugin.js";
+import { bindBuild, inBuild } from "./builds.js";
+import { engineDev } from "./dev-seam.js";
 import { popEngine, pushEngine } from "./engine-local.js";
 import type { GwenPlugin } from "./engine-types.js";
 import { beginPluginSetup, endPluginSetup } from "../context/error-isolation.js";
@@ -153,8 +155,11 @@ export function createPluginInstaller(
   function use(plugin: GwenPlugin, receiver: InstallReceiver): Promise<void> {
     try {
       deps.assertState("use");
+      const held = host.pluginNamed(plugin.name);
+      // Dev: an actor the engine holds, or its saved code, says nothing, not even of its own keys.
+      if (__GWEN_DEV__ && engineDev().claimName(receiver, held, plugin)) return Promise.resolve();
       assertShape(plugin);
-      if (host.pluginNamed(plugin.name) !== undefined) {
+      if (held !== undefined) {
         if (__GWEN_DEV__ && deps.debug) {
           deps.logger.warn(
             `[GWEN] plugin "${plugin.name}" is already installed; duplicate use() ignored.`,
@@ -238,11 +243,16 @@ export function createPluginInstaller(
       const previousEngine = pushEngine(receiver);
       try {
         try {
-          const [, dispose] = scope.run(() =>
-            withCleanup(() => {
-              setupResult = plugin.setup(engine);
-            }),
-          );
+          const setup = () => {
+            // Dev: a `use()` this setup makes after an `await` keeps the files it runs under.
+            if (__GWEN_DEV__) bindBuild(engine);
+            return scope.run(() =>
+              withCleanup(() => {
+                setupResult = plugin.setup(engine);
+              }),
+            );
+          };
+          const [, dispose] = __GWEN_DEV__ ? inBuild([`plugin:${plugin.name}`], setup) : setup();
           cleanups.set(plugin.name, dispose);
         } finally {
           popEngine(receiver, previousEngine);
