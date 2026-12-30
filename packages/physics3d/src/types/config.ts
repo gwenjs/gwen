@@ -20,9 +20,6 @@ export interface Physics3DConfig extends PhysicsConfigBase<"3d"> {
      * Pre-bake BVH acceleration structures for `useMeshCollider('./file.glb')` and
      * `preloadMeshCollider('./file.glb')` at build time.
      *
-     * Requires the `physics3d/build-tools` Node.js WASM to be built first
-     * (`pnpm run build:wasm` inside `packages/physics3d`).
-     *
      * @default false
      */
     bvhPrebake?: boolean;
