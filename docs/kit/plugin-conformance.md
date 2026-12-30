@@ -53,6 +53,8 @@ The `gwen` block looks like this:
 
 The directory `.github/selftest/plugin` of the gwen repository is a worked example. It holds a `package.json` with `gwen.type`, the test file above and a `public-api.snap.json`.
 
+A package with a `./module` export can add `"moduleOptional": true` to this block: its module is then optional. A game may import the package by value without listing that module, when each required peer dependency that has a module is installed. `@gwenjs/app` and its dependencies do not count. Otherwise the build fails with `VITE:MODULE_NOT_LISTED`. Any value but `true` counts as absent.
+
 A run with the stack can write a local registry URL into the lockfile. Before each push, run `git grep -n 127.0.0.1 -- pnpm-lock.yaml package.json .npmrc`. It must print nothing.
 
 ## The reusable workflow {#workflow}

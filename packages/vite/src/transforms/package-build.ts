@@ -1,20 +1,30 @@
 /**
- * Core build a package declares, read from its `./module` entry on demand.
+ * What the guard reads of an installed package: its `package.json`, found as Node finds it from
+ * the root, and its `./module` entry on demand. There is no table of package names.
  *
- * The build is `meta.coreBuild.id` of the default export of `<root>/node_modules/<pkg>`'s
- * `./module` entry. There is no table of package names.
+ * The core build of a package is `meta.coreBuild.id` of the default export of that entry.
  */
 
-import { readFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { AppErrorCodes, resolveModuleEntry } from "@gwenjs/app/resolve";
-import { GwenError } from "@gwenjs/schema";
 
 /** Build with no physics. A package that declares it needs nothing from the project. */
 const LIGHT_BUILD = "light";
 
+export interface InstalledPackage {
+  /** The parsed `package.json`. */
+  readonly manifest: unknown;
+  /** The `./module` entry, imported once, or `undefined` when the package has none. */
+  entry(): Promise<unknown>;
+}
+
 export interface PackageBuildLookup {
+  /**
+   * The package `name`, from `node_modules` of the root or of a folder above, or `null`. A
+   * malformed `package.json` throws.
+   */
+  packageOf(name: string): InstalledPackage | null;
   /**
    * Build the package of `spec` declares, or `null` for: a non-bare specifier, an absent
    * package, a package with no `./module` entry, a module with no declaration, or `light`.
@@ -36,57 +46,46 @@ export function bareName(spec: string): string | null {
   return `${scope}/${name}`;
 }
 
-function isMissingFile(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  // `defineGwenModule` returns a function that carries `meta`.
+  return (typeof value === "object" && value !== null) || typeof value === "function";
 }
 
-function isMissingEntry(error: unknown): boolean {
-  return error instanceof GwenError && error.code === AppErrorCodes.MODULE_ENTRY_MISSING;
+/** `value[key]`, or `undefined` when `value` holds no key. */
+export function field(value: unknown, key: string): unknown {
+  return isRecord(value) ? value[key] : undefined;
 }
 
-/** True when `<root>/node_modules/<name>/package.json` lists a `./module` export. */
-function hasModuleExport(root: string, name: string): boolean {
-  const dir = join(root, "node_modules", ...name.split("/"));
-  try {
-    const pkg: unknown = JSON.parse(readFileSync(join(dir, "package.json"), "utf-8"));
-    const exp =
-      typeof pkg === "object" && pkg !== null && "exports" in pkg ? pkg.exports : undefined;
-    return (
-      typeof exp === "object" && exp !== null && "./module" in exp && exp["./module"] !== undefined
-    );
-  } catch (error) {
-    if (isMissingFile(error)) return false;
-    throw error;
+/** The folder and `package.json` of `name` as Node finds them: from `root` up. */
+function findPackage(root: string, name: string): { dir: string; manifest: unknown } | null {
+  for (let at = root; ; at = dirname(at)) {
+    const dir = join(at, "node_modules", ...name.split("/"));
+    const file = join(dir, "package.json");
+    // Asked first: a read that fails builds an error on each folder, for each absent name.
+    if (existsSync(file)) return { dir, manifest: JSON.parse(readFileSync(file, "utf-8")) };
+    if (dirname(at) === at) return null;
   }
 }
 
 /**
- * Entry path of `name`, or `null` when the package or its `./module` export is absent.
- * The export is checked first: the app raises its entry-missing error with a hint that reads a
- * build-time define, which a source build of the app does not have.
+ * Imports `exports["./module"]` from the real folder of the package, by the rule of
+ * `resolveModuleEntry` of `@gwenjs/app`, on the manifest already read.
  */
-function entryOf(root: string, name: string): string | null {
-  if (!hasModuleExport(root, name)) return null;
-  try {
-    return resolveModuleEntry(root, name);
-  } catch (error) {
-    if (isMissingEntry(error)) return null;
-    throw error;
-  }
+async function importEntry(dir: string, manifest: unknown): Promise<unknown> {
+  const sub = field(field(manifest, "exports"), "./module");
+  const picked = typeof sub === "string" ? sub : (field(sub, "import") ?? field(sub, "default"));
+  if (typeof picked !== "string") return undefined;
+  return import(pathToFileURL(join(realpathSync(dir), picked)).href);
 }
 
-async function declaredBuild(entry: string): Promise<string | null> {
-  const mod: unknown = await import(pathToFileURL(entry).href);
-  const fallback =
-    typeof mod === "object" && mod !== null && "default" in mod ? mod.default : undefined;
-  const exported = fallback ?? mod;
-  // `defineGwenModule` returns a function that carries `meta`, so the export may be either.
-  const isModule =
-    (typeof exported === "object" && exported !== null) || typeof exported === "function";
-  const meta = isModule && "meta" in exported ? exported.meta : undefined;
-  const build =
-    typeof meta === "object" && meta !== null && "coreBuild" in meta ? meta.coreBuild : undefined;
-  const id = typeof build === "object" && build !== null && "id" in build ? build.id : undefined;
+function installedPackage(dir: string, manifest: unknown): InstalledPackage {
+  let loaded: Promise<unknown> | undefined;
+  return { manifest, entry: () => (loaded ??= importEntry(dir, manifest)) };
+}
+
+function declaredBuild(mod: unknown): string | null {
+  const exported = field(mod, "default") ?? mod;
+  const id = field(field(field(exported, "meta"), "coreBuild"), "id");
   if (typeof id !== "string" || id === LIGHT_BUILD) return null;
   return id;
 }
@@ -96,19 +95,23 @@ async function declaredBuild(entry: string): Promise<string | null> {
  * is kept, so a later change under `node_modules` is not seen. An absent package is not kept.
  */
 export function createPackageBuildLookup(root: string): PackageBuildLookup {
-  const kept = new Map<string, string | null>();
+  const kept = new Map<string, InstalledPackage>();
+  const packageOf = (name: string): InstalledPackage | null => {
+    const known = kept.get(name);
+    if (known !== undefined) return known;
+    const found = findPackage(root, name);
+    if (found === null) return null;
+    const installed = installedPackage(found.dir, found.manifest);
+    kept.set(name, installed);
+    return installed;
+  };
   return {
+    packageOf,
     async buildOf(spec) {
       const name = bareName(spec);
       if (name === null) return null;
-      const known = kept.get(name);
-      if (known !== undefined) return known;
-      if (kept.has(name)) return null;
-      const entry = entryOf(root, name);
-      if (entry === null) return null;
-      const build = await declaredBuild(entry);
-      kept.set(name, build);
-      return build;
+      const found = packageOf(name);
+      return found === null ? null : declaredBuild(await found.entry());
     },
   };
 }

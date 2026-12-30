@@ -1033,7 +1033,8 @@ describe("kit source transforms", () => {
         'export const outer = defineTint("blue");',
         "",
       ].join("\n");
-      writePackage(root, "@example/tint", tintModule());
+      // No module in its `./module`: the variant guard does not ask to list it.
+      writePackage(root, "@example/tint", "export {};\n");
       writePackage(
         root,
         "@example/probe",
