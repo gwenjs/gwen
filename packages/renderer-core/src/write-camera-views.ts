@@ -77,7 +77,7 @@ function writeOne(
     );
     return;
   }
-  writeOrtho(cssW, cssH, pose[6], projection.near, projection.far, slot.projectionMatrix);
+  writeOrtho(cssW, cssH, pose, projection.near, projection.far, slot.projectionMatrix);
 }
 
 /** Column-major world→view. Euler order is YXZ, matching `quatFromEuler`. */
@@ -134,15 +134,20 @@ function writePerspective(
   out[14] = 2 * far * near * nf;
 }
 
-/** Column-major orthographic. Frustum is `pixels / zoom`, centered, matching the bounds provider. World +y maps to screen down. */
+/**
+ * Column-major orthographic. Frustum is `pixels / zoom`, centered, matching the bounds provider.
+ * World +y maps to screen down. It takes the pose, not its zoom: where V8 does not inline it, a
+ * number that is not whole is boxed on the way in, one allocation a view.
+ */
 function writeOrtho(
   cssW: number,
   cssH: number,
-  zoom: number,
+  pose: CameraPose,
   near: number,
   far: number,
   out: Float32Array,
 ): void {
+  const zoom = pose[6];
   const fn = 1 / (far - near);
   out[0] = 2 / (cssW / zoom);
   out[5] = -2 / (cssH / zoom);
