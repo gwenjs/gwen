@@ -51,6 +51,9 @@ const VIEWS = [
   { top: true, gravity: false },
 ] as const;
 const LOOPS = [false, true] as const;
+/** A test that is split plays one rate, with one speed or one loop. */
+const RATE_SPEEDS = RATES.flatMap((hz) => SPEEDS.map((speed) => [hz, speed] as const));
+const RATE_LOOPS = RATES.flatMap((hz) => LOOPS.map((gravity) => [hz, gravity] as const));
 
 /** Plays the runs of one world, each in its lane and over its own time. */
 async function play(hz: number, top: boolean, runs: readonly Run[]): Promise<Played[]> {
@@ -161,7 +164,12 @@ function crush(
 }
 
 /** How many crushed runs of a view end a frame with the hero past the middle of the wall. */
-async function behind(top: boolean, length: number) {
+async function behind(
+  top: boolean,
+  length: number,
+  rates: readonly number[],
+  loops: readonly boolean[],
+) {
   // Stands, walks into the door and, in top view, goes along it too.
   const walks: readonly Point[] = top
     ? [
@@ -174,9 +182,9 @@ async function behind(top: boolean, length: number) {
         [2, 0],
       ];
   let [runs, count] = [0, 0];
-  for (const hz of RATES) {
+  for (const hz of rates) {
     for (const speed of SPEEDS) {
-      for (const gravity of top ? [false] : LOOPS) {
+      for (const gravity of loops) {
         const cases: (Run & { middle: number })[] = [];
         for (const shape of SHAPES) {
           for (const thick of [0.1, 0.2]) {
@@ -202,40 +210,37 @@ async function behind(top: boolean, length: number) {
 }
 
 describe("a 2D hero by a kinematic body", () => {
-  it("side view, a door never goes through", async () => {
-    const all: Played[] = [];
-    for (const hz of RATES) {
-      for (const speed of SPEEDS) {
-        const plays = [
-          { toward: "still", walk: 0, jump: false },
-          { toward: "into", walk: 2, jump: false },
-          { toward: "away", walk: -speed / 2, jump: false },
-          { toward: "jump", walk: 0, jump: true },
-        ];
-        const runs: Run[] = [];
-        for (const shape of SHAPES) {
-          for (const gravity of LOOPS) {
-            for (const { toward, walk, jump } of plays) {
-              for (const room of [0.01, 0.2, 0.41]) {
-                const reach = HALF[0] + 0.1 + room;
-                runs.push({
-                  name: `${hz} ${speed} ${shape} ${gravity} ${toward} ${room}`,
-                  blocks: [floor(), door(false, reach, -speed)],
-                  heroes: [stand(false, { shape, gravity, jump, walk: [walk, 0] })],
-                  secs: (reach + 1) / (speed + Math.min(walk, 0)),
-                });
-              }
+  it.each(RATE_SPEEDS)(
+    "side view, a door never goes through, %i fps, %s m/s",
+    async (hz, speed) => {
+      const plays = [
+        { toward: "still", walk: 0, jump: false },
+        { toward: "into", walk: 2, jump: false },
+        { toward: "away", walk: -speed / 2, jump: false },
+        { toward: "jump", walk: 0, jump: true },
+      ];
+      const runs: Run[] = [];
+      for (const shape of SHAPES) {
+        for (const gravity of LOOPS) {
+          for (const { toward, walk, jump } of plays) {
+            for (const room of [0.01, 0.2, 0.41]) {
+              const reach = HALF[0] + 0.1 + room;
+              runs.push({
+                name: `${hz} ${speed} ${shape} ${gravity} ${toward} ${room}`,
+                blocks: [floor(), door(false, reach, -speed)],
+                heroes: [stand(false, { shape, gravity, jump, walk: [walk, 0] })],
+                secs: (reach + 1) / (speed + Math.min(walk, 0)),
+              });
             }
           }
         }
-        all.push(...(await play(hz, false, runs)));
       }
-    }
-    const through = tally(all, ({ frames }) =>
-      frames.some(({ heroes, blocks }) => !((blocks[1]?.[0] ?? 0) > (heroes[0]?.[0] ?? 0))),
-    );
-    expect(through).toEqual(none(384));
-  });
+      const through = tally(await play(hz, false, runs), ({ frames }) =>
+        frames.some(({ heroes, blocks }) => !((blocks[1]?.[0] ?? 0) > (heroes[0]?.[0] ?? 0))),
+      );
+      expect(through).toEqual(none(48));
+    },
+  );
 
   it("top view, a door never goes through", async () => {
     const all: (Played & { from: Point })[] = [];
@@ -282,21 +287,25 @@ describe("a 2D hero by a kinematic body", () => {
   });
 
   /**
-   * 2,112 runs: three tests under one name, each well under the time limit. The same runs on the
-   * WASM of `01dae7f54`, before the push, end behind: side view 133 of 768 with a floor of 80 m and
-   * 143 of 768 with a floor of 160 m, top view 136 of 576.
+   * 2,112 runs: the side views split by rate and loop, to stay well under the time limit. A test
+   * keeps all four speeds: at several speeds no run ends behind without the push. The same runs on
+   * the WASM of `01dae7f54`, before the push, end behind: side view 133 of 768 with a floor of 80 m
+   * and 143 of 768 with a floor of 160 m, top view 136 of 576.
    */
   describe("crushed on a thin wall, never behind", () => {
-    it("side view", async () => {
-      expect(await behind(false, 80)).toEqual({ runs: 768, behind: 0 });
+    it.each(RATE_LOOPS)("side view, %i fps, gravity loop %s", async (hz, gravity) => {
+      expect(await behind(false, 80, [hz], [gravity])).toEqual({ runs: 192, behind: 0 });
     });
 
-    it("side view, a floor twice as long", async () => {
-      expect(await behind(false, 160)).toEqual({ runs: 768, behind: 0 });
-    });
+    it.each(RATE_LOOPS)(
+      "side view, a floor twice as long, %i fps, gravity loop %s",
+      async (hz, gravity) => {
+        expect(await behind(false, 160, [hz], [gravity])).toEqual({ runs: 192, behind: 0 });
+      },
+    );
 
     it("top view", async () => {
-      expect(await behind(true, 0)).toEqual({ runs: 576, behind: 0 });
+      expect(await behind(true, 0, RATES, [false])).toEqual({ runs: 576, behind: 0 });
     });
   });
 
@@ -345,39 +354,37 @@ describe("a 2D hero by a kinematic body", () => {
     expect(tally(all, ({ far }) => !(far <= 0.001))).toEqual(none(360));
   });
 
-  it("a one-way platform does not push", async () => {
+  it.each(RATES)("a one-way platform does not push, %i fps", async (hz) => {
     const all: (Played & { far: number })[] = [];
-    for (const hz of RATES) {
-      for (const gravity of LOOPS) {
-        const platforms: Run[] = [];
-        const empty: Run[] = [];
-        for (const shape of SHAPES) {
-          for (const speed of SPEEDS) {
-            for (const walk of [0, 2, -2]) {
-              const hero = stand(false, { shape, gravity, walk: [walk, 0] });
-              // The one from above stops in the hero's legs. One that goes down through the floor
-              // moves the hero a few mm for a frame, with or without the push.
-              const ways = [
-                { from: "side", path: line([1, 0.5], [-speed, 0]), w: 1, secs: 2 / speed },
-                { from: "above", path: line([0, 1.7], [0, -speed]), w: 2, secs: 2.2 / speed },
-              ];
-              for (const { from, path, w, secs } of ways) {
-                const name = `${hz} ${gravity} ${shape} ${speed} walks ${walk} from ${from}`;
-                const platform: BlockSpec = {
-                  size: [w, 0.2],
-                  path: from === "side" ? path : (seconds) => path(Math.min(seconds, 1.5 / speed)),
-                  oneWay: true,
-                };
-                platforms.push({ name, blocks: [floor(), platform], heroes: [hero], secs });
-                empty.push({ name, blocks: [floor()], heroes: [hero], secs });
-              }
+    for (const gravity of LOOPS) {
+      const platforms: Run[] = [];
+      const empty: Run[] = [];
+      for (const shape of SHAPES) {
+        for (const speed of SPEEDS) {
+          for (const walk of [0, 2, -2]) {
+            const hero = stand(false, { shape, gravity, walk: [walk, 0] });
+            // The one from above stops in the hero's legs. One that goes down through the floor
+            // moves the hero a few mm for a frame, with or without the push.
+            const ways = [
+              { from: "side", path: line([1, 0.5], [-speed, 0]), w: 1, secs: 2 / speed },
+              { from: "above", path: line([0, 1.7], [0, -speed]), w: 2, secs: 2.2 / speed },
+            ];
+            for (const { from, path, w, secs } of ways) {
+              const name = `${hz} ${gravity} ${shape} ${speed} walks ${walk} from ${from}`;
+              const platform: BlockSpec = {
+                size: [w, 0.2],
+                path: from === "side" ? path : (seconds) => path(Math.min(seconds, 1.5 / speed)),
+                oneWay: true,
+              };
+              platforms.push({ name, blocks: [floor(), platform], heroes: [hero], secs });
+              empty.push({ name, blocks: [floor()], heroes: [hero], secs });
             }
           }
         }
-        all.push(...(await moved(hz, false, platforms, empty)));
       }
+      all.push(...(await moved(hz, false, platforms, empty)));
     }
-    expect(tally(all, ({ far }) => !(far <= 0.001))).toEqual(none(192));
+    expect(tally(all, ({ far }) => !(far <= 0.001))).toEqual(none(96));
   });
 
   it("a sensor or an excluded door does not push", async () => {
