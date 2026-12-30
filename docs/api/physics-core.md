@@ -40,6 +40,10 @@ const pose: KinematicBodyOptions<'2d'> = {
 - A link is not membership. A `crate` that lists `Kit.ground` rests on that ground, but the hero of the kit passes through the crate, and a query on `Kit.ground` does not see it.
 - A collider with no group meets every group, one with an empty list included.
 - `linkGroups(a, b)` links two groups of tables you do not own, so that they touch. `@gwenjs/physics2d` and `@gwenjs/physics3d` export it. Call it before the bodies are made: a collider made before keeps what it had, until `setGroup` with the same group. A second call adds nothing, `linkGroups(a, a)` makes a group touch itself, and a value that is not a group throws `PHYSICS:INVALID_COLLISION_GROUPS`.
+- In dev, with the Vite plugin of `@gwenjs/physics2d` or `@gwenjs/physics3d`, a `linkGroups` call you remove takes its link with it, without a page load. A link that a table lists, or that another file makes, stays. A production build ships none of this. Three limits:
+  - One side of a link is enough and a collider keeps its filter: a body made later still meets a collider made while the link existed, until `setGroup` with the same group on that collider, or until the collider is made again.
+  - The link belongs to the file that writes `linkGroups`. A file that no longer runs (deleted, or its import removed) keeps its links until the page is loaded again.
+  - A call inside a function is lost when its file reloads, until the function runs again.
 - A name that is not a key is a type error. It throws `PHYSICS:INVALID_COLLISION_GROUPS` at run time, as a table of more than 32 groups does.
 
 A world holds 32 groups, of any tables:

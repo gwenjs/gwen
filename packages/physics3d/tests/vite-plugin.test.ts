@@ -149,7 +149,8 @@ describe("physics3dVitePlugin and a linkGroups call that leaves", () => {
     const server = await createServer({
       configFile: false,
       plugins,
-      server: { middlewareMode: true, hmr: false },
+      // A virtual `?raw` id is no file of the disk: the fs guard of Vite would refuse it.
+      server: { middlewareMode: true, hmr: false, fs: { strict: false } },
       logLevel: "silent",
     });
     try {

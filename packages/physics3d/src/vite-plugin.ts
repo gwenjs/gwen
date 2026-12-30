@@ -20,6 +20,28 @@ export interface GwenPhysics3DPluginOptions {
   bvhPrebake?: boolean;
 }
 
+/** Given to a file that held `linkGroups`: it drops the links of its last run, in `physics-core`. */
+const UNLINK = 'globalThis[Symbol.for("gwen.physicsUnlink")]?.(import.meta.url);';
+
+/** The files that run as JavaScript. A stylesheet gets no line. */
+const SCRIPTS = [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"];
+
+/**
+ * A file that held `linkGroups` once gets {@link UNLINK} at each transform, on its first line: with
+ * the last call gone, it still says that its links left. `?raw` and `?url` do not run a file.
+ */
+function unlinkOnReload(): (code: string, id: string) => { code: string; map: null } | null {
+  const linking = new Set<string>();
+  return (code, id) => {
+    const file = stripQuery(id);
+    if (file.includes("/node_modules/") || !SCRIPTS.some((end) => file.endsWith(end))) return null;
+    const query = new URLSearchParams(id.slice(file.length));
+    if (query.has("raw") || query.has("url")) return null;
+    if (code.includes("linkGroups")) linking.add(file);
+    return linking.has(file) ? { code: `${UNLINK}${code}`, map: null } : null;
+  };
+}
+
 // ─── BVH pre-baking support ───────────────────────────────────────────────────
 
 /** Lazy-loaded build-tools WASM module (Node.js target). */
@@ -133,6 +155,7 @@ function hasPipelineApi(plugins: readonly Plugin[]): boolean {
  *
  * It registers no unit. The physics module registers `physics3d:bvh-prebake` when
  * `vite.bvhPrebake` is true, so a manual Vite config needs the module too. Layers are not inlined.
+ * In serve, it makes a removed `linkGroups` call remove its link.
  *
  * - **BVH pre-baking** (opt-in via `bvhPrebake: true`): the dev middleware serves the baked files
  *   from memory. The unit `physics3d:bvh-prebake` rewrites a relative `useMeshCollider("./f.glb", options?)`
@@ -161,12 +184,15 @@ function hasPipelineApi(plugins: readonly Plugin[]): boolean {
 export function physics3dVitePlugin(options: GwenPhysics3DPluginOptions = {}): Plugin {
   const { bvhPrebake = false } = options;
   let assetBase = "/";
+  let serving = false;
+  const unlink = unlinkOnReload();
 
   return {
     name: "gwen:physics3d",
 
     configResolved(config) {
       assetBase = config.base;
+      serving = config.command === "serve";
       if (!hasPipelineApi(config.plugins)) {
         throw new GwenError(
           Physics3DErrorCodes.VITE_PIPELINE_MISSING,
@@ -181,6 +207,8 @@ export function physics3dVitePlugin(options: GwenPhysics3DPluginOptions = {}): P
         );
       }
     },
+
+    transform: (code, id) => (serving ? unlink(code, id) : null),
 
     configureServer(server) {
       if (!bvhPrebake) return;
