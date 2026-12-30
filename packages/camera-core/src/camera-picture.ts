@@ -14,15 +14,17 @@ import { uncheckedAt } from "@gwenjs/kit";
 import { Camera, FollowTarget } from "./components.js";
 import { EMPTY_REFERENCE, readsTransform3D } from "./follow.js";
 import { CameraTargetStatus, type CameraTargetReader } from "./target-reader.js";
+import type { CameraStores, KeptCamera } from "./camera-stores.js";
 
 /** Call in the setup of the system: it makes component lookups. */
 export function useCameraPicture(
   cameras: CameraManager,
-  viewports: ReadonlyMap<EntityId, string>,
+  stores: CameraStores,
   targets: CameraTargetReader,
   pose2D: TransformSample2D,
   pose3D: TransformSample3D,
 ) {
+  const { viewports } = stores;
   const history = cameraHistoryOf(cameras);
   const cameraLookup = useComponentLookup(Camera);
   const followLookup = useComponentLookup(FollowTarget);
@@ -30,6 +32,8 @@ export function useCameraPicture(
   const pushed: EntityId[] = [];
   const states: CameraState[] = [];
   let standing = 0;
+  // With an adjuster: what a picture needs to write the camera of each entry again.
+  const kept: (KeptCamera | undefined)[] = [];
   // The viewports a picture pushes to: the state the system showed there, null when it did not.
   const taking = new Map<string, CameraState | null>();
   // The states that cut the history of their viewport, if it shows them when the push ends.
@@ -70,6 +74,9 @@ export function useCameraPicture(
     standing -= 1;
     pushed[at] = uncheckedAt(pushed, standing);
     states[at] = uncheckedAt(states, standing);
+    const freed = kept[at]; // swapped: two entries never share one
+    kept[at] = kept[standing];
+    kept[standing] = freed;
   }
 
   const notePushable = (viewportId: string, id: EntityId): void => {
@@ -105,8 +112,15 @@ export function useCameraPicture(
       standing = 0;
     },
 
-    push(id: EntityId, state: CameraState, atPicture: boolean, jumped: boolean): void {
+    push(
+      id: EntityId,
+      state: CameraState,
+      atPicture: boolean,
+      jumped: boolean,
+      shake: Float64Array,
+    ): void {
       cameras.set(state.viewportId, state);
+      kept[standing] = stores.pictureAdjust?.keep(kept[standing], state, shake);
       if (atPicture || jumped) cuts.add(state);
       pushed[standing] = id;
       states[standing] = state;
@@ -121,7 +135,10 @@ export function useCameraPicture(
       const before = taking.get(state.viewportId);
       if (before) {
         cameras.set(state.viewportId, state);
-        if (state !== before) cuts.add(state);
+        if (state !== before) {
+          cuts.add(state);
+          stores.pictureAdjust?.repeat(kept[at], id, state, cameraLookup, refOf(id));
+        }
       }
       return true;
     },

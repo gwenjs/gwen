@@ -324,7 +324,7 @@ engine.hooks.hook("camera:activate", ({ viewportId, entityId }) => {
 
 ## Camera adjusters
 
-`addCameraAdjuster(engine, owner, adjust)` is for package authors: it writes a camera once it has its place. The place written is for this pass only; the rotation is kept in `Camera.rotX/Y/Z`. See [the API page](https://gwenjs.github.io/gwen/api/camera-core#camera-adjusters).
+`addCameraAdjuster(engine, owner, adjust)` is for package authors: it writes a camera once it has its place, in a step and in a picture that pushes a camera or shows one another camera hid. `camera.waypoint` is the path waypoint that moved it in a step. The place written is for this pass only; the rotation is kept in `Camera.rotX/Y/Z`. See [the API page](https://gwenjs.github.io/gwen/api/camera-core#camera-adjusters).
 
 ## `CameraSystem` pipeline (per frame)
 

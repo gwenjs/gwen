@@ -39,6 +39,7 @@ import {
 import { useCameraManager, useViewportManager } from "@gwenjs/renderer-core";
 import { setCameraPass } from "@gwenjs/renderer-core/internal";
 import type { CameraState } from "@gwenjs/renderer-core";
+import type { CameraWaypoint } from "./types.js";
 import { Camera, FollowTarget, CameraBounds, CameraShake, CameraPath } from "./components.js";
 import { createPathCalls, pathRun, writeSegment, PROGRESS, STEP_VALUES } from "./camera-path.js";
 import { getCameraStores } from "./camera-stores.js";
@@ -169,7 +170,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     scaleZ: 1,
   };
 
-  const picture = useCameraPicture(cameras, cameraStores.viewports, targets, pose2D, pose3D);
+  const picture = useCameraPicture(cameras, cameraStores, targets, pose2D, pose3D);
 
   // pass counter: stamps the follow-loss records — scoped per engine instance
   let _frame = 0;
@@ -181,6 +182,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   // scratch for the shake math, written before each read: the frame allocates nothing
   const shakeTurn = new Float64Array(3);
   const shakeMove = new Float64Array(3);
+  // the local shake of the camera in hand: x, y, pitch, yaw, roll
+  const shaken = new Float64Array(5);
   // the follow offset turned with the heading of the target, written before it is read
   const headingMove = new Float64Array(3);
   // the pose that the adjusters read and write
@@ -272,6 +275,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         if (!viewportId || (atPicture && picture.replay(id))) continue;
         const noPlace = uncheckedAt(cam.noPlace, row) === 1; // copied, like `projectionType`
         let jumped = false;
+        let played: CameraWaypoint | undefined; // the waypoint that moves this camera
         const index = entityIndex(id);
         const generation = entityGeneration(id);
         // The one step of this camera: follow, path and shake all read it.
@@ -368,6 +372,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
               cam.noPlace[row] = 0; // a path gives the camera its place
               // A step with no time moves nothing, keeps no start and reaches no waypoint.
               if (cameraDt > 0) {
+                played = wp;
                 const orthographic = projectionType === 0;
                 const lens = orthographic ? cam.zoom : cam.fov;
                 stepped[0] = x;
@@ -460,7 +465,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           adjusted[3] = cam.rotX[row] ?? 0;
           adjusted[4] = cam.rotY[row] ?? 0;
           adjusted[5] = cam.rotZ[row] ?? 0;
-          adjust(id, viewportId, adjusted);
+          adjust(id, viewportId, adjusted, played);
           // The place is for this pass: it is not written to `Camera`. The rotation is kept.
           x = adjusted[0] ?? 0;
           y = adjusted[1] ?? 0;
@@ -474,11 +479,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         // ── Step 3: shake offset ───────────────────────────────────────────────
 
         // Local-frame amounts, before the projection decides how to apply them.
-        let shakeX = 0;
-        let shakeY = 0;
-        let shakePitch = 0;
-        let shakeYaw = 0;
-        let shakeRoll = 0;
+        shaken.fill(0);
         const shakeAt = atPicture ? -1 : shakeLookup.locate(index, generation);
         if (shakeAt >= 0) {
           const shake = shakeLookup.columns;
@@ -491,11 +492,11 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
               seed = realSeed;
               shakeDt = realDt;
             }
-            shakeX = shakeOffset(trauma, seed) * uncheckedAt(shake.maxX, shakeAt);
-            shakeY = shakeOffset(trauma, seed + 100) * uncheckedAt(shake.maxY, shakeAt);
-            shakePitch = shakeOffset(trauma, seed + 200) * uncheckedAt(shake.maxPitch, shakeAt);
-            shakeYaw = shakeOffset(trauma, seed + 300) * uncheckedAt(shake.maxYaw, shakeAt);
-            shakeRoll = shakeOffset(trauma, seed + 400) * uncheckedAt(shake.maxRoll, shakeAt);
+            shaken[0] = shakeOffset(trauma, seed) * uncheckedAt(shake.maxX, shakeAt);
+            shaken[1] = shakeOffset(trauma, seed + 100) * uncheckedAt(shake.maxY, shakeAt);
+            shaken[2] = shakeOffset(trauma, seed + 200) * uncheckedAt(shake.maxPitch, shakeAt);
+            shaken[3] = shakeOffset(trauma, seed + 300) * uncheckedAt(shake.maxYaw, shakeAt);
+            shaken[4] = shakeOffset(trauma, seed + 400) * uncheckedAt(shake.maxRoll, shakeAt);
             // The trauma is a 32-bit float: `1 - n * (1 / n)` leaves a residue after the nth step.
             // Below `TRAUMA_FLOOR` it is 0, so a 1 s shake ends at frame n of n fps.
             const next = trauma - uncheckedAt(shake.decay, shakeAt) * shakeDt;
@@ -510,6 +511,12 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         let rotX = uncheckedAt(cam.rotX, row);
         let rotY = uncheckedAt(cam.rotY, row);
         let rotZ = uncheckedAt(cam.rotZ, row);
+        if (orthographic) shaken.fill(0, 2, 4); // no pitch, no yaw
+        const shakeX = uncheckedAt(shaken, 0);
+        const shakeY = uncheckedAt(shaken, 1);
+        const shakePitch = uncheckedAt(shaken, 2);
+        const shakeYaw = uncheckedAt(shaken, 3);
+        const shakeRoll = uncheckedAt(shaken, 4);
         if (shakeX !== 0 || shakeY !== 0) {
           // Orthographic amounts are screen pixels: divide by zoom (0 for a zoom that is not usable).
           const zoom = uncheckedAt(cam.zoom, row);
@@ -518,10 +525,6 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           x += uncheckedAt(shakeMove, 0);
           y += uncheckedAt(shakeMove, 1);
           z += uncheckedAt(shakeMove, 2);
-        }
-        if (orthographic) {
-          shakePitch = 0;
-          shakeYaw = 0;
         }
         if (shakePitch !== 0 || shakeYaw !== 0 || shakeRoll !== 0) {
           composeShakeRotation(shakeTurn, rotX, rotY, rotZ, shakePitch, shakeYaw, shakeRoll);
@@ -553,7 +556,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           active: true,
           priority: uncheckedAt(cam.priority, row),
         };
-        picture.push(id, state, atPicture, jumped);
+        picture.push(id, state, atPicture, jumped, shaken);
       }
     }
     picture.end();
