@@ -121,12 +121,15 @@ describe.runIf(__GWEN_DEV__)("a saved system runs its new code", () => {
     await hotReplaceSystem(Old, V1);
     const atSwap = setups.splice(0);
     await hotReplaceSystem(V1, system("v2"));
+    const later = await boot();
+    await later.use(Old());
 
-    expect({ atSwap, first: await frame(first), early: await frame(early) }).toEqual({
-      atSwap: ["v1"],
-      first: ["v2"],
-      early: ["v2"],
-    });
+    expect({
+      atSwap,
+      first: await frame(first),
+      early: await frame(early),
+      later: await frame(later),
+    }).toEqual({ atSwap: ["v1"], first: ["v2"], early: ["v2"], later: ["v2"] });
   });
 
   it("overlay or sleep", async () => {
