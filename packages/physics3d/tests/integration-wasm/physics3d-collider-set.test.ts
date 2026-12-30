@@ -86,19 +86,27 @@ describe("physics3d live collider setters", () => {
 
   it("groups", async () => {
     expect(PHYSICS3D_WASM_EXPORTS).toContain(GROUPS);
+    // The other collider lists group 4 only. The target first holds it by its own list alone,
+    // then by its group alone: each word is cut in turn.
+    const other = { membership: 2, filter: 4 };
     for (const at of CASES) {
-      // Both colliders start in group 1 and collide with group 1.
-      const one = { membership: 1, filter: 1 };
-      const body = [{ a: 0.5, b: 0.5, c: 0.5, ...one }];
-      for (const [membership, filter] of [
-        [2, 1],
-        [1, 2],
+      for (const [start, cut] of [
+        [
+          { membership: 1, filter: 2 },
+          { membership: 1, filter: 4 },
+        ],
+        [
+          { membership: 4, filter: 1 },
+          { membership: 1, filter: 1 },
+        ],
       ] as const) {
-        const scene = await openRest({ ...at, body, ground: one });
-        scene.wasm.physics3d_set_collider_groups(scene.slot, 0, membership, filter);
+        const [mine, ground] = at.target === "body" ? [start, other] : [other, start];
+        const body = [{ a: 0.5, b: 0.5, c: 0.5, ...mine }];
+        const scene = await openRest({ ...at, body, ground });
+        scene.wasm.physics3d_set_collider_groups(scene.slot, 0, cut.membership, cut.filter);
         scene.step(60);
         expect(scene.y()).toBeLessThan(-1);
-        scene.wasm.physics3d_set_collider_groups(scene.slot, 0, 1, 1);
+        scene.wasm.physics3d_set_collider_groups(scene.slot, 0, start.membership, start.filter);
         scene.lift();
         scene.step(60);
         expect(scene.y()).toBeCloseTo(0.5, 1);
@@ -216,7 +224,7 @@ describe("physics3d live collider setters", () => {
     const awake = { target: "body", asleep: false } as const;
     const pair = [-1, 1].map((x) => ({ a: 0.5, b: 0.5, c: 0.5, x }));
     const drops = [
-      ({ wasm, body }: Scene) => wasm.physics3d_set_collider_groups(body, 1, ALL, 0),
+      ({ wasm, body }: Scene) => wasm.physics3d_set_collider_groups(body, 1, 0, 0),
       ({ wasm, body }: Scene) => wasm.physics3d_set_collider_enabled(body, 1, false),
       ({ wasm, body }: Scene) => wasm.physics3d_set_collider_sensor(body, 1, true),
     ];
@@ -239,7 +247,7 @@ describe("physics3d live collider setters", () => {
       const { wasm, body: slot } = scene;
       const change = {
         material: () => wasm.physics3d_set_collider_material(slot, 0, 0, 0),
-        groups: () => wasm.physics3d_set_collider_groups(slot, 0, ALL, 0),
+        groups: () => wasm.physics3d_set_collider_groups(slot, 0, 0, 0),
         enabled: () => wasm.physics3d_set_collider_enabled(slot, 0, false),
         sensor: () => wasm.physics3d_set_collider_sensor(slot, 0, true),
       };

@@ -8,7 +8,7 @@ import { PhysicsErrorCodes } from "./errors.generated.js";
 /** On each group: the groups its list names, and those of {@link linkGroups}. */
 export const listed: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsLinks");
 
-/** On each group: its membership and filter inside its table. 3D only, as `tableId`: #2047. */
+/** On each group: its membership and filter inside its table. Read by `CollisionBits`, as `tableId`. */
 export const masks: unique symbol = /* @__PURE__ */ Symbol("gwen.physicsGroup");
 
 /** Dev only, on each group: its whole table, as text. */
@@ -70,7 +70,7 @@ function reloadKey(site: string | undefined, name: string) {
  * Makes a table of groups. Each key is a group, its list names the groups it touches: keys of the
  * table, or groups of another one. One side of a link is enough. A group touches itself only when
  * it lists itself. A link is not membership. A collider with no group meets every group.
- * A 2D world holds 32 groups. 3D ignores a link to another table.
+ * A world holds 32 groups, of any tables.
  *
  * @throws {GwenError} `PHYSICS:INVALID_COLLISION_GROUPS` for more than 32 groups, or for a listed
  * value that is neither a key of the table nor a group.
@@ -110,7 +110,7 @@ export function defineCollisions(
   const byName = new Map(groups.map((group) => [group.name, group]));
   for (const group of groups) {
     for (const link of group.links) {
-      // A group of another table counts in 2D only.
+      // A group of another table has no place in `masks`.
       if (typeof link === "object" && link !== null && masks in link) continue;
       const other = byName.get(link);
       if (other === undefined) {
@@ -130,7 +130,7 @@ export function defineCollisions(
     : undefined;
   const made = new Map(
     groups.map(({ name, index, filter, linked }): [string, PhysicsGroup] => {
-      // The 3D solver tests both sides with AND. A group with no link takes the bit after its own,
+      // Masks for a test of both sides with AND. A group with no link takes the bit after its own,
       // modulo 32: two groups stay apart, and a collider with no group still matches both.
       const touched = filter || 1 << ((index + 1) % MAX_GROUPS);
       const group: PhysicsGroup = {
@@ -152,7 +152,7 @@ export function defineCollisions(
 
 /**
  * Links two groups, of any tables, so that they touch: for two groups of tables the game does not
- * own. 2D only, 3D ignores it.
+ * own, in 2D: `@gwenjs/physics3d` does not export it.
  *
  * Call it at the top of a file, before the bodies are made: a collider made before the call keeps
  * what it had, until `setGroup` with the same group. A link is not membership. A second call with

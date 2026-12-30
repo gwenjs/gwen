@@ -38,17 +38,15 @@ const pose: KinematicBodyOptions<'2d'> = {
 - Un seul côté du lien suffit, et il ne change rien dans l'autre table. Un groupe ne se touche que s'il se liste.
 - Un lien n'est pas une appartenance. Une `crate` qui liste `Kit.ground` repose sur ce sol, mais le héros du kit traverse la caisse, et une requête sur `Kit.ground` ne la voit pas.
 - Un collider sans groupe rencontre tous les groupes, y compris ceux dont la liste est vide.
-- `linkGroups(a, b)` lie deux groupes de tables qui ne sont pas les vôtres, pour qu'ils se touchent. 2D seulement : la 3D l'ignore. `@gwenjs/physics2d` l'exporte, pas `@gwenjs/physics3d`. Appelez-la avant de créer les corps : un collider créé avant garde ce qu'il avait, jusqu'à `setGroup` avec le même groupe. Un second appel n'ajoute rien, `linkGroups(a, a)` fait qu'un groupe se touche lui-même, et une valeur qui n'est pas un groupe lève `PHYSICS:INVALID_COLLISION_GROUPS`.
+- `linkGroups(a, b)` lie deux groupes de tables qui ne sont pas les vôtres, pour qu'ils se touchent. `@gwenjs/physics2d` l'exporte, pas `@gwenjs/physics3d`. Appelez-la avant de créer les corps : un collider créé avant garde ce qu'il avait, jusqu'à `setGroup` avec le même groupe. Un second appel n'ajoute rien, `linkGroups(a, a)` fait qu'un groupe se touche lui-même, et une valeur qui n'est pas un groupe lève `PHYSICS:INVALID_COLLISION_GROUPS`.
 - Un nom qui n'est pas une clé est une erreur de type. À l'exécution, il lève `PHYSICS:INVALID_COLLISION_GROUPS`, comme plus de 32 groupes dans une table.
 
-En 2D, un monde accueille 32 groupes, de n'importe quelles tables :
+Un monde accueille 32 groupes, de n'importe quelles tables :
 
 - Un groupe prend sa place à son premier usage dans le monde, par un collider ou une requête. Un collider en donne aussi une aux groupes que son groupe liste.
 - Le 33e groupe lève `PHYSICS:INVALID_COLLISION_GROUPS`, qui nomme les 32 autres. L'appel refusé ne prend aucune place. Chaque monde compte à part.
 - En build de dev, un module réexécuté par un rechargement à chaud garde les places de ses groupes : un groupe est reconnu par son fichier, le rang de l'appel dans le fichier et son nom. Une build de production reconnaît l'objet. Un runtime sans `Error.captureStackTrace` ne garde pas les groupes.
 - Un `useRaycast`, `useShapeCast` ou `useOverlap` dont la mise en place a réussi garde ses places, même si une frame plus tard est refusée.
-
-En 3D, un monde n'accueille qu'une table : un groupe d'une autre table lève `PHYSICS:SECOND_COLLISION_TABLE` en build de dev, et un lien vers une autre table est sans effet.
 
 `getColliderGroup(engine, entityId, colliderId)` rend le groupe que ce collider de `entityId` a maintenant dans `engine`, ou `undefined` sans groupe. Une dimension qui construit son propre contact y lit `otherGroup` : `onMeet` des personnages 2D et 3D le fait. `createMeets(ownership, size, contactOf)` sert aussi à une dimension : il retient qui un personnage a déjà vu signalé, et appelle ses callbacks. Un jeu appelle `onMeet`.
 

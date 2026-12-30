@@ -849,7 +849,8 @@ fn record_acts_as_separate_calls() -> Outcome {
             (COLLIDER_OFFSET_Y, 0.1),
             (COLLIDER_OFFSET_Z, 0.2),
         ];
-        let mut moved = groups(shaped(moved, 0, &tumbling), 1, 3);
+        // Its groups pass both walls, and each of the two words left at `ALL` meets one.
+        let mut moved = groups(shaped(moved, 0, &tumbling), 1, 1);
         let mut locked = moved.clone();
         locked[BODY_SLOT] = slots[2];
         locked[BODY_FLAGS] |= BODY_FLAG_FIXED_ROTATION;
@@ -875,7 +876,7 @@ fn record_acts_as_separate_calls() -> Outcome {
             moved,
             locked,
             groups(shaped(fixed(slots[3], [-5.5, 1.0, 0.0]), 0, &wall), 2, 2),
-            groups(shaped(fixed(slots[4], [-5.5, 1.0, 0.0]), 0, &wall), 4, ALL),
+            groups(shaped(fixed(slots[4], [-5.5, 1.0, 0.0]), 0, &wall), 4, 4),
             kind(cube(at(body(slots[5]), [8.0, 1.0, 0.0]), 0.5), 2),
             rider,
             shaped(capsule, 1, &head),

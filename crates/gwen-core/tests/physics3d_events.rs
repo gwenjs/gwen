@@ -166,10 +166,10 @@ fn only_the_sensor_reports_among_still_bodies_3d() -> Result<(), Physics3DError>
 #[test]
 fn a_live_sensor_switch_starts_and_ends_one_pair_3d() -> Result<(), Physics3DError> {
     let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
-    // Box 1 collides with the layer of body 2 and not with the layer of body 3.
+    // Box 1 collides with the layer of body 2. Neither it nor body 3 lists the other.
     add_box(&mut world, 1, 0.0, FIXED, false, (0b001, 0b010))?;
     add_box(&mut world, 2, 0.0, KINEMATIC, false, (0b010, 0b001))?;
-    add_box(&mut world, 3, 0.0, KINEMATIC, false, (0b100, 0b001))?;
+    add_box(&mut world, 3, 0.0, KINEMATIC, false, (0b100, 0b000))?;
 
     let mut log = vec![steps(&mut world, 1)?];
     world.set_collider_sensor(1, 0, true)?;
@@ -229,7 +229,10 @@ fn one_side_is_enough() -> Result<(), Physics3DError> {
     add_box(&mut world, 1, 0.0, DYNAMIC, false, (0b001, 0b010))?;
     add_box(&mut world, 2, 0.0, DYNAMIC, false, (0b010, 0))?;
     for (slot, (layers, mask)) in [(3, (0b001, 0b010)), (4, (0b010, 0))] {
-        assert!(world.add_body(slot, 10.0, 0.0, 0.0, DYNAMIC, 1.0, 0.0, 0.0));
+        assert_eq!(
+            u8::from(world.add_body(slot, 10.0, 0.0, 0.0, DYNAMIC, 1.0, 0.0, 0.0)),
+            1
+        );
         world.add_sphere_collider(slot, 0.5, 0.0, 0.0, 0.0, false, 0.5, 0.0, layers, mask, 0)?;
     }
     add_box(&mut world, 5, 20.0, DYNAMIC, false, (0b001, 0))?;

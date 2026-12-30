@@ -27,7 +27,7 @@ import {
   type PhysicsGroup,
 } from "../../src/index";
 import { Physics3DPlugin } from "../../src/plugin/index";
-import { build_bvh_buffer, initSync } from "../../wasm/bvh/gwen_core.js";
+import { initSync } from "../../wasm/bvh/gwen_core.js";
 import { disposeActorWorlds, openActorWorld, thrown } from "../support/actor-world";
 import { disposeWorlds, openEngine } from "../support/build-world";
 import { edit } from "./fixtures/collision-groups-edit";

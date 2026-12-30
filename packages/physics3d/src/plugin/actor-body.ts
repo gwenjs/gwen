@@ -114,7 +114,7 @@ function writeAndBuild(
   colliders: readonly Recorded[],
 ): void {
   const pb = liveWasmBridge(ctx.wasmBridge);
-  // All three before the reserve call: a second table throws here, and a warning or the pose
+  // All three before the reserve call: a 33rd group throws here, and a warning or the pose
   // of the node can grow the memory, which detaches the views.
   const pose = body?.pose?.();
   const parts = colliders.map((collider, id) => {
@@ -351,7 +351,7 @@ function bodiesOf(physics: Physics3DAPI): Bodies {
       );
     },
     setGroup(entityId, id, collider, inWorld) {
-      // Before the tests: a group of a second table throws for a mesh still loading too.
+      // Before the tests: a 33rd group throws for a mesh still loading too.
       const [membership, filter] = ctx.layerRegistry.bitsOf(collider, ctx);
       const slot = entitySlot(entityId);
       if (!inWorld || isAbsent(ctx, slot, id)) return;

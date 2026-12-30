@@ -116,8 +116,7 @@ interface RoundOptions {
   /**
    * The group of the collider, from `defineCollisions`.
    *
-   * @throws {GwenError} 2D: `PHYSICS:INVALID_COLLISION_GROUPS` for the 33rd group of the world.
-   * 3D, dev only: `PHYSICS:SECOND_COLLISION_TABLE` for a group of a second table.
+   * @throws {GwenError} `PHYSICS:INVALID_COLLISION_GROUPS` for the 33rd group of the world.
    */
   group?: PhysicsGroup;
   /**

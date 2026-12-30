@@ -1,4 +1,4 @@
-/** The bits of a 2D world. */
+/** The bits of a world, 2D or 3D. */
 
 import { GwenError } from "@gwenjs/schema";
 import { devKey, listed, MAX_GROUPS, type PhysicsGroup } from "./collision-groups.js";
@@ -13,7 +13,7 @@ import {
 import type { GroupSelector } from "./types.js";
 
 /**
- * Each group takes a bit at its first use in a 2D world, whatever its table. One per plugin, so one
+ * Each group takes a bit at its first use in a world, whatever its table. One per plugin, so one
  * per world. A refused call takes no bit.
  */
 export class WorldGroups {

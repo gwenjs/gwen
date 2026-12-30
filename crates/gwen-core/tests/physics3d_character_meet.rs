@@ -661,11 +661,16 @@ fn not_listed() -> Fallible {
         scene.boxed(sensor, half, [0.0; 3], 0, (ALL.0, ALL.1, true))?;
         let off = scene.block(FIXED, [0.0, 0.0, 0.42], half)?;
         let asleep = scene.block(FIXED, [0.0, 0.0, -0.42], half)?;
-        // In a group the hero does not see, then one that does not see the hero.
-        for (x, groups) in [(0.42, (2, u32::MAX, false)), (-0.42, (4, !1, false))] {
-            let slot = scene.body(FIXED, [x, 0.3, 0.0]);
-            scene.boxed(slot, half, [0.0; 3], 0, groups)?;
+        // One side of a link is enough: a group the hero does not list, then one that does not
+        // list the hero.
+        let mut linked = [control; 3];
+        for (at, x, groups) in [(1, 0.42, (2, u32::MAX, false)), (2, -0.42, (4, !1, false))] {
+            linked[at] = scene.body(FIXED, [x, 0.3, 0.0]);
+            scene.boxed(linked[at], half, [0.0; 3], 0, groups)?;
         }
+        // Neither lists the other: not met.
+        let apart = scene.body(FIXED, [0.0, 0.3, 0.42]);
+        scene.boxed(apart, half, [0.0; 3], 0, (2, !1, false))?;
         let hero = scene.body(KINEMATIC, [0.0; 3]);
         scene.boxed(hero, [0.3, 0.5, 0.3], [0.0; 3], OWN, (1, !2, false))?;
         scene.boxed(hero, half, [0.0; 3], 9, (1, !2, false))?;
@@ -676,7 +681,11 @@ fn not_listed() -> Fallible {
         scene.world.set_body_dormant(asleep, true);
         for by in [0.0, 0.01] {
             let meets = scene.peek(hero, [by, 0.0, 0.0])?;
-            assert_eq!(seen(&meets), [(control, 1)], "{by}: {meets:?}");
+            assert_eq!(
+                seen(&meets),
+                linked.map(|slot| (slot, 1)),
+                "{by}: {meets:?}"
+            );
         }
     }
     Ok(())
