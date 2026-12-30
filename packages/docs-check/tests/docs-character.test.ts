@@ -311,20 +311,44 @@ const SAID_FLOOR = [
     PAGES[0],
     "## Slopes, steps, platforms, pushing in 3D",
     [
-      "With `snapToGround` on, a capsule can sink into a flat box floor from about 9 m of half size.",
-      "A box hero can sink into a floor smaller than 10 m too (seen at 5 m of half size).",
-      "On a triangle floor, a box hero can rest a few millimetres low",
-      "Not tried: a convex hull hero, and a floor that is a compound, a heightfield or a convex mesh.",
+      "A box floor holds a hero of one box from 1 to 500 m of half size, with or without `stepHeight` and `snapToGround`.",
+      "A hero made of several boxes can still sink into a floor of 3.5 to 3.9 m of half size",
+      "A capsule can still sink into a flat box floor: seen from 4.5 m of half size, and from 1.5 m for a compound of one capsule.",
+      "`snapToGround: 0` does not protect that compound: it sank from 2.25 m.",
+      "With `snapToGround: 0`, a capsule alone did not sink up to 50 m, but it did at 200 m.",
+      "On a floor that is a compound, a convex mesh or a heightfield, a hero can fall through",
+      "A convex hull hero can fall through a big box floor too (seen from 50 m).",
+      "On a triangle floor, a hero can rest low",
+      "Not tried: a ball hero, a floor tilted by more than 5 degrees, and a convex hull hero on a floor other than a box.",
+    ],
+    [
+      "with a half size over 10 m holds a box hero",
+      "from about 9 m of half size",
+      "253 sank at 10.1 m",
+      "A box hero can sink into a floor smaller than 10 m too",
+      "Not tried: a convex hull hero, and a floor that is a compound",
     ],
   ],
   [
     PAGES[1],
     "## Pentes, marches, plateformes, poussée en 3D",
     [
-      "Avec `snapToGround` actif, une capsule peut s'enfoncer dans un sol plat en boîte à partir d'environ 9 m de demi-taille.",
-      "Un héros en boîte peut aussi s'enfoncer dans un sol de moins de 10 m (vu à 5 m de demi-taille).",
-      "Sur un sol en triangles, un héros en boîte peut reposer quelques millimètres trop bas",
-      "Non essayés : un héros en enveloppe convexe, et un sol composé, en carte de hauteurs ou en maillage convexe.",
+      "Un sol en boîte porte un héros d'une seule boîte de 1 à 500 m de demi-taille, avec ou sans `stepHeight` et `snapToGround`.",
+      "Un héros fait de plusieurs boîtes peut encore s'enfoncer dans un sol de 3.5 à 3.9 m de demi-taille",
+      "Une capsule peut encore s'enfoncer dans un sol plat en boîte : vu à partir de 4.5 m de demi-taille, et de 1.5 m pour un composé d'une seule capsule.",
+      "`snapToGround: 0` ne protège pas ce composé : il s'enfonce dès 2.25 m.",
+      "Avec `snapToGround: 0`, une capsule seule ne s'enfonce pas jusqu'à 50 m, mais s'enfonce à 200 m.",
+      "Sur un sol composé, en maillage convexe ou en carte de hauteurs, un héros peut passer à travers",
+      "Un héros en enveloppe convexe peut aussi passer à travers un grand sol en boîte (vu à partir de 50 m).",
+      "Sur un sol en triangles, un héros peut reposer trop bas",
+      "Non essayés : un héros en boule, un sol incliné de plus de 5 degrés, et un héros en enveloppe convexe sur un autre sol qu'une boîte.",
+    ],
+    [
+      "de plus de 10 m de demi-taille porte un héros en boîte",
+      "à partir d'environ 9 m de demi-taille",
+      "253 s'enfoncent à 10.1 m",
+      "Un héros en boîte peut aussi s'enfoncer dans un sol de moins de 10 m",
+      "Non essayés : un héros en enveloppe convexe, et un sol composé",
     ],
   ],
 ] as const;
@@ -542,10 +566,11 @@ describe("character controller guide", () => {
     }
   });
 
-  it("says how big a floor can be in 3D", () => {
-    for (const [file, heading, said] of SAID_FLOOR) {
+  it("says what floor limit is left in 3D", () => {
+    for (const [file, heading, said, gone] of SAID_FLOOR) {
       const section = sectionOf(file, heading);
       for (const words of said) expect(section, file).toContain(words);
+      for (const words of gone) expect(section, file).not.toContain(words);
     }
   });
 
