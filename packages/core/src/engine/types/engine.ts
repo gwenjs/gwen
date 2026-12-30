@@ -49,6 +49,7 @@ export interface GwenEnginePluginsFacet {
   use(plugin: GwenPlugin): Promise<void>;
   /**
    * Tear down and unregister a plugin by name. Safe to call with unknown names.
+   * The live actors of an actor plugin end with it, with their children.
    * Rejects `GwenPluginDependencyError` `CORE:PLUGIN_IN_USE` when an installed
    * plugin requires it or one of its services, and then removes nothing.
    * Allowed in `idle` and `running` only; rejects with `GwenEngineStateError` in
