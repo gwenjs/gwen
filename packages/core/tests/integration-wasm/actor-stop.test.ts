@@ -7,6 +7,7 @@ import type { EntityId } from "../../src/engine/engine-api";
 import type { GwenEngine } from "../../src/engine/types/engine";
 import type { GwenPlugin } from "../../src/engine/engine-types";
 import { onCleanup, useEngine } from "../../src/index";
+import { onUpdate } from "../../src/system/index";
 import {
   defineActor,
   defineActorPool,
@@ -358,13 +359,40 @@ describe("stop() ends the live actors", () => {
         events.map((event) => [event.code, event.target, event.context?.["hook"]]),
       ]).toEqual([
         { made: 9, destroyed: 8, cleaned: 8 },
-        [["CORE:PLUGIN_RUNTIME_ERROR", undefined, "engine:stop"]],
+        __GWEN_DEV__ ? [["CORE:PLUGIN_RUNTIME_ERROR", undefined, "engine:stop"]] : [],
       ]);
       expect([events[0]?.message, engine.state]).toEqual([
-        expect.stringContaining("after 8 end passes"),
+        __GWEN_DEV__ ? expect.stringContaining("after 8 end passes") : undefined,
         "stopped",
       ]);
     }));
+
+  it("a stop with a thrown callback leaves the next engine whole", () =>
+    withEngine((first) =>
+      withEngine(async (second) => {
+        const log: string[] = [];
+        const Broken = logged(log, "broken", () =>
+          onCleanup(() => {
+            throw boom;
+          }),
+        );
+        const Next = logged(log, "next");
+        await first.use(Broken._plugin);
+        await second.use(Next._plugin);
+        first.run(() => Broken._plugin.spawn());
+        const kept = second.run(() => Next._plugin.spawn());
+        const held = second.run(() => Next._plugin.spawn());
+        await first.stop();
+        log.length = 0;
+        second.run(() => Next._plugin.despawn(kept));
+        expect([log, second.isAlive(kept)]).toEqual([once("next"), false]);
+        // Outside a stop, a faulted engine still refuses to destroy the entity.
+        second.errors.emit({ level: "fatal", code: "TEST:FATAL", message: "down" });
+        expect(() => Next._plugin.despawn(held)).toThrow(
+          expect.objectContaining({ code: "CORE:INVALID_STATE_TRANSITION" }),
+        );
+      }),
+    ));
 
   it("a faulted stop ends the actors", () =>
     withEngine(async (engine) => {
@@ -442,8 +470,10 @@ describe("unuse() of an actor plugin", () => {
           if (props.error) throw props.error;
         });
       });
+      let updates = 0;
       const Phoenix = defineActor(prefab, () => {
         const current = useEngine();
+        onUpdate(() => void (updates += 1));
         onDestroy(() => void current.run(() => useActor(Phoenix).spawn()));
       });
       await engine.use(Actor._plugin);
@@ -464,10 +494,15 @@ describe("unuse() of an actor plugin", () => {
       ]);
       events.length = 0;
       engine.run(() => Phoenix._plugin.spawn());
+      await engine.advance(STEP);
+      const heard = updates;
       await engine.unuse(Phoenix._plugin.name);
+      updates = 0;
+      await engine.advance(STEP);
+      expect([heard, updates]).toEqual([1, 0]);
       expect([events.map((event) => [event.code, event.target]), events[0]?.message]).toEqual([
-        [["CORE:PLUGIN_RUNTIME_ERROR", target(Phoenix._plugin.name)]],
-        expect.stringContaining("after 8 end passes"),
+        __GWEN_DEV__ ? [["CORE:PLUGIN_RUNTIME_ERROR", target(Phoenix._plugin.name)]] : [],
+        __GWEN_DEV__ ? expect.stringContaining("after 8 end passes") : undefined,
       ]);
     }));
 });
