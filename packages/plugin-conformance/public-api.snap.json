@@ -37,5 +37,9 @@
   "./drawing-page": {
     "values": ["drawingPage"],
     "types": []
+  },
+  "./hud-page": {
+    "values": ["hudPage"],
+    "types": []
   }
 }

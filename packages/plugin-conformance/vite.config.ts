@@ -26,6 +26,7 @@ export default defineConfig({
         vitest: resolve(__dirname, "src/vitest.ts"),
         drawing: resolve(__dirname, "src/drawing.ts"),
         "drawing-page": resolve(__dirname, "src/drawing-page.ts"),
+        "hud-page": resolve(__dirname, "src/hud-page.ts"),
       },
       formats: ["es"],
       fileName: (_format, entryName) => `${entryName}.js`,

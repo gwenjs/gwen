@@ -41,11 +41,13 @@ describe("core-free packages", () => {
 
     const files = walkScripts(path.join(packageRoot, "src"), () => false);
     expect(files.length).toBeGreaterThan(0);
-    // The drawing page runs in a game: it alone imports these two engine entries
-    const page = path.join(packageRoot, "src", "drawing-page.ts");
+    // The two pages run in a game: they alone import these two engine entries
+    const pages = ["drawing-page.ts", "hud-page.ts"].map((name) =>
+      path.join(packageRoot, "src", name),
+    );
     const inGame = ["#gwen/actor", "#gwen/scene"];
-    expect(offenders([page], (s) => inGame.includes(s) || allowedInSource(s))).toEqual([]);
-    const others = files.filter((file) => file !== page);
+    expect(offenders(pages, (s) => inGame.includes(s) || allowedInSource(s))).toEqual([]);
+    const others = files.filter((file) => !pages.includes(file));
     expect(offenders(others, allowedInSource)).toEqual([]);
   });
 
