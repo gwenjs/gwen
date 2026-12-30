@@ -3,6 +3,7 @@ import type { BoxLook, HexColor, ImageLook } from "@gwenjs/schema";
 import {
   SHEET,
   TINY,
+  isMix,
   pictureOf,
   pixelOf,
   type Paint,
@@ -10,7 +11,7 @@ import {
   type Sheet,
 } from "./pictures.js";
 
-export const DRAWING_VIEWPORT = { width: 800, height: 800 } as const;
+export const DRAWING_VIEWPORT = { width: 800, height: 1120 } as const;
 /** A case has one square of this side, five in a row, or a band of the square of another. */
 const CELL = 160;
 /** The height of a band. It is as wide as a cell. */
@@ -18,12 +19,16 @@ const BAND = 40;
 const [RED, BLUE, GREEN] = ["#c81e5a", "#1e5ac8", "#1ea05a"] as const;
 
 /** What a picture gets besides its file. */
-type PictureStyle = Pick<ImageLook, "w" | "h" | "frame" | "repeat" | "opacity" | "order">;
+type PictureStyle = Partial<Omit<ImageLook, "image">>;
 
-/** A box or a picture. `set` is what its `set` gets, once every look of the actor exists. */
-export type Look =
+/**
+ * A box or a picture. `set` is what its `set` gets, once every look of the actor exists, and
+ * `later` what it gets once the look was on the screen.
+ */
+export type Look = { readonly later?: { readonly order: number } } & (
   | { readonly box: BoxLook; readonly set?: Partial<BoxLook>; readonly image?: never }
-  | { readonly image: PictureLook; readonly set?: PictureStyle; readonly box?: never };
+  | { readonly image: PictureLook; readonly set?: PictureStyle; readonly box?: never }
+);
 
 export interface Actor {
   readonly looks: readonly Look[];
@@ -57,6 +62,8 @@ const pic = (image: Sheet, more?: PictureStyle, set?: PictureStyle): Look => ({
   image: { image, pixelated: true, ...more },
   ...(set && { set }),
 });
+/** `look`, given `order` once it was on the screen. */
+const raised = (look: Look, order: number): Look => ({ ...look, later: { order } });
 const actor = (looks: Look[], more?: Omit<Actor, "looks">): Actor => ({
   at: [0, 0],
   ...more,
@@ -90,8 +97,19 @@ const bare = (name: string, y: number, state: "pool" | "modal-pool", anchorY: nu
   points: [[0, 0], [40, 0]],
 });
 
+const [WIDE, TALL] = [
+  { w: 80, h: 40 },
+  { w: 120, h: 60 },
+];
+const BLUISH = "#8080ff";
+/** Points of an actor turned by 30 degrees, and of texels of 30 by 30. */
+// prettier-ignore
+const TURNED: Case["points"] = [[-21, -24], [21, 24], [31, 6], [-31, -6]];
+// prettier-ignore
+const FOUR: Case["points"] = [[-45, -15], [-15, -15], [15, 15], [45, 15]];
+
 /**
- * In the order of the cells, then those that have a band. `no-transform` is the thirteenth: the
+ * In the order of the cells, then those that have a band. `no-transform` is the eighteenth: the
  * centre of the screen.
  */
 // prettier-ignore
@@ -121,7 +139,6 @@ export const CASES: readonly Case[] = [
   absent("sleep", "sleep"),
   absent("pool", "pool"),
   absent("modal-pool", "modal-pool"),
-  { name: "no-transform", points: [[0, 0], [25, 0]], actors: [{ looks: [box(40, 40, GREEN)] }] },
   one("equal-order", [[0, 0], [20, 0], [0, 20]],
     box(60, 30, RED, { order: 1 }, { order: 1 }), box(30, 60, BLUE, { order: 1 })),
   one("half-order", [[0, 0], [20, 0], [0, 20]],
@@ -129,15 +146,30 @@ export const CASES: readonly Case[] = [
     box(50, 50, RED, { order: 0 })),
   one("picture-frame", [[-20, -20], [20, -20], [-20, 20], [20, 20]],
     pic(SHEET, { frame: [10, 0, 20, 20], w: 80, h: 80 })),
-  one("picture-opacity", [[-30, -10], [30, 10]], pic(SHEET, { w: 80, h: 40, opacity: 0.5 })),
-  { name: "picture-rotation", points: [[-21, -24], [21, 24], [31, 6], [-31, -6]], actors: [
-    actor([pic(SHEET, { w: 80, h: 40 })], { turn: Math.PI / 6 }),
+  one("picture-flip-x", [[-30, -10], [30, -10], [-30, 10], [30, 10]],
+    pic(SHEET, { ...WIDE, flipX: true })),
+  one("picture-flip-y", [[-30, -10], [-30, 10], [30, -10], [30, 10]],
+    pic(SHEET, { ...WIDE, flipY: true })),
+  { name: "no-transform", points: [[0, 0], [25, 0]], actors: [{ looks: [box(40, 40, GREEN)] }] },
+  { name: "picture-tint",
+    points: [[-30, -40], [-10, -40], [10, -40], [30, -40], [-30, 20], [30, 40]], actors: [
+      actor([pic(SHEET, { ...WIDE, tint: BLUISH })], { at: [0, -30] }),
+      actor([pic(SHEET, { ...WIDE, tint: "#ffffff" })], { at: [0, 30] }),
+    ] },
+  one("picture-opacity", [[-30, -10], [30, 10]], pic(SHEET, { ...WIDE, opacity: 0.5 })),
+  one("picture-repeat", [[-35, -15], [-5, -15], [5, -15], [35, 15], [-35, 15]],
+    pic(SHEET, { ...WIDE, repeat: [40, 20] })),
+  one("picture-anchor", [[10, -30], [30, -30], [10, -10], [-30, 10], [-10, 10], [-30, 30]],
+    pic(SHEET, { frame: [0, 0, 20, 20], w: 40, h: 40, anchor: [0, 1], flipX: true }),
+    pic(SHEET, { frame: [20, 0, 20, 20], w: 40, h: 40, anchor: [1, 0], flipY: true })),
+  { name: "picture-rotation", points: TURNED, actors: [
+    actor([pic(SHEET, WIDE)], { turn: Math.PI / 6 }),
   ] },
   { name: "picture-scale", points: [[-30, -15], [30, 15], [30, -15], [-30, 15]], actors: [
     actor([pic(SHEET, { w: 40, h: 20 })], { scale: [2, 3] }),
   ] },
-  one("picture-pixelated", [[-45, -15], [-15, -15], [15, 15], [45, 15]],
-    pic(TINY, { w: 120, h: 60 })),
+  one("picture-pixelated", FOUR, pic(TINY, TALL)),
+  one("picture-smooth", FOUR, pic(TINY, { ...TALL, pixelated: false })),
   // In front of a box, then behind one: each look is created before the one it must cover or not.
   { name: "picture-order",
     points: [[-38, -5], [-38, 20], [-60, -5], [38, 0], [25, -25], [12, 5]], actors: [
@@ -146,6 +178,13 @@ export const CASES: readonly Case[] = [
       actor([box(60, 30, RED, { order: 2 }), pic(SHEET, { w: 40, h: 60, order: 1 })],
         { at: [38, 0] }),
     ] },
+  one("reorder", [[0, 0], [20, 0], [0, 20]],
+    raised(box(60, 30, RED, { order: 1 }), 3), box(30, 60, BLUE, { order: 2 })),
+  one("picture-reorder", [[-5, -5], [20, -5], [0, 20]],
+    raised(pic(SHEET, { w: 60, h: 30, order: 1 }), 3), box(30, 60, BLUE, { order: 2 })),
+  { name: "tint-turned", points: TURNED, actors: [
+    actor([pic(TINY, { ...WIDE, tint: BLUISH })], { turn: Math.PI / 6 }),
+  ] },
   { name: "size-none", points: [[-10, -30], [10, -30], [-15, 25], [15, 35]], actors: [
     actor([pic(SHEET, { frame: [0, 0, 30, 10] })], { at: [0, -30] }),
     actor([pic(SHEET)], { at: [0, 30] }),
@@ -192,11 +231,14 @@ export function areaOf(
   const [x, y] = centreOf(index);
   const { name, band } = CASES[index] ?? {};
   if (band) return [x - CELL / 2, y - BAND / 2, x + CELL / 2, y + BAND / 2];
+  // The last cell case also owns the cells left after it, to the right edge of the screen.
+  const last = index === CASES.filter((each) => !each.band).length - 1;
+  const right = last ? DRAWING_VIEWPORT.width : x + CELL / 2;
   // The cell, without the bands that other cases have in it.
   const taken = CASES.flatMap(({ band: other }) => (other && other[0] === name ? [other[1]] : []));
   const top = Math.max(-CELL / 2, ...taken.filter((at) => at < 0).map((at) => at + BAND / 2));
   const bottom = Math.min(CELL / 2, ...taken.filter((at) => at > 0).map((at) => at - BAND / 2));
-  return [x - CELL / 2, y + top, x + CELL / 2, y + bottom];
+  return [x - CELL / 2, y + top, right, y + bottom];
 }
 
 /** The points of case `index`, in CSS pixels of the screen. */
@@ -244,11 +286,16 @@ export function shapesOf(index: number): readonly Shape[] {
     };
     return looks.map((look): Shape => {
       if (look.image) {
-        const merged = { ...look.image, ...look.set };
-        const { w, h, picture } = pictureOf(merged);
+        const merged = { ...look.image, ...look.set, ...look.later };
+        const { w, h, picture } = pictureOf(merged, merged.tint && rgbOf(merged.tint));
         return { ...placed(merged, w, h), round: false, picture };
       }
-      const merged = { ...look.box, ...look.set, ...(again && { color: again.color }) };
+      const merged = {
+        ...look.box,
+        ...look.set,
+        ...look.later,
+        ...(again && { color: again.color }),
+      };
       const { w, h, color, round = false } = merged;
       return { ...placed(merged, w, h), round, color };
     });
@@ -274,6 +321,21 @@ export function distanceTo(shape: Shape, x: number, y: number): number {
   return k === 0 ? -Math.min(a, b) : ((k - 1) * k) / Math.hypot((u - a) / a ** 2, (v - b) / b ** 2);
 }
 
+/** Whether `rgb` at (x, y) is a mix that an opaque smooth picture of `shapes` may show there. */
+export const mixedAt = (
+  shapes: readonly Shape[],
+  x: number,
+  y: number,
+  rgb: Rgb,
+  tolerance: number,
+): boolean =>
+  shapes.some(
+    (shape) =>
+      shape.picture?.pixelated === false &&
+      distanceTo(shape, x, y) < 0 &&
+      isMix(shape.picture, shape.w, shape.h, ...localOf(shape, x, y), rgb, tolerance),
+  );
+
 export type Rgb = readonly [r: number, g: number, b: number];
 
 export const rgbOf = (color: HexColor): Rgb => [
@@ -293,7 +355,7 @@ export function colourAt(shapes: readonly Shape[], x: number, y: number, backgro
   return shapes.reduce<Rgb>((colour, shape) => {
     if (distanceTo(shape, x, y) >= 0) return colour;
     const top = shape.picture
-      ? pixelOf(shape.picture, ...localOf(shape, x, y))
+      ? pixelOf(shape.picture, shape.w, shape.h, ...localOf(shape, x, y))
       : rgbOf(shape.color);
     return over(colour, top, shape.alpha);
   }, background);
