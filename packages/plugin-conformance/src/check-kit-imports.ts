@@ -25,7 +25,6 @@ const FRAMEWORK: ReadonlySet<string> = new Set([
   "@gwenjs/plugin-conformance",
 ]);
 
-/** `IMPORT_FOREIGN_PLUGIN` on the line of `site`: `why` follows the specifier. */
 export function foreignPlugin(file: SourceFile, site: ImportSite, why: string): ConformanceFinding {
   return {
     code: ConformanceErrorCodes.IMPORT_FOREIGN_PLUGIN,
@@ -40,22 +39,15 @@ export function isInternalSegment(segment: string): boolean {
   return segment === "internal" || segment === "wasm";
 }
 
-function dependsOnCore(section: unknown): boolean {
-  return isRecord(section) && Object.hasOwn(section, "@gwenjs/core");
-}
-
 /** True when a plugin manifest says so: it peers on or depends on `@gwenjs/core`, or `gwen.type`. */
 export function isPluginManifest(manifest: unknown): boolean {
   if (!isRecord(manifest)) return false;
   return (
     gwenType(manifest) === "plugin" ||
-    dependsOnCore(manifest.peerDependencies) ||
-    dependsOnCore(manifest.dependencies)
+    [manifest.peerDependencies, manifest.dependencies].some(
+      (section) => isRecord(section) && Object.hasOwn(section, "@gwenjs/core"),
+    )
   );
-}
-
-function manifestOf(installed: InstalledPackage): unknown {
-  return installed.kind === "found" ? installed.manifest : undefined;
 }
 
 function isKit(pkg: string, manifest: unknown): boolean {
@@ -64,8 +56,7 @@ function isKit(pkg: string, manifest: unknown): boolean {
 
 /** A plugin, for a kit: physics, an official plugin, a listed base, or a plugin manifest. */
 function isKitDependency(pkg: string, manifest: unknown, listed: boolean): boolean {
-  if (PHYSICS.has(pkg)) return true;
-  if (FRAMEWORK.has(pkg)) return false;
+  if (FRAMEWORK.has(pkg)) return PHYSICS.has(pkg);
   return listed || pkg.startsWith("@gwenjs/") || isPluginManifest(manifest);
 }
 
@@ -76,7 +67,7 @@ export function readKitImport(
   installed: InstalledPackage,
   listed: boolean,
 ): "other" | "internal" | "dist" | "kit" | "not-entry" | "entry" {
-  const manifest = manifestOf(installed);
+  const manifest = installed.kind === "found" ? installed.manifest : undefined;
   const kit = isKit(pkg, manifest);
   if (!kit && !isKitDependency(pkg, manifest, listed)) return "other";
   if (rest.some(isInternalSegment)) return "internal";
@@ -85,17 +76,14 @@ export function readKitImport(
   return installed.kind === "found" && hasEntry(manifest, rest) ? "entry" : "not-entry";
 }
 
-/**
- * Whether profile `plugin` refuses `pkg` as a kit. It keeps the finding the plugin rules already
- * have for an unlisted kit, and for the `internal` and `dist` entries of a listed one.
- */
+/** Whether profile `plugin` refuses `pkg` as a kit, past what its other rules already report. */
 export function refusesKit(
   pkg: string,
   rest: readonly string[],
   installed: InstalledPackage,
   listed: boolean,
 ): boolean {
-  const manifest = manifestOf(installed);
+  const manifest = installed.kind === "found" ? installed.manifest : undefined;
   if (!isKit(pkg, manifest)) return false;
   if (listed) return !rest.some((segment) => isInternalSegment(segment) || segment === "dist");
   return !pkg.startsWith("@gwenjs/") && !isPluginManifest(manifest);
