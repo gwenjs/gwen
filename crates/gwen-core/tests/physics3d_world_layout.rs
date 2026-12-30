@@ -158,6 +158,8 @@ const CHARACTER_ITEMS: [&str; 7] = [
 const CHARACTER_COMERS_ITEMS: [&str; 4] =
     ["move_cast", "still_speed", "none_comes", "push_by_comers"];
 
+const CHARACTER_GROUND_ITEMS: [&str; 3] = ["ground_under", "step_ahead", "length"];
+
 fn source(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/physics3d")
@@ -270,4 +272,47 @@ fn character_items_live_in_world_character() {
 #[test]
 fn character_comers_items_live_in_world_character_comers() {
     assert_lives_in(&CHARACTER_COMERS_ITEMS, "world/character_comers.rs");
+}
+
+#[test]
+fn character_ground_items_live_in_world_character_ground() {
+    assert_lives_in(&CHARACTER_GROUND_ITEMS, "world/character_ground.rs");
+
+    let character = source("world/character.rs");
+    for name in CHARACTER_GROUND_ITEMS {
+        let left = definitions(&character, name);
+        assert_eq!(left, 0, "`fn {name}(` must not be defined in character.rs");
+    }
+    let structs = |file: &str| {
+        let head = "struct Ground {";
+        source(file).lines().filter(|l| l.ends_with(head)).count()
+    };
+    assert_eq!(
+        structs("world/character_ground.rs"),
+        1,
+        "`Ground` not moved"
+    );
+    assert_eq!(structs("world/character.rs"), 0, "`Ground` left behind");
+    assert_eq!(structs("world.rs"), 0, "`Ground` in world.rs");
+    let grace = character.matches("const CLIMB_GRACE:").count();
+    assert_eq!(grace, 1, "`CLIMB_GRACE` must stay in character.rs");
+}
+
+#[test]
+fn character_files_do_not_import_each_other_back() {
+    for file in ["world/character_comers.rs", "world/character_ground.rs"] {
+        let back = source(file).matches("super::character::").count();
+        assert_eq!(back, 0, "{file} must not name `super::character::`");
+    }
+    let ground = source("world/character_ground.rs");
+    for name in ["character_comers", "character_meets"] {
+        let named = ground.matches(name).count();
+        assert_eq!(named, 0, "character_ground.rs must not name `{name}`");
+    }
+    let character = source("world/character.rs");
+    let reexports = character
+        .lines()
+        .filter(|l| l.starts_with("pub") && l.contains(" use "))
+        .count();
+    assert_eq!(reexports, 0, "character.rs must re-export nothing");
 }
