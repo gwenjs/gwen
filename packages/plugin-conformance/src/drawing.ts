@@ -35,8 +35,8 @@ const TOLERANCE = 24;
  * Near the edge of a round or turned shape, two renderers blend a pixel differently: up to 67 of
  * 255 in a probe of 2026-12-28 at density 2 (its log `probe-2.log`, not in this repository). A
  * pixel that differs is forgiven there within this many CSS pixels of the computed edge.
- * Distances measured with the fixture of `drawing.pw.ts`, Chromium of Playwright 1.63.0 on
- * macOS, 2026-12-30, at density 1 and 2:
+ * Distances measured with a browser fixture that the next change adds, Chromium of Playwright
+ * 1.63.0 on macOS, 2026-12-30, at density 1 and 2:
  * - as it is: no pixel of a round or turned case differs;
  * - moved by 0.5 px: they differ up to 0.83 and 0.70 px from the edge, so it is forgiven;
  * - turned 5 degrees too far: up to 3.86 and 3.88 px, so it is a finding.
