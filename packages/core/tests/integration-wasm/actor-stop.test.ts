@@ -8,6 +8,8 @@ import type { GwenEngine } from "../../src/engine/types/engine";
 import type { GwenPlugin } from "../../src/engine/engine-types";
 import { onCleanup, useEngine } from "../../src/index";
 import { onUpdate } from "../../src/system/index";
+import { startScenes } from "../../src/bootstrap";
+import { defineScene, onEnter } from "../../src/scene-entry";
 import {
   defineActor,
   defineActorPool,
@@ -81,6 +83,9 @@ const told = (events: GwenErrorPayload[]) =>
 
 /** The report of a cleanup that threw at stop. */
 const atStop = (error: unknown) => ["CORE:PLUGIN_RUNTIME_ERROR", undefined, "engine:stop", error];
+
+/** A fault that stops the frame loop for good. */
+const fatal = { level: "fatal", code: "TEST:FATAL", message: "down" } as const;
 
 /** The runtime with scene navigation as `stub` leaves it: the flag is read at load. */
 async function load() {
@@ -402,6 +407,113 @@ describe("stop() ends the live actors", () => {
       }),
     ));
 
+  it("a faulted stop ends the actors of a scene", () =>
+    withEngine(async (engine) => {
+      const log: string[] = [];
+      const Twice = logged(log, "twice");
+      const Second = logged(log, "second");
+      const Pooled = logged(log, "pooled");
+      const Outside = logged(log, "outside");
+      const pool = defineActorPool(Pooled, { size: 1 });
+      for (const actor of [Twice, Second, Pooled, Outside]) await engine.use(actor._plugin);
+      await engine.use(pool.plugin);
+      engine.run(() => Outside._plugin.spawn());
+      const Home = defineScene("actor-stop-faulted", () => {
+        const twice = useActor(Twice);
+        const second = useActor(Second);
+        const pooled = useActorPool(pool);
+        onEnter(() => {
+          twice.spawn();
+          twice.spawn();
+          second.spawn();
+          pooled.acquire();
+        });
+      });
+      await startScenes(engine, (registry) => registry.register(Home), Home.sceneName);
+      engine.errors.emit(fatal);
+      const events = watch(engine);
+      await engine.stop();
+      // The leave of a faulted scene also tells a refused `engine.run()`: that is not of the actors.
+      const refused = events.filter((event) => event.message.includes("destroyEntity"));
+      expect([[...log].sort(), refused, engine.state]).toEqual([
+        ["twice", "twice", "second", "pooled", "outside"].flatMap(once).sort(),
+        [],
+        "faulted",
+      ]);
+    }));
+
+  it("an unuse on another engine leaves a faulted stop whole", () =>
+    withEngine((first) =>
+      withEngine(async (second) => {
+        const log: string[] = [];
+        const Far = logged(log, "bx");
+        const Caller = logged(log, "caller", () => onDestroy(() => void second.unuse("bx")));
+        const Later = logged(log, "later");
+        await second.use(Far._plugin);
+        await first.use(Caller._plugin);
+        await first.use(Later._plugin);
+        second.run(() => Far._plugin.spawn());
+        first.run(() => Caller._plugin.spawn());
+        first.run(() => Later._plugin.spawn());
+        first.errors.emit(fatal);
+        const events = watch(first);
+        await first.stop();
+        expect([log, told(events)]).toEqual([
+          ["caller destroy", ...once("bx"), "caller cleanup", ...once("later")],
+          [],
+        ]);
+      }),
+    ));
+
+  it("an unuse on another engine leaves the cut of a stop whole", () =>
+    withEngine((first) =>
+      withEngine(async (second) => {
+        const log: string[] = [];
+        const calls = { made: 0, destroyed: 0 };
+        const Loop = defineActor("loop", prefab, () => {
+          calls.made += 1;
+          onDestroy(() => {
+            calls.destroyed += 1;
+            first.run(() => useActor(Loop).spawn());
+          });
+        });
+        const Far = logged(log, "bx");
+        await second.use(Far._plugin);
+        await first.use(Loop._plugin);
+        second.run(() => Far._plugin.spawn());
+        first.run(() => Loop._plugin.spawn());
+        first.run(() => Loop._plugin.spawn());
+        let gone = 0;
+        // Eight passes end two actors each. The next destroy is the first of the cut pass.
+        first.hooks.hook("entity:destroy", () => {
+          if (++gone === 17) void second.unuse("bx");
+        });
+        const events = watch(first);
+        await first.stop();
+        expect([calls, log, events.map((event) => event.message)]).toEqual([
+          { made: 18, destroyed: 16 },
+          once("bx"),
+          [expect.stringContaining("after 8 end passes")],
+        ]);
+      }),
+    ));
+
+  it("a stop in a factory of a faulted engine lets the spawn return", () =>
+    withEngine(async (engine) => {
+      const log: string[] = [];
+      let stopped: Promise<void> | undefined;
+      const Quit = logged(log, "quit", () => {
+        engine.errors.emit(fatal);
+        stopped = engine.stop();
+      });
+      await engine.use(Quit._plugin);
+      const events = watch(engine);
+      engine.run(() => Quit._plugin.spawn());
+      await stopped;
+      const others = events.filter((event) => event.code !== fatal.code);
+      expect([log, told(others), engine.state]).toEqual([once("quit"), [], "faulted"]);
+    }));
+
   it("a faulted stop ends the actors", () =>
     withEngine(async (engine) => {
       const log: string[] = [];
@@ -445,9 +557,11 @@ describe("unuse() of an actor plugin", () => {
       };
       const Child = logged(log, "child");
       const Other = logged(log, "other");
+      const late: EntityId[] = [];
       const Parent = logged(log, "parent", () => {
         const current = useEngine();
         onDestroy(() => void log.push(current.inject("actorStop:early").read()));
+        onDestroy(() => void late.push(current.run(() => useActor(Other).spawn())));
         useChildren().add(Child);
       });
       await engine.use(service);
@@ -461,8 +575,10 @@ describe("unuse() of an actor plugin", () => {
         log,
         ids.map((id) => engine.isAlive(id)),
         engine.isAlive(kept),
+        // Another definition, made while these end: it stays.
+        late.map((id) => engine.isAlive(id)),
         told(events),
-      ]).toEqual([[...family, ...family], [false, false], true, []]);
+      ]).toEqual([[...family, ...family], [false, false], true, [true, true], []]);
     }));
 
   it("unuse of an actor with an empty name keeps the others", () =>
