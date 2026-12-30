@@ -316,3 +316,25 @@ fn character_files_do_not_import_each_other_back() {
         .count();
     assert_eq!(reexports, 0, "character.rs must re-export nothing");
 }
+
+#[test]
+fn the_big_box_cast_knows_only_rapier() {
+    let cast = source("world/character_cast.rs");
+    let defined = cast.matches("struct NearCasts;").count();
+    assert_eq!(defined, 1, "character_cast.rs must define `NearCasts`");
+    let reused = cast.matches("unsupported! {").count();
+    assert_eq!(reused, 1, "character_cast.rs must use `unsupported!`");
+    let words = cast.to_lowercase();
+    for word in [
+        "physicsworld3d",
+        "character",
+        "entity",
+        "error",
+        "use super::*",
+        "crate::",
+        "macro_rules",
+    ] {
+        let named = words.matches(word).count();
+        assert_eq!(named, 0, "character_cast.rs must not name `{word}`");
+    }
+}
