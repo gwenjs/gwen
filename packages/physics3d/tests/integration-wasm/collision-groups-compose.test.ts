@@ -27,8 +27,9 @@ import {
   type PhysicsGroup,
 } from "../../src/index";
 import { Physics3DPlugin } from "../../src/plugin/index";
+import type { Physics3DColliderShape } from "../../src/types/colliders";
 import { initSync } from "../../wasm/bvh/gwen_core.js";
-import { disposeActorWorlds, openActorWorld, thrown } from "../support/actor-world";
+import { codeOf, disposeActorWorlds, openActorWorld, thrown } from "../support/actor-world";
 import { disposeWorlds, openEngine } from "../support/build-world";
 import { edit } from "./fixtures/collision-groups-edit";
 
@@ -544,3 +545,177 @@ async function thrownOr<T>(run: () => Promise<T>): Promise<{ value?: T; error?: 
     return { error };
   }
 }
+
+const ONE = { x: 1, y: 0, z: 0 };
+const ZERO = { x: 0, y: 0, z: 0 };
+const NAN = { x: Number.NaN, y: 0, z: 0 };
+const GOOD = { type: "box", halfX: 1, halfY: 1, halfZ: 1 } as const;
+const BAD = { ...GOOD, halfX: -1 };
+const TRIANGLE = {
+  vertices: new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1]),
+  indices: new Uint32Array([0, 1, 2]),
+};
+/** A query or a slot with its shape left out, as level data read from JSON can do. */
+const noShape = (): Physics3DColliderShape => JSON.parse("{}").shape;
+
+/** The code of an engine error, else the name of the error. */
+const nameOf = (error: unknown) =>
+  error instanceof Error && !(error instanceof GwenError) ? error.name : codeOf(error);
+const failure = (run: () => unknown) => nameOf(thrown(() => void run()));
+
+/** A world with one bit left, and what a new group gets in it: `undefined` when it is accepted. */
+async function lastBit() {
+  const world = await openWorld();
+  expect(thrown(() => fill(world, NAMES.map(single)))).toBeUndefined();
+  const next = () => refusal(() => world.box("fixed", 0, 200, { group: single("next") }));
+  /** A body with no collider. */
+  const body = () => {
+    const id = world.engine.createEntity();
+    world.physics.createBody(id, { kind: "fixed", initialPosition: { x: 0, y: 300, z: 0 } });
+    return id;
+  };
+  return { ...world, next, body };
+}
+
+describe("a refused call takes no bit", () => {
+  it("refused addCollider takes no bit", async () => {
+    const { physics, body, next } = await lastBit();
+    const target = body();
+    const add = () => physics.addCollider(target, { shape: BAD, group: single("a") });
+    expect([failure(add), next()]).toEqual(["PHYSICS3D:INVALID_COLLIDER", undefined]);
+  });
+
+  it("refused addCompoundCollider takes no bit", async () => {
+    const { physics, body, next } = await lastBit();
+    const target = body();
+    const add = () => physics.addCompoundCollider(target, { shapes: [BAD], group: single("a") });
+    expect([failure(add), next()]).toEqual(["PHYSICS3D:INVALID_COLLIDER", undefined]);
+  });
+
+  it("refused rebuildMeshCollider takes no bit", async () => {
+    const { physics, body, next } = await lastBit();
+    const target = body();
+    physics.addCollider(target, { colliderId: 7, shape: { type: "mesh", ...TRIANGLE } });
+    const indices = new Uint32Array([0, 1, 9]);
+    const rebuild = () =>
+      physics.rebuildMeshCollider(target, 7, TRIANGLE.vertices, indices, { group: single("a") });
+    expect([failure(rebuild), next()]).toEqual(["PHYSICS3D:INVALID_SHAPE", undefined]);
+  });
+
+  it("refused bulkSpawnStaticBoxes takes no bit", async () => {
+    const { physics, next } = await lastBit();
+    const spawn = () =>
+      physics.bulkSpawnStaticBoxes({
+        positions: new Float32Array([Number.NaN, 0, 0]),
+        halfExtents: new Float32Array([1, 1, 1]),
+        group: single("a"),
+      });
+    expect([failure(spawn), next()]).toEqual(["PHYSICS3D:INVALID_COLLIDER", undefined]);
+  });
+
+  it("refused setGroup takes no bit", async () => {
+    const { physics, spawn, next } = await lastBit();
+    const made: { setGroup(group: PhysicsGroup): void }[] = [];
+    const gone = await spawn(() => {
+      useStaticBody();
+      made.push(useBoxCollider({ w: 1, h: 1 }));
+    });
+    physics.removeBody(gone);
+    const set = () => made[0]?.setGroup(single("a"));
+    expect([failure(set), next()]).toEqual(["PHYSICS3D:COLLIDER_NOT_FOUND", undefined]);
+  });
+
+  it("refused createBody takes no bit", async () => {
+    const { physics, engine, next } = await lastBit();
+    // The first collider is accepted: its bit goes with the body.
+    const create = () =>
+      physics.createBody(engine.createEntity(), {
+        colliders: [{ shape: GOOD, group: single("a") }, { shape: BAD }],
+      });
+    expect([failure(create), next()]).toEqual(["PHYSICS3D:INVALID_COLLIDER", undefined]);
+  });
+
+  it("refused actor build takes no bit", async () => {
+    const world = await lastBit();
+    const torn = await world
+      .spawn(() => {
+        useStaticBody();
+        useBoxCollider({ w: 1, h: 1, group: single("a") });
+        useBoxCollider({ w: Number.NaN, h: 1 });
+      })
+      .then(() => "spawned", nameOf);
+    expect([torn, world.next()]).toEqual(["PHYSICS3D:INVALID_BODY_RECORD", undefined]);
+
+    // On a body of the service, the shapes already in the world keep their bits.
+    const served = await lastBit();
+    const seen: unknown[] = [];
+    await served
+      .spawn(() => {
+        const me = useEntityId();
+        served.physics.createBody(me, { kind: "fixed" });
+        useBoxCollider({ w: 1, h: 1, group: single("served") });
+        useBoxCollider({ w: Number.NaN, h: 1 });
+        // A call of the service that names the actor builds its shapes now.
+        seen.push(failure(() => served.physics.hasBody(me)));
+        seen.push(served.next(), served.physics.removeCollider(me, 0));
+      })
+      .catch(() => "the end of the factory adds the same colliders again");
+    expect(seen).toEqual(["PHYSICS3D:INVALID_COLLIDER", refused(...NAMES, "served"), true]);
+  });
+
+  it("refused castRay takes no bit", async () => {
+    const { physics, next } = await lastBit();
+    const cast = () => physics.castRay(NAN, ONE, 5, { groups: single("a") });
+    expect([failure(cast), next()]).toEqual(["PHYSICS3D:INVALID_QUERY", undefined]);
+  });
+
+  it("refused castShape takes no bit", async () => {
+    const { physics, next } = await lastBit();
+    const cast = () => physics.castShape(ZERO, IDENTITY, ONE, BAD, 5, { groups: single("a") });
+    expect([failure(cast), next()]).toEqual(["PHYSICS3D:INVALID_COLLIDER", undefined]);
+  });
+
+  it("refused overlapShape takes no bit", async () => {
+    const { physics, next } = await lastBit();
+    const noForm = () => physics.overlapShape(ZERO, IDENTITY, noShape(), { groups: single("a") });
+    // Refused after the shape is read: the result buffer has no size.
+    const noRoom = () =>
+      physics.overlapShape(ZERO, IDENTITY, GOOD, { maxResults: -1, groups: single("b") });
+    expect([failure(noForm), failure(noRoom), next()]).toEqual([
+      "TypeError",
+      "CORE:INVALID_SHARED_BUFFER",
+      undefined,
+    ]);
+  });
+
+  it("refused projectPoint takes no bit", async () => {
+    const { physics, next } = await lastBit();
+    const project = () => physics.projectPoint(NAN, { groups: single("a") });
+    expect([failure(project), next()]).toEqual(["PHYSICS3D:INVALID_QUERY", undefined]);
+  });
+
+  it("refused slot registration takes no bit", async () => {
+    const world = await lastBit();
+    const { physics, engine } = world;
+    const origin = () => ZERO;
+    const slot = { shape: noShape(), origin, direction: ONE };
+    const cast = () => physics.registerShapeCastSlot({ ...slot, groups: single("a") });
+    const overlap = () => physics.registerOverlapSlot({ ...slot, groups: single("b") });
+    const refusals = [failure(cast), failure(overlap)];
+
+    // The ray takes the last bit, and keeps it when a later step refuses its origin.
+    const from = { x: 0, y: 200, z: 0 };
+    const reported: string[] = [];
+    engine.errors.on((event) => void reported.push(event.code));
+    const ray = () =>
+      engine.run(() => useRaycast({ origin: () => from, direction: ONE, groups: single("ray") }));
+    expect([...refusals, refusal(ray)]).toEqual(["TypeError", "TypeError", undefined]);
+    await world.advance(1);
+    from.x = Number.NaN;
+    await world.advance(1);
+    expect([reported, world.next()]).toEqual([
+      ["PHYSICS3D:INVALID_QUERY"],
+      refused(...NAMES, "ray"),
+    ]);
+  });
+});
