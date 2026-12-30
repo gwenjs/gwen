@@ -1,6 +1,6 @@
 /** @file The path of a camera: a segment, its eased values, and the calls run after the pass. */
 
-import { wrapAngle } from "@gwenjs/math";
+import { TAU } from "@gwenjs/math";
 import { CoreErrorCodes, type EntityId, type GwenPluginEngine } from "@gwenjs/schema";
 import type { CameraStores } from "./camera-stores.js";
 import { CameraPath } from "./components.js";
@@ -9,6 +9,8 @@ import type { CameraPathData, CameraWaypoint, EasingName } from "./types.js";
 /** A path step: `x, y, z, rotX, rotY, rotZ`, zoom or fov, then the progress of the segment. */
 export const STEP_VALUES = 8;
 export const PROGRESS = 7;
+/** What the waypoint asks of each value of the step being written: kept, so none is boxed. */
+const goals = new Float64Array(PROGRESS);
 
 /** What one camera keeps of its path: the start of its segment, and the waypoint it reached. */
 export interface PathRun {
@@ -66,14 +68,6 @@ function ease(easing: EasingName | undefined, pose: Float64Array): void {
     pose[PROGRESS] = t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2;
 }
 
-function between(from: number, to: number, share: number): number {
-  return share >= 1 ? to : from + (to - from) * share;
-}
-
-function turned(from: number, to: number, share: number): number {
-  return share >= 1 ? to : from + wrapAngle(to - from) * share;
-}
-
 /** Writes into `pose` what `wp` sets at `pose[PROGRESS]` of its segment: at 1, its exact values. */
 export function writeSegment(
   pose: Float64Array,
@@ -84,16 +78,29 @@ export function writeSegment(
   if ((pose[PROGRESS] ?? 0) < 1) ease(wp.easing, pose);
   const share = pose[PROGRESS] ?? 0;
   const { position, rotation } = wp;
-  pose[0] = between(from[0] ?? 0, position.x, share);
-  pose[1] = between(from[1] ?? 0, position.y, share);
-  pose[2] = between(from[2] ?? 0, position.z, share);
-  if (rotation !== undefined && wp.lookAt === undefined) {
-    pose[3] = turned(from[3] ?? 0, rotation.x, share);
-    pose[4] = turned(from[4] ?? 0, rotation.y, share);
-    pose[5] = turned(from[5] ?? 0, rotation.z, share);
+  goals[0] = position.x;
+  goals[1] = position.y;
+  goals[2] = position.z;
+  const turns = rotation !== undefined && wp.lookAt === undefined;
+  if (turns) {
+    goals[3] = rotation.x;
+    goals[4] = rotation.y;
+    goals[5] = rotation.z;
   }
   const lens = orthographic ? wp.zoom : wp.fov;
-  if (lens !== undefined) pose[6] = between(from[6] ?? 0, lens, share);
+  if (lens !== undefined) goals[6] = lens;
+  // One loop and no call of ours: a fraction passed to a function not inlined is boxed.
+  for (let axis = 0; axis < PROGRESS; axis += 1) {
+    const angle = axis >= 3 && axis < 6;
+    // Not set by this waypoint: `goals` holds what another one asked.
+    if (angle ? !turns : axis === 6 && lens === undefined) continue;
+    const goal = goals[axis] ?? 0;
+    const start = from[axis] ?? 0;
+    let way = goal - start;
+    // `wrapAngle` of `@gwenjs/math`, in place: the short way, in [-PI, PI).
+    if (angle) way = way + Math.PI - Math.floor((way + Math.PI) / TAU) * TAU - Math.PI;
+    pose[axis] = share >= 1 ? goal : start + way * share;
+  }
 }
 
 /** The calls of one engine: `end` queues them during a pass, `tell` runs them once it is over. */
