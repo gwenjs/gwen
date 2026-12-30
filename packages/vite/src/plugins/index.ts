@@ -7,6 +7,7 @@ import { gwenHooksPlugin } from "./hooks.js";
 import { gwenLocalPluginsPlugin } from "./local-plugins.js";
 import { gwenLocalModulesPlugin } from "./local-modules.js";
 import { gwenDevStripPlugin } from "./dev-strip.js";
+import { gwenReleaseGluePlugin } from "./release-glue.js";
 import { gwenEngineEntryPlugin } from "./engine-entry.js";
 import { gwenWasmModulesDtsPlugin } from "./wasm-modules-dts.js";
 import { gwenHmrPlugin } from "./hmr.js";
@@ -18,7 +19,7 @@ import {
 } from "../pipeline/registry.js";
 import { createTransformPipeline } from "../pipeline/transform-pipeline.js";
 import type { GwenViteOptions } from "../types.js";
-import type { PluginOption } from "vite";
+import type { Plugin, PluginOption } from "vite";
 
 export { gwenAutoImportsPlugin, generateAutoImportsModule } from "./auto-imports.js";
 export { gwenVirtualPlugin } from "./virtual-env.js";
@@ -41,6 +42,11 @@ export {
 export { gwenDevStripPlugin, type GwenDevStripReport } from "./dev-strip.js";
 export { gwenEngineEntryPlugin } from "./engine-entry.js";
 export { gwenWasmModulesDtsPlugin, type WasmModulesDtsOptions } from "./wasm-modules-dts.js";
+
+/** What makes a production build of the game smaller than a dev one. */
+export function gwenReleasePlugins(): Plugin[] {
+  return [gwenDevStripPlugin(), gwenReleaseGluePlugin()];
+}
 
 /** Built-in units, minus the name units a `disableNameInjection` option turns off. */
 function enabledUnits(options: GwenViteOptions): typeof BUILT_IN_UNITS {
