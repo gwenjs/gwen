@@ -121,7 +121,10 @@ export function addColliderImpl(
     try {
       // A mesh that loads notes its group when it lands, so a refused one changes nothing.
       const note = () => ctx.group(entityId, colliderId, finalOptions.group);
-      const added = addColliderWasm(ctx, slot, finalOptions, colliderId, note);
+      // A refused call takes no bit.
+      const added = ctx.layerRegistry.whole(() =>
+        addColliderWasm(ctx, slot, finalOptions, colliderId, note),
+      );
       if (added) note();
       return added ?? true;
     } catch (err: unknown) {
@@ -204,25 +207,26 @@ export function createRebuildMeshCollider(ctx: PluginContext): Physics3DAPI["reb
     if (ctx.backendMode === "wasm") {
       const { friction, restitution } = resolveColliderMaterial({ ...options });
       const isSensor = options?.isSensor ?? false;
-      const [membership, filter] = ctx.layerRegistry.bitsOf(options ?? {}, ctx);
-
-      // Rust first: a rejected rebuild leaves the registry geometry as it was.
-      callPhysics3DExport(ctx, "physics3d_rebuild_mesh_collider", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_rebuild_mesh_collider(
-          slot,
-          colliderId,
-          vertices,
-          indices,
-          options?.offsetX ?? 0,
-          options?.offsetY ?? 0,
-          options?.offsetZ ?? 0,
-          isSensor,
-          friction,
-          restitution,
-          membership,
-          filter,
-        ),
-      );
+      // Rust first: a rejected rebuild leaves the registry geometry as it was, and takes no bit.
+      ctx.layerRegistry.whole(() => {
+        const [membership, filter] = ctx.layerRegistry.bitsOf(options ?? {}, ctx);
+        callPhysics3DExport(ctx, "physics3d_rebuild_mesh_collider", () =>
+          liveWasmBridge(ctx.wasmBridge).physics3d_rebuild_mesh_collider(
+            slot,
+            colliderId,
+            vertices,
+            indices,
+            options?.offsetX ?? 0,
+            options?.offsetY ?? 0,
+            options?.offsetZ ?? 0,
+            isSensor,
+            friction,
+            restitution,
+            membership,
+            filter,
+          ),
+        );
+      });
       ctx.group(entityId, colliderId, options?.group);
       // In a load too: the collider is in the world now.
       const load = ctx._pendingBvhLoads.get(bvhKey(slot, colliderId));
@@ -268,6 +272,8 @@ export function createBulkSpawnStaticBoxes(
     const n = options.positions.length / 3;
     const friction = options.friction ?? 0.5;
     const restitution = options.restitution ?? 0.0;
+    // A refused call takes no bit.
+    const taken = ctx.layerRegistry.taken;
     const [membership, filter] = ctx.layerRegistry.bitsOf(options, ctx);
 
     const entityIds: EntityId[] = [];
@@ -300,6 +306,7 @@ export function createBulkSpawnStaticBoxes(
         );
       }
     } catch (err: unknown) {
+      ctx.layerRegistry.freeAfter(taken);
       // Rust wrote nothing. Release the entities created for this call.
       if (engine !== undefined) for (const eid of entityIds) engine.destroyEntity(eid);
       throw err;
@@ -373,17 +380,19 @@ export function createAddCompoundCollider(ctx: PluginContext): Physics3DAPI["add
     const colliderIds = shapes.map(() => nextColliderIdFor(engine));
 
     if (ctx.backendMode === "wasm") {
-      const [layerBits, maskBits] = ctx.layerRegistry.bitsOf(options, ctx);
-      const buf = encodeCompoundShapes(shapes, colliderIds);
-      // Rust inserts every part or throws (INVALID_COMPOUND, COLLIDER_ALREADY_EXISTS, ...).
-      const count = callPhysics3DExport(ctx, "physics3d_add_compound_collider", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_add_compound_collider(
-          slot,
-          buf,
-          layerBits,
-          maskBits,
-        ),
-      );
+      // Rust inserts every part or throws (INVALID_COMPOUND, ...): a refused call takes no bit.
+      const count = ctx.layerRegistry.whole(() => {
+        const [layerBits, maskBits] = ctx.layerRegistry.bitsOf(options, ctx);
+        const buf = encodeCompoundShapes(shapes, colliderIds);
+        return callPhysics3DExport(ctx, "physics3d_add_compound_collider", () =>
+          liveWasmBridge(ctx.wasmBridge).physics3d_add_compound_collider(
+            slot,
+            buf,
+            layerBits,
+            maskBits,
+          ),
+        );
+      });
 
       if (count !== shapes.length) {
         throw new GwenError(

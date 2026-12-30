@@ -77,8 +77,16 @@ export function createSpatialQueryMethods(
     ): RayHit | null {
       if (ctx.backendMode === "wasm") {
         const { solid = true, groups, ignore } = opts;
-        const seen = groupBits(ctx, groups);
-        const raw = callCastRay(ctx, origin, direction, maxDist, seen, solid, ignore);
+        // A refused query takes no bit. No closure: a query allocates none.
+        const taken = ctx.layerRegistry.taken;
+        let raw: Float32Array;
+        try {
+          const seen = groupBits(ctx, groups);
+          raw = callCastRay(ctx, origin, direction, maxDist, seen, solid, ignore);
+        } catch (error) {
+          ctx.layerRegistry.freeAfter(taken);
+          throw error;
+        }
         if (!isRayHit(raw)) return null;
         const hit: RayHit = {
           entity: NO_ENTITY,
@@ -107,9 +115,15 @@ export function createSpatialQueryMethods(
     ): ShapeHit | null {
       if (ctx.backendMode === "wasm") {
         const { groups, ignore } = opts;
-        const seen = groupBits(ctx, groups);
-        const encoded = encodeShape(shape);
-        const raw = callCastShape(ctx, pos, rot, dir, encoded, maxDist, seen, ignore);
+        const taken = ctx.layerRegistry.taken;
+        let raw: Float32Array;
+        try {
+          const seen = groupBits(ctx, groups);
+          raw = callCastShape(ctx, pos, rot, dir, encodeShape(shape), maxDist, seen, ignore);
+        } catch (error) {
+          ctx.layerRegistry.freeAfter(taken);
+          throw error;
+        }
         if (!isShapeHit(raw)) return null;
         const hit: ShapeHit = {
           entity: NO_ENTITY,
@@ -139,11 +153,16 @@ export function createSpatialQueryMethods(
     ): EntityId[] {
       if (ctx.backendMode === "wasm") {
         const { maxResults = ctx.MAX_COMPOSABLE_OVERLAP_RESULTS, groups, ignore } = opts;
-        const seen = groupBits(ctx, groups);
         const safeMax = Math.min(maxResults, ctx.MAX_COMPOSABLE_OVERLAP_RESULTS);
         const entities: EntityId[] = [];
-        const encoded = encodeShape(shape);
-        overlapInto(ctx, pos, rot, encoded, seen, safeMax, ignore, entities);
+        const taken = ctx.layerRegistry.taken;
+        try {
+          const seen = groupBits(ctx, groups);
+          overlapInto(ctx, pos, rot, encodeShape(shape), seen, safeMax, ignore, entities);
+        } catch (error) {
+          ctx.layerRegistry.freeAfter(taken);
+          throw error;
+        }
         return entities;
       }
       if (__GWEN_DEV__) {
@@ -161,17 +180,24 @@ export function createSpatialQueryMethods(
     ): PointProjection | null {
       if (ctx.backendMode === "wasm") {
         const { solid = true, groups } = opts;
-        const seen = groupBits(ctx, groups) ?? EVERY_BIT;
-        const result = callPhysics3DExport(ctx, "physics3d_project_point", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_project_point(
-            point.x,
-            point.y,
-            point.z,
-            EVERY_BIT,
-            seen,
-            solid,
-          ),
-        );
+        const taken = ctx.layerRegistry.taken;
+        let result: Float32Array;
+        try {
+          const seen = groupBits(ctx, groups) ?? EVERY_BIT;
+          result = callPhysics3DExport(ctx, "physics3d_project_point", () =>
+            liveWasmBridge(ctx.wasmBridge).physics3d_project_point(
+              point.x,
+              point.y,
+              point.z,
+              EVERY_BIT,
+              seen,
+              solid,
+            ),
+          );
+        } catch (error) {
+          ctx.layerRegistry.freeAfter(taken);
+          throw error;
+        }
         if (result.length < 6 || result[0] === 0) return null;
         const entityIndex = uncheckedAt(result, 1);
         const entity = entityIndexToId(ctx, entityIndex);
@@ -237,6 +263,8 @@ export function createSpatialQueryMethods(
     },
 
     registerShapeCastSlot(opts: ShapeCastOpts): ShapeCastHandle {
+      // The shape first: a refused registration takes no bit.
+      const shape = encodeShape(opts.shape);
       const groups = groupBits(ctx, opts.groups);
       const id = ctx.nextShapeCastSlotId++;
       if (ctx.shapeCastSlots.size >= ctx.MAX_SHAPECAST_SLOTS) {
@@ -275,7 +303,7 @@ export function createSpatialQueryMethods(
         },
         _id: id,
       };
-      ctx.shapeCastSlots.set(id, { opts, result, shape: encodeShape(opts.shape), groups });
+      ctx.shapeCastSlots.set(id, { opts, result, shape, groups });
       return handle;
     },
 
@@ -287,6 +315,8 @@ export function createSpatialQueryMethods(
     },
 
     registerOverlapSlot(opts: OverlapOpts): OverlapHandle {
+      // The shape first: a refused registration takes no bit.
+      const shape = encodeShape(opts.shape);
       const groups = groupBits(ctx, opts.groups);
       const id = ctx.nextOverlapSlotId++;
       if (ctx.overlapSlots.size >= ctx.MAX_OVERLAP_SLOTS) {
@@ -302,7 +332,7 @@ export function createSpatialQueryMethods(
         },
         _id: id,
       };
-      ctx.overlapSlots.set(id, { opts, result, shape: encodeShape(opts.shape), groups });
+      ctx.overlapSlots.set(id, { opts, result, shape, groups });
       return handle;
     },
 
