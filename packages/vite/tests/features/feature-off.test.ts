@@ -35,6 +35,25 @@ describe("FEATURE_OFF — plan and resolve", () => {
     expect(failureOf(() => resolveFeatures(plan, [use("sceneStack")])).code).toBe("no throw");
   });
 
+  it("a use is named by the place writer", () => {
+    const place = ({ file }: FeatureUse): string => `${file} at the written place`;
+    const direct = planFeatures({ sceneHistory: false });
+    const followed = planFeatures({ simulationHold: false, hiddenHold: false });
+    const messages = [
+      failureOf(() => resolveFeatures(direct, [use("sceneHistory", "src/a.ts")], place)),
+      failureOf(() => resolveFeatures(followed, [use("sceneGuards", "src/b.ts")], place)),
+      // With no writer: the file alone, never `use.line`, a line of the compiled text.
+      failureOf(() => resolveFeatures(direct, [use("sceneHistory", "src/a.ts")])),
+      failureOf(() => resolveFeatures(followed, [use("sceneGuards", "src/b.ts")])),
+    ].map((failure) => failure.message);
+    expect(messages).toEqual([
+      expect.stringContaining("src/a.ts at the written place uses a use of sceneHistory"),
+      expect.stringContaining("src/b.ts at the written place uses a use of sceneGuards"),
+      expect.stringContaining("src/a.ts uses a use of sceneHistory"),
+      expect.stringContaining("src/b.ts uses a use of sceneGuards"),
+    ]);
+  });
+
   it("simulationHold false throws unless hiddenHold is false", () => {
     const hidden = failureOf(() => planFeatures({ simulationHold: false }));
     expect(hidden.code).toBe(CODE);

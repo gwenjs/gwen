@@ -5,6 +5,7 @@ import path from "node:path";
 import type { Plugin } from "vite";
 import { build } from "../isolated-server.js";
 import type { FeaturesOption } from "../../src/features/flags.js";
+import type { GwenDefiner } from "../../src/pipeline/types.js";
 import { gwenFeaturesPlugin } from "../../src/plugins/features.js";
 
 /** A build that never ends is a failure, and so is one that waits for the idle limit of 30 s. */
@@ -69,6 +70,7 @@ export interface Outcome {
 
 export interface GameOptions {
   readonly features?: FeaturesOption;
+  readonly definers?: readonly GwenDefiner[];
   readonly plugins?: readonly Plugin[];
   /** Entries beside `main.js`: paths relative to the game folder. */
   readonly entries?: readonly string[];
@@ -91,7 +93,13 @@ export function failuresOf(error: unknown): Failure[] {
 
 /** One app build of `main.js`, nothing written. A failed build is its answer too. */
 export async function buildGame(game: Project, options: GameOptions = {}): Promise<Outcome> {
-  const plugin = gwenFeaturesPlugin(() => options.features);
+  const plugin = gwenFeaturesPlugin(
+    () => options.features,
+    undefined,
+    undefined,
+    undefined,
+    () => options.definers,
+  );
   const notes: string[] = [];
   const warnings: string[] = [];
   let errors: readonly Failure[] = [];
