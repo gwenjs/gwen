@@ -102,7 +102,7 @@ fn way_rows() -> Vec<Row> {
     let ways = [
         ("0 deg", Way::Angle(1.0, 0.0)),
         ("45 deg", Way::Angle(0.707_106_77, 0.707_106_77)),
-        ("80 deg", Way::Angle(0.173_648_18, 0.984_807_75)),
+        ("80 deg", Way::Angle(0.173_648_18, 0.984_807_7)),
         ("corner", Way::Corner),
         ("walls", Way::Walls),
     ];

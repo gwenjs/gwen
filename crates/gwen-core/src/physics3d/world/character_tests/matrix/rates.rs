@@ -141,7 +141,8 @@ pub(super) const RATES: &[&str] = &[
 ];
 
 /// What moves when a start moves by 0.1 mm, `name|what: at the start / ahead / behind; ...`. A code
-/// that moves is `?`, not a floor. A value that moves is floored at the worst of the three.
+/// that moves is `?`, not a floor. An end, a drop, a step back or a spread that moves is floored at
+/// the worst of the three. A deepest stays that of the fixed starts.
 pub(super) const CHANCE: &[&str] = &[
     "step 0.330 @0.35|run 2: 4 / 0 / 4; run 6: 8 / 0 / 0; rates of crossing 0: 0889 / 4888 / 0889; rates of crossing 1: 0009 / 0089 / 4888",
     "step 0.349 @0.35|run 3: 9 / 1 / 9; run 6: 0 / 8 / 8; run 8: 0 / 8 / 0; rates of crossing 1: 4899 / 0899 / 0089",
