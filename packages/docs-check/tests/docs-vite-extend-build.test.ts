@@ -1,7 +1,7 @@
 /**
- * The `~assets` alias of the engine pages and of the `extendViteConfig` JSDoc, in a real build of
- * a small game with `gwen()`. A file two folders deep imports it: Vite reads a relative alias from
- * the file that imports.
+ * The `~assets` alias of the engine pages, of the vite-config pages and of the `extendViteConfig`
+ * JSDoc, in a real build of a small game with `gwen()`. A file two folders deep imports it: Vite
+ * reads a relative alias from the file that imports.
  */
 
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -10,10 +10,12 @@ import { dirname, join } from "node:path";
 import { build } from "vite";
 import { describe, expect, it, vi } from "vitest";
 import { gwen } from "@gwenjs/vite";
+import { extractFences } from "../src/fences.js";
 import {
   configFences,
   EN_PAGE,
   FR_PAGE,
+  sectionOf,
   textOf,
   type EnginePage,
 } from "./docs-vite-extend-section.js";
@@ -58,7 +60,7 @@ async function buildGame(files: Readonly<Record<string, string>>): Promise<strin
       root,
       configFile: false,
       logLevel: "silent",
-      plugins: gwen(),
+      plugins: gwen({ root }),
       build: { write: false, minify: false, rolldownOptions: { external: [/^@gwenjs\//] } },
     });
     const outputs = Array.isArray(result) ? result : [result];
@@ -71,6 +73,23 @@ async function buildGame(files: Readonly<Record<string, string>>): Promise<strin
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+}
+
+/** Builds the game whose one module is `source`. */
+function buildGameWithModule(source: string): Promise<string> {
+  return buildGame({
+    "gwen.config.ts": `import { defineConfig } from "@gwenjs/app";\nimport assets from "./assets-module";\nexport default defineConfig({ modules: [assets()] });\n`,
+    "assets-module.ts": source,
+  });
+}
+
+/** Builds the game with the module example of a vite-config page, whole. */
+async function expectModuleExampleBuilds(file: string, heading: string): Promise<void> {
+  const example = extractFences(sectionOf({ file, heading }), file)[0]?.code ?? "";
+  expect(example).toContain("gwen.extendViteConfig(");
+  // The page leaves the plugin it adds to its reader.
+  const plugin = `function myVitePlugin() {\n  return { name: "my-vite-plugin" };\n}`;
+  expect(await buildGameWithModule(`${example}\n${plugin}\n`)).toBe(BUILT);
 }
 
 async function expectEveryConfigBuilds(page: EnginePage): Promise<void> {
@@ -115,11 +134,26 @@ describe("the asset alias of the Vite examples", () => {
     async () => {
       const example = jsdocExample();
       expect(example).toContain("gwen.extendViteConfig(");
-      const outcome = await buildGame({
-        "gwen.config.ts": `import { defineConfig } from "@gwenjs/app";\nimport assets from "./assets-module";\nexport default defineConfig({ modules: [assets()] });\n`,
-        "assets-module.ts": `import { defineGwenModule } from "@gwenjs/kit/module";\nexport default defineGwenModule({\n  meta: { name: "@fix/assets" },\n  setup(_options, gwen) {\n    ${example}\n  },\n});\n`,
-      });
+      const outcome = await buildGameWithModule(
+        `import { defineGwenModule } from "@gwenjs/kit/module";\nexport default defineGwenModule({\n  meta: { name: "@fix/assets" },\n  setup(_options, gwen) {\n    ${example}\n  },\n});\n`,
+      );
       expect(outcome).toBe(BUILT);
+    },
+  );
+
+  it(
+    "the From a Module example of the EN vite-config page builds its asset alias",
+    { timeout: TIMEOUT },
+    async () => {
+      await expectModuleExampleBuilds("docs/advanced/vite-config.md", "## From a Module");
+    },
+  );
+
+  it(
+    "the From a Module example of the FR vite-config page builds its asset alias",
+    { timeout: TIMEOUT },
+    async () => {
+      await expectModuleExampleBuilds("docs/fr/advanced/vite-config.md", "## Depuis un module");
     },
   );
 });

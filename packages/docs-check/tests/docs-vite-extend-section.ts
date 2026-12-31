@@ -1,4 +1,4 @@
-/** The "Extending Vite" section of the engine pages, for the two `docs-vite-extend*` tests. */
+/** The page sections read by the two `docs-vite-extend*` tests. */
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -31,7 +31,7 @@ export const FR_PAGE: EnginePage = {
 };
 
 /** The text from the heading to the next heading of level two, or "" when it is missing. */
-export function sectionOf(page: EnginePage): string {
+export function sectionOf(page: Pick<EnginePage, "file" | "heading">): string {
   const text = textOf(page.file);
   const start = text.indexOf(`\n${page.heading}\n`);
   if (start < 0) return "";
