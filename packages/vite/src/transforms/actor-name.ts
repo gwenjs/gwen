@@ -8,7 +8,7 @@
  * author's (`actor-deps.ts`), unless the module already assigns that list. The actor
  * itself is left out. A dependency declared later in the same declaration keeps one
  * assignment after it. A wrapped call (see `named-declarator.ts`) gets its name only. A written
- * `deps`, or a factory in parentheses, skips a local, a parameter or a later name: no error.
+ * `deps`, or a factory in parentheses, skips a local, a parameter or a name declared after: no error.
  */
 
 import type {

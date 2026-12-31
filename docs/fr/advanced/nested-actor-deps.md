@@ -84,7 +84,7 @@ const bullet = useActor(BulletActor)
 
 ### Votre option `deps` passe en premier
 
-Le transform écrit sa liste dans l'option `deps` de l'appel `defineActor`. Quand vous passez déjà `deps`, dans l'appel ou par une variable, vos acteurs viennent en premier et ceux trouvés dans le factory suivent, sans doublon. Quand l'appel lui-même écrit une clé `deps`, un `useActor(Y)` impossible à lister (liaison locale, paramètre, déclaration plus bas) est ignoré et ne fait pas échouer le build. Une liste de dépendances affectée à la main dans le module est laissée telle quelle.
+Le transform écrit sa liste dans l'option `deps` de l'appel `defineActor`. Quand vous passez déjà `deps`, dans l'appel ou par une variable, vos acteurs viennent en premier et ceux trouvés dans le factory suivent, sans doublon. Quand l'appel lui-même écrit une clé `deps`, un `useActor(Y)` impossible à lister (liaison locale, paramètre, déclaration plus bas) est ignoré et ne fait pas échouer le build. Un factory écrit entre parenthèses se construit de la même façon : un tel nom y est aussi ignoré. Une liste de dépendances affectée à la main dans le module est laissée telle quelle.
 
 ### Sans `@gwenjs/vite`
 
