@@ -7,7 +7,8 @@
  * `useActor` calls in the factory become the `deps` option of the call, after the
  * author's (`actor-deps.ts`), unless the module already assigns that list. The actor
  * itself is left out. A dependency declared later in the same declaration keeps one
- * assignment after it. A wrapped call (see `named-declarator.ts`) gets its name only.
+ * assignment after it. A wrapped call (see `named-declarator.ts`) gets its name only. A written
+ * `deps`, or a factory in parentheses, skips a local, a parameter or a later name: no error.
  */
 
 import type {
@@ -47,15 +48,19 @@ function nameKind(call: CallExpression): NameKind {
   return "value";
 }
 
+interface FactoryArgument {
+  readonly factory: ArrowFunctionExpression | Function;
+  readonly index: number;
+  readonly parenthesised: boolean;
+}
+
 /** The last argument that is a function, parentheses aside, and its index. */
-function lastFunctionArgument(
-  call: CallExpression,
-): { readonly factory: ArrowFunctionExpression | Function; readonly index: number } | null {
+function lastFunctionArgument(call: CallExpression): FactoryArgument | null {
   for (let index = call.arguments.length - 1; index >= 0; index -= 1) {
     let value: Node | undefined = call.arguments[index];
     while (value?.type === "ParenthesizedExpression") value = value.expression;
     if (value?.type === "ArrowFunctionExpression" || value?.type === "FunctionExpression") {
-      return { factory: value, index };
+      return { factory: value, index, parenthesised: value !== call.arguments[index] };
     }
   }
   return null;
@@ -165,7 +170,7 @@ interface FoundDeps {
 function collectActorDeps(
   factory: ArrowFunctionExpression | Function,
   hit: NamedDeclarator,
-  written: boolean,
+  { written, parenthesised }: { readonly written: boolean; readonly parenthesised: boolean },
   later: ReadonlyMap<string, number>,
   checkDeclaredAfter: boolean,
   ctx: TransformContext,
@@ -195,8 +200,10 @@ function collectActorDeps(
       const moduleScope = ctx.isModuleScopeBinding(dep, arg.start);
       const declaredAt = later.get(dep);
       const after = declaredAt !== undefined && declaredAt > hit.declaration.end;
-      // The author wrote `deps`: the call builds whatever its factory holds.
-      if (written && (!moduleScope || after || next.has(dep))) return;
+      // A written `deps` or a factory in parentheses: the call builds whatever its factory holds.
+      if ((written || parenthesised) && (!moduleScope || after)) return;
+      // With a written `deps`, a later name of the same declaration is left out too.
+      if (written && next.has(dep)) return;
       if (!moduleScope) {
         ctx.raise(
           ViteErrorCodes.TRANSFORM_UNSUPPORTED,
@@ -247,7 +254,7 @@ function dependencyNames(
   const deps = collectActorDeps(
     found.factory,
     hit,
-    written,
+    { written, parenthesised: found.parenthesised },
     later,
     topLevel.has(hit.declaration),
     ctx,
