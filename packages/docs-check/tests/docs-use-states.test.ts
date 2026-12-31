@@ -88,3 +88,70 @@ it("pages teach useStates", () => {
   }
   expect(missing).toEqual([]);
 }, 120_000);
+
+const REFUSAL = [
+  {
+    root: "docs",
+    heading: "## Several behaviours",
+    rules: [
+      "(gwen#2343)",
+      "`PHYSICS:MADE_IN_STATE`",
+      "`enable()` and `disable()` of the body handle",
+      "`enabled` of the collider handle",
+      "of each of its `colliders`",
+      "call `move()` only in the states that need it",
+      "`dispose()` it in `exit`",
+      "each entry adds one more joint",
+      "in 3D the joint stays after a release",
+    ],
+  },
+  {
+    root: "docs/fr",
+    heading: "## Plusieurs comportements",
+    rules: [
+      "(gwen#2343)",
+      "`PHYSICS:MADE_IN_STATE`",
+      "`enable()` et `disable()` du handle du corps",
+      "`enabled` du handle du collider",
+      "de chacun de ses `colliders`",
+      "appelez `move()` seulement dans les états qui en ont besoin",
+      "appelez son `dispose()` dans `exit`",
+      "chaque entrée ajoute un joint de plus",
+      "en 3D le joint reste après un retour dans le pool",
+    ],
+  },
+] as const;
+
+/** The TSDoc of `useJoint`, on one line: it keeps the rule of a joint made in a state. */
+const JOINTS = [
+  { dim: "physics2d", rules: ["`dispose()` it in `exit`", "each entry adds one more joint"] },
+  {
+    dim: "physics3d",
+    rules: ["`dispose()` it in `exit`", "each entry adds one more joint", "stays after a release"],
+  },
+] as const;
+
+it("pages say what a state may not make", () => {
+  const missing: string[] = [];
+  const need = (text: string, rule: string, where: string): void =>
+    void (text.includes(rule) || missing.push(`${where}: no "${rule}"`));
+
+  for (const { root, heading, rules } of REFUSAL) {
+    const actors = `${root}/essentials/actors.md`;
+    const prose = section(actors, heading).replace(/\s+/g, " ");
+    for (const rule of rules) need(prose, rule, actors);
+
+    const errors = `${root}/api/errors.md`;
+    const entry = section(errors, "### PHYSICS:MADE_IN_STATE {#physics-made-in-state}");
+    for (const rule of ["```ts", "useStates(", "useDynamicBody()", ".disable()"])
+      need(entry, rule, `${errors} PHYSICS:MADE_IN_STATE`);
+  }
+  for (const { dim, rules } of JOINTS) {
+    const file = `packages/${dim}/src/composables/use-joint.ts`;
+    const doc = read(file)
+      .replace(/^\s*\*\s?/gm, "")
+      .replace(/\s+/g, " ");
+    for (const rule of rules) need(doc, rule, file);
+  }
+  expect(missing).toEqual([]);
+});
