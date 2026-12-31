@@ -329,6 +329,12 @@ describe("findWrongDefiners", () => {
       "src/f.ts": 'export { x } from "./e";\n',
       "src/g.ts": 'export { x as made } from "./h";\n',
       "src/h.ts": 'export { gone as x } from "./g";\n',
+      // Two paths to one name are no cycle.
+      "src/types.ts": "export interface Shape {}\n",
+      "src/b1.ts": 'export { Shape } from "./types";\n',
+      "src/b2.ts": 'export { Shape } from "./types";\n',
+      "src/twice.ts": 'export * from "./b1";\nexport * from "./b2";\n',
+      "src/direct.ts": 'export * from "./types";\nexport * from "./b2";\n',
     });
     const found = [
       definer("inA", "./src/a"),
@@ -340,10 +346,11 @@ describe("findWrongDefiners", () => {
     const typo = definer("nope", "./src/a");
     // The chain comes back to `g` for a name `g` does not have.
     const gone = definer("made", "./src/g");
+    const shapes = [definer("Shape", "./src/twice"), definer("Shape", "./src/direct")];
 
-    const wrong = await findWrongDefiners([...found, typo, gone], deps);
+    const wrong = await findWrongDefiners([...found, typo, gone, ...shapes], deps);
 
-    expect(wrong).toStrictEqual([absent(typo), absent(gone)]);
+    expect(wrong).toStrictEqual([absent(typo), absent(gone), ...shapes.map(absent)]);
   });
 
   it("lists few exports", async () => {
