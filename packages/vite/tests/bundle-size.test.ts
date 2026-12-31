@@ -643,6 +643,44 @@ describe("bundle-size", () => {
     expectMarkers(await textOf([]), ["useSelf"], true);
   }, 120_000);
 
+  it("trait code", async () => {
+    // The same actor app, built with and without its trait. `src/traits.ts` also exports one that
+    // nobody imports.
+    const textOf = async (plugins: Plugin[]): Promise<string> => {
+      const out = path.join(tmp, `trait-app-${plugins.length}`);
+      const built = build({
+        root: path.join(repoRoot, "packages/vite/tests/fixtures/trait-app"),
+        configFile: false,
+        plugins: [...plugins, ...gwen()],
+        logLevel: "silent",
+        mode: "production",
+        build: { outDir: out, emptyOutDir: true, minify: true },
+      });
+      await expect(built).resolves.toBeDefined();
+      const chunks = walk(out).filter((file) => file.endsWith(".js"));
+      return chunks.map((file) => fs.readFileSync(path.join(out, file), "utf8")).join("\n");
+    };
+    const noCall: Plugin = {
+      name: "test:no-trait",
+      enforce: "pre",
+      transform(code, id) {
+        if (!id.endsWith("trait-app/src/scenes/main.ts")) return undefined;
+        return code
+          .replace(", useTrait, useTraitOf }", " }")
+          .replace('import { Damageable } from "../traits";', "")
+          .replace("useTrait(Damageable, { hit: () => {} });", "")
+          .replace("const damageable = useTraitOf(Damageable);", "")
+          .replace("damageable(enemy.spawn())?.hit()", "enemy.spawn()");
+      },
+    };
+    // `useTrait` is the composable its context error names, and the start of `useTraitOf`.
+    const markers = ["useTrait", "fixture-damageable"];
+    expectMarkers(await textOf([noCall]), markers, false);
+    const used = await textOf([]);
+    expectMarkers(used, markers, true);
+    expectMarkers(used, ["fixture-nobody-uses-me"], false);
+  }, 120_000);
+
   it("useStates code", async () => {
     // The same actor app, built with and without its `useStates` call.
     const textOf = async (plugins: Plugin[]): Promise<string> => {
