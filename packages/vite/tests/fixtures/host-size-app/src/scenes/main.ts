@@ -8,12 +8,14 @@ import {
   StaticSizeProvider,
   useScreen,
 } from "@gwenjs/renderer-core";
+import { htmlGames } from "../html";
 import { pictures } from "../pictures";
 import { probe } from "../probe";
 
 export const Main = defineScene("main", () => {
   onEnter(() => {
     globalThis.__shown = pictures();
+    globalThis.__html = htmlGames();
     const games = new Map<
       string,
       {
