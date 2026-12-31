@@ -1,4 +1,4 @@
-/** `screenToRay` stays out of a build that does not import it. */
+/** `screenToRay` and `screenToWorld` stay out of a build that does not import them. */
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
@@ -10,8 +10,9 @@ const alias = {
   "@gwenjs/renderer-core": fileURLToPath(new URL("../src/index.ts", import.meta.url)),
 };
 
-/** The name it gives to a context error: it survives the minifier. */
+/** The names both give to a context error: they survive the minifier. */
 const RAY = "screenToRay";
+const WORLD = "screenToWorld";
 
 async function bundleOf(entry: string): Promise<string> {
   const result = await build({
@@ -44,4 +45,9 @@ async function bundleOf(entry: string): Promise<string> {
 it("bundled only when imported", async () => {
   expect((await bundleOf("src/ray.ts")).includes(RAY)).toBe(true);
   expect((await bundleOf("src/other.ts")).includes(RAY)).toBe(false);
+});
+
+it("screenToWorld is bundled only when imported", async () => {
+  expect((await bundleOf("src/world.ts")).includes(WORLD)).toBe(true);
+  expect((await bundleOf("src/other.ts")).includes(WORLD)).toBe(false);
 });
