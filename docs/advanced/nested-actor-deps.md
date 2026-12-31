@@ -82,9 +82,9 @@ const bullet = useActor(BulletActor)
 
 `useActor(Y)` fails the build with `VITE:TRANSFORM_UNSUPPORTED` when `Y` is not a module-scope binding, such as a factory parameter or a local, or when `Y` is a `const`, `let`, `var`, or `class` declared after the actor. An import or a function declaration is allowed. Declare `Y` at module scope above the actor, or list it with the `deps` option.
 
-### An explicit `deps` option wins
+### Your `deps` option comes first
 
-When the `defineActor` call already passes a `deps` option as an inline object literal `{ deps: [...] }` after the factory, the transform does not scan the factory and does not write another dependency list. The option you wrote is the one that runs. A `deps` value passed through a variable is not seen, and the transform still writes its own list. A dependency list already present in the module is left as it is.
+The transform writes its list in the `deps` option of the `defineActor` call. When you already pass `deps`, in the call or through a variable, your actors come first and the ones found in the factory follow, with no double. When the call itself writes a `deps` key, a `useActor(Y)` that cannot be listed (a local, a parameter, a later declaration) is skipped and does not fail the build. A dependency list the module assigns by hand is left as it is.
 
 ### Without `@gwenjs/vite`
 

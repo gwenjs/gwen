@@ -4,10 +4,10 @@
  * A string or template first argument stays the name. Zero arguments receive
  * the name inside the parentheses. Destructuring is left unchanged. `export default` of a surely
  * unnamed call takes the name of its file, and no dependency. `definePrefab`: `gwen:prefab-name`.
- * `useActor` calls in the factory become one dependency assignment after the
- * declaration, unless the call already passes `deps` or the module already
- * assigns that list.
- * A wrapped call (see `named-declarator.ts`) gets its name only: no dependency assignment.
+ * `useActor` calls in the factory become the `deps` option of the call, after the
+ * author's (`actor-deps.ts`), unless the module already assigns that list. The actor
+ * itself is left out. A dependency declared later in the same declaration keeps one
+ * assignment after it. A wrapped call (see `named-declarator.ts`) gets its name only.
  */
 
 import type {
@@ -18,7 +18,7 @@ import type {
   CallExpression,
   Class,
   Function,
-  ObjectExpression,
+  Node,
   Program,
   VariableDeclaration,
 } from "oxc-parser";
@@ -31,6 +31,7 @@ import {
   unnamedDefaultActor,
 } from "./named-declarator.js";
 import { fileName } from "./file-name.js";
+import { DEPS_HELPER, depsStatement, isJoined, optionEdits, writesDeps } from "./actor-deps.js";
 import type { GwenSourceTransform, TransformContext, TransformEdit } from "../pipeline/types.js";
 
 const MODULE_SCOPE_HINT =
@@ -46,47 +47,18 @@ function nameKind(call: CallExpression): NameKind {
   return "value";
 }
 
-function lastFunctionArgument(call: CallExpression): ArrowFunctionExpression | Function | null {
+/** The last argument that is a function, parentheses aside, and its index. */
+function lastFunctionArgument(
+  call: CallExpression,
+): { readonly factory: ArrowFunctionExpression | Function; readonly index: number } | null {
   for (let index = call.arguments.length - 1; index >= 0; index -= 1) {
-    const argument = call.arguments[index];
-    if (argument === undefined) continue;
-    if (argument.type === "ArrowFunctionExpression" || argument.type === "FunctionExpression") {
-      return argument;
+    let value: Node | undefined = call.arguments[index];
+    while (value?.type === "ParenthesizedExpression") value = value.expression;
+    if (value?.type === "ArrowFunctionExpression" || value?.type === "FunctionExpression") {
+      return { factory: value, index };
     }
   }
   return null;
-}
-
-function hasDepsKey(object: ObjectExpression): boolean {
-  for (const property of object.properties) {
-    if (property.type !== "Property" || property.computed) continue;
-    if (property.key.type === "Identifier" && property.key.name === "deps") return true;
-    if (
-      property.key.type === "Literal" &&
-      typeof property.key.value === "string" &&
-      property.key.value === "deps"
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** `deps` is an object after the factory, not the factory itself. */
-function explicitDepsAfter(
-  call: CallExpression,
-  factory: ArrowFunctionExpression | Function,
-): boolean {
-  let after = false;
-  for (const argument of call.arguments) {
-    if (argument === factory) {
-      after = true;
-      continue;
-    }
-    if (!after || argument.type !== "ObjectExpression") continue;
-    if (hasDepsKey(argument)) return true;
-  }
-  return false;
 }
 
 function isPluginDepsTarget(target: AssignmentTarget, actorName: string): boolean {
@@ -184,16 +156,30 @@ function laterBindings(program: Program): ReadonlyMap<string, number> {
   return starts;
 }
 
+interface FoundDeps {
+  readonly names: readonly string[];
+  /** A name is declared later in the same declaration: only a statement can read it. */
+  readonly late: boolean;
+}
+
 function collectActorDeps(
   factory: ArrowFunctionExpression | Function,
-  actorName: string,
-  declarationEnd: number,
+  hit: NamedDeclarator,
+  written: boolean,
   later: ReadonlyMap<string, number>,
   checkDeclaredAfter: boolean,
   ctx: TransformContext,
-): readonly string[] {
+): FoundDeps {
+  const actorName = hit.name;
+  const declarators = hit.declaration.declarations;
+  const next = new Set(
+    declarators
+      .slice(declarators.indexOf(hit.declarator) + 1)
+      .map(({ id }) => (id.type === "Identifier" ? id.name : "")),
+  );
   const ordered: string[] = [];
   const seen = new Set<string>();
+  let late = false;
   walk(factory, {
     enter(this: WalkerThisContextEnter, node) {
       if (node.type !== "CallExpression") return;
@@ -206,7 +192,12 @@ function collectActorDeps(
       const arg: Argument | undefined = node.arguments[0];
       if (arg === undefined || arg.type !== "Identifier") return;
       const dep = arg.name;
-      if (!ctx.isModuleScopeBinding(dep, arg.start)) {
+      const moduleScope = ctx.isModuleScopeBinding(dep, arg.start);
+      const declaredAt = later.get(dep);
+      const after = declaredAt !== undefined && declaredAt > hit.declaration.end;
+      // The author wrote `deps`: the call builds whatever its factory holds.
+      if (written && (!moduleScope || after || next.has(dep))) return;
+      if (!moduleScope) {
         ctx.raise(
           ViteErrorCodes.TRANSFORM_UNSUPPORTED,
           node,
@@ -214,8 +205,7 @@ function collectActorDeps(
           MODULE_SCOPE_HINT,
         );
       }
-      const declaredAt = later.get(dep);
-      if (checkDeclaredAfter && declaredAt !== undefined && declaredAt > declarationEnd) {
+      if (checkDeclaredAfter && after) {
         ctx.raise(
           ViteErrorCodes.TRANSFORM_UNSUPPORTED,
           node,
@@ -223,12 +213,21 @@ function collectActorDeps(
           MODULE_SCOPE_HINT,
         );
       }
-      if (seen.has(dep)) return;
+      // `useActor` registers an actor before its list: its own name is not needed there.
+      if (dep === actorName || seen.has(dep)) return;
+      if (next.has(dep)) late = true;
       seen.add(dep);
       ordered.push(dep);
     },
   });
-  return ordered;
+  return { names: ordered, late };
+}
+
+interface ActorDeps extends FoundDeps {
+  /** Where the factory argument ends, its parentheses included. */
+  readonly factoryEnd: number;
+  /** The argument after the factory. */
+  readonly options: Argument | undefined;
 }
 
 function dependencyNames(
@@ -237,19 +236,23 @@ function dependencyNames(
   ctx: TransformContext,
   later: ReadonlyMap<string, number>,
   topLevel: ReadonlySet<VariableDeclaration>,
-): readonly string[] {
-  if (hasExistingDeps(program, hit.name)) return [];
-  const factory = lastFunctionArgument(hit.call);
-  if (factory !== null && explicitDepsAfter(hit.call, factory)) return [];
-  if (factory === null) return [];
-  return collectActorDeps(
-    factory,
-    hit.name,
-    hit.declaration.end,
+): ActorDeps | null {
+  if (hasExistingDeps(program, hit.name)) return null;
+  const found = lastFunctionArgument(hit.call);
+  const argument = found === null ? undefined : hit.call.arguments[found.index];
+  if (found === null || argument === undefined) return null;
+  const options = hit.call.arguments[found.index + 1];
+  if (options !== undefined && isJoined(options)) return null;
+  const written = options !== undefined && writesDeps(options);
+  const deps = collectActorDeps(
+    found.factory,
+    hit,
+    written,
     later,
     topLevel.has(hit.declaration),
     ctx,
   );
+  return { ...deps, factoryEnd: argument.end, options };
 }
 
 /** `name` as the first argument of `call`. */
@@ -266,22 +269,26 @@ export const actorName: GwenSourceTransform = {
     const edits: TransformEdit[] = [];
     const later = laterBindings(program);
     const topLevel = topLevelVariableDeclarations(program);
+    let helper = false;
     for (const hit of namedDeclarators(program, ctx, "defineActor")) {
-      const deps = hit.wrapped ? [] : dependencyNames(program, hit, ctx, later, topLevel);
+      const deps = hit.wrapped ? null : dependencyNames(program, hit, ctx, later, topLevel);
       const kind = nameKind(hit.call);
       if (kind !== "string" && kind !== "template") edits.push(nameEdit(hit.call, hit.name));
-      if (deps.length > 0) {
-        const list = deps.map((dep) => `${dep}._plugin`).join(", ");
+      if (deps === null || deps.names.length === 0) continue;
+      // A spread argument hides the options: the list can only be assigned.
+      if (deps.late || deps.options?.type === "SpreadElement") {
         const indent = lineIndent(ctx.code, hit.declaration.start);
-        edits.push({
-          kind: "insert",
-          at: hit.declaration.end,
-          text: `\n${indent}${hit.name}._plugin._deps = [${list}];`,
-        });
+        const statement = depsStatement(hit.name, deps.names, deps.options !== undefined);
+        edits.push({ kind: "insert", at: hit.declaration.end, text: `\n${indent}${statement}` });
+        continue;
       }
+      const joined = optionEdits(deps.factoryEnd, deps.options, deps.names);
+      edits.push(...joined.edits);
+      helper ||= joined.helper;
     }
     const unnamed = unnamedDefaultActor(program, ctx);
     if (unnamed !== null) edits.push(nameEdit(unnamed, fileName(ctx.id, ctx.root)));
+    if (helper) edits.push({ kind: "insert", at: ctx.code.length, text: DEPS_HELPER });
     return edits;
   },
 };

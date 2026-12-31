@@ -6,6 +6,6 @@ export const A = defineActor("A", prefab, () => 0);
 
 export const B = defineActor("B", prefab, () => 0);
 
-export const Boss = defineActor("Boss", prefab, () => useActor(B), { deps: [A] });
+export const Boss = defineActor("Boss", prefab, () => useActor(B), { deps: [A, B] });
 
 export const kept = (/*@map*/ bossMark) => bossMark;

@@ -4,9 +4,9 @@ export const prefab = definePrefab([], { name: "prefab" });
 
 export const A = defineActor("A", prefab, () => 0);
 
+// prettier-ignore
 export const Named = defineActor("Kept", prefab, () => {
   useActor(A);
-});
-Named._plugin._deps = [A._plugin];
+}, { deps: [A] });
 
 export const Anchor = defineActor("Anchor", prefab, (/*@map*/ anchorMark) => anchorMark);

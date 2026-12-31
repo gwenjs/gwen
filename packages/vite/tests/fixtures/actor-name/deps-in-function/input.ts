@@ -3,6 +3,7 @@ import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 export const prefab = definePrefab([]);
 
 export function make() {
+  // prettier-ignore
   const Inner = defineActor(prefab, () => {
     useActor(Later);
   });
