@@ -210,6 +210,8 @@ const NAMES = [
   "modal-pool-no-transform",
   "woke",
   "reused",
+  "scene-sleep",
+  "picture-frame-repeat",
   "picture-late-size",
   "picture-late-frame",
   "picture-late-opacity",
@@ -541,6 +543,28 @@ it("computed colours", async () => {
   expect(Object.fromEntries(drawn)).toEqual(known);
 });
 
+it("scene-sleep case list", async () => {
+  const { CASES, shapesOf, pointsOf, colourAt } = await cases();
+  const each = present(CASES, "CASES").find((one) => one.name === "scene-sleep");
+  // A red look of the scene under the page, and a blue control of the page.
+  expect(
+    each?.actors.map((actor) => [actor.state, actor.looks.map((look) => look.box?.color)]),
+  ).toEqual([
+    ["under", [RED]],
+    [undefined, [BLUE]],
+  ]);
+  const index = NAMES.indexOf("scene-sleep");
+  const shapes = present(shapesOf, "shapesOf")(index);
+  expect(shapes.map((shape) => shape.color)).toEqual([BLUE]);
+  const colours = present(
+    pointsOf,
+    "pointsOf",
+  )(index).map(([x, y]) =>
+    present(colourAt, "colourAt")(shapes, x + 0.5, y + 0.5, [255, 255, 255]).join(),
+  );
+  expect(colours).toEqual(["255,255,255", "30,90,200"]);
+});
+
 it("cases keep to no platform", async () => {
   present((await cases()).CASES, "CASES");
   const file = "src/drawing/cases.ts";
@@ -870,8 +894,9 @@ it(
       const Main = defineScene("drawing-again-main", page(visual));
       const Away = defineScene("drawing-again-away", () => {});
       const Cover = defineScene("drawing-cover", () => {}, { overlay: "modal" });
+      const Under = defineScene("drawing-under", page(visual), { keepAlive: true });
       const manifest = (registry: SceneManifestRegistry) => {
-        for (const scene of [Main, Away, Cover]) registry.register(scene);
+        for (const scene of [Main, Away, Cover, Under]) registry.register(scene);
       };
       await startScenes(engine, manifest, Main.sceneName);
       await ready();
@@ -959,13 +984,12 @@ it(
       vi.waitFor(() => expect(state(globalThis)).toBe(wanted), { timeout: 10_000 });
     const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
     try {
-      const Main = defineScene(
-        "drawing-late-main",
-        page({ useBox: look, useImage: look, preloadImage }),
-      );
+      const visual = { useBox: look, useImage: look, preloadImage };
+      const Main = defineScene("drawing-late-main", page(visual));
       const Cover = defineScene("drawing-cover", () => {}, { overlay: "modal" });
+      const Under = defineScene("drawing-under", page(visual), { keepAlive: true });
       const manifest = (registry: SceneManifestRegistry) => {
-        for (const scene of [Main, Cover]) registry.register(scene);
+        for (const scene of [Main, Cover, Under]) registry.register(scene);
       };
       await startScenes(engine, manifest, Main.sceneName);
       await reaches("pictures");

@@ -1,7 +1,7 @@
 /** `checkDrawing` on a real build: a small renderer passes, and each fault planted in it fails. */
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, test, type Browser } from "@playwright/test";
-import { check, closeDrawingApp, failed, type Run } from "./drawing-support";
+import { check, closeDrawingApp, failed, type Run, type Under } from "./drawing-support";
 
 const CASES = [
   "size",
@@ -42,6 +42,8 @@ const CASES = [
   "modal-pool-no-transform",
   "woke",
   "reused",
+  "scene-sleep",
+  "picture-frame-repeat",
   "picture-late-size",
   "picture-late-frame",
   "picture-late-opacity",
@@ -75,7 +77,7 @@ test("planted faults", async ({ browser }) => {
     rotation: ["rotation"],
     scale: ["scale"],
     sleep: ["sleep"],
-    pool: ["pool", "modal-pool", "pool-no-transform", "modal-pool-no-transform"],
+    pool: ["pool", "modal-pool", "pool-no-transform", "modal-pool-no-transform", "scene-sleep"],
     "no-transform": ["no-transform"],
     "modal-pool": ["modal-pool", "modal-pool-no-transform"],
     "equal-order": ["equal-order"],
@@ -106,6 +108,27 @@ test("released under the modal scene with no transform", async ({ browser }) => 
 
 test("an actor that woke", async ({ browser }) => {
   await fails(browser, "wake", "woke");
+});
+
+test("a look of a scene asleep under the page", async ({ browser }) => {
+  await fails(browser, "scene-asleep", "scene-sleep");
+});
+
+/** A game with that `under` scene is told to add the line of the guide, and nothing else. */
+async function told(browser: Browser, under: Under): Promise<void> {
+  const findings = await check(browser, { under });
+  expect(failed(findings)).toEqual(['the game has no kept scene "drawing-under"']);
+  expect(findings[0]?.hint).toContain(
+    'export const Under = defineScene("drawing-under", drawingPage(visual), { keepAlive: true });',
+  );
+}
+
+test("a game with no scene under the page", async ({ browser }) => {
+  await told(browser, "none");
+});
+
+test("a scene under the page that is not kept", async ({ browser }) => {
+  await told(browser, "plain");
 });
 
 test("an actor acquired again", async ({ browser }) => {
@@ -167,7 +190,7 @@ test("the pictures pass", async ({ browser }) => {
   expect(await check(browser, { errors })).toEqual([]);
   expect(await check(browser, { density: 2, errors })).toEqual([]);
   expect(errors).toEqual([]);
-  expect(PICTURES).toHaveLength(22);
+  expect(PICTURES).toHaveLength(23);
   await fails(browser, "no-picture", ...PICTURES);
 });
 
@@ -180,6 +203,7 @@ test("planted picture faults", async ({ browser }) => {
       "size-none",
       "size-side",
       "size-set",
+      "picture-frame-repeat",
       "picture-late-frame",
     ],
     "picture-opacity": ["picture-opacity", "picture-late-opacity"],
@@ -202,12 +226,16 @@ test("planted picture faults", async ({ browser }) => {
   }
 });
 
+test("a frame repeated as the whole file", async ({ browser }) => {
+  await fails(browser, "repeat-file", "picture-frame-repeat");
+});
+
 test("a picture painted wrong", async ({ browser }) => {
   test.slow();
   await fails(browser, "flip-x", "picture-flip-x", "picture-anchor");
   await fails(browser, "flip-y", "picture-flip-y", "picture-anchor");
   await fails(browser, "picture-tint", "picture-tint", "tint-turned", "picture-late-tint");
-  await fails(browser, "picture-repeat", "picture-repeat", "size-repeat");
+  await fails(browser, "picture-repeat", "picture-repeat", "size-repeat", "picture-frame-repeat");
   await fails(browser, "picture-anchor", "picture-anchor");
 });
 
