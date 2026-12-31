@@ -152,15 +152,21 @@ describe("ScreenService.toGamePoint", () => {
 
   it("a held size", async () => {
     vi.stubGlobal("ResizeObserver", StubResizeObserver);
-    for (const canvas of [[0, 0, 400, 300] as const, undefined]) {
-      const a = await game({ at: [0, 0, 400, 300], canvas });
-      place(a.root, [0, 0, 800, 300]);
-      if (a.drawn.canvas !== null) place(a.drawn.canvas, [0, 0, 800, 300]);
-      for (const report of reports) report();
-      expect(a.point(100, 50)).toEqual(at(50, 50, 0.5, 1));
-      await a.engine.advance(0.001);
-      expect(a.point(100, 50)).toEqual(at(100, 50, 1, 1));
-    }
+    const a = await game({ at: [0, 0, 400, 300], canvas: [0, 0, 400, 300] });
+    place(a.root, [0, 0, 800, 300]);
+    if (a.drawn.canvas !== null) place(a.drawn.canvas, [0, 0, 800, 300]);
+    for (const report of reports) report();
+    expect(a.point(100, 50)).toEqual(at(50, 50, 0.5, 1));
+    await a.engine.advance(0.001);
+    expect(a.point(100, 50)).toEqual(at(100, 50, 1, 1));
+  });
+
+  it("a size with no canvas", async () => {
+    vi.stubGlobal("ResizeObserver", StubResizeObserver);
+    const a = await game({ at: [0, 0, 400, 300] });
+    place(a.root, [0, 0, 800, 300]);
+    for (const report of reports) report();
+    expect(a.point(100, 50)).toEqual(at(100, 50, 1, 1));
   });
 
   it("late surface", async () => {

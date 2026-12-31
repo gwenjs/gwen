@@ -21,6 +21,30 @@ declare global {
     widths?: Readonly<Record<string, number>>;
     advance?: string;
   }
+  /** After one picture, of a game of `__html`. */
+  interface Laid {
+    /** The `clientWidth` of its element. */
+    element: number;
+    /** The width last given to `resize()` of its HTML renderer. */
+    given: number;
+    /** `useScreen("main").pixels.width`. */
+    screen: number;
+  }
+  var __html:
+    | {
+        /**
+         * One engine on a new element of 400 by 200, with an HTML renderer only. `transition`: its
+         * width takes 300 ms. `ofElement`: its provider is `BrowserSizeProvider` of the element.
+         * `external`: only `advance()` runs it.
+         */
+        open(
+          id: string,
+          options?: { transition?: boolean; ofElement?: boolean; external?: boolean },
+        ): Promise<void>;
+        /** `count` pictures, the width of the element of `id` set before the first one. */
+        run(id: string, count: number, width?: number): Promise<Laid[]>;
+      }
+    | undefined;
   var __shown:
     | {
         /** One engine on a new element of 400 by 200. `external`: only `advance()` runs it. */
