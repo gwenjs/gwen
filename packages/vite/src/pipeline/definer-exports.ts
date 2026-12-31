@@ -147,8 +147,7 @@ function exportsOf(program: Program): ModuleExports | null {
       if (declaration?.type === "TSImportEqualsDeclaration") return null;
       if (statement.exportKind === "type") continue;
       if (declaration !== null) {
-        const own = declared(declaration);
-        if (!own.typeOnly) for (const name of own.names) names.set(name, null);
+        for (const name of declared(declaration).names) names.set(name, null);
       }
       for (const spec of specifiers) {
         if (spec.exportKind === "type") continue;

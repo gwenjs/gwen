@@ -139,6 +139,14 @@ describe("findWrongDefiners", () => {
   });
 
   it("reads node_modules", async () => {
+    // A dev server adds its version query to a file of a package.
+    const versioned = (root: string): Plugin => ({
+      name: "test:versioned",
+      resolveId(source) {
+        if (source !== "versioned-kit") return undefined;
+        return `${join(root, "node_modules/tint-kit/dist/zones.js")}?v=0f1e2d3c`;
+      },
+    });
     const { deps } = await game(
       installed("tint-kit", "./dist/index.js", {
         "dist/index.js": `
@@ -153,15 +161,17 @@ describe("findWrongDefiners", () => {
         "dist/level.js": "export function _() {}\n",
         "dist/zones.js": "export const defineZone = () => {};\n",
       }),
+      (root) => [versioned(root)],
     );
     const found = ["defineLevel", "defineActor", "defineSystem", "defineZone"].map((name) =>
       definer(name, "tint-kit"),
     );
     const typo = definer("defineLevl", "tint-kit");
+    const zone = definer("defineZon", "versioned-kit");
 
-    const wrong = await findWrongDefiners([...found, typo], deps);
+    const wrong = await findWrongDefiners([...found, typo, zone], deps);
 
-    expect(wrong).toStrictEqual([absent(typo)]);
+    expect(wrong).toStrictEqual([absent(typo), absent(zone)]);
   });
 
   it("takes no type", async () => {
@@ -316,6 +326,8 @@ describe("findWrongDefiners", () => {
       "src/d.ts": 'export { z as x } from "./c";\n',
       "src/e.ts": 'export { x } from "./f";\n',
       "src/f.ts": 'export { x } from "./e";\n',
+      "src/g.ts": 'export { x as made } from "./h";\n',
+      "src/h.ts": 'export { gone as x } from "./g";\n',
     });
     const found = [
       definer("inA", "./src/a"),
@@ -325,10 +337,12 @@ describe("findWrongDefiners", () => {
       definer("x", "./src/e"),
     ];
     const typo = definer("nope", "./src/a");
+    // The chain comes back to `g` for a name `g` does not have.
+    const gone = definer("made", "./src/g");
 
-    const wrong = await findWrongDefiners([...found, typo], deps);
+    const wrong = await findWrongDefiners([...found, typo, gone], deps);
 
-    expect(wrong).toStrictEqual([absent(typo)]);
+    expect(wrong).toStrictEqual([absent(typo), absent(gone)]);
   });
 
   it("lists few exports", async () => {
