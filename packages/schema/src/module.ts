@@ -96,8 +96,6 @@ export interface GwenBuildHooks {
   "module:before": (mod: { meta: { name: string } }) => void;
   /** Fired immediately after a module's `setup()` completes. */
   "module:done": (mod: { meta: { name: string } }) => void;
-  /** Fired each time a module calls `gwen.extendViteConfig()`. */
-  "vite:extendConfig": (config: ViteUserConfig) => void;
 }
 
 // ─── GwenBaseConfig ──────────────────────────────────────────────────────────
@@ -291,7 +289,7 @@ export interface GwenKit {
    * @param extender - Function that receives the current config and returns overrides.
    * @example
    * gwen.extendViteConfig(config => ({
-   *   resolve: { alias: { '~assets': './src/assets' } },
+   *   resolve: { alias: { '~assets': '/src/assets' } },
    * }))
    */
   extendViteConfig(extender: (config: ViteUserConfig) => Partial<ViteUserConfig>): void;

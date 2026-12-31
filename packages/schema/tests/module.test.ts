@@ -84,11 +84,4 @@ describe("GwenBuildHooks", () => {
     handler({ meta: { name: "@test/module" } });
     expect(handler).toHaveBeenCalledWith({ meta: { name: "@test/module" } });
   });
-
-  it("vite:extendConfig handler receives a ViteUserConfig-shaped object", () => {
-    const handler = vi.fn<GwenBuildHooks["vite:extendConfig"]>();
-    const config = { resolve: { alias: {} } };
-    handler(config);
-    expect(handler).toHaveBeenCalledWith(config);
-  });
 });
