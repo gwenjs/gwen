@@ -174,7 +174,8 @@ test("fixture pins vite earlier and physics2d later", () => {
   const dependencies = manifest.dependencies ?? {};
   assert.equal(dependencies["@gwenjs/vite"], earlier);
   assert.equal(dependencies["@gwenjs/physics2d"], later);
-  assert.equal(manifest.packageManager, "pnpm@10.33.0");
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.equal(manifest.packageManager, pkg.packageManager);
 });
 test("fixture takes packageManager from the given root", () => {
   withDir((dir) => {

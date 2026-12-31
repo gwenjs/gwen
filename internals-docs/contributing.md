@@ -3,7 +3,9 @@
 ## Prerequisites
 
 - **Node.js** 22 (≥ 22.18.0) or Node.js ≥ 24.3.0
-- **pnpm** ≥ 9
+- **pnpm**: the version of `packageManager` in the root `package.json`
+  - To change it, edit `packageManager` and the `version` in `.github/workflows/plugin-conformance.yml` (satellites call that workflow, so it cannot read the field). `pnpm test:scripts` names a file that was forgotten.
+  - A new major also needs `assertPnpmMajor` in `scripts/stack/one-copy.mjs`.
 - **Rust** 1.99.0, **wasm-pack** 0.13.1, and **wasm-opt** 133 (only needed to rebuild WASM)
   - `rustup toolchain install 1.99.0 --profile minimal`
   - `rustup target add wasm32-unknown-unknown`
