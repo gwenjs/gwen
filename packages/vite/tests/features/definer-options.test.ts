@@ -53,6 +53,8 @@ interface Read {
   readonly doubted: Readonly<Record<string, string>>;
   readonly whats: readonly string[];
   readonly errors: readonly Failure[];
+  /** The warnings of `gwen:features`. */
+  readonly warnings: readonly string[];
 }
 
 /** One build of a game whose entry is `main`. */
@@ -62,6 +64,7 @@ async function read(main: string, options: Options = {}): Promise<Read> {
   game.pkg("my-kit", { "index.js": kit });
   const plugin = pluginOf(definers, features);
   let errors: readonly Failure[] = [];
+  const warnings: string[] = [];
   try {
     await build({
       root: game.root,
@@ -71,7 +74,14 @@ async function read(main: string, options: Options = {}): Promise<Read> {
       build: {
         write: false,
         minify: false,
-        rolldownOptions: { input: path.join(game.root, "main.js") },
+        rolldownOptions: {
+          input: path.join(game.root, "main.js"),
+          onLog(level, log) {
+            if (level === "warn" && log.message.startsWith("[gwen:features]")) {
+              warnings.push(log.message);
+            }
+          },
+        },
       },
     });
   } catch (error) {
@@ -83,6 +93,7 @@ async function read(main: string, options: Options = {}): Promise<Read> {
     doubted: Object.fromEntries(doubts.map((use) => [use.feature, `${use.file}:${use.line}`])),
     whats: doubts.map((use) => use.what),
     errors,
+    warnings,
   };
 }
 
@@ -194,6 +205,30 @@ describe("gwen:features — the options of a scene of a package", { timeout: 60_
     const plain: GwenDefiner = { call: "defineLevel", from: "other-kit", makes: "scene" };
     const one = `${IMPORT}import { defineLevel as other } from "other-kit";\nexport const A = defineLevel("A", { canEnter: () => true });\nexport const B = other("B", { overlay: "modal" });\n`;
     expect((await read(one, { definers: [LEVEL, plain] })).on).toEqual(["sceneGuards"]);
+  });
+
+  it("an undecided name is a doubt", async () => {
+    // A `case` with no braces: the scope index cannot say whether the call is to the local.
+    const main = `${IMPORT}const own = () => 1;\nexport const pick = (x) => {\n  switch (x) {\n    case 1:\n      const defineLevel = own;\n      return defineLevel("A", { overlay: 1 });\n  }\n};\n`;
+    expect((await read(main)).doubted).toEqual({ sceneStack: "main.js:7" });
+    expect((await read(main, { features: { sceneStack: false } })).errors).toEqual([]);
+    // A sure use on the same line replaces the guess.
+    const both = `${CORE}${main.replace("1 });", '1 }) ?? defineScene("S", () => 1, { overlay: 1 });')}`;
+    expect((await read(both, { features: { sceneStack: false } })).errors).toMatchObject([
+      { code: "VITE:FEATURE_OFF" },
+    ]);
+  });
+
+  it("the warning names the source line", async () => {
+    // The types are gone from the text the scan reads: its lines are not those of the source.
+    game.write(
+      "level.ts",
+      `export interface Cave {\n  readonly depth: number;\n}\nexport type Depth = {\n  readonly value: number;\n};\n\nexport { defineLevel } from "my-kit";\n`,
+    );
+    const { warnings } = await read(`export * from "./level.ts";\n`, {
+      features: { sceneStack: false },
+    });
+    expect(warnings).toEqual([expect.stringContaining("At level.ts:8: ")]);
   });
 
   it("fails the build", async () => {
