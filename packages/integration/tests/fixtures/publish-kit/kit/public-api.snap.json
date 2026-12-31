@@ -1,0 +1,10 @@
+{
+  ".": {
+    "values": ["Cloud", "Drop", "Falling", "Puddle", "Rain", "Sky", "fallOf"],
+    "types": ["DropId"]
+  },
+  "./module": {
+    "values": ["default"],
+    "types": []
+  }
+}

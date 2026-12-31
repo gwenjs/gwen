@@ -111,7 +111,7 @@ Write the rule yourself, with the same hook name: the scene does not change. Bri
 
 ## Check the kit {#check}
 
-Add `@gwenjs/plugin-conformance` to `devDependencies`, at an exact version. Build, then run `pnpm exec gwen-conformance check --profile kit`. It reports `0 findings` once the kit also has `public-api.snap.json` (the public names, written by the same command with `--write`), a `README.md` that names each of them, and its `LICENSE`. A kit repository adds more, such as a test file and a CI job: see [Plugin conformance](/kit/plugin-conformance).
+Add `@gwenjs/plugin-conformance` to `devDependencies`, at an exact version. Build, then run `pnpm exec gwen-conformance check --profile kit`. It reports `0 findings` once the kit also has `public-api.snap.json` (the public names, written by the same command with `--write`), a `README.md` that names each of them, and its `LICENSE`. A kit repository adds more, such as a test file and a CI job: see [Plugin conformance](/kit/plugin-conformance). To ship the kit compiled, see [Publish a Kit](/kit/publish-a-kit).
 
 ## Install it {#install}
 

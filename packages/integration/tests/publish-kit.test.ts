@@ -12,10 +12,8 @@ import { MODULES, removeFolders, write } from "./first-kit-setup.ts";
 
 const KIT = fileURLToPath(new URL("./fixtures/publish-kit/kit/package.json", import.meta.url));
 const SETUP = new URL("./publish-kit-setup.ts", import.meta.url).href;
-const BUILT = new URL(
-  "../node_modules/@gwenjs/vite/src/pipeline/built-imports.ts",
-  import.meta.url,
-).href;
+const BUILT = new URL("../node_modules/@gwenjs/vite/src/pipeline/built-imports.ts", import.meta.url)
+  .href;
 const CLI = path.join(MODULES, "@gwenjs/plugin-conformance/dist/cli.js");
 const DEV_TEXT = "drops kit: a drop cannot rise";
 
@@ -121,7 +119,7 @@ useActor(Cloud).nope();
 
   it("the kit imports only promised or written names", async () => {
     const { help, kit: dir } = await built();
-    const { BUILT_IMPORTS }: typeof import("@gwenjs/vite/src/pipeline/built-imports.js") =
+    const { BUILT_IMPORTS }: { BUILT_IMPORTS: readonly { module: string; name: string }[] } =
       await import(/* @vite-ignore */ BUILT);
     const promised = BUILT_IMPORTS.map((each) => `${each.module} ${each.name}`);
 
