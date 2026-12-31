@@ -619,6 +619,38 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("both pages give the screen text recipe", () => {
+    const recipe = [
+      "`@gwenjs/plugin-conformance/hud-page`",
+      "`hudPage(hud)`",
+      "main scene",
+      "`@gwenjs/plugin-conformance/hud`",
+      "`checkHud(page, { density })`",
+      "`DRAWING_VIEWPORT`",
+      "1 and 2",
+      "`corner`",
+      "`same-name`",
+      "`stack`",
+      "`empty`",
+      "`set-again`",
+    ];
+    const french: Record<string, string> = {
+      "main scene": "scène principale",
+      "1 and 2": "1 et 2",
+    };
+    for (const page of PAGES) {
+      const body = section(page, "hud").join("\n");
+      expect(
+        recipe
+          .map((phrase) => (page === FR ? (french[phrase] ?? phrase) : phrase))
+          .filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+      const headings = ids(page);
+      expect(headings[headings.indexOf("drawing") + 1], page).toBe("hud");
+    }
+  });
+
   it("both pages say how to run the recipe", () => {
     const written = "`.gwen/`, `dist/`, `tsconfig.json`";
     const stack = [

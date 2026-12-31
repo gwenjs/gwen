@@ -1,6 +1,10 @@
-/** `hudPage` on a real build: the elements of the fixture HUD say what each step shows. */
+/**
+ * `hudPage` and `checkHud` on a real build: the elements of the fixture HUD say what each step
+ * shows, the fixture passes, and each fault planted in it fails.
+ */
 import { expect, test, type Page } from "@playwright/test";
-import { closeHudApp, visit } from "./hud-support";
+import { failed } from "./drawing-support";
+import { check, closeHudApp, visit } from "./hud-support";
 
 declare global {
   var __gwenHud: ((step: string) => Promise<boolean>) | undefined;
@@ -101,4 +105,43 @@ test("the hud page changes step", async ({ page }) => {
     expect(await texts(page), unknown).toEqual({ left: ["-", "HHHH"], right: [] });
   }
   expect(errors).toEqual([]);
+});
+
+test("the hud fixture passes", async ({ browser }) => {
+  const errors: string[] = [];
+  expect(await check(browser, { errors })).toEqual([]);
+  expect(await check(browser, { density: 2, errors })).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("planted hud faults", async ({ browser }) => {
+  test.slow();
+  const faults: Record<string, string> = {
+    "corner-left": "corner",
+    "corner-right": "corner",
+    "same-name": "same-name",
+    "stack-left": "stack",
+    "stack-right": "stack",
+    "never-set": "empty",
+    emptied: "empty",
+    "set-again": "set-again",
+  };
+  for (const [fault, name] of Object.entries(faults)) {
+    const findings = await check(browser, { fault });
+    expect.soft(failed(findings), fault).toEqual([name]);
+    for (const finding of findings) {
+      expect.soft(finding.code).toBe("CONFORMANCE:DRAWING");
+      expect.soft(finding.hint).not.toBe("");
+    }
+  }
+});
+
+test("hud page with no ink", async ({ browser }) => {
+  expect(failed(await check(browser, { fault: "blank" }))).toEqual([
+    "corner",
+    "same-name",
+    "stack",
+    "empty",
+    "set-again",
+  ]);
 });
