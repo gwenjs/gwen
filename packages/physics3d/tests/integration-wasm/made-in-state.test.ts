@@ -45,6 +45,10 @@ const corners = [-0.5, 0.5].flatMap((x) =>
   [-0.5, 0.5].flatMap((y) => [-0.5, 0.5].flatMap((z) => [x, y, z])),
 );
 
+/** A cube 1 m wide at `AWAY`: a convex takes no offset. */
+const hull = () =>
+  new Float32Array(corners.map((value, i) => (i % 3 === 0 ? value + AWAY : value)));
+
 const FLOOR = { heights: new Float32Array(4), rows: 2, cols: 2, scaleX: 20, scaleZ: 20 };
 
 /** A new url at each call: a second load of one url would not fetch again. */
@@ -79,7 +83,7 @@ const CASES: readonly Case[] = [
     useCompoundCollider({ shapes: [{ type: "sphere", radius: 0.5, offsetX: AWAY, sensor }] }),
   ),
   ...collider("useConvexCollider", COLLIDER, (sensor) =>
-    useConvexCollider({ vertices: new Float32Array(corners), offsetX: AWAY, sensor }),
+    useConvexCollider({ vertices: hull(), sensor }),
   ),
   [
     "useHeightfieldCollider",

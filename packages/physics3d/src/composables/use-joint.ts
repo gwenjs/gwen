@@ -145,6 +145,9 @@ function makeJoint(physics: Physics3DAPI, opts: UseJointOpts): JointHandle3D {
  * `engine.run()`, `onStart`, `onUpdate`, the `enter` and `exit` of a state) it is
  * made at once.
  *
+ * One made in the `enter` of a state: `dispose()` it in `exit`, else each entry
+ * adds one more joint, and it stays after a release of the actor.
+ *
  * When `axis` is given, a missing field of `axis` is 0. No `axis` and `{}` are the
  * y axis. An axis of zeros is sent as it is: x for a slider, y for a hinge. The
  * joint persists until `handle.dispose()`, and is lost after `disable()` then

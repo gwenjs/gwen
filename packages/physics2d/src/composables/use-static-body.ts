@@ -37,7 +37,7 @@ export function useStaticBody(_options?: StaticBodyOptions<"2d">): StaticBodyHan
   useEngine("useStaticBody"); // First: outside an engine, the error names this composable.
   const physics = usePhysics2D();
   const entityId = useEntityId("useStaticBody");
-  const record = useActorBody2D(physics);
+  const record = useActorBody2D(physics, "useStaticBody");
   record.declare({ kind: "fixed" }, "useStaticBody");
 
   let handle = 0; // The last one: a disabled body has none.

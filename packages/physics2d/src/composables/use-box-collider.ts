@@ -32,5 +32,11 @@ export function useBoxCollider(options: BoxColliderOptions<"2d">): BoxColliderHa
   useEntityId("useBoxCollider");
 
   const { w, h, sensor: isSensor = false, ...box } = options;
-  return useActorBody2D(physics).add({ ...box, shape: "box", hw: w / 2, hh: h / 2, isSensor });
+  return useActorBody2D(physics, "useBoxCollider").add({
+    ...box,
+    shape: "box",
+    hw: w / 2,
+    hh: h / 2,
+    isSensor,
+  });
 }

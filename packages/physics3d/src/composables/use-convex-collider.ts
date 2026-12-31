@@ -94,5 +94,5 @@ export function useConvexCollider(options: ConvexColliderOptions): ConvexCollide
   checkZoneDensity(isSensor, hull.density);
   // A copy: the body is built later, and again at each rebuild.
   const shape = { type: "convex", vertices: new Float32Array(vertices) } as const;
-  return useActorBody3D(physics).add({ ...hull, shape, isSensor });
+  return useActorBody3D(physics, "useConvexCollider").add({ ...hull, shape, isSensor });
 }

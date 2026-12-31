@@ -43,6 +43,21 @@
         "cause": "Dev seulement. Un champ du contact de `onAnyContact` ou de `onContact` a été lu après le retour de son callback. Un seul objet sert à tous les contacts. Une build de production ne vérifie pas.",
         "fix": "Copiez dans le callback les champs que vous gardez."
       }
+    },
+    {
+      "name": "MADE_IN_STATE",
+      "kind": "error",
+      "engine": false,
+      "en": {
+        "cause": "A body or a collider composable was called in the `enter` or the `exit` of a state of `useStates()`. An actor makes its body and its colliders in its factory, so the call makes nothing. A joint is not refused.",
+        "fix": "Call it in the factory of the actor, then turn it on and off in the state: `enable()` and `disable()` of a body handle, `enabled` of a collider handle (of each of its `colliders` for a compound collider). A character controller has neither: call `move()` only in the states that need it.",
+        "note": "Example. In the factory, `const body = useDynamicBody()`, then `useStates(\"awake\", { awake: {}, asleep: { enter: () => body.disable(), exit: () => body.enable() } })`."
+      },
+      "fr": {
+        "cause": "Un composable de corps ou de collider a été appelé dans le `enter` ou le `exit` d'un état de `useStates()`. Un acteur crée son corps et ses colliders dans sa factory, donc l'appel ne crée rien. Un joint n'est pas refusé.",
+        "fix": "Appelez-le dans la factory de l'acteur, puis activez-le et désactivez-le dans l'état : `enable()` et `disable()` d'un handle de corps, `enabled` d'un handle de collider (de chacun de ses `colliders` pour un collider composé). Un contrôleur de personnage n'a ni l'un ni l'autre : appelez `move()` seulement dans les états qui en ont besoin.",
+        "note": "Exemple. Dans la factory, `const body = useDynamicBody()`, puis `useStates(\"awake\", { awake: {}, asleep: { enter: () => body.disable(), exit: () => body.enable() } })`."
+      }
     }
   ]
 }

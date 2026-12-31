@@ -493,6 +493,12 @@ Cause. Dev only, level warn, once per engine. A collider has a `layer` or a `mas
 ### PHYSICS:CONTACT_EXPIRED {#physics-contact-expired}
 
 Cause. Dev only. A field of the contact of `onAnyContact` or `onContact` was read after its callback returned. One object serves every contact. A production build does not check. Fix. Copy the fields you keep inside the callback.
+
+### PHYSICS:MADE_IN_STATE {#physics-made-in-state}
+
+Cause. A body or a collider composable was called in the `enter` or the `exit` of a state of `useStates()`. An actor makes its body and its colliders in its factory, so the call makes nothing. A joint is not refused. Fix. Call it in the factory of the actor, then turn it on and off in the state: `enable()` and `disable()` of a body handle, `enabled` of a collider handle (of each of its `colliders` for a compound collider). A character controller has neither: call `move()` only in the states that need it.
+
+Example. In the factory, `const body = useDynamicBody()`, then `useStates("awake", { awake: {}, asleep: { enter: () => body.disable(), exit: () => body.enable() } })`.
 <!-- errors-table:end PHYSICS -->
 
 ## @gwenjs/physics2d

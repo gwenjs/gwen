@@ -35,5 +35,10 @@ export function useCapsuleCollider(options: CapsuleColliderOptions<"2d">): Capsu
 
   const { sensor: isSensor = false, height, ...capsule } = options;
   const halfHeight = Math.max(0, height / 2 - options.radius);
-  return useActorBody2D(physics).add({ ...capsule, shape: "capsule", halfHeight, isSensor });
+  return useActorBody2D(physics, "useCapsuleCollider").add({
+    ...capsule,
+    shape: "capsule",
+    halfHeight,
+    isSensor,
+  });
 }

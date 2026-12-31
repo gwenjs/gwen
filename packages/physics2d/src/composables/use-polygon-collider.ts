@@ -36,5 +36,7 @@ export function usePolygonCollider(options: PolygonColliderOptions): PolygonColl
   useEntityId("usePolygonCollider");
 
   const { sensor: isSensor = false, ...polygon } = options;
-  return useActorBody2D(physics).add(polygonCollider({ ...polygon, isSensor }));
+  return useActorBody2D(physics, "usePolygonCollider").add(
+    polygonCollider({ ...polygon, isSensor }),
+  );
 }

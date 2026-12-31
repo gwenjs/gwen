@@ -134,6 +134,9 @@ export function useActorMesh3D(
     settle("active");
   };
 
+  // First: refused in a state, before any listener.
+  const record = useActorBody3D(physics, "useMeshCollider");
+
   // Read before the plugins go: a body that is off then has no mesh to miss. The teardown ends the
   // actor first, and reads it then: the hook is for an actor it drops with no callback.
   let heldAtStop = false;
@@ -175,7 +178,6 @@ export function useActorMesh3D(
     hook(ctx, id, colliderOptions);
     added = colliderOptions;
   };
-  const record = useActorBody3D(physics);
   const base = record.add({ ...surface, shape, isSensor, mesh });
 
   onDestroy(() => {

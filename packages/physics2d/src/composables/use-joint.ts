@@ -56,6 +56,8 @@ const fits = (words: Float32Array, at: number, min: number): boolean =>
  * In a `defineActor()` factory, it is made when the factory ends, gives the actor no body, goes
  * when that actor ends or is released, and a pool reuse makes it again unless a body is gone.
  * Elsewhere, the `enter` and `exit` of a state too, it is made at once, and nothing makes it again.
+ * One made in an `enter`: `dispose()` it in `exit`, else each entry adds one more joint, until one
+ * of its bodies goes.
  *
  * @throws {GwenError} `PHYSICS2D:STALE_ENTITY` (dead entity), `BODY_NOT_FOUND` (no body) or
  * `INVALID_QUERY` (refused number, the same body twice). In a factory, the spawn throws.

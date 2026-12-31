@@ -74,7 +74,7 @@ export function useDeclaredBody(
   composable: string,
   body: Omit<Body3D, "pose"> & BodyStart,
 ) {
-  const record = useActorBody3D(physics);
+  const record = useActorBody3D(physics, composable);
   record.declare({ ...body, pose: useBodyPose(physics, entityId, body) }, composable);
 
   let handle = 0; // The last one: a disabled body has none.

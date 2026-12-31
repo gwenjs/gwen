@@ -90,7 +90,7 @@ export function useCompoundCollider(
   const added = shapes.map((spec) => {
     const { offsetX, offsetY, offsetZ, sensor = false, friction, restitution, ...rest } = spec;
     const { density, ...shape } = rest;
-    return useActorBody3D(physics).add({
+    return useActorBody3D(physics, "useCompoundCollider").add({
       ...{ ...shared, shape, offsetX, offsetY, offsetZ, isSensor: sensor },
       ...(friction === undefined ? {} : { friction }),
       ...(restitution === undefined ? {} : { restitution }),

@@ -216,9 +216,11 @@ function build(
   });
 }
 
-const bodies = new WeakMap<Physics2DAPI, () => ActorBody<Body2D, Collider2D>>();
+type Records = ReturnType<typeof createActorBodies<Body2D, Collider2D>>;
 
-function bodiesOf(physics: Physics2DAPI): () => ActorBody<Body2D, Collider2D> {
+const bodies = new WeakMap<Physics2DAPI, Records>();
+
+function bodiesOf(physics: Physics2DAPI): Records {
   const seam = bodySeams.get(physics);
   if (seam === undefined) {
     throw new GwenError(Physics2DErrorCodes.NOT_INITIALIZED, "no physics2d plugin made it.");
@@ -306,9 +308,15 @@ export function bodyHandleOf(physics: Physics2DAPI, entityId: EntityId): number 
   return st && ownsBody(st, entityId) ? st.handleBySlot.get(entityIndex(entityId)) : undefined;
 }
 
-/** The record of the body of the actor being built, in the world of `physics`. Factory only. */
-export function useActorBody2D(physics: Physics2DAPI): ActorBody<Body2D, Collider2D> {
-  const record = (bodies.get(physics) ?? bodiesOf(physics))();
+/**
+ * The record of the body of the actor being built, in the world of `physics`. Factory only:
+ * a refusal names `composable`.
+ */
+export function useActorBody2D(
+  physics: Physics2DAPI,
+  composable?: string,
+): ActorBody<Body2D, Collider2D> {
+  const record = (bodies.get(physics) ?? bodiesOf(physics))(composable);
   const entityId = useEntityId("useActorBody2D");
   // Until the factory ends, a service call that names the actor builds the record first.
   const pending = bodySeams.get(physics)?.st.pending;
