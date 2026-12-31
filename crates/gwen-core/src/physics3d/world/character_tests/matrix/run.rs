@@ -167,6 +167,8 @@ pub(super) fn run(row: &Row, mut cross: Cross) -> Checked<Seen> {
             1.5
         }
         Scene::Slow(..) => 3.0,
+        // At 4 m/s, 1.5 s of walk goes past the edge of a floor of half size 5.
+        Scene::Floor(half, _) if half <= 5.0 && cross.speed > 1.0 => 1.0,
         Scene::LowCeiling | Scene::WallBehind(_) | Scene::Floor(..) => 1.5,
         _ => seconds(scene.length(), cross.speed),
     };

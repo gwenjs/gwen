@@ -410,8 +410,14 @@ impl Scene {
             Scene::Step(h) | Scene::Ceiling(h, _) | Scene::Way(h, _) => climbed(h),
             Scene::Turned(h) | Scene::Kinematic(h) | Scene::Platform(h, ..) => climbed(h),
             Scene::Ledge(h, _) => climbed(h),
-            Scene::Stairs(rise, _) => climbed(5.0 * rise),
-            Scene::RampStep(h) => RAMP_UP + h,
+            // A round hero rests on the edge of a stair once their skin reaches its face.
+            Scene::Stairs(rise, tread) => {
+                let reached = |k: &u8| at.x + R + 0.001 >= 1.0 + tread * f32::from(k - 1);
+                climbed(rise * f32::from((1..=5).rev().find(reached).unwrap_or(0)))
+            }
+            // The ramp carries them up to its flat, then the step does from its face.
+            Scene::RampStep(h) if at.x + R + 0.001 >= 2.7 => RAMP_UP + climbed(h),
+            Scene::RampStep(_) => ((at.x - 0.68).max(0.0) * RAMP_UP).min(RAMP_UP) + 0.03,
             Scene::RampLedge(_) => (at.x - 0.68).max(0.0) * RAMP_UP + 0.03,
             Scene::Slope((_, sin, cos)) if sin <= LIMIT_SIN => {
                 (at.x - 0.68).max(0.0) * sin / cos + 0.05
