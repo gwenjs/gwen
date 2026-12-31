@@ -9,3 +9,4 @@ Loose = Direct;
 export const NAME = "imported";
 export const Other = { components: [] };
 export const Hidden = definePrefab([]);
+export const Owned = definePrefab([]);
