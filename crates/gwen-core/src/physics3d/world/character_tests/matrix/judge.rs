@@ -202,8 +202,13 @@ pub(super) fn judge_runs(
     let mut found = Vec::new();
     for (at, (&base, (cross, fresh))) in base.iter().zip(fresh).enumerate() {
         if let Some(what) = worse(row.scene, base, *fresh) {
+            // The record of a climb row holds a code alone: its other numbers are not the base.
+            let was = match walked(row.scene) {
+                true => format!("{base:?}"),
+                false => format!("code {}", base.code),
+            };
             found.push(format!(
-                "{name} run {at} ({cross}) {what}: {base:?} -> {fresh:?}"
+                "{name} run {at} ({cross}) {what}: {was} -> {fresh:?}"
             ));
         }
     }
