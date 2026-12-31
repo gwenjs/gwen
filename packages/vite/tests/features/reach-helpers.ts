@@ -72,7 +72,7 @@ export interface GameOptions {
   readonly plugins?: readonly Plugin[];
   /** Entries beside `main.js`: paths relative to the game folder. */
   readonly entries?: readonly string[];
-  readonly treeshake?: false;
+  readonly treeshake?: false | { readonly annotations?: false };
   readonly external?: string[];
 }
 
@@ -108,7 +108,7 @@ export async function buildGame(game: Project, options: GameOptions = {}): Promi
         rolldownOptions: {
           input,
           external: options.external ?? [],
-          ...(options.treeshake === false ? { treeshake: false } : {}),
+          ...(options.treeshake === undefined ? {} : { treeshake: options.treeshake }),
           onLog(level, log) {
             if (!log.message.startsWith("[gwen:features]")) return;
             (level === "warn" ? warnings : notes).push(log.message);
