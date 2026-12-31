@@ -21,7 +21,7 @@ import {
 import { withDebug, type GwenDebugOption } from "./debug-option.js";
 import { entryModuleId, GWEN_ENTRY_ID, withEntryTag } from "./entry-tag.js";
 import { ViteErrorCodes } from "./errors.generated.js";
-import { atGameRoot, type GameRootApi } from "./game-root.js";
+import { atGameRoot, gameFolder, type GameRootApi } from "./game-root.js";
 import {
   bindServerDisposal,
   listen,
@@ -164,6 +164,8 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   let viteRoot = projectRoot;
   /** The folder of the game of the resolution that runs: `projectRoot` waits for the swap. */
   let loading = projectRoot;
+  /** That folder as written: `gwen.config.ts` is read in it. */
+  let written = projectRoot;
   let entryProfile: EntryProfile = "release";
   let _rooted: RootedPlugins | undefined;
   let _resolved: ResolvedGwenConfig | undefined;
@@ -181,7 +183,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   let _loadPromise: Promise<void> | undefined;
   let _sceneState: SceneState | undefined;
   let _generation = 0;
-  const localPluginsScan: LocalPluginsDirOption = { root: process.cwd() };
+  const localPluginsScan: LocalPluginsDirOption = {};
   const _sharedAutoImports: AutoImport[] = [];
   const pipeline = createTransformPipeline({
     units: optimizerEnabled(options.optimizer)
@@ -236,8 +238,8 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
         ...installedBy(gwenConfig, app, APP_PACKAGE_JSON, () => _underVitest),
       }),
     );
-    const rootedFor = (vite: string): RootedPlugins => rootPlugins(root, gwenConfig, app, vite);
-    const rooted = rootedFor(root);
+    const rootedFor = (vite: string): RootedPlugins => rootPlugins(loading, gwenConfig, app, vite);
+    const rooted = rootedFor(loading);
     _next = { rooted, app, rootedFor };
     _moduleVitePlugins.length = 0;
     for (const plugin of app.vitePlugins) {
@@ -250,7 +252,6 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       _resolved = rooted.config;
       _app = app;
       _sceneState = undefined;
-      localPluginsScan.root = root;
       localPluginsScan.dir = gwenConfig.localPluginsDir ?? "src/plugins";
       _sharedAutoImports.length = 0;
       _sharedAutoImports.push(...app.autoImports);
@@ -273,12 +274,12 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
     async config(userConfig: { root?: string }, env?: ConfigEnv) {
       const root = path.resolve(userConfig.root ?? process.cwd());
-      loading = root;
+      loading = gameFolder((written = root));
       // The list of plugins has just been loaded from this folder: it is the same load, so that
       // `gwen.config.ts`, each `setup` and each extender run once.
       const listed = project.reuse(root, userConfig, env);
       if (listed === undefined) dropLoad();
-      swap.take(() => (projectRoot = viteRoot = root));
+      swap.take(() => (projectRoot = viteRoot = loading));
       if (listed !== undefined) return listed;
       await _loadModules(root);
       const base = {
@@ -322,10 +323,13 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
     configResolved(config) {
       const next = _next;
+      // `gwen.config.ts` can set `resolve.preserveSymlinks`: Vite knows it here.
+      loading = gameFolder(written, config.resolve?.preserveSymlinks);
       const rooted = next?.rootedFor(config.root);
       _underVitest = config.plugins?.some(({ name }) => name === "vitest:mocks") === true;
       // Said of the config that runs: a refused restart warns of nothing.
       swap.take(() => {
+        projectRoot = loading;
         viteRoot = config.root;
         if (rooted !== undefined) {
           _rooted = rooted;

@@ -1,7 +1,5 @@
-/**
- * @file The folder of the game: the one `gwen()` loads `gwen.config.ts` from. `vite.root` of that
- * config moves the root of Vite (the page, `public`, addresses in `/…`), not `src` nor `.gwen`.
- */
+/** @file The folder of the game, of `gwen.config.ts`: `vite.root` does not move `src` nor `.gwen`. */
+import fs from "node:fs";
 import type { Plugin } from "vite";
 
 /** What the `api` of the `gwen` plugin gives. */
@@ -18,6 +16,11 @@ function hasGameRoot(api: unknown): api is GameRootApi {
   );
 }
 
+/** `folder` as Vite reads its `root`: links followed unless `preserveSymlinks`, as in module ids. */
+export function gameFolder(folder: string, preserveSymlinks = false): string {
+  return preserveSymlinks || !fs.existsSync(folder) ? folder : fs.realpathSync.native(folder);
+}
+
 /** The folder of the game. The root of Vite without `gwen()`: there is no `gwen.config.ts`. */
 export function gameRoot(config: {
   readonly root: string;
@@ -27,10 +30,7 @@ export function gameRoot(config: {
   return hasGameRoot(api) ? api.gameRoot() : config.root;
 }
 
-/**
- * `plugin` whose `configResolved` reads the folder of the game as `config.root`: the transform
- * pipeline names a default actor by its path from there, and follows the barrels under it.
- */
+/** `plugin` given the folder of the game as `config.root`: the pipeline names actors from it. */
 export function atGameRoot<Api>(plugin: Plugin<Api>): Plugin<Api> {
   const hook = plugin.configResolved;
   if (typeof hook !== "function") return plugin;
