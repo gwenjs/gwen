@@ -42,6 +42,12 @@ const CASES = [
   "modal-pool-no-transform",
   "woke",
   "reused",
+  "picture-late-size",
+  "picture-late-frame",
+  "picture-late-opacity",
+  "picture-late-tint",
+  "box-late-size",
+  "box-late-color",
 ];
 
 /** The cases that draw a picture. */
@@ -60,7 +66,7 @@ test("fixture passes", async ({ browser }) => {
 test("planted faults", async ({ browser }) => {
   test.slow();
   const faults: Record<string, readonly string[]> = {
-    size: ["size"],
+    size: ["size", "box-late-size"],
     anchor: ["anchor", "anchor-outside"],
     order: ["order", "half-order", "picture-order", "reorder", "picture-reorder"],
     opacity: ["opacity", "reused"],
@@ -161,15 +167,22 @@ test("the pictures pass", async ({ browser }) => {
   expect(await check(browser, { errors })).toEqual([]);
   expect(await check(browser, { density: 2, errors })).toEqual([]);
   expect(errors).toEqual([]);
-  expect(PICTURES).toHaveLength(18);
+  expect(PICTURES).toHaveLength(22);
   await fails(browser, "no-picture", ...PICTURES);
 });
 
 test("planted picture faults", async ({ browser }) => {
   test.slow();
   const faults: Record<string, readonly string[]> = {
-    "picture-frame": ["picture-frame", "picture-anchor", "size-none", "size-side", "size-set"],
-    "picture-opacity": ["picture-opacity"],
+    "picture-frame": [
+      "picture-frame",
+      "picture-anchor",
+      "size-none",
+      "size-side",
+      "size-set",
+      "picture-late-frame",
+    ],
+    "picture-opacity": ["picture-opacity", "picture-late-opacity"],
     "picture-rotation": ["picture-rotation", "tint-turned"],
     "picture-scale": ["picture-scale"],
     // `pixelated` ignored: the cases that enlarge a pixelated picture.
@@ -180,9 +193,9 @@ test("planted picture faults", async ({ browser }) => {
     "pictures-front": ["picture-order"],
     "pictures-back": ["picture-order", "picture-reorder"],
     "size-none": ["size-none"],
-    "size-side": ["size-side", "size-set"],
+    "size-side": ["size-side", "size-set", "picture-late-size", "picture-late-frame"],
     "size-repeat": ["size-repeat"],
-    "size-set": ["size-set"],
+    "size-set": ["size-set", "picture-late-size", "picture-late-frame"],
   };
   for (const [fault, cases] of Object.entries(faults)) {
     expect.soft(failed(await check(browser, { fault })), fault).toEqual(cases);
@@ -193,7 +206,7 @@ test("a picture painted wrong", async ({ browser }) => {
   test.slow();
   await fails(browser, "flip-x", "picture-flip-x", "picture-anchor");
   await fails(browser, "flip-y", "picture-flip-y", "picture-anchor");
-  await fails(browser, "picture-tint", "picture-tint", "tint-turned");
+  await fails(browser, "picture-tint", "picture-tint", "tint-turned", "picture-late-tint");
   await fails(browser, "picture-repeat", "picture-repeat", "size-repeat");
   await fails(browser, "picture-anchor", "picture-anchor");
 });
@@ -212,6 +225,32 @@ test("an order set on a shown look", async ({ browser }) => {
   }
   // Only the `set` of a picture: it has its own path in a renderer.
   await fails(browser, "picture-set-order", "picture-reorder");
+});
+
+test("a drawn picture that keeps its computed size", async ({ browser }) => {
+  // `size-set` calls `set` before the pictures load: it passes.
+  await fails(browser, "picture-late-size", "picture-late-size", "picture-late-frame");
+});
+
+test("a drawn picture that keeps its frame", async ({ browser }) => {
+  await fails(browser, "picture-late-frame", "picture-late-frame");
+});
+
+test("a drawn picture that keeps its opacity", async ({ browser }) => {
+  await fails(browser, "picture-late-opacity", "picture-late-opacity");
+});
+
+test("a drawn picture that keeps its tint", async ({ browser }) => {
+  await fails(browser, "picture-late-tint", "picture-late-tint");
+});
+
+test("a drawn box that keeps its size", async ({ browser }) => {
+  await fails(browser, "box-late-size", "box-late-size");
+});
+
+test("a drawn box that keeps its colour", async ({ browser }) => {
+  // `reused` already sets a new colour on a drawn box.
+  await fails(browser, "box-late-color", "reused", "box-late-color");
 });
 
 test("a picture that never loads", async ({ browser }) => {

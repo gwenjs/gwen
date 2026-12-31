@@ -860,4 +860,22 @@ describe("plugin conformance docs", () => {
       ).toEqual([]);
     }
   });
+
+  it("both pages list the late set cases", () => {
+    const added = [
+      "`picture-late-size`",
+      "`picture-late-frame`",
+      "`picture-late-opacity`",
+      "`picture-late-tint`",
+      "`box-late-size`",
+      "`box-late-color`",
+    ];
+    for (const page of PAGES) {
+      const body = section(page, "drawing").join("\n");
+      expect(
+        added.filter((name) => !body.includes(name)),
+        page,
+      ).toEqual([]);
+    }
+  });
 });
