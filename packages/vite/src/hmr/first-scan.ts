@@ -23,6 +23,15 @@ function readFolder(dir: string, flat?: boolean): Map<string, number | null> | n
   }
 }
 
+/** `undefined` for a file that is not there or cannot be read: nothing to tell. */
+export function savedAt(file: string): number | undefined {
+  try {
+    return statSync(file, { throwIfNoEntry: false })?.mtimeMs;
+  } catch {
+    return undefined;
+  }
+}
+
 /** What the watcher excludes (`ignored`, editor swap files) is never held: never told. */
 export function excludedBy(watcher: ViteDevServer["watcher"]): (file: string) => boolean {
   const { ignored = [], atomic } = watcher.options;
@@ -52,11 +61,9 @@ export function followFirstScan(
   let doubted = new Set<string>();
   // A save that the watcher tells, or another follower on it, is not told again (#2309).
   const onChange = (file: string): void => {
-    if (spec.flat === true && before?.has(file) === true) {
-      before.set(file, statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0);
-    }
+    if (before?.has(file) === true) before.set(file, savedAt(file) ?? 0);
   };
-  watcher.on("change", onChange);
+  if (spec.flat === true) watcher.on("change", onChange);
 
   function compare(): boolean {
     // The restart that started this comparison moved the folder: the move tells nothing.
@@ -96,6 +103,7 @@ export function followFirstScan(
   // A restart gives the server a new watcher: the new server compares for itself.
   function tick(): void {
     if (server.watcher === watcher && compare()) timer = setTimeout(tick, INTERVAL);
+    else watcher.off("change", onChange);
   }
   let timer = setTimeout(tick, INTERVAL);
   return () => {
