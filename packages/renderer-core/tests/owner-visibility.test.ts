@@ -198,7 +198,7 @@ describe("useOwnerVisibility", () => {
     expect(leftUnder.seen.answers).toEqual([true, false]);
   });
 
-  // A hot swap runs the new factory in a dev build only.
+  // A hot swap runs the new factory in a dev build only
   it.runIf(__GWEN_DEV__)("a pooled actor reloaded stays hidden", async () => {
     for (const modal of [false, true]) {
       const game = await openPool();
