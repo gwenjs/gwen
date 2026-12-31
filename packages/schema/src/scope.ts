@@ -60,6 +60,11 @@ export interface SpawnAfterScopeEndDetail {
 export interface IGwenScope {
   readonly meta: GwenScopeMeta;
   readonly engine: GwenEngineBase;
+  /**
+   * The scope above this one, or `null`. In an `enter` of `useStates()`, the current scope is the
+   * one of the state and its parent is the scope of the actor, which does not count it in
+   * `childCount`.
+   */
   readonly parent: IGwenScope | null;
   /** What this scope is doing. See {@link GwenScopeState}. */
   readonly state: GwenScopeState;

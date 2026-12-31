@@ -59,7 +59,8 @@ export interface ScopeEngine extends GwenEngineBase {
 export class GwenScope implements IGwenScope {
   readonly meta: GwenScopeMeta;
   readonly engine: ScopeEngine;
-  readonly parent: GwenScope | null;
+  // Written after birth by `useStates()` alone, on a scope that is not among the children.
+  parent: GwenScope | null;
 
   /** @internal */
   readonly _hookable: ScopedHookable;
