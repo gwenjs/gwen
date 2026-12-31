@@ -66,25 +66,27 @@ describe("reach over the modules of a graph", () => {
   });
 
   it("a call chain and a cycle", () => {
+    // Each module is listed before the one that asks it: one pass over the list is not enough.
     const files: Files = {
-      game: `import { go } from "entry";\nimport { f } from "ring1";\nimport { x } from "loop1";\ngo(f, x);\n`,
+      // The third package, which calls back.
+      back: `import { far } from "lib";\nexport function again() { use("again"); far(); }\n`,
+      lib: `import { again } from "back";\nexport function far() { use("far"); again(); }\nexport function idle() { use("idle"); }\n`,
+      step: `import { far } from "lib";\nimport { go } from "entry";\nexport function next() { use("next"); far(); go(); }\nexport function other() { use("other"); }\n`,
       // One file, then a second one that imports the first back.
       entry: `import { next, other } from "step";\nfunction local() { next(); }\nexport function go() { use("go"); local(); }\nexport function stay() { use("stay"); other(); }\n`,
-      // The third file is another package, which calls back too.
-      step: `import { far } from "lib";\nimport { go } from "entry";\nexport function next() { use("next"); far(); go(); }\nexport function other() { use("other"); }\n`,
-      lib: `import { again } from "back";\nexport function far() { use("far"); again(); }\nexport function idle() { use("idle"); }\n`,
-      back: `import { far } from "lib";\nexport function again() { use("again"); far(); }\n`,
-      ring1: `export * from "ring2";\n`,
       ring2: `export * from "ring1";\n${marked("f", "g")}`,
-      loop1: `export { x } from "loop2";\n`,
+      ring1: `export * from "ring2";\n`,
       loop2: `export { x } from "loop1";\n`,
+      loop1: `export { x } from "loop2";\n`,
+      game: `import { go } from "entry";\nimport { f } from "ring1";\nimport { x } from "loop1";\ngo(f, x);\n`,
     };
-    expect(graph(files).live).toEqual(["go", "next", "far", "again", "f"]);
+    expect(graph(files).live).toEqual(["again", "far", "next", "go", "f"]);
   });
 
   it("unread and unknown", () => {
     const files: Files = {
-      game: `import { a } from "evaluated";\nimport { nope } from "flat";\nexport const g = [a, nope];\n`,
+      // Nothing is asked of \`evaluated\`: it counts because it is unread.
+      game: `import "evaluated";\nimport { nope } from "flat";\nexport const g = nope;\n`,
       // A direct \`eval\`: the module cannot be read this way.
       evaluated: `import { far } from "lib";\nexport * from "starred";\nfunction lost() { use("lost"); far(); }\nexport const a = (t) => eval(t);\n`,
       flat: `import { deep } from "other";\nfunction dead() { use("dead"); deep(); }\nexport const v = 1;\n`,
@@ -92,7 +94,12 @@ describe("reach over the modules of a graph", () => {
       starred: marked("s"),
       other: marked("deep", "shallow"),
     };
-    expect(graph(files).live).toEqual(["lost", "dead", "far", "s", "deep"]);
+    const { live, asked } = graph(files);
+    expect([live, asked.get("evaluated")?.whole, asked.get("flat")?.whole]).toEqual([
+      ["lost", "dead", "far", "s", "deep"],
+      true,
+      true,
+    ]);
   });
 
   it("a key or a default of a pattern is no export", () => {
