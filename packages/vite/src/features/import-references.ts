@@ -10,7 +10,7 @@ import { createScopeIndex } from "../pipeline/scope-index.js";
  * The starts of the declarations of a block the scope index opens no scope for: a `case` with no
  * braces, a `namespace`. The index lets such a name cover the code around that block too.
  */
-function looseDeclarations(program: Program): ReadonlySet<number> {
+export function looseDeclarations(program: Program): ReadonlySet<number> {
   const starts = new Set<number>();
   walk(program, {
     enter(node) {
