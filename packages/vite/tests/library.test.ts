@@ -150,6 +150,27 @@ Object.assign(globalThis, { game: OneMover });
     }
   });
 
+  it("a kit file that ends on its default export builds", async () => {
+    // No final newline and no `;`: the call ends where a unit appends its `deps` helper.
+    const root = writeTemp({
+      "src/index.ts": `import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
+
+const Card = definePrefab([]);
+const Shot = defineActor(Card, () => ({}));
+const tuning = {};
+
+export const Tuned = defineActor(Card, () => ({ shot: useActor(Shot) }), { ...tuning });
+export default defineActor(Card, () => ({}))`,
+    });
+    const built = await buildKit({ root }).then(
+      (chunk) => chunk.code,
+      (error: unknown) => String(error),
+    );
+    expect(built).toMatch(/__gwenKept\(defineActor\("[^"]+", Card, \(\) => \(\{\}\)\)\)/);
+    expect(built).toContain("__gwenDeps(");
+    expect(await readAgain(join(root, "dist/index.js"), built)).toBe(built);
+  });
+
   it("gwen units leave older built code as is", async () => {
     const files = readdirSync(BUILT);
     expect(files.length).toBeGreaterThan(0);
