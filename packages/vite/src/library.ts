@@ -4,6 +4,7 @@
  */
 
 import type { Plugin } from "vite";
+import { keepUnread } from "./library-keep.js";
 import { optimizerSetup } from "./pipeline/registry.js";
 import { createTransformPipeline } from "./pipeline/transform-pipeline.js";
 import { libDevGuardPlugin } from "./plugins/lib-dev-guard.js";
@@ -42,5 +43,6 @@ const keepNames: Plugin = {
 export function gwenLibrary(): Plugin[] {
   // The units of `gwen()` with the optimizer on.
   const units = optimizerSetup(true).units.filter((unit) => unit.name !== UNPROVEN_UNIT);
-  return [keepNames, createTransformPipeline({ units }), libDevGuardPlugin()];
+  const pipeline = createTransformPipeline({ units: [...units, keepUnread] });
+  return [keepNames, pipeline, libDevGuardPlugin()];
 }
