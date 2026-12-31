@@ -9,7 +9,7 @@ Le moyen le plus rapide de démarrer un projet GWEN est la commande `gwen init`.
 
 ## Prérequis
 
-- **Node.js 18+** et **pnpm 8+**
+- **Node.js 22 (≥ 22.18.0) ou Node.js ≥ 24.3.0** et **pnpm 8+**
 - Aucun Rust requis—WASM est livré précompilé dans les packages npm
 
 ::: tip

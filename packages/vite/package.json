@@ -59,5 +59,8 @@
   "peerDependencies": {
     "@gwenjs/core": "workspace:^",
     "vite": "^8.0.0"
+  },
+  "engines": {
+    "node": "^22.18.0 || >=24.3.0"
   }
 }

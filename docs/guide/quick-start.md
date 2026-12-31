@@ -9,7 +9,7 @@ The fastest way to start a GWEN project is with the `gwen init` command. In seco
 
 ## Prerequisites
 
-- **Node.js 18+** and **pnpm 8+**
+- **Node.js 22 (≥ 22.18.0) or Node.js ≥ 24.3.0** and **pnpm 8+**
 - No Rust required—WASM ships pre-compiled in npm packages
 
 ::: tip

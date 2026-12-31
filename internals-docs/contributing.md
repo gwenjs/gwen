@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **Node.js** ≥ 20
+- **Node.js** 22 (≥ 22.18.0) or Node.js ≥ 24.3.0
 - **pnpm** ≥ 9
 - **Rust** 1.99.0, **wasm-pack** 0.13.1, and **wasm-opt** 133 (only needed to rebuild WASM)
   - `rustup toolchain install 1.99.0 --profile minimal`
