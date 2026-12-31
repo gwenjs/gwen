@@ -126,6 +126,8 @@ export async function buildGame(
   kit: string,
   main: string,
   mode: "development" | "production",
+  /** Absent: the default of Vite. */
+  minify?: boolean,
 ): Promise<string> {
   const root = writeTemp({
     "package.json": JSON.stringify({ name: "demo-game", private: true, type: "module" }),
@@ -145,7 +147,11 @@ export async function buildGame(
       mode,
       logLevel: "silent",
       plugins: [gwen()],
-      build: { write: false, rollupOptions: { input: join(root, "src/main.ts") } },
+      build: {
+        write: false,
+        ...(minify === undefined ? {} : { minify }),
+        rollupOptions: { input: join(root, "src/main.ts") },
+      },
     });
     const parts: string[] = [];
     for (const group of Array.isArray(result) ? result : [result]) {
