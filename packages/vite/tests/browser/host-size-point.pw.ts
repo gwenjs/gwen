@@ -107,7 +107,8 @@ test("canvas", () =>
     const element = '<div id="a" style="width:320px;height:180px"></div>';
     await start(page, fixed(40, 20, element), [{ id: "a", size: BIG }]);
     expect(await point(page, "a", 120, 65)).toEqual([160, 90, 2, 2]);
-    await css(page, "a", { height: "120px" });
+    // The canvas alone: its box is read, not the one of the root
+    await css(page, "canvas-a", { height: "120px" });
     expect(await point(page, "a", 120, 65)).toEqual([160, 135, 2, 3]);
   }));
 
