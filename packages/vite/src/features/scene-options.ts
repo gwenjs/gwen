@@ -19,6 +19,8 @@ export interface Found {
   readonly at: number;
   readonly what: string;
   readonly doubt: boolean;
+  /** See `FeatureUse.quiet`. */
+  readonly quiet?: true;
   /** A doubt on the name itself: a sure use of the feature on the same line replaces it. */
   readonly guess?: boolean;
 }

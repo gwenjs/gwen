@@ -340,7 +340,7 @@ describe("gwen:features — doubts of the build", { timeout: TIMEOUT }, () => {
     expect(note.startsWith(`[gwen:features] "sceneHistory" is in the build to stay safe: `)).toBe(
       true,
     );
-    expect(note).toContain("-nav.js:2 has ");
+    expect(note).toContain("-nav.js:2 may have ");
     expect(note.endsWith(". Set features.sceneHistory in gwen.config.ts to decide.")).toBe(true);
     // A flag with a sure use gets no note.
     write("sure.js", SURE);

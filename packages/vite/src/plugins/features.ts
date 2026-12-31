@@ -12,6 +12,8 @@
  *   an installed package only when the game reaches it (`live.ts`).
  *   The modules that read a flag wait for the end of the scan, then get the value: the flag
  *   follows what is bundled, not what is under `src/`. A module that fails lets them go.
+ * - A note says a flag is on to stay safe, when the author can act on it (`FeatureGraph.noted`).
+ *   `engine.debug` prints one for each doubted feature and file.
  * - A message names the line the author wrote: the scan reads the compiled text, so the source is
  *   read again, only to write one.
  */
@@ -71,6 +73,7 @@ function shownPath(root: string, id: string): string {
  *   `VITE:FEATURE_SCAN_TIMEOUT`.
  * @param definers - The functions of packages that make what one of GWEN makes, read when the
  *   config is resolved. One with `optionsAt` has the options of its scene read at its calls.
+ * @param debug - `engine.debug` of the config: the build prints the full list of notes.
  */
 export function gwenFeaturesPlugin(
   features: () => FeaturesOption | undefined = () => undefined,
@@ -78,10 +81,13 @@ export function gwenFeaturesPlugin(
   modules: () => readonly ModuleFeatureInput[] | undefined = () => undefined,
   folder?: () => string,
   definers: () => readonly GwenDefiner[] | undefined = () => undefined,
+  debug: () => boolean | undefined = () => undefined,
 ): Plugin<GwenFeaturesApi> {
   let build = false;
   let root = process.cwd();
   let plan: FeaturePlan = planFeatures();
+  /** The `features` option of the last `config`. */
+  let option: FeaturesOption = {};
   /** The config sets a feature to `false`: a module that uses one is a failure. */
   let guarded = false;
   /**
@@ -124,10 +130,11 @@ export function gwenFeaturesPlugin(
   const isPackage = (id: string): boolean => isPackageModule(id, root, packageOf);
   /**
    * The `file:line` of a use in the source of its module: `use.line` is a line of the compiled text.
-   * It is the first use of the source with the same feature, `what` and doubt, and, when the use has
-   * a reach, one `asked` reaches. The file alone when the source cannot be read or shows none.
+   * It is the first use of the source with the same feature, `what` and kind of doubt, and, when the
+   * use has a reach, one `asked` reaches. The file alone when the source cannot be read or shows
+   * none. `of`: the plan whose rules found the use, in dev the one of its server.
    */
-  const sourceAt = (use: FeatureUse, asked: Asked | undefined): string => {
+  const sourceAt = (use: FeatureUse, asked: Asked | undefined, of = plan): string => {
     const id = resolve(root, use.file);
     try {
       const source = readFileSync(id, "utf8");
@@ -139,9 +146,9 @@ export function gwenFeaturesPlugin(
       const found = featureUsesIn(
         source,
         use.file,
-        rulesFor(id),
+        rulesFor(id, of),
         ownerOf(id),
-        ownedBy(id),
+        ownedBy(id, of),
         () => program,
         reach,
         kit && { ...kit, takes: takesOf(program, reach) },
@@ -150,6 +157,7 @@ export function gwenFeaturesPlugin(
           one.feature === use.feature &&
           one.what === use.what &&
           one.doubt === use.doubt &&
+          one.quiet === use.quiet &&
           reaches(one.reach, asked),
       );
       return found === undefined ? use.file : `${use.file}:${found.line}`;
@@ -216,7 +224,7 @@ export function gwenFeaturesPlugin(
       // `vite.root` of the game is merged by now: `src` is not under it.
       root = folder?.() ?? resolve(userConfig.root ?? process.cwd());
       build = env.command === "build";
-      const option = features() ?? {};
+      option = features() ?? {};
       const scenes = statSync(join(root, "src", "scenes"), { throwIfNoEntry: false });
       plan = planFeatures(option, { scenes: scenes?.isDirectory() === true }, modules() ?? []);
       guarded = [...plan.fixed.values()].some((value) => !value.on);
@@ -301,7 +309,7 @@ export function gwenFeaturesPlugin(
               // The module is refused: only now is its source read, to write the message.
               const written = found && (await definersOfSource(this, id));
               defined.set(pathWithoutQuery(id), written);
-              resolveFeatures(own.plan, uses, (use) => sourceAt(use, undefined));
+              resolveFeatures(own.plan, uses, (use) => sourceAt(use, undefined, own.plan));
             }
           }
           return null;
@@ -343,7 +351,8 @@ export function gwenFeaturesPlugin(
             takes && optioned.length > 0
               ? await definersIn(this, optioned, id, takes, false)
               : undefined;
-          defined.set(id, found);
+          // A `?raw` of the file has no definer: it must not hide what the file has.
+          if (found !== undefined) defined.set(pathWithoutQuery(id), found);
           const uses = featureUsesIn(
             code,
             shownPath(root, id),
@@ -402,17 +411,19 @@ export function gwenFeaturesPlugin(
         // A late module, and the edges of one that waited, show after the values are given.
         graph.refuse(plan.fixed, placeIn(graph));
       }
-      // One message per doubted feature: a note when the flag is on to stay safe, a warning when
-      // the config or a module fixes it to `false`.
+      // A note: the flag is on to stay safe. None when the config says `true`: the author decided.
+      for (const use of graph.noted(debug() === true)) {
+        if (graph.values.get(use.feature) !== true || option[use.feature] === true) continue;
+        this.info(
+          `[gwen:features] "${use.feature}" is in the build to stay safe: ${placeIn(graph)(use)} may have ${use.what}. Set features.${use.feature} in gwen.config.ts to decide.`,
+        );
+      }
+      if (error !== undefined) return;
+      // A warning: the config or a module fixes a doubted feature to `false`.
       for (const use of graph.doubts()) {
-        if (graph.values.get(use.feature) === true) {
-          this.info(
-            `[gwen:features] "${use.feature}" is in the build to stay safe: ${placeIn(graph)(use)} has ${use.what}. Set features.${use.feature} in gwen.config.ts to decide.`,
-          );
-        } else if (error === undefined) {
-          const warning = leftOutWarning(plan, use, placeIn(graph)(use));
-          if (warning !== undefined) this.warn(warning);
-        }
+        if (graph.values.get(use.feature) === true) continue;
+        const warning = leftOutWarning(plan, use, placeIn(graph)(use));
+        if (warning !== undefined) this.warn(warning);
       }
     },
   };

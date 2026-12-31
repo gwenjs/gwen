@@ -587,6 +587,8 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     undefined,
     () => _next?.app.features.list(),
     () => loading,
+    undefined,
+    () => _next?.rooted.config.engine.debug,
   );
 
   return [
