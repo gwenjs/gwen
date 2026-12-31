@@ -24,7 +24,7 @@ description: How GWEN rewrites your source at build time, which calls it recogni
 |---|---|
 | `gwen:async-context` | Wraps each `await`, `for await` and `await using` inside an async `onEnter`, `onExit`, `onPreload` or `withAsyncContext` handler. The typed `self.onEnter` of a scene factory counts as `onEnter`. |
 | `gwen:system-name` | Inserts the variable name into `const Name = defineSystem(setup)`. |
-| `gwen:actor-name` | Inserts the variable name into a `defineActor` declaration. Under `satisfies` or `as`: at module scope, if the first argument is none, a function, `definePrefab()` or a `const` of it. No `useActor` line then. |
+| `gwen:actor-name` | Inserts the variable name into a `defineActor` declaration. Under `satisfies` or `as`: at module scope, if the first argument is none, a function, `definePrefab()` or a `const` of it. No `useActor` line then. As for a bare call, a second actor of that name on one engine is refused (`CORE:ACTOR_NAME_DUPLICATE`). |
 | `gwen:prefab-name` | Gives `const Bullet = definePrefab(list)` the option `name: "Bullet"`. A `name` you wrote and options that are not an object literal are left as is. `prefab.disableNameInjection` of `gwenVitePlugin()` turns it off. |
 | `gwen:layout-name` | Names `const Level1 = defineLayout(...)`. |
 | `gwen:query-hoist` | Hoists the array of `useQuery([A, B])` to a module constant. |
