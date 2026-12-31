@@ -29,6 +29,9 @@ const ACTORS = [
   "useActor(ActorDef)",
   "useActorQuery(def, query)",
   "useActorLookup(def)",
+  "defineTrait(name)",
+  "useTrait(trait, impl)",
+  "useTraitOf(trait)",
   "usePrefab(PrefabDef)",
   "placeActor(actorDef, options?)",
   "placePrefab(prefabDef, options?)",
@@ -77,7 +80,7 @@ const MIDDLE = [
   "isAliveAfterPendingOps(engine, id)",
   "engine.timeScale",
 ];
-/** The 58 sections of both pages that hold a fence, in page order: EN and FR share one order. */
+/** The 61 sections of both pages that hold a fence, in page order: EN and FR share one order. */
 const ORDER: readonly string[] = [
   ...SECTIONS_BEFORE,
   ...MIDDLE,
@@ -102,22 +105,22 @@ const USAGE_BEFORE = new Set([
 ]);
 /** How many guarded ts fences each section holds, in page order. */
 const COUNTS: readonly number[] = [
-  2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 1, 2, 2, 1, 1, 2, 1, 1, 2, 1, 1, 1, 2,
-  2, 2, 2, 2, 1, 1, 1, 5, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 1, 2,
+  2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 1, 1, 1, 1, 2, 2, 1, 1, 2, 1, 1, 2, 1,
+  1, 1, 2, 2, 2, 2, 2, 1, 1, 1, 5, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 1, 2,
 ];
-/** The heading each of the 107 fences sits under, in page order: a usage fence sits under none. */
+/** The heading each of the 110 fences sits under, in page order: a usage fence sits under none. */
 const fenceSections = (): (string | undefined)[] =>
   ORDER.flatMap((title, index) => [
     ...(USAGE_BEFORE.has(title) ? [undefined] : []),
     ...Array.from({ length: COUNTS[index] ?? 0 }, () => title),
   ]);
-/** The index of the first fence of each of the 57 sections that document a signature (every section but `timeScale`). */
+/** The index of the first fence of each of the 60 sections that document a signature (every section but `timeScale`). */
 const SIGNATURES: readonly number[] = fenceSections().flatMap((title, index, all) =>
   title === undefined || title === "engine.timeScale" || all.indexOf(title) !== index
     ? []
     : [index],
 );
-/** The core subpath each of the 27 sections added here imports its symbol from. */
+/** The core subpath each of the 30 sections added here imports its symbol from. */
 const SUBPATH: Record<string, string> = {
   "defineComponent(options)": "@gwenjs/core",
   Types: "@gwenjs/core",
@@ -125,6 +128,9 @@ const SUBPATH: Record<string, string> = {
   CoreErrorCodes: "@gwenjs/core",
   "useService(key)": "@gwenjs/core/system",
   "useWasmModule(name)": "@gwenjs/core/system",
+  "defineTrait(name)": "@gwenjs/core/actor",
+  "useTrait(trait, impl)": "@gwenjs/core/actor",
+  "useTraitOf(trait)": "@gwenjs/core/actor",
   "useSelf()": "@gwenjs/core/actor",
   "useStates()": "@gwenjs/core/actor",
   "onStart(cb)": "@gwenjs/core/actor",
@@ -205,10 +211,10 @@ describe("api core guarded sections", () => {
     }
   });
 
-  it("api core: the page marker guards 107 ts fences on each page with equal EN and FR tags", () => {
+  it("api core: the page marker guards 110 ts fences on each page with equal EN and FR tags", () => {
     const tags = (file: string): Fence["tag"][] => fencesOf(file).map((fence) => fence.tag);
     for (const file of [API_EN, API_FR]) {
-      expect({ file, count: fencesOf(file).length }).toEqual({ file, count: 107 });
+      expect({ file, count: fencesOf(file).length }).toEqual({ file, count: 110 });
       expect({
         file,
         sections: fencesOf(file).map((fence) => headingAbove(file, fence.line)),
@@ -222,9 +228,9 @@ describe("api core guarded sections", () => {
   });
 
   for (const file of [API_EN, API_FR]) {
-    it(`api core: the 107 guarded fences of ${file} compile`, () => {
+    it(`api core: the 110 guarded fences of ${file} compile`, () => {
       const fences = fencesOf(file);
-      expect(fences).toHaveLength(107);
+      expect(fences).toHaveLength(110);
       expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
     });
   }
@@ -301,9 +307,9 @@ describe("api core guarded sections", () => {
     }
   });
 
-  it("api core: the 57 signature fences of each page import from their core subpath without declare", () => {
+  it("api core: the 60 signature fences of each page import from their core subpath without declare", () => {
     for (const file of [API_EN, API_FR]) {
-      expect(SIGNATURES).toHaveLength(57);
+      expect(SIGNATURES).toHaveLength(60);
       const sections = fenceSections();
       const titles = SIGNATURES.map((index) => sections[index]);
       expect({ file, titles }).toEqual({

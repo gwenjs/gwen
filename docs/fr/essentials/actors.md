@@ -162,6 +162,34 @@ export const Bullet = defineActor(definePrefab([]), () => {
 
 `get(id)` vaut `undefined`, et `has(id)` vaut `false`, pour un acteur détruit, un acteur endormi (son pool l'a relâché), un acteur en attente (sa factory attend une boucle de chunks), un acteur d'une autre définition et une entité qui n'est pas un acteur. Voir [`useActorLookup`](/fr/api/core#useactorlookup-def).
 
+## Les traits
+
+Le héros d'un paquet blesse l'ennemi d'un autre : il ne connaît pas sa définition. Un trait dit ce qu'un acteur sait faire. `defineTrait` le déclare, `useTrait` le donne dans une factory, et `useTraitOf` le demande par ID d'entité :
+
+```ts check
+import { defineActor, definePrefab, defineTrait, useTrait, useTraitOf } from "@gwenjs/core/actor";
+import { onContact } from "@gwenjs/physics2d";
+
+// La seule valeur que le héros et les ennemis partagent.
+export const Damageable = defineTrait<{ hit(damage: number): void }>("damageable");
+
+export const Slime = defineActor(definePrefab([]), () => {
+  let hp = 3;
+  useTrait(Damageable, { hit: (damage) => void (hp -= damage) });
+});
+
+export const Hero = defineActor(definePrefab([]), () => {
+  const damageable = useTraitOf(Damageable);
+  onContact((other) => damageable(other)?.hit(1));
+});
+```
+
+`damageable(id)` est l'objet donné à `useTrait`, ou `undefined` pour un acteur sans le trait, une entité qui n'est pas un acteur, un acteur détruit, un acteur endormi (son pool l'a relâché) et un acteur en attente. Deux traits de même nom sont deux traits. Un acteur peut en avoir plusieurs. Donner deux fois le même trait garde le dernier.
+
+Utilisez `useActorLookup` quand vous connaissez la définition, et un trait quand vous ne la connaissez pas.
+
+Un trait demande d'abord un contact. Quand les groupes de collision de deux paquets ne se rencontrent pas, liez-les avec `linkGroups` : voir [Groupes de collision](/fr/physics/physics2d-composables#groupes-de-collision).
+
 ## Props
 
 Passez des données typées lors de la génération. Les props de `spawn()` arrivent d'abord à l'`init` du prefab. Un acteur prend le type des props de son prefab, et peut l'étendre avec `&`. Voir [Données de spawn avec `init`](/fr/essentials/prefabs#donnees-de-spawn-avec-init).
@@ -909,6 +937,9 @@ Le plugin Vite instrumente automatiquement les `await` dans les callbacks `onEnt
 | `handle.get()` | API publique de la première instance éveillée |
 | `handle.getAll()` | API publique de toutes les instances éveillées |
 | `useActorLookup(def)` | Trouver l'acteur d'un ID d'entité |
+| `defineTrait(name)` | Déclarer ce qu'un acteur sait faire |
+| `useTrait(trait, impl)` | Dire ce que cet acteur sait faire (temps de setup) |
+| `useTraitOf(trait)` | Demander un trait à l'acteur d'un ID d'entité |
 | `useEntityId()` | ID stable `bigint` pour cette instance (temps de setup) |
 | `useSelf()` | `id` et `release()` : rendre l'acteur à son pool, ou le terminer (temps de setup) |
 | `useStates(first, states)` | Plusieurs comportements, un à la fois : `current` et `go()` (temps de setup) |

@@ -60,6 +60,7 @@ const PoolDef = defineActorPool(Actor, { size: 2 });
 const Layout = defineLayout(() => ({}));
 const SomeSystem = defineSystem("ComposableContextSystem", () => {});
 const SomeEntity = createEntityId(1, 1);
+const SomeTrait = actor.defineTrait<object>("ComposableContextTrait");
 
 /** One entry per composable. A composable with two call forms has two cells. */
 const ROWS: Readonly<Record<string, readonly Cell[]>> = {
@@ -101,6 +102,8 @@ const ROWS: Readonly<Record<string, readonly Cell[]>> = {
   useActorPool: [{ kind: "engine", call: () => actor.useActorPool(PoolDef) }],
   useActorQuery: [{ kind: "engine", call: () => actor.useActorQuery(Actor, []) }],
   useActorLookup: [{ kind: "engine", call: () => actor.useActorLookup(Actor) }],
+  useTrait: [{ kind: "actor", call: () => actor.useTrait(SomeTrait, {}) }],
+  useTraitOf: [{ kind: "engine", call: () => actor.useTraitOf(SomeTrait) }],
   placeActor: [{ kind: "layout", call: () => actor.placeActor(Actor) }],
   placeGroup: [{ kind: "layout", call: () => actor.placeGroup() }],
   placePrefab: [{ kind: "layout", call: () => actor.placePrefab(Prefab) }],
