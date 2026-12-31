@@ -95,6 +95,16 @@ describe("reach over the modules of a graph", () => {
     expect(graph(files).live).toEqual(["lost", "dead", "far", "s", "deep"]);
   });
 
+  it("a key or a default of a pattern is no export", () => {
+    const files: Files = {
+      game: `import { key, fallback } from "pkg";\nexport const g = [key, fallback];\n`,
+      // The pattern exports `held` and `other`: `key` and `fallback` come from the star.
+      pkg: `export const { key: held, other = fallback } = load();\nexport * from "deep";\n`,
+      deep: marked("key", "fallback"),
+    };
+    expect(graph(files).live).toEqual(["key", "fallback"]);
+  });
+
   it("a name no star owns", () => {
     const top = (stars: string): string => `function dead() { use("top"); }\n${stars}`;
     const low = `${marked("low")}\nexport default function () { use("main"); }\n`;
