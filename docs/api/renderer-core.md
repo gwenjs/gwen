@@ -526,7 +526,7 @@ Tells a renderer when to draw a look or a text of its own. It calls `show` with 
 
 Not visible: while its scene sleeps, while its actor waits in its pool, while the game pauses it. Visible under a modal scene. A system of a scene is paused while its scene enters: `show` gets `true`, `false`, then `true`.
 
-`options` is `{ sleepHides?: boolean }`, `true` by default. Pass `{ sleepHides: false }` for a look put in something that already hides with its scene, such as a slot of an HTML layer: the sleep no longer counts, so no empty picture shows while the next scene enters. The pool and the pause always count, also during the sleep.
+`options` is `{ sleepHides?: boolean }`, `true` by default. Pass `{ sleepHides: false }` for a look put in something that already hides with its scene, such as a slot of an HTML layer: the sleep no longer counts, so no empty picture shows while the next scene enters. The pool counts at once, also during the sleep. A pause made during the sleep counts at the wake.
 
 `caller` is the function that the game called. Call `useOwnerVisibility` in the factory. With no current scope it throws `CORE:OUTSIDE_CLEANUP_CONTEXT`, whose `composable` is `caller`, and `show` is not called. It does not remove your node: do that with `onCleanup`.
 

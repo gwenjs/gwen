@@ -319,7 +319,7 @@ Dit à un renderer quand dessiner une apparence ou un texte à lui. La fonction 
 
 Pas visible : tant que sa scène dort, tant que son acteur attend dans son pool, tant que le jeu le met en pause. Visible sous une scène modale. Un système d'une scène est en pause pendant que sa scène entre : `show` reçoit `true`, `false`, puis `true`.
 
-`options` vaut `{ sleepHides?: boolean }`, `true` par défaut. Passez `{ sleepHides: false }` pour une apparence posée dans un élément qui se cache déjà avec sa scène, comme un slot d'un calque HTML : le sommeil ne compte plus, donc aucune image vide ne s'affiche pendant que la scène suivante entre. Le pool et la pause comptent toujours, aussi pendant le sommeil.
+`options` vaut `{ sleepHides?: boolean }`, `true` par défaut. Passez `{ sleepHides: false }` pour une apparence posée dans un élément qui se cache déjà avec sa scène, comme un slot d'un calque HTML : le sommeil ne compte plus, donc aucune image vide ne s'affiche pendant que la scène suivante entre. Le pool compte tout de suite, aussi pendant le sommeil. Une pause faite pendant le sommeil compte au réveil.
 
 `caller` est la fonction que le jeu a appelée. Appelez `useOwnerVisibility` dans la factory. Sans scope courant, elle lève `CORE:OUTSIDE_CLEANUP_CONTEXT`, dont `composable` vaut `caller`, et `show` n'est pas appelée. Elle ne retire pas votre nœud : faites-le avec `onCleanup`.
 
