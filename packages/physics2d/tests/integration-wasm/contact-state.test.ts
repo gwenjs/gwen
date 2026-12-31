@@ -89,6 +89,12 @@ async function contactPool(handle: RealEngineHandle, factory: () => void) {
       await handle.advance(1, STEP);
     },
     put,
+    /** How many `onEnable`, `onDisable`, `onReset` and `onDestroy` callbacks the actor holds. */
+    held(id: EntityId): number[] {
+      const instance = Actor._instances.get(id);
+      const lists = [instance?._enable, instance?._disable, instance?._reset, instance?._destroy];
+      return lists.map((list) => list?.length ?? -1);
+    },
     /** One whole contact: the box comes, then goes. */
     async touch(): Promise<void> {
       await put(true);
@@ -128,9 +134,15 @@ describe("a contact made in a state", () => {
         go = (to) => states.go(to);
       });
       const id = pool.acquire();
+      const one = pool.held(id);
       for (const to of ["b", "a", "b", "a"] as const) go(to);
       await pool.touch();
       const thirdEntry = take();
+      for (let i = 0; i < 200; i++) {
+        go("b");
+        go("a");
+      }
+      const manyEntries = pool.held(id);
       go("b");
       await pool.touch();
       const inB = take();
@@ -156,8 +168,9 @@ describe("a contact made in a state", () => {
       await handle.advance(3, STEP);
       const failed = take();
 
-      expect({ thirdEntry, inB, released, nextLife, failed }).toEqual({
+      expect({ thirdEntry, manyEntries, inB, released, nextLife, failed }).toEqual({
         thirdEntry: ["start a", "end a"],
+        manyEntries: one,
         inB: [],
         released: [],
         nextLife: ["start a", "end a"],
