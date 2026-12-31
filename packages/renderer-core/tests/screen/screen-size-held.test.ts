@@ -224,6 +224,8 @@ describe("ScreenPlugin, a size the observer reports", () => {
     const a = await game(container, undefined, sizeReader(read));
 
     observed(container, 500, 300);
+    // Held until the picture: the hooks below read a size given for them.
+    expect(a.resizes()).toEqual(["resize 400x300@1"]);
     await a.engine.advance(1 / 60);
     expect(read).toEqual(["tick 500", "render 500"]);
 
