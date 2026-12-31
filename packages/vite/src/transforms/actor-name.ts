@@ -177,11 +177,11 @@ function collectActorDeps(
 ): FoundDeps {
   const actorName = hit.name;
   const declarators = hit.declaration.declarations;
-  const next = new Set(
-    declarators
-      .slice(declarators.indexOf(hit.declarator) + 1)
-      .map(({ id }) => (id.type === "Identifier" ? id.name : "")),
-  );
+  const nextNames: string[] = [];
+  for (const { id } of declarators.slice(declarators.indexOf(hit.declarator) + 1)) {
+    patternNames(id, nextNames);
+  }
+  const next = new Set(nextNames);
   const ordered: string[] = [];
   const seen = new Set<string>();
   let late = false;
