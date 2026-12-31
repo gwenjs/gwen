@@ -1,11 +1,9 @@
 /**
  * `gwen.config.ts` and the `./module` entry of a package are read by Node, then by jiti after any
  * error of Node. Each case is a game folder with linked packages beside it, run by a plain Node
- * process (`fixtures/one-loader/child.mjs`): under Vitest an `import()` is Vite's, which reads
- * every file and would hide the defect.
+ * process (`fixtures/one-loader/run.ts`).
  */
 
-import { spawn } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -19,11 +17,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
+import { run } from "./fixtures/one-loader/run.js";
 
-const REGISTER = new URL("fixtures/one-loader/register.mjs", import.meta.url).href;
-const CHILD = fileURLToPath(new URL("fixtures/one-loader/child.mjs", import.meta.url));
 const TIMEOUT = 120_000;
 
 const bases: string[] = [];
@@ -166,59 +162,6 @@ export const Main = defineScene("Main", () => {
   return root;
 }
 
-interface Told {
-  readonly name?: string;
-  readonly code?: string | null;
-  readonly message: string;
-  readonly stack?: string;
-  readonly cause?: Told | null;
-}
-
-interface Result {
-  readonly ok: boolean;
-  readonly error?: Told;
-  /** The code of a build. */
-  readonly code?: string;
-  readonly loads?: readonly {
-    readonly ok: boolean;
-    readonly error?: Told;
-    readonly config?: { readonly engine?: { readonly maxEntities?: number } };
-  }[];
-}
-
-type Job =
-  | { readonly run: "build" }
-  | { readonly run: "load"; readonly loads: readonly { readonly fresh?: boolean }[] }
-  | {
-      readonly run: "dev";
-      readonly restart?: "fresh" | "config-file";
-      readonly steps?: readonly Readonly<Record<string, string>>[];
-    };
-
-/** Runs `job` on the game at `root` in a Node process. Each run starts an empty log. */
-async function run(root: string, job: Job): Promise<Result> {
-  const log = join(root, "../kits.log");
-  writeFileSync(log, "");
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key]) => !key.startsWith("VITEST") && key !== "NODE_ENV" && key !== "NODE_OPTIONS",
-    ),
-  );
-  const child = spawn(
-    process.execPath,
-    ["--import", REGISTER, CHILD, JSON.stringify({ ...job, root })],
-    { cwd: root, env: { ...env, LOG: log, ASKED: join(root, "../asked.log") } },
-  );
-  let out = "";
-  let err = "";
-  child.stdout.on("data", (chunk: Buffer) => (out += String(chunk)));
-  child.stderr.on("data", (chunk: Buffer) => (err += String(chunk)));
-  await new Promise((done) => child.on("close", done));
-  const last = out.trim().split("\n").at(-1) ?? "";
-  if (!last.startsWith("{")) throw new Error(`The child said nothing.\n${out}\n${err}`);
-  return JSON.parse(last) as Result;
-}
-
 function lines(root: string, file = "kits.log"): string[] {
   const log = join(root, "..", file);
   return existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : [];
@@ -245,292 +188,290 @@ async function pooled<T, R>(items: readonly T[], each: (item: T) => Promise<R>):
 
 const BLOW = 'throw new Error("kit blew");';
 
-// The child does not see the `define` of the Vitest project: one run is enough.
-describe.skipIf(!__GWEN_DEV__)("one loader", { timeout: TIMEOUT }, () => {
-  it("hard kits", async () => {
-    const root = game(
-      {
-        n: { hard: "noext" },
-        j: { hard: "jsext" },
-        e: { hard: "enum", brings: "c" },
-        c: { hard: "noext" },
-      },
-      { listed: ["n", "j", "e"], scene: ["n", "j", "e"], config: { hard: true } },
+it("hard kits", { timeout: TIMEOUT }, async () => {
+  const root = game(
+    {
+      n: { hard: "noext" },
+      j: { hard: "jsext" },
+      e: { hard: "enum", brings: "c" },
+      c: { hard: "noext" },
+    },
+    { listed: ["n", "j", "e"], scene: ["n", "j", "e"], config: { hard: true } },
+  );
+
+  const loaded = await run(root, { run: "load", loads: [{}, { fresh: true }] });
+  expect(loaded.loads?.map((load) => load.config?.engine?.maxEntities)).toEqual([4, 4]);
+
+  const built = await run(root, { run: "build" });
+  expect(built.error).toBeUndefined();
+  for (const name of ["n", "j", "e"]) expect(built.code).toContain(mark(name));
+
+  // `loadDefaultModule` is asked the packages of the framework only.
+  const asked = lines(root, "asked.log");
+  expect(asked.filter((id) => id.endsWith("/module"))).toContain("@gwenjs/core/tween/module");
+  expect(asked.filter((id) => !/^(@gwenjs\/|node:|\.)/.test(id))).toEqual([]);
+});
+
+it("run once", { timeout: TIMEOUT }, async () => {
+  const root = game(
+    {
+      p: { js: true, installed: true },
+      b: { hard: "noext" },
+      a: { js: true, brings: "c" },
+      c: { hard: "enum" },
+    },
+    { listed: ["p", "b", "a"], scene: ["p", "b", "a", "c"] },
+  );
+  const built = await run(root, { run: "build" });
+  const counts = ["p", "b", "a", "c"].map((name) => evals(root, name));
+  expect({ error: built.error, counts }).toEqual({ error: undefined, counts: [1, 1, 1, 1] });
+});
+
+it("scene throw", { timeout: TIMEOUT }, async () => {
+  for (const js of [false, true]) {
+    const root = game({ b: { js, top: BLOW } }, { scene: ["b"] });
+    const { error } = await run(root, { run: "build" });
+    const file = join(root, "../pkg/b", js ? "module.js" : "module.ts");
+    expect(error?.message).toContain("APP:MODULE_LOAD_FAILED");
+    expect(error?.message).toContain('package "b"');
+    expect(error?.message).toContain(file);
+    expect(error?.message).toContain("kit blew");
+    // The build of Vite wraps the error of the package, whose cause is the one of the kit.
+    expect(error?.cause?.cause?.message).toBe("kit blew");
+  }
+});
+
+it("matrix", { timeout: TIMEOUT }, async () => {
+  const rows = [["b"], ["a"], ["a", "b"]].flatMap((listed) =>
+    [false, true].flatMap((bHard) => [false, true].map((hard) => ({ listed, bHard, hard }))),
+  );
+  // A config Node cannot read, with a plain `b` listed and brought: see `double runs`.
+  const once = rows.filter((row) => !(row.listed.length === 2 && row.hard && !row.bHard));
+  const seen = await pooled(once, async ({ listed, bHard, hard }) => {
+    const kits = { a: { js: true, brings: "b" }, b: bHard ? { hard: "enum" as const } : {} };
+    const row = `${listed.join("+")} b:${bHard ? "hard" : "plain"} config:${hard ? "hard" : "plain"}`;
+    const root = game(kits, { listed, scene: ["b"], config: { hard } });
+    const built = await run(root, { run: "build" });
+    const build = built.ok ? evals(root, "b") : built.error?.message.slice(0, 80);
+    const started = await run(root, { run: "dev" });
+    const dev = started.ok ? evals(root, "b") : started.error?.message.slice(0, 80);
+    return { row, build, dev };
+  });
+  expect(seen).toEqual(seen.map(({ row }) => ({ row, build: 1, dev: 1 })));
+  expect(seen).toHaveLength(11);
+});
+
+it("config throw", { timeout: TIMEOUT }, async () => {
+  const failed = async (kits: Record<string, Kit>, listed: string[], config?: ConfigShape) => {
+    const root = game(kits, { listed, ...(config && { config }) });
+    const loaded = await run(root, { run: "load", loads: [{}] });
+    return { root, error: loaded.loads?.[0]?.error };
+  };
+  const framework = 'import { defineActor } from "@gwenjs/core/actor";\ndefineActor(null, null);';
+  const cases: [Record<string, Kit>, string[], string, string][] = [
+    [{ b: { top: BLOW } }, ["b"], "b", "module.ts"],
+    [{ b: { js: true, top: BLOW } }, ["b"], "b", "module.js"],
+    [{ b: { hard: "noext", top: BLOW } }, ["b"], "b", "module.ts"],
+    [{ a: { js: true, brings: "b" }, b: { top: BLOW } }, ["a"], "b", "module.ts"],
+    [{ b: { js: true, top: framework } }, ["b"], "b", "module.js"],
+  ];
+  for (const [kits, listed, kit, file] of cases) {
+    const { root, error } = await failed(kits, listed);
+    expect(error?.code).toBe("APP:CONFIG_LOAD_FAILED");
+    expect(error?.message).toContain(
+      `Thrown by the package "${kit}", in ${join(root, "../pkg", kit, file)}.`,
     );
+    // One text, told once: the cause is the error of jiti.
+    if (kits[kit]?.top === BLOW && kits[kit].hard === undefined) {
+      expect(error?.message.split("kit blew")).toHaveLength(2);
+      expect(error?.cause?.stack).toContain("jiti");
+    }
+  }
+  // A throw of the game itself names no package.
+  const own = await failed({ b: {} }, ["b"], { top: 'throw new Error("game blew");' });
+  expect(own.error?.message).toContain("game blew.");
+  expect(own.error?.message).not.toContain("Thrown by");
+});
 
-    const loaded = await run(root, { run: "load", loads: [{}, { fresh: true }] });
-    expect(loaded.loads?.map((load) => load.config?.engine?.maxEntities)).toEqual([4, 4]);
+it("named only", { timeout: TIMEOUT }, async () => {
+  const source = 'import { L } from "./lab";\nvoid L;\nexport const meta = { name: "b" };\n';
+  const root = game({ b: { source } }, { scene: ["b"] });
+  const built = await run(root, { run: "build" });
+  expect(built.error).toBeUndefined();
+  expect(built.code).toContain(mark("b"));
+});
 
+it("unreadable throw", { timeout: TIMEOUT }, async () => {
+  const kits = { b: { hard: "noext" as const, top: BLOW } };
+  const config = game(kits, { listed: ["b"] });
+  const loaded = await run(config, { run: "load", loads: [{}] });
+  const scene = await run(game(kits, { scene: ["b"] }), { run: "build" });
+  // A build of Vite wraps the error of the package.
+  for (const error of [loaded.loads?.[0]?.error, scene.error?.cause]) {
+    expect(error?.message).toContain("kit blew");
+    expect(error?.cause?.code).toBe("ERR_MODULE_NOT_FOUND");
+  }
+});
+
+it("missing file", { timeout: TIMEOUT }, async () => {
+  const config = game({}, { config: { top: 'import "./nope";' } });
+  const loaded = await run(config, { run: "load", loads: [{}] });
+  const entry = game({ b: { entry: "gone.js" } }, { scene: ["b"] });
+  const scene = await run(entry, { run: "build" });
+  for (const error of [loaded.loads?.[0]?.error, scene.error?.cause]) {
+    // The text of jiti, which says no importer. The one of Node is the cause.
+    expect(error?.message).toContain("Cannot find module");
+    expect(error?.message).not.toContain("imported from");
+    expect(error?.cause?.code).toBe("ERR_MODULE_NOT_FOUND");
+  }
+});
+
+it("double runs", { timeout: TIMEOUT }, async () => {
+  const twice = game(
+    { a: { js: true, brings: "b" }, b: {} },
+    { listed: ["a", "b"], scene: ["b"], config: { hard: true } },
+  );
+  const required = game({ b: { top: 'require("node:path");' } }, { listed: ["b"], scene: ["b"] });
+  for (const [root, options] of [
+    [twice, '{"n":5,"m":1}'],
+    [required, '{"n":5,"m":0}'],
+  ] as const) {
     const built = await run(root, { run: "build" });
     expect(built.error).toBeUndefined();
-    for (const name of ["n", "j", "e"]) expect(built.code).toContain(mark(name));
-
-    // `loadDefaultModule` is asked the packages of the framework only.
-    const asked = lines(root, "asked.log");
-    expect(asked.filter((id) => id.endsWith("/module"))).toContain("@gwenjs/core/system/module");
-    expect(asked.filter((id) => !/^(@gwenjs\/|node:|\.)/.test(id))).toEqual([]);
-  });
-
-  it("run once", async () => {
-    const root = game(
-      {
-        p: { js: true, installed: true },
-        b: { hard: "noext" },
-        a: { js: true, brings: "c" },
-        c: { hard: "enum" },
-      },
-      { listed: ["p", "b", "a"], scene: ["p", "b", "a", "c"] },
-    );
-    const built = await run(root, { run: "build" });
-    const counts = ["p", "b", "a", "c"].map((name) => evals(root, name));
-    expect({ error: built.error, counts }).toEqual({ error: undefined, counts: [1, 1, 1, 1] });
-  });
-
-  it("scene throw", async () => {
-    for (const js of [false, true]) {
-      const root = game({ b: { js, top: BLOW } }, { scene: ["b"] });
-      const { error } = await run(root, { run: "build" });
-      const file = join(root, "../pkg/b", js ? "module.js" : "module.ts");
-      expect(error?.message).toContain("APP:MODULE_LOAD_FAILED");
-      expect(error?.message).toContain('package "b"');
-      expect(error?.message).toContain(file);
-      expect(error?.message).toContain("kit blew");
-    }
-  });
-
-  it("matrix", async () => {
-    const rows = [["b"], ["a"], ["a", "b"]].flatMap((listed) =>
-      [false, true].flatMap((bHard) => [false, true].map((hard) => ({ listed, bHard, hard }))),
-    );
-    // A config Node cannot read, with a plain `b` listed and brought: see `double runs`.
-    const once = rows.filter((row) => !(row.listed.length === 2 && row.hard && !row.bHard));
-    const seen = await pooled(once, async ({ listed, bHard, hard }) => {
-      const kits = { a: { js: true, brings: "b" }, b: bHard ? { hard: "enum" as const } : {} };
-      const row = `${listed.join("+")} b:${bHard ? "hard" : "plain"} config:${hard ? "hard" : "plain"}`;
-      const root = game(kits, { listed, scene: ["b"], config: { hard } });
-      const built = await run(root, { run: "build" });
-      const build = built.ok ? evals(root, "b") : built.error?.message.slice(0, 80);
-      const started = await run(root, { run: "dev" });
-      const dev = started.ok ? evals(root, "b") : started.error?.message.slice(0, 80);
-      return { row, build, dev };
+    expect({ evals: evals(root, "b"), setups: setups(root, "b") }).toEqual({
+      evals: 2,
+      setups: [options],
     });
-    expect(seen).toEqual(seen.map(({ row }) => ({ row, build: 1, dev: 1 })));
-    expect(seen).toHaveLength(11);
-  });
-
-  it("config throw", async () => {
-    const failed = async (kits: Record<string, Kit>, listed: string[], config?: ConfigShape) => {
-      const root = game(kits, { listed, ...(config && { config }) });
-      const loaded = await run(root, { run: "load", loads: [{}] });
-      return { root, error: loaded.loads?.[0]?.error };
-    };
-    const framework = 'import { defineActor } from "@gwenjs/core/actor";\ndefineActor(null, null);';
-    const cases: [Record<string, Kit>, string[], string, string][] = [
-      [{ b: { top: BLOW } }, ["b"], "b", "module.ts"],
-      [{ b: { js: true, top: BLOW } }, ["b"], "b", "module.js"],
-      [{ b: { hard: "noext", top: BLOW } }, ["b"], "b", "module.ts"],
-      [{ a: { js: true, brings: "b" }, b: { top: BLOW } }, ["a"], "b", "module.ts"],
-      [{ b: { js: true, top: framework } }, ["b"], "b", "module.js"],
-    ];
-    for (const [kits, listed, kit, file] of cases) {
-      const { root, error } = await failed(kits, listed);
-      expect(error?.code).toBe("APP:CONFIG_LOAD_FAILED");
-      expect(error?.message).toContain(
-        `Thrown by the package "${kit}", in ${join(root, "../pkg", kit, file)}.`,
-      );
-      // One text, told once: the cause is the error of jiti.
-      if (kits[kit]?.top === BLOW && kits[kit].hard === undefined) {
-        expect(error?.message.split("kit blew")).toHaveLength(2);
-        expect(error?.cause?.stack).toContain("jiti");
-      }
-    }
-    // A throw of the game itself names no package.
-    const own = await failed({ b: {} }, ["b"], { top: 'throw new Error("game blew");' });
-    expect(own.error?.message).toContain("game blew.");
-    expect(own.error?.message).not.toContain("Thrown by");
-  });
-
-  it("named only", async () => {
-    const source = 'import { L } from "./lab";\nvoid L;\nexport const meta = { name: "b" };\n';
-    const root = game({ b: { source } }, { scene: ["b"] });
-    const built = await run(root, { run: "build" });
-    expect(built.error).toBeUndefined();
-    expect(built.code).toContain(mark("b"));
-  });
-
-  it("unreadable throw", async () => {
-    const kits = { b: { hard: "noext" as const, top: BLOW } };
-    const config = game(kits, { listed: ["b"] });
-    const loaded = await run(config, { run: "load", loads: [{}] });
-    const scene = await run(game(kits, { scene: ["b"] }), { run: "build" });
-    for (const error of [loaded.loads?.[0]?.error, scene.error]) {
-      expect(error?.message).toContain("kit blew");
-      expect(error?.cause?.code).toBe("ERR_MODULE_NOT_FOUND");
-    }
-  });
-
-  it("missing file", async () => {
-    const config = game({}, { config: { top: 'import "./nope";' } });
-    const loaded = await run(config, { run: "load", loads: [{}] });
-    const entry = game({ b: { entry: "gone.js" } }, { scene: ["b"] });
-    const scene = await run(entry, { run: "build" });
-    for (const error of [loaded.loads?.[0]?.error, scene.error]) {
-      // The text of jiti, which says no importer. The one of Node is the cause.
-      expect(error?.message).toContain("Cannot find module");
-      expect(error?.message).not.toContain("imported from");
-      expect(error?.cause?.code).toBe("ERR_MODULE_NOT_FOUND");
-    }
-  });
-
-  it("double runs", async () => {
-    const twice = game(
-      { a: { js: true, brings: "b" }, b: {} },
-      { listed: ["a", "b"], scene: ["b"], config: { hard: true } },
-    );
-    const required = game({ b: { top: 'require("node:path");' } }, { listed: ["b"], scene: ["b"] });
-    for (const [root, options] of [
-      [twice, '{"n":5,"m":1}'],
-      [required, '{"n":5,"m":0}'],
-    ] as const) {
-      const built = await run(root, { run: "build" });
-      expect(built.error).toBeUndefined();
-      expect({ evals: evals(root, "b"), setups: setups(root, "b") }).toEqual({
-        evals: 2,
-        setups: [options],
-      });
-      expect(built.code?.split(mark("b"))).toHaveLength(2);
-      await run(root, { run: "dev" });
-      expect({ evals: evals(root, "b"), setups: setups(root, "b") }).toEqual({
-        evals: 2,
-        setups: [options],
-      });
-    }
-    const thrown = game({ b: { top: BLOW } }, { scene: ["b"] });
-    await run(thrown, { run: "build" });
-    expect(evals(thrown, "b")).toBe(2);
-  });
-
-  /** What each restart of the dev server ran: the versions of `b` in the config and in the guard. */
-  function reloads(root: string): { config: string; entry: string; n: string }[] {
-    const steps = lines(root)
-      .join("\n")
-      .split("STEP")
-      .slice(1)
-      .map((step) => step.split("\n").map((line) => line.split(" ")));
-    return steps.map((step) => {
-      const of = (tag: string, at: number): string =>
-        [
-          ...new Set(step.filter(([t, name]) => t === tag && name === "b").map((l) => l[at])),
-        ].join();
-      return { config: of("SETUP", 2), entry: of("ENTRY", 2), n: of("SETUP", 3) };
+    expect(built.code?.split(mark("b"))).toHaveLength(2);
+    await run(root, { run: "dev" });
+    expect({ evals: evals(root, "b"), setups: setups(root, "b") }).toEqual({
+      evals: 2,
+      setups: [options],
     });
   }
+  const thrown = game({ b: { top: BLOW } }, { scene: ["b"] });
+  await run(thrown, { run: "build" });
+  expect(evals(thrown, "b")).toBe(2);
+});
 
-  interface Row {
-    readonly name: string;
-    readonly listed: "a" | "b";
-    readonly b: Kit;
-    readonly installedA?: boolean;
+/** What each restart of the dev server ran: the versions of `b` in the config and in the guard. */
+function reloads(root: string): { config: string; entry: string; n: string }[] {
+  const steps = lines(root)
+    .join("\n")
+    .split("STEP")
+    .slice(1)
+    .map((step) => step.split("\n").map((line) => line.split(" ")));
+  return steps.map((step) => {
+    const of = (tag: string, at: number): string =>
+      [...new Set(step.filter(([t, name]) => t === tag && name === "b").map((l) => l[at]))].join();
+    return { config: of("SETUP", 2), entry: of("ENTRY", 2), n: of("SETUP", 3) };
+  });
+}
+
+interface Row {
+  readonly name: string;
+  readonly listed: "a" | "b";
+  readonly b: Kit;
+  readonly installedA?: boolean;
+}
+
+/** The files of a step: `b` at `version`, then the config saved with `n`. */
+function step(row: Row, version: number, config: ConfigShape, b: Kit = row.b) {
+  return {
+    "../pkg/b/module.ts": kitSource("b", b, version),
+    "gwen.config.ts": configSource([row.listed], { ...config, n: 4 + version }),
+  };
+}
+
+/** The dev server of `row`, restarted once per entry of `steps`. */
+async function reloaded(
+  row: Row,
+  restart: "fresh" | "config-file",
+  steps: readonly (readonly [number, Kit?])[],
+): Promise<string> {
+  // A restart with a new `gwen()` reads anew what Node cannot read: that config is hard.
+  const config = { hard: restart === "config-file" };
+  const kits: Record<string, Kit> = { b: row.b };
+  if (row.listed === "a") {
+    kits["a"] = { js: true, brings: "b", ...(row.installedA && { installed: true }) };
   }
+  const root = game(kits, { listed: [row.listed], scene: ["b"], config: { ...config, n: 5 } });
+  const done = await run(root, {
+    run: "dev",
+    restart,
+    steps: steps.map(([version, b]) => step(row, version, config, b)),
+  });
+  expect(done.error).toBeUndefined();
+  return root;
+}
 
-  /** The files of a step: `b` at `version`, then the config saved with `n`. */
-  function step(row: Row, version: number, config: ConfigShape, b: Kit = row.b) {
-    return {
-      "../pkg/b/module.ts": kitSource("b", b, version),
-      "gwen.config.ts": configSource([row.listed], { ...config, n: 4 + version }),
-    };
+const MODES = ["fresh", "config-file"] as const;
+const HARD_B: Row = { name: "listed hard", listed: "b", b: { hard: "enum" } };
+const PLAIN_B: Row = { name: "listed plain", listed: "b", b: {} };
+
+it("reload rows", { timeout: TIMEOUT }, async () => {
+  const rows: Row[] = [
+    PLAIN_B,
+    HARD_B,
+    { name: "brought hard", listed: "a", b: { hard: "noext" } },
+    // Node read it: no reload reads it again, in the config or in the guard.
+    { name: "brought plain", listed: "a", b: {} },
+  ];
+  const cases = MODES.flatMap((restart) => rows.map((row) => ({ restart, row })));
+  const seen = await pooled(cases, async ({ restart, row }) => {
+    const root = await reloaded(row, restart, [[2]]);
+    return { case: `${restart} ${row.name}`, ...reloads(root)[0] };
+  });
+  expect(seen).toEqual(
+    cases.map(({ restart, row }) => {
+      const version = row.name === "brought plain" ? "1" : "2";
+      const n = row.listed === "a" ? '{"n":6,"m":1}' : '{"n":6,"m":0}';
+      return { case: `${restart} ${row.name}`, config: version, entry: version, n };
+    }),
+  );
+});
+
+it("reload installed", { timeout: TIMEOUT }, async () => {
+  const row: Row = { name: "installed", listed: "a", b: { hard: "noext" }, installedA: true };
+  for (const restart of MODES) {
+    const root = await reloaded(row, restart, [[2]]);
+    expect(reloads(root)[0]).toMatchObject({ config: "2", entry: "2" });
   }
+});
 
-  /** The dev server of `row`, restarted once per entry of `steps`. */
-  async function reloaded(
-    row: Row,
-    restart: "fresh" | "config-file",
-    steps: readonly (readonly [number, Kit?])[],
-  ): Promise<string> {
-    // A restart with a new `gwen()` reads anew what Node cannot read: that config is hard.
+it("reload twice", { timeout: TIMEOUT }, async () => {
+  for (const restart of MODES) {
+    const root = await reloaded(HARD_B, restart, [[2], [3]]);
+    expect(reloads(root)).toEqual([
+      { config: "2", entry: "2", n: '{"n":6,"m":0}' },
+      { config: "3", entry: "3", n: '{"n":7,"m":0}' },
+    ]);
+  }
+});
+
+it("reload after throw", { timeout: TIMEOUT }, async () => {
+  for (const restart of MODES) {
+    for (const row of [HARD_B, PLAIN_B]) {
+      const root = await reloaded(row, restart, [[2, { ...row.b, top: BLOW }], [3]]);
+      expect(reloads(root).at(-1)).toMatchObject({ config: "3", entry: "3" });
+    }
+  }
+});
+
+it("reload commonjs", { timeout: TIMEOUT }, async () => {
+  const row: Row = { name: "cjs", listed: "b", b: { hard: "noext", top: 'import "dep";' } };
+  const source = 'require("node:fs").appendFileSync(process.env.LOG, "EVAL dep 1\\n");\n';
+  for (const restart of MODES) {
     const config = { hard: restart === "config-file" };
-    const kits: Record<string, Kit> = { b: row.b };
-    if (row.listed === "a") {
-      kits["a"] = { js: true, brings: "b", ...(row.installedA && { installed: true }) };
-    }
-    const root = game(kits, { listed: [row.listed], scene: ["b"], config: { ...config, n: 5 } });
-    const done = await run(root, {
-      run: "dev",
-      restart,
-      steps: steps.map(([version, b]) => step(row, version, config, b)),
-    });
-    expect(done.error).toBeUndefined();
-    return root;
-  }
-
-  const MODES = ["fresh", "config-file"] as const;
-  const HARD_B: Row = { name: "listed hard", listed: "b", b: { hard: "enum" } };
-  const PLAIN_B: Row = { name: "listed plain", listed: "b", b: {} };
-
-  it("reload rows", async () => {
-    const rows: Row[] = [
-      PLAIN_B,
-      HARD_B,
-      { name: "brought hard", listed: "a", b: { hard: "noext" } },
-      // Node read it: no reload reads it again, in the config or in the guard.
-      { name: "brought plain", listed: "a", b: {} },
-    ];
-    const cases = MODES.flatMap((restart) => rows.map((row) => ({ restart, row })));
-    const seen = await pooled(cases, async ({ restart, row }) => {
-      const root = await reloaded(row, restart, [[2]]);
-      return { case: `${restart} ${row.name}`, ...reloads(root)[0] };
-    });
-    expect(seen).toEqual(
-      cases.map(({ restart, row }) => {
-        const version = row.name === "brought plain" ? "1" : "2";
-        const n = row.listed === "a" ? '{"n":6,"m":1}' : '{"n":6,"m":0}';
-        return { case: `${restart} ${row.name}`, config: version, entry: version, n };
-      }),
+    const root = game({ b: row.b }, { listed: ["b"], scene: ["b"], config: { ...config, n: 5 } });
+    const dep = join(root, "../pkg/b/node_modules/dep");
+    write(
+      join(dep, "package.json"),
+      '{ "name": "dep", "version": "1.0.0", "main": "./index.cjs" }',
     );
-  });
-
-  it("reload installed", async () => {
-    const row: Row = { name: "installed", listed: "a", b: { hard: "noext" }, installedA: true };
-    for (const restart of MODES) {
-      const root = await reloaded(row, restart, [[2]]);
-      expect(reloads(root)[0]).toMatchObject({ config: "2", entry: "2" });
-    }
-  });
-
-  it("reload twice", async () => {
-    for (const restart of MODES) {
-      const root = await reloaded(HARD_B, restart, [[2], [3]]);
-      expect(reloads(root)).toEqual([
-        { config: "2", entry: "2", n: '{"n":6,"m":0}' },
-        { config: "3", entry: "3", n: '{"n":7,"m":0}' },
-      ]);
-    }
-  });
-
-  it("reload after throw", async () => {
-    for (const restart of MODES) {
-      for (const row of [HARD_B, PLAIN_B]) {
-        const root = await reloaded(row, restart, [[2, { ...row.b, top: BLOW }], [3]]);
-        expect(reloads(root).at(-1)).toMatchObject({ config: "3", entry: "3" });
-      }
-    }
-  });
-
-  it("reload commonjs", async () => {
-    const row: Row = { name: "cjs", listed: "b", b: { hard: "noext", top: 'import "dep";' } };
-    const source = 'require("node:fs").appendFileSync(process.env.LOG, "EVAL dep 1\\n");\n';
-    for (const restart of MODES) {
-      const config = { hard: restart === "config-file" };
-      const root = game({ b: row.b }, { listed: ["b"], scene: ["b"], config: { ...config, n: 5 } });
-      const dep = join(root, "../pkg/b/node_modules/dep");
-      write(
-        join(dep, "package.json"),
-        '{ "name": "dep", "version": "1.0.0", "main": "./index.cjs" }',
-      );
-      write(join(dep, "index.cjs"), source);
-      await run(root, { run: "dev", restart, steps: [step(row, 2, config)] });
-      expect(reloads(root)[0]).toMatchObject({ config: "2", entry: "2" });
-      expect(evals(root, "dep")).toBe(1);
-    }
-  });
+    write(join(dep, "index.cjs"), source);
+    await run(root, { run: "dev", restart, steps: [step(row, 2, config)] });
+    expect(reloads(root)[0]).toMatchObject({ config: "2", entry: "2" });
+    expect(evals(root, "dep")).toBe(1);
+  }
 });

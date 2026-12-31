@@ -134,8 +134,8 @@ it("an entry that throws propagates", async () => {
       () => undefined,
       (error: unknown) => error,
     );
-    // The pipeline wraps a unit failure; the entry's own error stays as the root cause.
-    expect(failure).toMatchObject({ code: "VITE:TRANSFORM_UNIT_FAILED" });
+    // The pipeline lets the error of the package through; the entry's own stays as the root cause.
+    expect(failure).toMatchObject({ code: "APP:MODULE_LOAD_FAILED" });
     expect(messageOf(rootCause(failure))).toBe("entry exploded");
   });
 });
