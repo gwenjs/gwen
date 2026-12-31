@@ -56,7 +56,7 @@ export async function linkOf(
 
 /**
  * The uses the game reaches, each with what is asked of its module. `edges`: the imports the
- * bundler has for each parsed module. Nothing of a module of `whole` (entry, late) is left out.
+ * bundler has for each parsed module. Nothing of a module of `whole`, an entry, is left out.
  */
 export function liveUses(
   uses: ReadonlyMap<string, readonly FeatureUse[]>,

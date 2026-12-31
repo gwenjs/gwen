@@ -71,7 +71,7 @@ export class FeatureGraph {
   readonly linking = new Set<Promise<void>>();
   /** The imports the bundler has for each parsed module. */
   private readonly edges = new Map<string, readonly string[]>();
-  /** The entries and the late modules: nothing of them is left out. */
+  /** The entries: nothing of them is left out. */
   private readonly whole = new Set<string>();
   /** The uses the game reaches, once the scan is over. */
   reached: ReadonlyMap<FeatureUse, Asked | undefined> = new Map();
@@ -83,7 +83,7 @@ export class FeatureGraph {
   private wake: (() => void)[] = [];
   private aborted = false;
   private over = false;
-  settled = false;
+  private settled = false;
   /** Set when the idle limit failed the scan: every waiting module throws it. */
   private failure: GwenError | undefined;
   private lastProgress = 0;
@@ -181,10 +181,7 @@ export class FeatureGraph {
     if (this.expected.delete(id)) this.check();
   }
 
-  /**
-   * Keeps the uses of one module, with its links or the text to link later. Throws
-   * `VITE:FEATURE_OFF` when the scan is over and the game then reaches a feature it left out.
-   */
+  /** Keeps the uses of one module, with its links or the text to link once it is parsed. */
   record(id: string, uses: readonly FeatureUse[], link?: LinkedModule, text?: ModuleText): void {
     this.progress();
     if (uses.length === 0) this.uses.delete(id);
@@ -195,10 +192,6 @@ export class FeatureGraph {
     else this.texts.set(id, text);
     // The ones of the last build: `parsed` gives the new ones.
     this.edges.delete(id);
-    if (!this.settled) return;
-    // Nothing says who imports a late module: nothing of it is left out.
-    this.whole.add(id);
-    this.refuse();
   }
 
   /** The scan is not over before the links of `id` are known. */
@@ -214,7 +207,10 @@ export class FeatureGraph {
     this.linking.add(done);
   }
 
-  /** Reads again which uses the game reaches, once the values are given. */
+  /**
+   * Reads again which uses the game reaches, once the build has read every module. Throws
+   * `VITE:FEATURE_OFF` for one of a left out feature: a module came after the scan.
+   */
   refuse(): void {
     this.reached = liveUses(this.uses, this.links, this.edges, this.whole);
     for (const use of this.reached.keys()) {
