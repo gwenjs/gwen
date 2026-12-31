@@ -339,6 +339,7 @@ Limites connues :
 
 - Un acteur sans composant n'est jamais lu comme dormant : un rechargement à chaud pendant qu'il attend dans son pool sous une scène modale le montre.
 - Un `pause()` fait sous une scène modale le laisse visible jusqu'à la fermeture de la modale.
+- Appelée dans l'`enter` d'un état de `useStates()`, elle ne voit pas un `pause()` de l'acteur : l'apparence reste visible.
 
 ## `HUD_TEXT_STYLE`
 
