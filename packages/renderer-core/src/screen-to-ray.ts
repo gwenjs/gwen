@@ -24,6 +24,10 @@ function across(axis: 0 | 4 | 8, vx: number, vy: number): number {
  * screen with a perspective camera and down it with an orthographic one: not turned, a point of the
  * top half gives `direction.y > 0` in perspective, and `origin.y` under the camera's in orthographic.
  *
+ * `CameraSystem` gives the cameras at the end of a step, so `onUpdate` reads those of the step
+ * before. In the first step of the game none is known, and the call throws. After `replace`, in the
+ * first step of a scene that brings its camera, it still reads the camera of the scene that left.
+ *
  * @param x - CSS pixels from the left of the game, as `toGamePoint` gives them.
  * @param y - CSS pixels from the top of the game.
  * @param viewportId - The viewport to read, even for a point outside it. Omitted: the viewport
@@ -37,7 +41,7 @@ function across(axis: 0 | 4 | 8, vx: number, vy: number): number {
  * @example
  * ```ts
  * const physics = usePhysics3D() // taken at setup
- * // In a callback of your game, after the first step:
+ * // In a callback of your game, after the first step of the scene:
  * const { origin, direction } = screenToRay(x, y)
  * const hit = physics.castRay(origin, direction, 100)
  * ```

@@ -671,7 +671,9 @@ celui de la caméra en orthographique.
 
 Il lève `GwenContextError` hors d'un contexte moteur, et `UnavailableCameraError`
 (`RENDERER:UNAVAILABLE_CAMERA`) quand aucun viewport enregistré demandé n'a de caméra active.
-`CameraSystem` donne les caméras à la fin d'un pas : aucune n'est connue dans le premier.
+`CameraSystem` donne les caméras à la fin d'un pas : `onUpdate` lit donc celles du pas précédent.
+Au premier pas du jeu, aucune n'est connue et l'appel lève une erreur. Après `replace`, au premier
+pas d'une scène qui apporte sa caméra, il lit encore la caméra de la scène quittée.
 
 ### ManagedRendererService
 

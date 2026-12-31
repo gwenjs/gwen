@@ -376,7 +376,9 @@ camera's in orthographic.
 
 It throws `GwenContextError` outside an engine context, and `UnavailableCameraError`
 (`RENDERER:UNAVAILABLE_CAMERA`) when no registered viewport asked for has an active camera.
-`CameraSystem` gives the cameras at the end of a step, so none is known in the first one.
+`CameraSystem` gives the cameras at the end of a step, so `onUpdate` reads those of the step before.
+In the first step of the game none is known, and the call throws. After `replace`, in the first step
+of a scene that brings its camera, it still reads the camera of the scene that left.
 
 ### `HTMLHandle`
 

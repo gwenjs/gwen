@@ -228,7 +228,7 @@ export class UnavailableCameraError extends GwenError {
  * ```ts
  * // Instead of screenToWorld(), use screenToRay():
  * const physics = usePhysics3D() // taken at setup
- * // In a callback of your game, after the first step:
+ * // In a callback of your game, after the first step of the scene:
  * const { origin, direction } = screenToRay(x, y)
  * const hit = physics.castRay(origin, direction, 100)
  * ```
