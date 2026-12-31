@@ -181,4 +181,39 @@ describe("gwen:hmr", () => {
       "info:[GWEN HMR] not applied plugin Local (0 applied, 1 failed) — the next good save runs it — state lost",
     ]);
   });
+
+  it("the terminal prints a file not applied", async () => {
+    const lines: string[] = [];
+    const listeners = new Map<string, (payload: unknown) => void>();
+    const server = {
+      ws: {
+        on(event: string, cb: (payload: unknown) => void) {
+          listeners.set(event, cb);
+        },
+      },
+      config: {
+        logger: {
+          info(message: string) {
+            lines.push(`info:${message}`);
+          },
+          warn(message: string) {
+            lines.push(`warn:${message}`);
+          },
+        },
+      },
+    };
+    const plugin = flatPlugins(gwen()).find((item) => item.name === "gwen:hmr");
+    const hook = plugin?.configureServer;
+    if (typeof hook === "function") await hook.call({} as never, server as never);
+    const onReport = listeners.get("gwen:hmr-report");
+    onReport?.({
+      notApplied: {
+        file: "src/scenes/level.ts",
+        reason: "does not provide an export named 'Hero'",
+      },
+    });
+    expect(lines).toEqual([
+      "info:[GWEN HMR] not applied src/scenes/level.ts — does not provide an export named 'Hero'",
+    ]);
+  });
 });
