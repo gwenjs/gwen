@@ -372,7 +372,7 @@ Un paquet d'images animées lance cette suite, avec le renderer de son choix. El
 
 La page appelle `play(sheet, "run")` dans la fabrique d'un acteur. La planche a une `image` (une url de données PNG, une couleur unie par case), `frame`, `columns`, `pixelated`, la largeur `w` et `clips.run`, avec ses `frames` et ses `fps`. La page retire l'acteur après son cas : son image doit partir avec lui.
 
-Le test attend `[]` de `checkClock(page, { density })`, de `@gwenjs/plugin-conformance/clock`, aux densités 1 et 2. La fenêtre est `DRAWING_VIEWPORT`, de la même entrée, et `deviceScaleFactor` vaut la densité.
+Le test attend `[]` de `checkClock(page, { density })`, de `@gwenjs/plugin-conformance/clock`, aux densités 1 et 2. La fenêtre est `DRAWING_VIEWPORT`, de la même entrée, et `deviceScaleFactor` vaut la densité. Un cas qui n'est pas fini après 30 s donne un constat comme `the case "speed-1" never ends`. Playwright arrête aussi un test après 30 s par défaut : donnez à ce test une limite plus longue, sur sa première ligne : `test.setTimeout(90_000);`.
 
 Pour chaque cas, la page règle la vitesse, crée un nouvel acteur, compte le temps de jeu, puis l'arrête. Aucun cas n'attend un nombre de secondes : une CI lente obtient la même réponse pour un clip qui suit le temps de jeu. Un clip à l'horloge murale avance jusqu'à la capture : à la vitesse 0, il peut par hasard être revenu à la première case. La vérification lit la case à sa couleur, où qu'elle soit dessinée, dans les pixels qui diffèrent de la page d'avant tout cas. Une case est vue à partir d'un quart des pixels du sprite. Chaque constat a le code `CONFORMANCE:DRAWING` et nomme un cas. Un constat sans nom de cas dit pourquoi la page n'a pas été lue.
 

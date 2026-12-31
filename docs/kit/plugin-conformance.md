@@ -372,7 +372,7 @@ A package of animated pictures runs this suite, with the renderer of its choice.
 
 The page calls `play(sheet, "run")` in the factory of an actor. The sheet has an `image` (a PNG data url, one plain colour a cell), `frame`, `columns`, `pixelated`, the width `w` and `clips.run`, with its `frames` and its `fps`. The page despawns the actor after its case: its picture must go with it.
 
-The test expects `[]` from `checkClock(page, { density })`, of `@gwenjs/plugin-conformance/clock`, at density 1 and 2. The viewport is `DRAWING_VIEWPORT`, of the same entry, and `deviceScaleFactor` is the density.
+The test expects `[]` from `checkClock(page, { density })`, of `@gwenjs/plugin-conformance/clock`, at density 1 and 2. The viewport is `DRAWING_VIEWPORT`, of the same entry, and `deviceScaleFactor` is the density. A case that is not over after 30 s gives a finding such as `the case "speed-1" never ends`. Playwright also stops a test after 30 s by default, so give this test a longer limit, on its first line: `test.setTimeout(90_000);`.
 
 For each case the page sets the speed, creates a new actor, counts game time, then stops it. No case waits for a number of seconds, so a slow CI gets the same answer for a clip that follows the game time. A clip on the wall clock goes on until the screenshot: at speed 0, it may by chance be back on the first cell. The check reads the cell by its colour, wherever it is drawn, in the pixels that differ from the page before any case. A cell is seen from a quarter of the pixels of the sprite. Each finding has the code `CONFORMANCE:DRAWING` and names a case. One with no case name says why the page was not read.
 
