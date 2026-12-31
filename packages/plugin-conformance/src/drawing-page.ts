@@ -48,14 +48,15 @@ export function drawingPage({ useBox, useImage, preloadImage }: VisualEntry): ()
     transform?.scaleTo(...scale);
     const recolour: ((color: HexColor) => void)[] = [];
     const sets = looks.map((look) => {
-      const order = look.later;
       if (look.image) {
         const handle = useImage(look.image);
-        if (order) later.push(() => handle.set(order));
+        const change = look.later;
+        if (change) later.push(() => handle.set(change));
         return () => look.set && handle.set(look.set);
       }
       const handle = useBox(look.box);
-      if (order) later.push(() => handle.set(order));
+      const change = look.later;
+      if (change) later.push(() => handle.set(change));
       recolour.push((color) => handle.set({ color }));
       return () => look.set && handle.set(look.set);
     });
