@@ -1,6 +1,6 @@
 /**
- * The types of `definers` are public, and their JSDoc states the rule of each field and that
- * `gwen()` does not read them yet.
+ * The types of `definers` are public. Their JSDoc states the rule of each field, and their JSDoc
+ * and API pages say that `gwen()` does not read them yet.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -47,6 +47,18 @@ function compiles(code: string) {
   return checkFence({ file: "definers", line: 0, language: "ts", code, tag: "check" });
 }
 
+function text(rel: string): string {
+  return readFileSync(path.join(root, rel), "utf8");
+}
+
+/** The section of `page` whose heading holds `anchor`, up to the next one, or "". */
+function section(page: string, anchor: string): string {
+  const at = page.indexOf(anchor);
+  if (at === -1) return "";
+  const end = page.indexOf("\n## ", at);
+  return page.slice(at, end === -1 ? undefined : end);
+}
+
 /**
  * The JSDoc of each member `name` of the declaration `owner`, on one line, or "" when there is
  * none.
@@ -86,6 +98,19 @@ describe("definers", () => {
     expect(memberDoc(MODULE, "GwenModuleDefinition", "definers")).toContain(
       "`gwen()` does not read `definers` yet",
     );
+  });
+
+  it("API pages document definers", () => {
+    const words = ["GwenDefiner", "`call`", "`from`", "`makes`", "`takesName`", "`optionsAt`"];
+    const fence = "definers?: readonly import('@gwenjs/schema').GwenDefiner[]";
+    for (const [dir, notice] of [
+      ["docs/api", "`gwen()` does not read `definers` yet"],
+      ["docs/fr/api", "`gwen()` ne lit pas encore `definers`"],
+    ] as const) {
+      const definers = section(text(`${dir}/schema.md`), "{#definers}");
+      for (const word of [notice, '"zone"', ...words]) expect(definers, dir).toContain(word);
+      expect(text(`${dir}/kit.md`), dir).toContain(fence);
+    }
   });
 
   it("JSDoc states each field rule", () => {
