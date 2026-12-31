@@ -185,7 +185,8 @@ async function load(
   const { id, external } = resolved;
   const file = pathWithoutQuery(id);
   // `?v=` is the version Vite adds to a package file. Another query changes what a file exports.
-  const otherQuery = !/^(\?v=\w+)?$/.test(id.slice(file.length));
+  const query = id.slice(file.length);
+  const otherQuery = query !== "" && (!query.startsWith("?v=") || query.includes("&"));
   if (external || otherQuery || !isScriptModule(file)) return "doubt";
   let read = run.files.get(file);
   if (read === undefined) {
