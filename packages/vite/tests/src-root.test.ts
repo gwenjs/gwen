@@ -12,7 +12,15 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createLogger, type Plugin, type ServerOptions, type ViteDevServer } from "vite";
+import {
+  createLogger,
+  searchForWorkspaceRoot,
+  type HotPayload,
+  type InlineConfig,
+  type Plugin,
+  type ServerOptions,
+  type ViteDevServer,
+} from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { gwen } from "../src/index.js";
 import type { GwenFeaturesApi } from "../src/plugins/features.js";
@@ -98,6 +106,24 @@ async function open(root: string, more: readonly Plugin[] = [], options: ServerO
 
 /** Files served from outside `web`: what Vite allows is not checked here. */
 const UNCHECKED: ServerOptions = { fs: { strict: false } };
+/** A real watcher. */
+const WATCHED: ServerOptions = { watch: {} };
+
+/** Every file and folder the watcher holds. */
+const watched = (server: ViteDevServer): string[] =>
+  Object.entries(server.watcher.getWatched()).flatMap(([folder, names]) =>
+    names.map((name) => join(folder, name)),
+  );
+
+const localModule = (version: number): string =>
+  `export default { meta: { name: "local" }, setup() {} }; // ${version}\n`;
+
+/** The `reason` of a reload payload, or "" when the payload has none. */
+function reasonOf(payload: HotPayload): string {
+  const data: unknown = payload.type === "custom" ? payload.data : undefined;
+  if (typeof data !== "object" || data === null || !("reason" in data)) return "";
+  return typeof data.reason === "string" ? data.reason : "";
+}
 
 const load = async (server: ViteDevServer, id: string): Promise<string> =>
   textOf(await server.pluginContainer.load(id));
@@ -370,7 +396,6 @@ export const hooks = defineHooks<{ "game:over": () => void }>();
     expect(await load(server, "\0virtual:gwen/local-plugins")).toContain(
       `from '${join(made, "src/plugins/audio.ts")}'`,
     );
-    // With `vite.root`, the watch of the config comes with `2337-first-load`
     // The watcher may not be ready at the first write: each try writes a new text
     let saved = 0;
     await vi.waitFor(() => {
@@ -378,6 +403,111 @@ export const hooks = defineHooks<{ "game:over": () => void }>();
       write(root, "gwen.config.ts", `${config(made, { root: null })}// ${saved}\n`);
       expect(logs).toContain("server restarted.");
     }, SAVED);
+  });
+
+  it("game watch list", async () => {
+    const files = {
+      "plugins/a.ts": 'export default () => ({ name: "a" });\n',
+      "mods/m.ts": "export default { meta: {}, setup() {} };\n",
+      "node_modules/pkg/index.js": "",
+      "dist/out.js": "",
+    };
+    const keys = 'localPluginsDir: "./plugins", localModulesDir: "./mods",';
+    const root = game(files, { keys });
+    const { server } = await open(root, [], WATCHED);
+    const wanted = ["gwen.config.ts", "src/scenes/main.ts", "plugins/a.ts", "mods/m.ts"];
+    await vi.waitFor(() => {
+      expect(watched(server)).toEqual(
+        expect.arrayContaining(wanted.map((file) => join(root, file))),
+      );
+    }, WAIT);
+    const left = [join(root, "node_modules"), join(root, "dist")];
+    const held = watched(server).filter((path) => left.some((folder) => path.startsWith(folder)));
+    expect(held).toEqual([]);
+
+    // No `vite.root`, even through a link: the watcher gets no other folder than the root of Vite.
+    const plain = await open(linked(game(files, { keys, root: null })), [], WATCHED);
+    const { root: vite } = plain.server.config;
+    const out = watched(plain.server).filter((path) => !`${path}/`.startsWith(`${vite}/`));
+    expect(out).toEqual([]);
+  });
+
+  it("module restarts", async () => {
+    const root = game({ "src/modules/local.ts": localModule(0) });
+    const { logs } = await open(root, [], WATCHED);
+    let version = 0;
+    await vi.waitFor(() => {
+      write(root, "src/modules/local.ts", localModule(++version));
+      expect(logs).toContain("server restarted.");
+    }, SAVED);
+  });
+
+  it("reload names src", async () => {
+    const root = game({ "src/modules/local.ts": localModule(0) });
+    const { server } = await open(root, [], WATCHED);
+    const reasons: string[] = [];
+    const send = server.ws.send.bind(server.ws);
+    server.ws.send = (payload: HotPayload) => {
+      reasons.push(reasonOf(payload));
+      send(payload);
+    };
+
+    write(root, "src/plugins/late.ts", 'export default () => ({ name: "late" });\n');
+    await vi.waitFor(() => {
+      expect(reasons).toContain("src/plugins/late.ts was added");
+    }, WAIT);
+    let version = 0;
+    await vi.waitFor(() => {
+      write(root, "src/modules/local.ts", localModule(++version));
+      expect(reasons).toContain("src/modules/local.ts changed");
+    }, SAVED);
+  });
+
+  it("fs allow", async () => {
+    const files = { "src/raw.bin": "raw", "web/package.json": '{ "name": "web" }' };
+    /** The list of a dev server with no GWEN: the default of Vite. */
+    const allowed = async (options: InlineConfig): Promise<string[]> => {
+      const server = await createServer({
+        configFile: false,
+        logLevel: "silent",
+        optimizeDeps: { noDiscovery: true },
+        server: { watch: null, middlewareMode: true, hmr: false },
+        ...options,
+      });
+      servers.push(server);
+      return server.config.server.fs.allow;
+    };
+
+    const root = game(files);
+    const { server } = await open(root);
+    // The address Vite writes for `new URL("./raw.bin", import.meta.url)` of a file of `src`.
+    expect((await get(server, `/@fs${join(root, "src/raw.bin")}`)).status).toBe(200);
+    const fallback = searchForWorkspaceRoot(join(root, "web"));
+    expect(server.config.server.fs.allow).toEqual(expect.arrayContaining([fallback, root]));
+
+    const listed = game(files, { vite: 'server: { fs: { allow: ["./listed"] } },' });
+    const written = (await open(listed)).server.config.server.fs.allow;
+    expect(written).toContain(join(listed, "web/listed"));
+    expect(written).not.toContain(listed);
+
+    const plain = linked(game(files, { root: null }));
+    expect((await open(plain)).server.config.server.fs.allow).toEqual(
+      await allowed({ root: plain }),
+    );
+  });
+
+  it("docs say what dev watches and serves", () => {
+    for (const [file, watches, serves] of [
+      ["docs/advanced/vite-config.md", "watches", "serves"],
+      ["docs/fr/advanced/vite-config.md", "surveille", "sert"],
+    ] as const) {
+      const section = readFileSync(join(REPO, file), "utf8")
+        .split("\n## ")
+        .find((each) => each.includes("{#vite-root}"));
+      for (const said of [watches, serves, "`gwen.config.ts`", "`src`", "`server.fs.allow`"]) {
+        expect(section, file).toContain(said);
+      }
+    }
   });
 
   it("docs say vite.root", () => {

@@ -1,6 +1,7 @@
 /** A temporary game of fixture packages, a real dev server or build, and what the page does. */
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -14,7 +15,7 @@ import {
 import { createServer as listenOn } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { build, createLogger, createServer, preview } from "vite";
 import { gwen } from "@gwenjs/vite";
 
@@ -277,4 +278,58 @@ export function prebundled(root: string): string[] {
     throw new Error("no optimized list in _metadata.json");
   }
   return Object.keys(Object(metadata.optimized));
+}
+
+/** What a cold load must show. */
+export interface ColdLoad {
+  /** Ids the first optimizer run holds, alone or after `>`. */
+  readonly ids: readonly string[];
+  /** Run in the page: what its files wrote. */
+  readonly read: () => unknown;
+  readonly value: unknown;
+}
+
+/**
+ * The page opens after the first optimizer run of `served`, the server of `root`: it loads once,
+ * with no error and no refused request, and `ids` are in that run.
+ */
+export async function expectOneColdLoad(
+  page: Page,
+  root: string,
+  served: Served,
+  { ids, read, value }: ColdLoad,
+): Promise<void> {
+  const metadata = join(root, "node_modules", ".vite", "deps", "_metadata.json");
+  await expect.poll(() => existsSync(metadata)).toBe(true);
+  const first = prebundled(root);
+  for (const id of ids) {
+    expect
+      .soft(
+        first.filter((each) => each === id || each.endsWith(`> ${id}`)),
+        `${id} is in the first run`,
+      )
+      .not.toEqual([]);
+  }
+  const errors = pageErrors(page);
+  const refused: string[] = [];
+  page.on("response", (response) => {
+    if (response.status() >= 400) refused.push(`${response.status()} ${response.url()}`);
+  });
+  let loads = 0;
+  page.on("load", () => {
+    loads += 1;
+  });
+  await page.goto(served.url);
+  await expect.poll(() => page.evaluate(read)).toEqual(value);
+  // A late run of the optimizer reloads the page after the plugin first ran.
+  await page.waitForTimeout(3000);
+
+  expect.soft(errors).toEqual([]);
+  expect.soft(refused).toEqual([]);
+  expect.soft(loads).toBe(1);
+  expect(
+    served.terminal.filter((line) =>
+      /optimized dependencies changed|Failed to resolve dependency/.test(line),
+    ),
+  ).toEqual([]);
 }

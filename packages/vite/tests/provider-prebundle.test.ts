@@ -45,6 +45,8 @@ interface Game {
   readonly plugins?: Plugin[];
   /** Starts of the server on one cache: the second one is warm. */
   readonly starts?: number;
+  /** The server opens the game through a symbolic link to it. Needs a `folder`. */
+  readonly linked?: boolean;
 }
 
 function install(root: string, { fixture, linked }: Declared): void {
@@ -68,6 +70,7 @@ async function optimizerOf(
     alias,
     plugins = [],
     starts = 1,
+    linked = false,
   }: Game = {},
 ) {
   const temporary = realpathSync(mkdtempSync(join(tmpdir(), "gwen-provider-")));
@@ -104,9 +107,11 @@ async function optimizerOf(
       writeFileSync(resolve(root, path), content);
     }
     const cacheDir = join(root, "node_modules", ".vite");
+    const opened = linked ? join(temporary, "link") : root;
+    if (linked) symlinkSync(root, opened, "dir");
     const start = () =>
       createServer({
-        root,
+        root: opened,
         configFile: false,
         customLogger,
         clearScreen: false,
@@ -189,6 +194,45 @@ it("the crawl keeps the html pages, the build input or the entries of the config
   const built = await optimizerOf(links, { input: "pages/b.html" });
   expect(built.entries).toEqual(expect.arrayContaining(["pages/b.html", scenes]));
   expect(built.entries).not.toContain("**/*.html");
+}, 60_000);
+
+it("the crawl patterns are written from a moved root", async () => {
+  const links = ["core", "kit", "app"];
+  const libs = ["draft", "own", "page", "scene"].map((name) => `fixture-lib-${name}`);
+  /** `/own/x.ts` is in `pages`, the root of Vite; the other files are in the game. */
+  const files =
+    (pages: string, vite: (root: string) => string = () => "") =>
+    (root: string): Record<string, string> => ({
+      ...libs.reduce((all, lib) => ({ ...all, ...dependency(lib) }), {}),
+      "gwen.config.ts": [
+        "export default {",
+        '  plugins: [{ src: "./src/own/y", export: "Y" }, { src: "/own/x.ts", export: "X" }],',
+        vite(root),
+        "};",
+        "",
+      ].join("\n"),
+      "src/own/y.ts": 'import "fixture-lib-own";\n',
+      "src/scenes/main.ts": scene('import "fixture-lib-scene";'),
+      "src/scenes/_draft.ts": 'import "fixture-lib-draft";\n',
+      [`${pages}/own/x.ts`]: 'import "fixture-lib-page";\n',
+    });
+  const html = ["**/*.html", "!**/__tests__/**", "!**/coverage/**"];
+  const patterns = (src: string): string[] => [
+    `${src}/scenes/*.ts`,
+    `!${src}/scenes/_*`,
+    `${src}/plugins/*.{ts,tsx}`,
+    `!${src}/plugins/*.{test.ts,test.tsx,d.ts}`,
+    `${src}/own/y.ts`,
+    "own/x.ts",
+  ];
+
+  const web = (root: string): string => `  vite: { root: ${JSON.stringify(join(root, "web"))} },`;
+  const moved = await optimizerOf(links, { files: files("web", web) });
+  expect(moved.entries).toEqual([...html, ...patterns("../src")]);
+  expect(moved.found.filter((id) => libs.includes(id)).sort()).toEqual(libs.slice(1));
+
+  const through = await optimizerOf(links, { folder: "game", linked: true, files: files(".") });
+  expect(through.entries).toEqual([...html, ...patterns("src")]);
 }, 60_000);
 
 /** The files of a plain dependency `name` installed in `at`. */

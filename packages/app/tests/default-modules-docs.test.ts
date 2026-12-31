@@ -59,15 +59,27 @@ const read = (file: string): string =>
 /** The lines of `vite/src/index.ts` that the custom module pages cite, with what each one holds. */
 const INDEX_CITES: ReadonlyMap<number, string> = new Map([
   [282, "swap.take(() => (projectRoot = viteRoot = loading));"],
-  [469, "// The config and the local modules are read once per server: a change restarts it."],
-  [470, "disposer.add("],
-  [478, "match: (file) => {"],
-  [480, "if (dir === false) return false;"],
+  [472, 'match: (file) => path.resolve(file) === path.resolve(projectRoot, "gwen.config.ts"),'],
+  [473, "code: ViteErrorCodes.HMR_CONFIG_CHANGED,"],
+  [481, 'return underDir(path.resolve(projectRoot, dir ?? "src/modules"), file);'],
+  [483, "code: ViteErrorCodes.HMR_MODULE_CHANGED,"],
 ]);
 
 describe("contract entries in the docs", () => {
-  it("pages document entries", () => {
+  it("pages cite the watch codes", () => {
     const source = read("packages/vite/src/index.ts").split("\n");
+    for (const file of ["docs/kit/custom-module.md", "docs/fr/kit/custom-module.md"]) {
+      const cites = [...read(file).matchAll(/packages\/vite\/src\/index\.ts:(\d+)/g)].map((m) =>
+        Number(m[1]),
+      );
+      expect(new Set(cites), file).toEqual(new Set(INDEX_CITES.keys()));
+      for (const line of cites) {
+        expect(source[line - 1]?.trim(), `${file} cites ${line}`).toBe(INDEX_CITES.get(line));
+      }
+    }
+  });
+
+  it("pages document entries", () => {
     for (const file of ["docs/kit/custom-module.md", "docs/fr/kit/custom-module.md"]) {
       const page = read(file);
       expect(page, file).toContain('implements: { visual: "');
@@ -75,14 +87,6 @@ describe("contract entries in the docs", () => {
       expect(page, file).toContain("#gwen/visual");
       expect(page, file).toContain("APP:CONFIG_INVALID");
       expect(page, file).toContain("implements?: GwenImplements");
-
-      const cites = [...page.matchAll(/packages\/vite\/src\/index\.ts:(\d+)/g)].map((m) =>
-        Number(m[1]),
-      );
-      expect(new Set(cites), file).toEqual(new Set(INDEX_CITES.keys()));
-      for (const line of cites) {
-        expect(source[line - 1]?.trim(), `${file} cites ${line}`).toBe(INDEX_CITES.get(line));
-      }
     }
     for (const file of ["docs/api/app.md", "docs/fr/api/app.md"]) {
       expect(read(file), file).toContain("| `contracts` |");
