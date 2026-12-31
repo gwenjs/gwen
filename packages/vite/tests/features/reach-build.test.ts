@@ -52,12 +52,26 @@ describe("gwen:features reach — real builds", { timeout: TIMEOUT }, () => {
         ``,
       ].join("\n"),
     });
+    game.write("reader.js", READER);
+    // The bundler is answered at once, the scan later: it must not end before it knows.
+    let asked = 0;
+    const slow: Plugin = {
+      name: "test:slow-again",
+      // Before the resolver of Vite, which would answer first.
+      enforce: "pre",
+      async resolveId(id) {
+        if (id !== "kit" || ++asked === 1) return null;
+        await new Promise((done) => setTimeout(done, 100));
+        return null;
+      },
+    };
     expect({
+      slow: await preloadOf(`import "./reader.js";\n${use("a", "kit")}`, { plugins: [slow] }),
       a: await preloadOf(use("a", "kit")),
       b: await preloadOf(use("b", "kit")),
       box: await preloadOf(use("box", "short")),
       preload: await preloadOf(use("preload", "short")),
-    }).toEqual({ a: false, b: true, box: false, preload: true });
+    }).toEqual({ slow: false, a: false, b: true, box: false, preload: true });
   });
 
   it("a doubt follows its reach", async () => {
