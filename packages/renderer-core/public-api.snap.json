@@ -3,6 +3,7 @@
     "values": [
       "BrowserSizeProvider",
       "EmptyLayersError",
+      "HUD_TEXT_STYLE",
       "LayerOrderConflictError",
       "RENDERER_CONTRACT_VERSION",
       "RenderHostPlugin",
@@ -25,6 +26,7 @@
       "readCameraPose",
       "useCameraManager",
       "useLayerParallax",
+      "useOwnerVisibility",
       "useScreen",
       "useVeil",
       "useViewportManager",
