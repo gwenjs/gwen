@@ -4,6 +4,7 @@ import type { Plugin } from "vite";
 import { bindServerDisposal, listen, watchFileList } from "../hmr/server.js";
 import type { GwenViteOptions } from "../types.js";
 import { createVirtualModule } from "../shared/virtual-module.js";
+import { gameRoot } from "../game-root.js";
 
 /** Directory scanned at `load` time. `false` disables discovery. */
 export interface LocalPluginsDirOption {
@@ -110,7 +111,7 @@ export function gwenLocalPluginsPlugin(options: GwenViteOptions & LocalPluginsDi
     name: "gwen:local-plugins",
 
     configResolved(config) {
-      root = config.root;
+      root = gameRoot(config);
     },
 
     resolveId(id) {

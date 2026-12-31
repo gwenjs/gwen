@@ -4,6 +4,7 @@ import type { Plugin } from "vite";
 import { createUnimport, type Unimport } from "unimport";
 import type { AutoImport } from "@gwenjs/kit";
 import type { GwenViteOptions } from "../types.js";
+import { gameRoot } from "../game-root.js";
 
 const AUTO_IMPORTS_VIRTUAL = "virtual:gwen/auto-imports";
 const RESOLVED_AUTO_IMPORTS = "\0" + AUTO_IMPORTS_VIRTUAL;
@@ -65,7 +66,7 @@ export function gwenAutoImportsPlugin(options: GwenViteOptions): Plugin {
     name: "gwen:auto-imports",
 
     configResolved(config) {
-      root = config.root;
+      root = gameRoot(config);
       realProjectRoot = realpathSync(root);
     },
 

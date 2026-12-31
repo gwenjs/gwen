@@ -58,11 +58,11 @@ const read = (file: string): string =>
 
 /** The lines of `vite/src/index.ts` that the custom module pages cite, with what each one holds. */
 const INDEX_CITES: ReadonlyMap<number, string> = new Map([
-  [256, "swap.take(() => (projectRoot = root));"],
-  [435, "// The config and the local modules are read once per server: a change restarts it."],
-  [436, "disposer.add("],
-  [444, "match: (file) => {"],
-  [446, "if (dir === false) return false;"],
+  [281, "swap.take(() => (projectRoot = viteRoot = root));"],
+  [465, "// The config and the local modules are read once per server: a change restarts it."],
+  [466, "disposer.add("],
+  [474, "match: (file) => {"],
+  [476, "if (dir === false) return false;"],
 ]);
 
 describe("contract entries in the docs", () => {

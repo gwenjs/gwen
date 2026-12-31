@@ -3,6 +3,7 @@ import type { Plugin } from "vite";
 import type { GwenViteOptions } from "../types.js";
 import { inferModuleName, scanLocalModuleFiles } from "@gwenjs/app/resolve";
 import { createVirtualModule } from "../shared/virtual-module.js";
+import { gameRoot } from "../game-root.js";
 
 export { inferModuleName, scanLocalModuleFiles };
 
@@ -82,7 +83,7 @@ export function gwenLocalModulesPlugin(options: GwenViteOptions & LocalModulesDi
     name: "gwen:local-modules",
 
     configResolved(config) {
-      root = config.root;
+      root = gameRoot(config);
     },
 
     resolveId(id) {

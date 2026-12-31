@@ -6,6 +6,7 @@ import { ViteErrorCodes } from "../errors.generated.js";
 import { devHint } from "../pipeline/dev-hint.js";
 import { scanWasmModuleNames, type WasmModuleHit } from "../scanners/index.js";
 import type { GwenViteOptions } from "../types.js";
+import { gameRoot } from "../game-root.js";
 
 /** Options of the `gwen:wasm-modules-dts` plugin. */
 export interface WasmModulesDtsOptions {
@@ -149,7 +150,7 @@ export function gwenWasmModulesDtsPlugin(options: GwenViteOptions & WasmModulesD
     name: "gwen:wasm-modules-dts",
 
     configResolved(config) {
-      root = config.root;
+      root = gameRoot(config);
     },
 
     buildStart() {

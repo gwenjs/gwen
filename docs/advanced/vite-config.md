@@ -22,6 +22,15 @@ export default defineConfig({
 
 These files are injected as static `import` statements in the virtual entry module, so Vite processes them through its normal CSS pipeline (including PostCSS, CSS Modules, etc.).
 
+## The Vite root {#vite-root}
+
+`vite.root` names the folder of the page. A relative value is read from the current folder, as Vite reads it. It changes:
+
+- where Vite reads `index.html` and `public`, and where a build writes `dist`;
+- an address that starts with `/`: it starts from this folder.
+
+It does not change the folder of the game, the one of `gwen.config.ts`. GWEN reads there `src/`, the local plugins and modules, `globalCss`, a relative `src` of a plugin and `dist/gwen-manifest.json`, and writes `.gwen` there. A game that kept its scenes in `web/src/scenes` moves them to `src/scenes`.
+
 ## Vite plugins
 
 Put a Vite plugin in `vite.plugins`. It runs in `gwen build` and in `gwen dev`, as if written after `gwen()` in a `vite.config.ts`. A change of `gwen.config.ts` restarts the dev server with the new plugins.

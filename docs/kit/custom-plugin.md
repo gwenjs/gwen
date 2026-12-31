@@ -289,13 +289,13 @@ See [Writing a Custom Module](/kit/custom-module) for the module approach.
 
 An edit of a local plugin is applied in place. The engine waits for the frame in flight, tears the previous plugin down, installs the next one, and builds again the readers of its services (`packages/core/src/hmr/hot-replace-plugin.ts:4`). Closure state starts again when the plugin declares no `hot` (`packages/schema/src/plugin.ts:373`).
 
-A file added or removed in `src/plugins/` reloads the page with `VITE:HMR_FILE_LIST_CHANGED` (`packages/vite/src/plugins/local-plugins.ts:131`, `packages/vite/src/hmr/server.ts:135`).
+A file added or removed in `src/plugins/` reloads the page with `VITE:HMR_FILE_LIST_CHANGED` (`packages/vite/src/plugins/local-plugins.ts:132`, `packages/vite/src/hmr/server.ts:135`).
 
 A plugin that names the swapped plugin in `requires.plugins`, directly or through another such plugin, is taken down and installed again with it. The same objects are installed in the order they were first installed. When the new plugin rejects one of them, the page reloads with `VITE:HMR_EXTENSION_API_MISMATCH` or `VITE:HMR_PLUGIN_SWAP_FAILED` (`packages/core/src/hmr/hot-replace-plugin.ts:233`, `packages/core/src/hmr/hot-replace-plugin.ts:152`). A plugin that names the swapped plugin keeps its `hot` state: `hot.save` runs before any teardown and `hot.restore` runs after its own install.
 
 A plugin that does not name the swapped plugin and still requires one of its services, a scene or a plugin outside the swapped plugin and the plugins that name it that read such a service, or a rename of the plugin, still reloads the page with `VITE:HMR_PLUGIN_IN_USE` (`packages/core/src/hmr/hot-replace-plugin.ts:112`, `packages/core/src/hmr/hot-replace-plugin.ts:121`).
 
-The page prints the reason after the reload (`packages/vite/src/entry-gen.ts:260`, `packages/vite/src/hmr/runtime.ts:187`).
+The page prints the reason after the reload (`packages/vite/src/entry-gen.ts:270`, `packages/vite/src/hmr/runtime.ts:187`).
 
 ### Keep state across a swap
 

@@ -25,6 +25,8 @@ Un dossier sans `gwen.config.ts` n'ajoute aucun plugin et ne lève aucune erreur
 
 Le build avertit aussi d'une version hors de la plage d'un kit que le jeu a choisie lui-même, et continue.
 
+`vite.root` de `gwen.config.ts` déplace la page, `public` et les adresses en `/…`, pas `src` ni `.gwen` : ils restent dans le dossier de `gwen.config.ts`. Un jeu qui gardait ses scènes dans `web/src/scenes` les déplace dans `src/scenes`. Voir [La racine de Vite](/fr/advanced/vite-config#vite-root).
+
 ---
 
 ## `gwenVitePlugin(options?)`
@@ -66,7 +68,7 @@ export default defineConfig({
 
 `gwen({ debug })` remplace `engine.debug` du `gwen.config.ts` chargé. `logger.minLevel` suit (`debug` si `true`, `warn` si `false`), sauf si la config fixe un autre niveau. Sans l'option, la config décide (`GwenPluginOptions.debug`).
 
-`gwen:auto-imports` n'injecte que dans les fichiers du projet : ni hors de la racine Vite (un paquet lié), ni dans le `dist` construit d'un paquet (un `dist` placé sous un dossier qui a son propre `package.json`, hors racine). `<racine>/dist` et `src/dist` gardent leurs auto-imports.
+`gwen:auto-imports` n'injecte que dans les fichiers du projet : ni hors du dossier du jeu (un paquet lié ; la racine Vite avec `gwenVitePlugin()` seul), ni dans le `dist` construit d'un paquet (un `dist` placé sous un dossier qui a son propre `package.json`, hors racine). `<racine>/dist` et `src/dist` gardent leurs auto-imports.
 
 ### Raisons de rechargement
 
@@ -75,9 +77,9 @@ Le serveur envoie cinq codes. La page lève les six autres. `gwen()` envoie les 
 | Code | Qui |
 |---|---|
 | [`VITE:HMR_FILE_LIST_CHANGED`](/fr/api/errors#vite-hmr-file-list-changed) | Serveur. Un fichier ajouté à un dossier surveillé, ou retiré (`packages/vite/src/hmr/server.ts:135`). |
-| [`VITE:HMR_SCENE_SET_CHANGED`](/fr/api/errors#vite-hmr-scene-set-changed) | Serveur. Les noms de scène, la scène principale ou la façon d’exporter une scène ont changé (`packages/vite/src/index.ts:422`). |
-| [`VITE:HMR_MODULE_CHANGED`](/fr/api/errors#vite-hmr-module-changed) | Serveur. Un fichier sous le dossier des modules locaux. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:446`, `packages/vite/src/hmr/runtime.ts:197`). |
-| [`VITE:HMR_CONFIG_CHANGED`](/fr/api/errors#vite-hmr-config-changed) | Serveur. `gwen.config.ts` a changé. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:436`, `packages/vite/src/hmr/runtime.ts:197`). |
+| [`VITE:HMR_SCENE_SET_CHANGED`](/fr/api/errors#vite-hmr-scene-set-changed) | Serveur. Les noms de scène, la scène principale ou la façon d’exporter une scène ont changé (`packages/vite/src/index.ts:453`). |
+| [`VITE:HMR_MODULE_CHANGED`](/fr/api/errors#vite-hmr-module-changed) | Serveur. Un fichier sous le dossier des modules locaux. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:479`, `packages/vite/src/hmr/runtime.ts:197`). |
+| [`VITE:HMR_CONFIG_CHANGED`](/fr/api/errors#vite-hmr-config-changed) | Serveur. `gwen.config.ts` a changé. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:469`, `packages/vite/src/hmr/runtime.ts:197`). |
 | [`VITE:HMR_WASM_REBUILT`](/fr/api/errors#vite-hmr-wasm-rebuilt) | Serveur. Le binaire du cœur de dev a été réécrit (`packages/vite/src/hmr/wasm.ts:32`). |
 | [`VITE:HMR_NO_BOUNDARY`](/fr/api/errors#vite-hmr-no-boundary) | Page. Aucun module n'a accepté la mise à jour (`packages/vite/src/hmr/runtime.ts:148`), ou, dans une sauvegarde que son fichier accepte, le nom écrit d'un acteur, d'un système ou d'une zone a changé, ou le nom de compteur (`actor-<n>`) d'un acteur a changé (`applyHotUpdate`). |
 | [`VITE:HMR_COMPONENT_LAYOUT_CHANGED`](/fr/api/errors#vite-hmr-component-layout-changed) | Page. La disposition des champs d'un composant a changé (`packages/core/src/hmr/hot-compare-component.ts:46`, `packages/vite/src/hmr/runtime.ts:261`). |

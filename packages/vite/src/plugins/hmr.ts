@@ -11,6 +11,7 @@ import { watchWasm } from "../hmr/wasm.js";
 import { NOW, type Swap } from "../load-state.js";
 import { hmrAccept } from "../transforms/hmr-accept.js";
 import type { GwenViteOptions } from "../types.js";
+import { gameRoot } from "../game-root.js";
 
 function serveOnly(command: "serve" | "build"): boolean {
   return command === "serve";
@@ -122,7 +123,7 @@ export function gwenHmrPlugin(
     name: "gwen:hmr",
     configResolved(config) {
       command = config.command;
-      root = config.root;
+      root = gameRoot(config);
       base = config.base;
       if (!serveOnly(config.command) || registered) return;
       registered = true;

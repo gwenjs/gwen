@@ -4,6 +4,7 @@ import { bindServerDisposal, watchFileList } from "../hmr/server.js";
 import type { GwenViteOptions } from "../types.js";
 import { createVirtualModule } from "../shared/virtual-module.js";
 import { findComponentFiles } from "../shared/find-component-files.js";
+import { gameRoot } from "../game-root.js";
 
 const { virtual: ACTORS_VIRTUAL, resolved: RESOLVED_ACTORS } =
   createVirtualModule("virtual:gwen/actors");
@@ -65,7 +66,7 @@ export function gwenActorPlugin(options: GwenViteOptions): Plugin {
     name: "gwen:actor",
 
     configResolved(config) {
-      root = config.root;
+      root = gameRoot(config);
     },
 
     resolveId(id) {
