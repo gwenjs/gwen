@@ -9,11 +9,11 @@ description: Comment GWEN réécrit votre source au build, quels appels il recon
 
 ## Fonctionnement
 
-- **Une seule analyse par module.** Le plugin `gwen:transform-pipeline` analyse chaque module script une fois (`packages/vite/src/pipeline/transform-pipeline.ts:295`). Chaque unité lit ce même programme.
-- **Des unités pures.** Une unité lit le programme et renvoie une liste d'éditions. Elle n'écrit jamais le fichier et ne ré-analyse jamais (`packages/vite/src/pipeline/transform-pipeline.ts:336-344`).
-- **Éditions appliquées ensemble.** Le pipeline rassemble les éditions de toutes les unités, puis les applique en une seule étape (`packages/vite/src/pipeline/transform-pipeline.ts:397`). Deux éditions sur la même plage lèvent `VITE:TRANSFORM_EDIT_CONFLICT`.
-- **S'exécute en premier.** Le plugin utilise `enforce: "pre"` (`packages/vite/src/pipeline/transform-pipeline.ts:272`) : les unités voient votre source avant les autres plugins.
-- **Serve égale build.** Le hook `transform` exécute les mêmes unités dans `vite dev` et `vite build`. Seuls les fichiers d'assets émis diffèrent : ils n'existent qu'au build (`packages/vite/src/pipeline/transform-pipeline.ts:308-312`).
+- **Une seule analyse par module.** Le plugin `gwen:transform-pipeline` analyse chaque module script une fois (`packages/vite/src/pipeline/transform-pipeline.ts:305`). Chaque unité lit ce même programme.
+- **Des unités pures.** Une unité lit le programme et renvoie une liste d'éditions. Elle n'écrit jamais le fichier et ne ré-analyse jamais (`packages/vite/src/pipeline/transform-pipeline.ts:349-357`).
+- **Éditions appliquées ensemble.** Le pipeline rassemble les éditions de toutes les unités, puis les applique en une seule étape (`packages/vite/src/pipeline/transform-pipeline.ts:410`). Deux éditions sur la même plage lèvent `VITE:TRANSFORM_EDIT_CONFLICT`.
+- **S'exécute en premier.** Le plugin utilise `enforce: "pre"` (`packages/vite/src/pipeline/transform-pipeline.ts:282`) : les unités voient votre source avant les autres plugins.
+- **Serve égale build.** Le hook `transform` exécute les mêmes unités dans `vite dev` et `vite build`. Seuls les fichiers d'assets émis diffèrent : ils n'existent qu'au build (`packages/vite/src/pipeline/transform-pipeline.ts:319-323`).
 - **Aucun module ignoré.** Un module qui ne peut pas être analysé fait échouer le build avec `VITE:TRANSFORM_PARSE_FAILED` (`packages/vite/src/pipeline/parse.ts:69`).
 
 ## Unités
@@ -24,7 +24,7 @@ description: Comment GWEN réécrit votre source au build, quels appels il recon
 |---|---|
 | `gwen:async-context` | Enveloppe chaque `await`, `for await` et `await using` d'un handler async de `onEnter`, `onExit`, `onPreload` ou `withAsyncContext`. Le `self.onEnter` typé d'une factory de scène compte comme `onEnter`. |
 | `gwen:system-name` | Insère le nom de la variable dans `const Name = defineSystem(setup)`. |
-| `gwen:actor-name` | Insère le nom de la variable dans une déclaration `defineActor`. Sous `satisfies` ou `as` : au niveau du module, si le premier argument est absent, une fonction, `definePrefab()` ou une `const` de celui-ci. Sans ligne `useActor`. Comme pour un appel nu, un second acteur de ce nom sur un moteur est refusé (`CORE:ACTOR_NAME_DUPLICATE`). |
+| `gwen:actor-name` | Insère le nom de la variable dans une déclaration `defineActor`. `export default defineActor(…)` reçoit le nom du fichier et un hash court du chemin du fichier depuis la racine du projet (`hero-k3f9`), le même en dev et en release : un fichier déplacé ou renommé renomme son acteur. Un export par défaut, et un appel sous `satisfies` ou `as` au niveau du module, ne sont nommés que si l'appel ne donne sûrement aucun nom : le premier argument est absent, une fonction, `definePrefab()`, une `const` de celui-ci, ou un import nommé ou par défaut d'un tel prefab depuis un fichier script hors de `node_modules`. Le build lit ce fichier quand il transforme le fichier de l'acteur. Sans ligne `useActor` alors. Comme pour un appel nu, un second acteur de ce nom sur un moteur est refusé (`CORE:ACTOR_NAME_DUPLICATE`). |
 | `gwen:prefab-name` | Donne à `const Bullet = definePrefab(list)` l'option `name: "Bullet"`. Un `name` écrit à la main et des options qui ne sont pas un objet littéral restent tels quels. `prefab.disableNameInjection` de `gwenVitePlugin()` la retire. |
 | `gwen:layout-name` | Nomme `const Level1 = defineLayout(...)`. |
 | `gwen:query-hoist` | Remonte le tableau de `useQuery([A, B])` dans une constante de module. |
@@ -143,7 +143,7 @@ Une unité ne reconnaît jamais un appel par son texte. Elle résout l'appelé p
 | Membre d'un autre objet | `utils.defineSystem(...)` où `utils` n'est pas un import d'espace de noms | Non |
 | Autre paquet | `import { defineSystem } from 'some-lib'` | Non |
 
-Les règles sont dans `packages/vite/src/pipeline/resolve-callee.ts` : un membre d'espace de noms demande un import d'espace de noms (`:188-195`), une déclaration locale l'emporte sur l'import (`:211`), et un auto-import ne vaut que pour un nom sans déclaration (`:210`). Une source hors de `CANONICAL` ne correspond jamais (`packages/vite/src/pipeline/canonical.ts:81-88`). Le pipeline suit les barrels du projet avant l'exécution des unités (`packages/vite/src/pipeline/transform-pipeline.ts:300`). Les scanners ne les suivent pas (voir plus bas).
+Les règles sont dans `packages/vite/src/pipeline/resolve-callee.ts` : un membre d'espace de noms demande un import d'espace de noms (`:188-195`), une déclaration locale l'emporte sur l'import (`:211`), et un auto-import ne vaut que pour un nom sans déclaration (`:210`). Une source hors de `CANONICAL` ne correspond jamais (`packages/vite/src/pipeline/canonical.ts:81-88`). Le pipeline suit les barrels du projet avant l'exécution des unités (`packages/vite/src/pipeline/transform-pipeline.ts:318`). Les scanners ne les suivent pas (voir plus bas).
 
 ## Recherches à chaque frame {#per-frame-lookups}
 
@@ -172,7 +172,7 @@ export const Audio = defineSystem("Audio", () => {
 });
 ```
 
-Chaque transformation d'un module journalise ses propres avertissements de recherche (`packages/vite/src/pipeline/transform-pipeline.ts:391-395`) : une nouvelle transformation dans `vite dev` les journalise donc à nouveau.
+Chaque transformation d'un module journalise ses propres avertissements de recherche (`packages/vite/src/pipeline/transform-pipeline.ts:404-408`) : une nouvelle transformation dans `vite dev` les journalise donc à nouveau.
 
 ## Désactiver une optimisation {#opting-out}
 

@@ -14,7 +14,8 @@ import type {
   TransformContext,
   TransformEdit,
 } from "../pipeline/types.js";
-import { namedDeclarators } from "./named-declarator.js";
+import { fileName } from "./file-name.js";
+import { namedDeclarators, unnamedDefaultActor } from "./named-declarator.js";
 import { unwrap } from "./unwrap.js";
 
 const DEFAULT_LOCAL = "__gwenDefault";
@@ -72,7 +73,7 @@ function actorCalls(program: Program, ctx: TransformContext): CallExpression[] {
   return calls;
 }
 
-/** The names `calls` give as written: the string, else the binding `gwen:actor-name` takes. */
+/** The names `calls` give as written: the string, else the one `gwen:actor-name` writes. */
 function writtenNames(
   program: Program,
   ctx: TransformContext,
@@ -80,6 +81,8 @@ function writtenNames(
 ): string[] {
   const hits = [...namedDeclarators(program, ctx, "defineActor")];
   const bindings = new Map(hits.map((hit) => [hit.call, hit.name]));
+  const unnamed = unnamedDefaultActor(program, ctx);
+  if (unnamed !== null) bindings.set(unnamed, fileName(ctx.id, ctx.root));
   return calls.flatMap((call) => {
     const first = call.arguments[0];
     if (first?.type === "Literal" && typeof first.value === "string") return [first.value];

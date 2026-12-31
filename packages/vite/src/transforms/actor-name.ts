@@ -2,8 +2,8 @@
  * `gwen:actor-name` inserts `"Name", ` into a `defineActor` declarator.
  * Any declaration kind and any declarator of a multi-declarator declaration is named.
  * A string or template first argument stays the name. Zero arguments receive
- * the name inside the parentheses. `export default` and destructuring are
- * left unchanged. `definePrefab` is named by `gwen:prefab-name`.
+ * the name inside the parentheses. Destructuring is left unchanged. `export default` of a surely
+ * unnamed call takes the name of its file, and no dependency. `definePrefab`: `gwen:prefab-name`.
  * `useActor` calls in the factory become one dependency assignment after the
  * declaration, unless the call already passes `deps` or the module already
  * assigns that list.
@@ -25,7 +25,12 @@ import type {
 import { walk, type WalkerThisContextEnter } from "../oxc/index.js";
 import { ViteErrorCodes } from "../errors.generated.js";
 import type { NamedDeclarator } from "./named-declarator.js";
-import { namedDeclarators, topLevelVariableDeclarations } from "./named-declarator.js";
+import {
+  namedDeclarators,
+  topLevelVariableDeclarations,
+  unnamedDefaultActor,
+} from "./named-declarator.js";
+import { fileName } from "./file-name.js";
 import type { GwenSourceTransform, TransformContext, TransformEdit } from "../pipeline/types.js";
 
 const MODULE_SCOPE_HINT =
@@ -247,6 +252,14 @@ function dependencyNames(
   );
 }
 
+/** `name` as the first argument of `call`. */
+function nameEdit(call: CallExpression, name: string): TransformEdit {
+  const text = JSON.stringify(name);
+  const first = call.arguments[0];
+  if (first === undefined) return { kind: "insert", at: call.end - 1, text };
+  return { kind: "insert", at: first.start, text: `${text}, ` };
+}
+
 export const actorName: GwenSourceTransform = {
   name: "gwen:actor-name",
   run(program, ctx) {
@@ -256,16 +269,7 @@ export const actorName: GwenSourceTransform = {
     for (const hit of namedDeclarators(program, ctx, "defineActor")) {
       const deps = hit.wrapped ? [] : dependencyNames(program, hit, ctx, later, topLevel);
       const kind = nameKind(hit.call);
-      if (kind !== "string" && kind !== "template") {
-        if (kind === "absent") {
-          edits.push({ kind: "insert", at: hit.call.end - 1, text: `"${hit.name}"` });
-        } else {
-          const first = hit.call.arguments[0];
-          if (first !== undefined) {
-            edits.push({ kind: "insert", at: first.start, text: `"${hit.name}", ` });
-          }
-        }
-      }
+      if (kind !== "string" && kind !== "template") edits.push(nameEdit(hit.call, hit.name));
       if (deps.length > 0) {
         const list = deps.map((dep) => `${dep}._plugin`).join(", ");
         const indent = lineIndent(ctx.code, hit.declaration.start);
@@ -276,6 +280,8 @@ export const actorName: GwenSourceTransform = {
         });
       }
     }
+    const unnamed = unnamedDefaultActor(program, ctx);
+    if (unnamed !== null) edits.push(nameEdit(unnamed, fileName(ctx.id, ctx.root)));
     return edits;
   },
 };

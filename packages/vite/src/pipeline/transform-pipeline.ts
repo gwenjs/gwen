@@ -11,7 +11,13 @@ import type { AutoImport } from "@gwenjs/kit";
 import { GwenError, type GwenSourceTransform as KitSourceTransform } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../errors.generated.js";
 import { applyEdits } from "./apply-edits.js";
-import { collectTerminalSources, followBarrels, type Barrels, type NamedUnit } from "./barrel.js";
+import {
+  collectTerminalSources,
+  followBarrels,
+  type BarrelDeps,
+  type Barrels,
+  type NamedUnit,
+} from "./barrel.js";
 import { devHint } from "./dev-hint.js";
 import { buildImportTable } from "./import-table.js";
 import {
@@ -23,6 +29,7 @@ import {
   toInternalEdit,
 } from "./kit-transform.js";
 import { createOptOut } from "./opt-out.js";
+import { importedPrefabs } from "../transforms/imported-prefab.js";
 import { isScriptModule, lineColumn, parseModule } from "./parse.js";
 import { createModuleResolver, type ModuleResolver } from "./resolve-callee.js";
 import type {
@@ -95,6 +102,7 @@ function createContext(
   pending: PendingWarning[],
   debugLines: string[] | undefined,
   root: string,
+  prefabs: ReadonlySet<string>,
 ): TransformContext {
   const isOptedOut = createOptOut(code, comments, program);
   const warned = new Set<string>();
@@ -102,6 +110,8 @@ function createContext(
     id,
     code,
     comments,
+    root,
+    importedPrefabs: prefabs,
     resolveCallee: resolver.resolveCallee,
     calls: resolver.calls,
     resolveImport: resolver.resolveImport,
@@ -294,17 +304,18 @@ export function createTransformPipeline(options: {
       try {
         const parsed = parseModule(id, code);
         const units = currentNames();
+        const deps: BarrelDeps = {
+          importer: id,
+          root: projectRoot,
+          aliases: projectAliases,
+          cache: barrelCache,
+          terminalSources: collectTerminalSources(units),
+          resolve: (specifier, importer) => this.resolve(specifier, importer),
+        };
         const followed =
           units.length === 0
             ? new Map<string, GwenImportBinding>()
-            : await followBarrels(buildImportTable(parsed.program), {
-                importer: id,
-                root: projectRoot,
-                aliases: projectAliases,
-                cache: barrelCache,
-                terminalSources: collectTerminalSources(units),
-                resolve: (specifier, importer) => this.resolve(specifier, importer),
-              });
+            : await followBarrels(buildImportTable(parsed.program), deps);
         const emitFile =
           command === "build"
             ? (asset: { type: "asset"; fileName: string; source: Uint8Array }): string =>
@@ -319,6 +330,7 @@ export function createTransformPipeline(options: {
           autoImports,
           followed,
         });
+        const prefabs = await importedPrefabs(parsed.program, resolver, { ...deps, autoImports });
         const pending: PendingWarning[] = [];
         const debugLines: string[] | undefined = options.debug === true ? [] : undefined;
         const context = createContext(
@@ -331,6 +343,7 @@ export function createTransformPipeline(options: {
           pending,
           debugLines,
           projectRoot,
+          prefabs,
         );
         const tagged: Array<TransformEdit & { unit: string }> = [];
         for (const unit of activeBuiltIns) {

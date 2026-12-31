@@ -72,6 +72,10 @@ describe("the actor of an imported prefab", () => {
       "game/node_modules/vendor/package.json": '{ "name": "vendor", "main": "index.js" }',
       "game/node_modules/vendor/index.js": prefab("Vendor"),
       "game/src/base.ts": prefab("Base"),
+      "game/src/auto.ts": "export const Auto = definePrefab([]);\n",
+      "game/src/gwen.ts": 'export { definePrefab } from "@gwenjs/core/actor";\n',
+      "game/src/own.ts":
+        'import { definePrefab } from "./gwen";\nexport const Own = definePrefab([]);\n',
       "game/src/kit.ts": 'export * from "./base";\nexport { Base as Renamed } from "./base";\n',
     });
     const root = join(parent, "game");
@@ -83,6 +87,8 @@ import { Out } from "../../shared/out";
 import { Vendor } from "vendor";
 import { Made } from "virtual:prefab";
 import { Lost } from "unknown-package";
+import { Auto } from "./auto";
+import { Own } from "./own";
 
 export const Through = defineActor(Renamed, () => 0) satisfies object;
 export const Star = defineActor(Base, () => 0) satisfies object;
@@ -92,6 +98,8 @@ export const Outside = defineActor(Out, () => 0) satisfies object;
 export const Installed = defineActor(Vendor, () => 0) satisfies object;
 export const Virtual = defineActor(Made, () => 0) satisfies object;
 export const Unknown = defineActor(Lost, () => 0) satisfies object;
+export const Implicit = defineActor(Auto, () => 0) satisfies object;
+export const Barred = defineActor(Own, () => 0) satisfies object;
 `;
     const alias = [{ find: "@shared", replacement: join(parent, "shared") }];
     const server = await createServer({
@@ -116,10 +124,19 @@ export const Unknown = defineActor(Lost, () => 0) satisfies object;
         root,
         aliases: alias,
         resolveId: resolve,
+        autoImports: [{ name: "definePrefab", from: "@gwenjs/core/actor" }],
       });
       const out = await applyTransform(pipeline, code, join(root, "src/actors.ts"), resolve);
 
-      expect(names(out?.code ?? code)).toEqual(["Through", "Star", "Alias", "Link", "Outside"]);
+      expect(names(out?.code ?? code)).toEqual([
+        "Through",
+        "Star",
+        "Alias",
+        "Link",
+        "Outside",
+        "Implicit",
+        "Barred",
+      ]);
     } finally {
       await server.close();
     }
