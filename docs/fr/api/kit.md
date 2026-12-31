@@ -87,7 +87,7 @@ export default defineGwenModule<{ timeScale: boolean }>({
 Une déclaration active sa fonctionnalité avec `uses`, une liste de règles. Le build lit chaque règle dans le code du jeu. Il suit l'export de `from`, même sous un alias ou un espace de noms, et jamais le même mot d'un autre paquet.
 
 - `{ import, from }` : le code utilise cet export. Avec `doubt: true`, il avertit sous `false` au lieu d'échouer.
-- `{ call, from, option }` : un objet donné à l'appel écrit la clé `option`. `argument` désigne le seul argument à lire. Avec `value`, seule cette valeur compte.
+- `{ call, from, option }` : un objet donné à l'appel écrit la clé `option`. `argument` désigne le seul argument à lire. Avec `value`, seule cette valeur compte. Avec `topLevel: true`, l'option est une clé de l'argument lui-même : la valeur d'une autre clé n'est pas lue, sauf un `__proto__: valeur` littéral, et un argument tableau n'est pas un usage.
 - `{ call, from, argument, value }` : l'argument d'index `argument` (0 pour le premier) vaut `value`, une chaîne, un nombre ou un booléen. Un autre littéral, ou pas d'argument, n'est pas un usage.
 - `{ service }` : le code peut atteindre ce service.
 

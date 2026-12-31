@@ -534,15 +534,19 @@ export function scanProgram(
     ...(place === undefined ? [] : placeUses(program, facts, place.feature)),
   ];
   const uses = new Map<string, FeatureUse & { readonly guess: boolean }>();
-  for (const { feature, at, what, doubt, guess } of found.sort((a, b) => a.at - b.at)) {
+  for (const { feature, at, what, doubt, guess, quiet } of found.sort((a, b) => a.at - b.at)) {
     const line = lineColumn(code, at).line;
     const place = reachAt?.(at);
     const key = `${feature}:${line}:${place?.unit ?? ""}`;
     const kept = uses.get(key);
-    // The first use of a line stays, but a guess gives way to a sure one.
-    if (kept !== undefined && (!kept.guess || doubt)) continue;
-    const reach = place && { reach: place.reach };
-    uses.set(key, { feature, what, file, line, doubt, guess: guess === true, ...reach });
+    if (kept !== undefined) {
+      // A doubt on code the scan could not read wins over one of a rule alone: it has a note.
+      const unread = kept.quiet === true && doubt && quiet !== true;
+      // Else the first use of a line stays, but a guess gives way to a sure one.
+      if (!unread && (!kept.guess || doubt)) continue;
+    }
+    const rest = { ...(quiet && { quiet }), ...(place && { reach: place.reach }) };
+    uses.set(key, { feature, what, file, line, doubt, guess: guess === true, ...rest });
   }
   return [...uses.values()].map(({ guess: _guess, ...use }) => use);
 }

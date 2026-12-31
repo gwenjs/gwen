@@ -64,6 +64,11 @@ export interface FeatureUse {
   readonly line: number;
   /** True when the scan cannot prove the use and turns the flag on to stay safe. */
   readonly doubt: boolean;
+  /**
+   * A doubt of its rule alone, on code the scan read: the author has nothing to rewrite, so a
+   * normal build prints no note.
+   */
+  readonly quiet?: true;
   /** In a package module, when the use counts. None: always. */
   readonly reach?: Reach;
 }

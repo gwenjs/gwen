@@ -3,8 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { gwen } from "../../src/index.js";
-import type { GwenPluginOptions } from "../../src/types.js";
+import { gwen, type GwenPluginOptions } from "../../src/index.js";
 import { build } from "../isolated-server.js";
 import { KIT_MODULE_IMPORT } from "../kit-module-url.js";
 

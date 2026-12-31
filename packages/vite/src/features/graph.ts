@@ -15,6 +15,7 @@ import type { LinkedModule } from "./asks.js";
 import { liveUses, type ModuleText } from "./live.js";
 import { ImportsCache } from "./module-imports.js";
 import type { FeatureUse } from "./names.js";
+import { isAuthored } from "./package-of.js";
 import type { Asked } from "./reach.js";
 
 type Resolve = (uses: readonly FeatureUse[]) => Map<string, boolean>;
@@ -261,13 +262,34 @@ export class FeatureGraph {
 
   /** For each feature every reached use of which is a doubt: its first one. */
   doubts(): FeatureUse[] {
-    const sure = new Set<string>();
     const first = new Map<string, FeatureUse>();
-    for (const use of this.reached.keys()) {
-      if (!use.doubt) sure.add(use.feature);
-      else if (!first.has(use.feature)) first.set(use.feature, use);
+    for (const use of this.unproven()) {
+      if (!first.has(use.feature)) first.set(use.feature, use);
     }
-    return [...first.values()].filter((use) => !sure.has(use.feature));
+    return [...first.values()];
+  }
+
+  /**
+   * The doubts the notes speak of. One for each feature, in a file of the author and on code the
+   * scan could not read there. `every` (`engine.debug`): one for each feature and file, of any
+   * file, on code the scan could not read when the file has one.
+   */
+  noted(every: boolean): FeatureUse[] {
+    const picked = new Map<string, FeatureUse>();
+    for (const use of this.unproven()) {
+      if (!every && (use.quiet === true || !isAuthored(use.file))) continue;
+      const key = every ? `${use.feature}\n${use.file}` : use.feature;
+      const kept = picked.get(key);
+      if (kept === undefined || (kept.quiet === true && use.quiet !== true)) picked.set(key, use);
+    }
+    return [...picked.values()];
+  }
+
+  /** The reached uses of the features with no sure one. */
+  private unproven(): FeatureUse[] {
+    const uses = [...this.reached.keys()];
+    const sure = new Set(uses.filter((use) => !use.doubt).map((use) => use.feature));
+    return uses.filter((use) => !sure.has(use.feature));
   }
 
   private check(): void {

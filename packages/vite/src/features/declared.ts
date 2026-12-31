@@ -154,13 +154,21 @@ class Declared {
     this.services = rules.filter(readsService);
   }
 
+  /** `doubt`: the scan could not read something. A rule can be a doubt by itself. */
   private add(rule: DeclaredRule, node: Node, doubt: boolean, how = ""): void {
-    this.found.push({
-      feature: rule.feature,
-      at: node.start,
-      what: how === "" ? whatOf(rule) : `${whatOf(rule)}: ${how}`,
-      doubt: doubt || ("doubt" in rule.rule && rule.rule.doubt === true),
-    });
+    const byRule = "doubt" in rule.rule && rule.rule.doubt === true;
+    this.push(rule, node, how, doubt || byRule, byRule && !doubt);
+  }
+
+  /** A `service` rule matched by its written key: a doubt by itself, on code the scan read. */
+  private written(rule: KeyRule, node: Node): void {
+    this.push(rule, node, "", true, true);
+  }
+
+  private push(rule: DeclaredRule, node: Node, how: string, doubt: boolean, quiet: boolean): void {
+    const what = how === "" ? whatOf(rule) : `${whatOf(rule)}: ${how}`;
+    const found = { feature: rule.feature, at: node.start, what, doubt };
+    this.found.push(quiet ? { ...found, quiet } : found);
   }
 
   private follow(local: string, rule: DeclaredRule): void {
@@ -325,7 +333,7 @@ class Declared {
       if (element === null) continue;
       const key = literalKey(unwrapped(element));
       for (const rule of this.services) {
-        if (key === rule.rule.service) this.add(rule, element, true);
+        if (key === rule.rule.service) this.written(rule, element);
       }
     }
   }
@@ -351,7 +359,7 @@ class Declared {
     const key = literalKey(unwrapped(argument));
     for (const rule of this.services) {
       if (key === null) this.add(rule, call, true, "a key the scan cannot read");
-      else if (key === rule.rule.service) this.add(rule, call, true);
+      else if (key === rule.rule.service) this.written(rule, call);
     }
   }
 

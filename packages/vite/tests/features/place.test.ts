@@ -41,7 +41,7 @@ const refused = (place: string) => [{ code: CODE, message: expect.stringContaini
 const noted = (place: string) =>
   ["sceneNavigation", "sceneHistory"].map((feature) =>
     expect.stringContaining(
-      `"${feature}" is in the build to stay safe: ${place} has a scene navigator exported by its module.`,
+      `"${feature}" is in the build to stay safe: ${place} may have a scene navigator exported by its module.`,
     ),
   );
 
@@ -126,7 +126,7 @@ describe("gwen:features — the place a message names", { timeout: TIMEOUT }, ()
   });
 
   it("sure under a doubt", async () => {
-    // A `case` with no braces: the scope index cannot say whether line 13 means the import.
+    // A `case` with no braces: the scope index cannot say whether line 12 means the import.
     const main = [
       `import { useScenes as nav } from "@gwenjs/core/scene";`,
       `export const pick = (x: number) => {`,
@@ -174,7 +174,8 @@ describe("gwen:features — the place a message names", { timeout: TIMEOUT }, ()
     const push = `${NAV}export const go = () => useScenes().push("Shop");\n`;
     const held = `${NAV}export const held = useScenes();\n`;
     const error = await buildGame(game, { features: HISTORY, plugins: [virtual(push)] });
-    const note = await buildGame(game, { plugins: [virtual(held)] });
+    // A virtual module is no code of the author: its note is in the full list only.
+    const note = await buildGame(game, { plugins: [virtual(held)], debug: true });
     expect([error.errors, note.notes]).toEqual([
       refused("\0level.js uses `push()`"),
       noted("\0level.js"),

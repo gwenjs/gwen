@@ -19,6 +19,14 @@ function fromNodeModules(file: string): string | undefined {
   return second === undefined ? undefined : `${first}/${second}`;
 }
 
+/**
+ * True for a file its author can rewrite: not a virtual module, not under a `node_modules/` folder.
+ * A linked package is one: its source is on the disk of its author.
+ */
+export function isAuthored(file: string): boolean {
+  return !file.startsWith("\0") && !`/${file.split("\\").join("/")}`.includes(MARK);
+}
+
 function nameIn(manifest: string): string | undefined {
   try {
     const parsed: unknown = JSON.parse(readFileSync(manifest, "utf8"));
