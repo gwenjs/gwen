@@ -311,6 +311,14 @@ it("unreadable throw", { timeout: TIMEOUT }, async () => {
     expect(error?.message).toContain("kit blew");
     expect(error?.cause?.code).toBe("ERR_MODULE_NOT_FOUND");
   }
+  // The documented fix of `APP:CONFIG_LOAD_FAILED` says the same of its `cause`.
+  const table = readFileSync(new URL("../../app/errors.table.json", import.meta.url), "utf8");
+  expect(table).toContain(
+    "When the file threw, the message holds that error and `cause` is it, unless Node could not read the file for another reason: `cause` is then the error of Node.",
+  );
+  expect(table).toContain(
+    "Quand le fichier a levé, le message contient cette erreur et `cause` est cette erreur, sauf si Node n'a pas pu lire le fichier pour une autre raison : `cause` est alors l'erreur de Node.",
+  );
 });
 
 it("missing file", { timeout: TIMEOUT }, async () => {
