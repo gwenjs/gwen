@@ -146,6 +146,20 @@ const NO_TEXT = "no text shown";
 const lower = (one: Ink, two: Ink): boolean =>
   two.bottom - one.bottom > (one.bottom - one.top + 1) / 2;
 
+const width = ({ left, right }: Ink): number => right - left + 1;
+
+/** `holds` is true for the ink of two steps, else `what` is wrong. */
+function compare(
+  shots: Shots,
+  [one, two]: readonly [Step, Step],
+  holds: (one: Ink, two: Ink) => boolean,
+  what: string,
+): string | undefined {
+  const [first, second] = [shots.ink(one), shots.ink(two)];
+  if (!first || !second) return NO_TEXT;
+  return holds(first, second) ? undefined : what;
+}
+
 /** A text in `side`: the ink is in that half of the screen, in its top half. */
 function corner(shots: Shots, side: "left" | "right"): string | undefined {
   const ink = shots.ink(side);
@@ -214,6 +228,40 @@ const CASES: readonly Case[] = [
     "set-again",
     "set replaces the text.",
     (shots) => alone(shots, "set-again", "set again does not give the last text alone"),
+  ],
+  [
+    "escaped",
+    "The text shows as written: it is not markup.",
+    // Eight characters against one: a bold `x` is not twice as wide as an `x`.
+    (shots) =>
+      compare(
+        shots,
+        ["letter", "tags"],
+        (one, two) => width(two) > 2 * width(one),
+        "<b>x</b> is not shown as written",
+      ),
+  ],
+  [
+    "spaces",
+    "Spaces are kept.",
+    (shots) =>
+      compare(
+        shots,
+        ["space", "spaces"],
+        (one, two) => width(two) > width(one),
+        "the spaces are not kept",
+      ),
+  ],
+  [
+    "newline",
+    "\\n makes a line.",
+    (shots) => compare(shots, ["line", "lines"], lower, "\\n does not make a line"),
+  ],
+  [
+    "no-wrap",
+    "There is no automatic wrap.",
+    (shots) =>
+      compare(shots, ["word", "words"], (one, two) => !lower(one, two), "a long text wraps"),
   ],
   ["owners", "A text asked in an actor, a system or a scene shows.", owners],
   [

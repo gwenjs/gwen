@@ -45,7 +45,8 @@ export function useHudText(name: string, corner: Corner) {
   // "owners": only the texts of the actors are seen.
   const unseen = fault === "blank" || (fault === "owners" && name.startsWith("in-"));
   const hit = fault === "click" ? ";pointer-events:auto" : "";
-  div.style.cssText = `white-space:pre;${room}${unseen ? ";color:transparent" : ""}${hit}`;
+  const space = fault === "no-wrap" ? "pre-wrap" : "pre";
+  div.style.cssText = `white-space:${space};${room}${unseen ? ";color:transparent" : ""}${hit}`;
   onCleanup(() => {
     if (fault === "leaves" && name === "leaver") stale = div;
     else div.remove();
@@ -88,7 +89,12 @@ export function useHudText(name: string, corner: Corner) {
       if (fault === "set-again" && painted && text !== "") return;
       // The emptied text keeps its line.
       const kept = fault === "emptied" && painted && text === "";
-      div.textContent = kept ? " " : text;
+      let written = kept ? " " : text;
+      if (fault === "spaces") written = written.replace(/ +/g, " ");
+      if (fault === "newline") written = written.replaceAll("\n", " ");
+      // "escaped": the text is put as markup.
+      if (fault === "escaped") div.innerHTML = written;
+      else div.textContent = written;
       display = text === "" && !kept ? "none" : "block";
       place();
       requestAnimationFrame(() => (painted = true));
