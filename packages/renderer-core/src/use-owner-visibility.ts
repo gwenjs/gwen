@@ -17,7 +17,8 @@ import { getCurrentScope, GwenContextError, GwenContextErrorCodes } from "@gwenj
  *
  * `{ sleepHides: false }` is for a look put in something that already hides with its scene, like a
  * slot of an HTML layer: the sleep of the scene no longer counts, so no empty picture shows while
- * the next scene enters. The pool and the pause always count, also during the sleep.
+ * the next scene enters. The pool counts at once, also during the sleep. A pause made during the
+ * sleep counts at the wake.
  *
  * Known limits: an actor with no component never reads as dormant, so a hot reload in its pool
  * under a modal scene shows it; a `pause()` or a `resume()` made under a modal scene is seen when
