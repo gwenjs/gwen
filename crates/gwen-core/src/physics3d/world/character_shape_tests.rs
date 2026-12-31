@@ -125,9 +125,9 @@ fn falls(
 }
 
 /// Half sizes of floor, in metres.
-const SIZES: [f32; 19] = [
-    1.0, 2.0, 3.5, 3.75, 3.85, 3.99, 4.0, 4.1, 4.99, 5.0, 8.0, 9.0, 9.9, 10.0, 10.1, 20.0, 50.0,
-    200.0, 500.0,
+const SIZES: [f32; 24] = [
+    1.0, 1.5, 2.0, 2.25, 3.0, 3.5, 3.75, 3.85, 3.99, 4.0, 4.1, 4.5, 4.99, 5.0, 6.0, 8.0, 9.0, 9.9,
+    10.0, 10.1, 20.0, 50.0, 200.0, 500.0,
 ];
 
 /// `shape` rests at `rest` on a floor of each of `SIZES`, at each step and snap setting. Each of
@@ -299,6 +299,25 @@ fn a_box_hero_rides_a_moving_floor() -> Checked {
 }
 
 #[test]
+fn a_capsule_rests_on_a_box_floor_of_any_size() -> Checked {
+    let capsule = ColliderBuilder::capsule_y(0.5, 0.3);
+    rests_on_every_floor(capsule, CAPSULE_REST, &[])
+}
+
+#[test]
+fn a_compound_capsule_rests_on_a_box_floor_of_any_size() -> Checked {
+    let capsule = || (Pose::IDENTITY, SharedShape::capsule_y(0.5, 0.3));
+    // A box at the height of the head, inside the height of the capsule.
+    let head = Pose::from_translation(Vector::Y * 0.6);
+    let head = (head, SharedShape::cuboid(0.2, 0.2, 0.2));
+    for parts in [vec![capsule()], vec![capsule(), head]] {
+        let hero = ColliderBuilder::compound(parts);
+        rests_on_every_floor(hero, CAPSULE_REST, &[])?;
+    }
+    Ok(())
+}
+
+#[test]
 fn a_box_rests_on_a_floor_with_no_step_and_no_snap() -> Checked {
     rests(floor(50.0), NEITHER, box_hero(), BOX_REST, 0.02)
 }
@@ -393,7 +412,8 @@ fn only_a_big_box_of_the_world_is_cut() {
     assert_eq!(says(&slab(50.0), &compound(&hero), above), hit);
     assert_eq!(says(&slab(50.0), &compound(&ball), above), left);
     assert_eq!(says(&slab(50.0), &ball, above), left);
-    assert_eq!(says(&slab(50.0), &capsule, above), left);
+    assert_eq!(says(&slab(50.0), &capsule, above), hit);
+    assert_eq!(says(&slab(50.0), &compound(&capsule), above), hit);
     assert_eq!(
         says(&ball, &hero, above),
         left,
@@ -470,9 +490,14 @@ fn every_box_over_one_metre_is_cut() -> Result<(), Unsupported> {
     let ball = SharedShape::ball(0.4);
     let capsule = SharedShape::capsule_y(0.5, 0.3);
     let compound = |part: &SharedShape| SharedShape::compound(vec![(Pose::IDENTITY, part.clone())]);
-    for other in [&ball, &capsule, &compound(&ball), &compound(&capsule)] {
-        let found = cast(&slab, other.as_ref(), [0.0, 2.0, 0.0], 100.0);
-        assert_eq!(found.map(|_| ()), Err(Unsupported));
+    let cuts = |other: &SharedShape| {
+        cast(&slab, other.as_ref(), [0.0, 2.0, 0.0], 100.0).map(|hit| u8::from(hit.is_some()))
+    };
+    for left in [&ball, &compound(&ball)] {
+        assert_eq!(cuts(left), Err(Unsupported));
+    }
+    for cut in [&capsule, &compound(&capsule)] {
+        assert_eq!(cuts(cut), Ok(1));
     }
     Ok(())
 }
@@ -545,6 +570,26 @@ fn a_false_hit_along_a_face_is_dropped() -> Result<(), Unsupported> {
     let short = |toward: f32| found(0.02, Vector::new(-toward, 1.0, 0.0), 0.002);
     assert_eq!(u8::from(short(0.04)?), 0, "4 cm toward per metre");
     assert_eq!(u8::from(short(0.06)?), 1, "6 cm toward per metre");
+    Ok(())
+}
+
+#[test]
+fn a_capsule_cast_along_a_face_is_not_stopped() -> Result<(), Unsupported> {
+    let wall = Cuboid::new(Vector::new(1.0, 0.2, 5.0));
+    let hero = SharedShape::capsule_y(0.5, 0.3);
+    // The face of the wall at +x is at 1, the radius of the capsule is 0.3.
+    let hits = |gap: f32, velocity: Vector| -> Result<bool, Unsupported> {
+        let at = Vector::new(1.3 + gap, 0.5, 0.0);
+        Ok(chained(&wall, hero.as_ref(), at, velocity, 0.37)?.is_some())
+    };
+    // The skin of the cast is 0.02: parry answers a hit here, 0.1 mm into it.
+    let along = u8::from(hits(0.019_900_3, Vector::Y)?);
+    assert_eq!(along, 0, "along the face");
+    // A true hit stays: a move a little toward the face, at the skin and 0.4 mm into it.
+    for gap in [0.02, 0.0196] {
+        let toward = u8::from(hits(gap, Vector::new(-0.04, 1.0, 0.0))?);
+        assert_eq!(toward, 1, "a little toward, at {gap}");
+    }
     Ok(())
 }
 

@@ -20,8 +20,32 @@ fn new_world() -> PhysicsWorld3D {
     PhysicsWorld3D::new(0.0, -9.81, 0.0)
 }
 
+/// The half size of the floor of the tests, in metres, unless [`OnFloor`] sets another.
+const FLOOR: f32 = 50.0;
+
+thread_local! {
+    static FLOOR_HALF: std::cell::Cell<f32> = const { std::cell::Cell::new(FLOOR) };
+}
+
+/// Another half size for the floor of this thread, until it drops.
+struct OnFloor;
+
+impl OnFloor {
+    fn of(half: f32) -> Self {
+        FLOOR_HALF.set(half);
+        Self
+    }
+}
+
+impl Drop for OnFloor {
+    fn drop(&mut self) {
+        FLOOR_HALF.set(FLOOR);
+    }
+}
+
 fn floor_shape() -> ColliderBuilder {
-    ColliderBuilder::cuboid(50.0, 0.5, 50.0)
+    let half = FLOOR_HALF.get();
+    ColliderBuilder::cuboid(half, 0.5, half)
 }
 
 /// A world with a static floor, its top at `y = 0`.
@@ -403,6 +427,28 @@ fn slow_walk_climbs_at_high_frame_rates() -> Checked {
                     top = top.max(pos(&world, 0).y);
                 }
                 holds(top > REST + step - 0.03, (dir, hz, speed, vy, top));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_slow_capsule_climbs_a_step_at_480_hz() -> Checked {
+    const HZ: f32 = 480.0;
+    for dir in DIRS {
+        for step in [0.1, 0.2, 0.3] {
+            for vy in [0.0, -0.5, -3.0] {
+                let mut world = floored();
+                solid(&mut world, ledge(dir, (1.0, 40.0), (0.0, step)));
+                hero(&mut world, 0.6 * dir, REST)?;
+                let mut top = REST;
+                for _ in 0..(3.0 * HZ) as usize {
+                    world.character_controller_move(0, 0.1 * dir, vy, 0.0, 1.0 / HZ)?;
+                    world.step(1.0 / HZ)?;
+                    top = top.max(pos(&world, 0).y);
+                }
+                holds(top > REST + step - 0.03, (dir, step, vy, top));
             }
         }
     }
@@ -1447,6 +1493,26 @@ fn turning_door() -> Checked {
 }
 
 #[test]
+fn a_door_that_turns_away_leaves_a_still_capsule() -> Checked {
+    for (hz, gravity) in setups() {
+        // Starts 0.2 mm apart: the noise of a cast shows at a few of them only.
+        for start in 0..150_u8 {
+            let door = Wall {
+                z: 1.5,
+                half: (THIN, 4.0),
+                ..wall(9, KINEMATIC, 0.45 + 0.0002 * f32::from(start))
+            };
+            let mut room = at_door(0.0, hz, gravity, door, 0.5)?;
+            room.spin = -1.0;
+            let moved = moves(&mut room, (0.0, 0.0), 0.6)?;
+            let still = moved.x.hypot(moved.z) <= 0.0005;
+            holds(still, (hz, gravity, start, moved));
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn two_doors() -> Checked {
     for (hz, gravity, offset) in starts() {
         // The door behind the hero: still, going back, then coming.
@@ -1927,6 +1993,65 @@ fn static_and_dynamic_answer_to_the_bit() -> Checked {
     }
     assert_eq!(seen, BASE);
     Ok(())
+}
+
+#[test]
+fn static_and_dynamic_answer_the_same_on_every_floor() -> Checked {
+    for (hz, gravity) in setups() {
+        let mut first = None;
+        for half in [FLOOR, 20.0, 30.0, 49.0, 51.0, 100.0] {
+            let _floor = OnFloor::of(half);
+            let seen = scripted(hz, gravity)?;
+            let wanted = *first.get_or_insert(seen);
+            assert_eq!(seen, wanted, "floor {half}, {hz} Hz, gravity {gravity}");
+        }
+    }
+    Ok(())
+}
+
+/// Runs `tests` on a floor of half size `half`.
+fn on_floor(half: f32, tests: &[fn() -> Checked]) -> Checked {
+    let _floor = OnFloor::of(half);
+    tests.iter().try_for_each(|test| test())
+}
+
+/// The tests of doors and steps that hang on the floor the most.
+const ON_ANY_FLOOR: [fn() -> Checked; 5] = [
+    back_door_walk_away,
+    door_against_a_wall_never_sends_the_hero_through,
+    push_lists_the_door_and_the_wall_it_reaches_once,
+    slow_walk_climbs_at_high_frame_rates,
+    step_ignores_fall_speed,
+];
+
+#[test]
+fn the_floor_tests_hold_on_7_m() -> Checked {
+    on_floor(7.0, &ON_ANY_FLOOR)?;
+    on_floor(7.0, &[door_that_comes_pushes_and_lets_go])
+}
+
+#[test]
+fn the_floor_tests_hold_on_20_m() -> Checked {
+    on_floor(20.0, &ON_ANY_FLOOR)?;
+    let more: [fn() -> Checked; 6] = [
+        a_push_is_dropped_only_by_a_solid_of_the_hero,
+        groups_filter_both_ways,
+        sensors_are_not_solid,
+        sliding_door,
+        slopes_follow_limit,
+        wall_keeps_floor_normal,
+    ];
+    on_floor(20.0, &more)
+}
+
+#[test]
+fn the_floor_tests_hold_on_200_m() -> Checked {
+    on_floor(200.0, &ON_ANY_FLOOR)?;
+    let more: [fn() -> Checked; 2] = [
+        back_door_walk_along,
+        lift_that_comes_down_ends_under_the_hero,
+    ];
+    on_floor(200.0, &more)
 }
 
 #[test]

@@ -311,10 +311,6 @@ const SAID_FLOOR = [
     PAGES[0],
     "## Slopes, steps, platforms, pushing in 3D",
     [
-      "A box floor holds a hero made of one box or of several from 1 to 500 m of half size, with or without `stepHeight` and `snapToGround`.",
-      "A capsule can still sink into a flat box floor: seen from 4.5 m of half size, and from 1.5 m for a compound of one capsule.",
-      "`snapToGround: 0` does not protect that compound: it sank from 2.25 m.",
-      "With `snapToGround: 0`, a capsule alone did not sink up to 50 m, but it did at 200 m.",
       "On a floor that is a compound, a convex mesh or a heightfield, a hero can sink or fall through: a box from 5 m of half size, a capsule from 10 m.",
       "A convex hull hero can fall through a big box floor too (seen from 50 m).",
       "On a triangle floor, a hero can rest low",
@@ -328,16 +324,16 @@ const SAID_FLOOR = [
       "a hero of one box from 1 to 500 m",
       "several boxes can still sink",
       "Not tried: a convex hull hero, and a floor that is a compound",
+      "A box floor holds a hero made of one box or of several from 1 to 500 m of half size, with or without `stepHeight` and `snapToGround`.",
+      "A capsule can still sink into a flat box floor: seen from 4.5 m of half size, and from 1.5 m for a compound of one capsule.",
+      "`snapToGround: 0` does not protect that compound: it sank from 2.25 m.",
+      "With `snapToGround: 0`, a capsule alone did not sink up to 50 m, but it did at 200 m.",
     ],
   ],
   [
     PAGES[1],
     "## Pentes, marches, plateformes, poussée en 3D",
     [
-      "Un sol en boîte porte un héros fait d'une ou de plusieurs boîtes de 1 à 500 m de demi-taille, avec ou sans `stepHeight` et `snapToGround`.",
-      "Une capsule peut encore s'enfoncer dans un sol plat en boîte : vu à partir de 4.5 m de demi-taille, et de 1.5 m pour un composé d'une seule capsule.",
-      "`snapToGround: 0` ne protège pas ce composé : il s'enfonce dès 2.25 m.",
-      "Avec `snapToGround: 0`, une capsule seule ne s'enfonce pas jusqu'à 50 m, mais s'enfonce à 200 m.",
       "Sur un sol composé, en maillage convexe ou en carte de hauteurs, un héros peut s'enfoncer ou passer à travers : une boîte à partir de 5 m de demi-taille, une capsule à partir de 10 m.",
       "Un héros en enveloppe convexe peut aussi passer à travers un grand sol en boîte (vu à partir de 50 m).",
       "Sur un sol en triangles, un héros peut reposer trop bas",
@@ -351,7 +347,24 @@ const SAID_FLOOR = [
       "un héros d'une seule boîte de 1 à 500 m",
       "plusieurs boîtes peut encore s'enfoncer",
       "Non essayés : un héros en enveloppe convexe, et un sol composé",
+      "Un sol en boîte porte un héros fait d'une ou de plusieurs boîtes de 1 à 500 m de demi-taille, avec ou sans `stepHeight` et `snapToGround`.",
+      "Une capsule peut encore s'enfoncer dans un sol plat en boîte : vu à partir de 4.5 m de demi-taille, et de 1.5 m pour un composé d'une seule capsule.",
+      "`snapToGround: 0` ne protège pas ce composé : il s'enfonce dès 2.25 m.",
+      "Avec `snapToGround: 0`, une capsule seule ne s'enfonce pas jusqu'à 50 m, mais s'enfonce à 200 m.",
     ],
+  ],
+] as const;
+/** What each guide says of the heroes that a box floor of any size holds. */
+const SAID_CAPSULE_FLOOR = [
+  [
+    PAGES[0],
+    "## Slopes, steps, platforms, pushing in 3D",
+    "A box floor holds a hero made of one box or capsule, or of several in one shape, from 1 to 500 m of half size, with or without `stepHeight` and `snapToGround`.",
+  ],
+  [
+    PAGES[1],
+    "## Pentes, marches, plateformes, poussée en 3D",
+    "Un sol en boîte porte un héros fait d'une boîte ou d'une capsule, ou de plusieurs en une seule forme, de 1 à 500 m de demi-taille, avec ou sans `stepHeight` et `snapToGround`.",
   ],
 ] as const;
 const CONTROLLER_SECTIONS = [
@@ -573,6 +586,12 @@ describe("character controller guide", () => {
       const section = sectionOf(file, heading);
       for (const words of said) expect(section, file).toContain(words);
       for (const words of gone) expect(section, file).not.toContain(words);
+    }
+  });
+
+  it("says what floor limit is left for a 3D capsule", () => {
+    for (const [file, heading, sentence] of SAID_CAPSULE_FLOOR) {
+      expect(sectionOf(file, heading), file).toContain(sentence);
     }
   });
 
