@@ -497,6 +497,10 @@ export default defineConfig({
 })
 ```
 
+## Un kit lié en TypeScript
+
+Un kit lié peut écrire en `.ts`, dans son entrée et dans ce qu'il `import()` : un import sans extension, `./x.js` pour `x.ts`, un enum, un namespace, une propriété de paramètre. Quand le jeu ne liste pas le kit, écrivez `import`, jamais `require`, et importez un type avec `import type`. Mettez `"type": "module"` dans le `package.json` du jeu et du kit, sinon Node affiche `MODULE_TYPELESS_PACKAGE_JSON`. Dans `validate` et `features`, attrapez la promesse d'un `import()`, ou chargez dans `setup`. Un kit apporté par un autre n'est relu qu'après un redémarrage de `gwen dev`.
+
 ## Apporter d'autres modules
 
 `modules(options)` liste les modules que le vôtre apporte, par nom d'emplacement. Elle ne fait que renvoyer des données : elle ne doit rien modifier.
