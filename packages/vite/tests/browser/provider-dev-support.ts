@@ -63,14 +63,14 @@ export interface Served {
 }
 
 /** Links the workspace packages `names` under `<folder>/node_modules/@gwenjs`. */
-function linkWorkspace(folder: string, names: readonly string[]): void {
+export function linkWorkspace(folder: string, names: readonly string[]): void {
   const scope = join(folder, "node_modules", "@gwenjs");
   mkdirSync(scope, { recursive: true });
   for (const name of names) symlinkSync(join(WORKSPACE, name), join(scope, name));
 }
 
 /** Moves the scripts of the package in `folder` to its `dist`, as its build would write them. */
-function buildPackage(folder: string): void {
+export function buildPackage(folder: string): void {
   const scripts = readdirSync(folder).filter((file) => file.endsWith(".js"));
   mkdirSync(join(folder, "dist"));
   for (const file of scripts) renameSync(join(folder, file), join(folder, "dist", file));
@@ -163,12 +163,15 @@ function freePort(): Promise<number> {
   });
 }
 
-/** A folder beside the games, as the cache of a monorepo sits outside the game. */
-export function createCache(): Game {
+/** A new folder under `packages/vite/.hmr-run`. */
+export function createFolder(prefix: string): Game {
   mkdirSync(RUNS, { recursive: true });
-  const root = mkdtempSync(join(RUNS, "provider-cache-"));
+  const root = mkdtempSync(join(RUNS, prefix));
   return { root, remove: () => rmSync(root, { recursive: true, force: true }) };
 }
+
+/** A folder beside the games, as the cache of a monorepo sits outside the game. */
+export const createCache = (): Game => createFolder("provider-cache-");
 
 /**
  * The dev server of `root`, its cache in the game (a second call is warm) unless `cacheDir`.
