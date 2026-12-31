@@ -669,6 +669,10 @@ describe("plugin conformance docs", () => {
       "wall clock",
       "until the screenshot",
       "by chance be back on the first cell",
+      // The check waits as long as Playwright does by default: the test would be cut first.
+      "not over after 30 s",
+      '`the case "speed-1" never ends`',
+      "`test.setTimeout(90_000);`",
     ];
     const french: Record<string, string> = {
       "main scene": "scène principale",
@@ -678,6 +682,7 @@ describe("plugin conformance docs", () => {
       "wall clock": "horloge murale",
       "until the screenshot": "jusqu'à la capture",
       "by chance be back on the first cell": "par hasard être revenu à la première case",
+      "not over after 30 s": "n'est pas fini après 30 s",
     };
     for (const page of PAGES) {
       const body = section(page, "clock").join("\n");
