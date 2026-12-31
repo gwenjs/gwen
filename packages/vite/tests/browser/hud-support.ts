@@ -1,14 +1,35 @@
-/** Opens the HUD app, built: a game whose main scene is the built `hudPage`. */
+/** Opens the HUD app, built: a game whose main scene is the built `hudPage`. Runs `checkHud`. */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
+import type { Finding } from "./drawing-support";
 import { openApp, type App } from "./support";
+
+interface Suite {
+  readonly DRAWING_VIEWPORT: { readonly width: number; readonly height: number };
+  checkHud(
+    target: { evaluate(script: string): Promise<unknown>; screenshot(): Promise<Uint8Array> },
+    options: { readonly density: number },
+  ): Promise<readonly Finding[]>;
+}
 
 const folder = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const FIXTURE = folder("../fixtures/hud-app");
 const HMR_SOURCES = folder("../fixtures/app-hmr/src");
 const PACKAGE = folder("../../../plugin-conformance");
+
+const isSuite = (value: unknown): value is Suite =>
+  typeof value === "object" && value !== null && "checkHud" in value && "DRAWING_VIEWPORT" in value;
+
+/** The built entry, as a game of Playwright imports it. */
+async function suite(): Promise<Suite> {
+  const built = new URL("../../../plugin-conformance/dist/hud.js", import.meta.url).href;
+  const module: unknown = await import(built).catch(() => undefined);
+  expect(isSuite(module), "dist/hud.js exports checkHud").toBe(true);
+  if (!isSuite(module)) throw new Error(built);
+  return module;
+}
 
 /** Every file of `root`, by path from it. */
 const filesOf = (root: string): string[] =>
@@ -58,4 +79,32 @@ export async function visit(page: Page): Promise<string[]> {
   await page.goto(url);
   await page.waitForFunction(() => "__gwenHud" in globalThis);
   return errors;
+}
+
+export interface Run {
+  readonly fault?: string;
+  readonly density?: number;
+  /** Gets the lines the page prints as errors, and what it throws and does not catch. */
+  readonly errors?: string[];
+}
+
+/** The findings of `checkHud` on one page of the app. */
+export async function check(browser: Browser, run: Run = {}): Promise<readonly Finding[]> {
+  const { checkHud, DRAWING_VIEWPORT } = await suite();
+  app ??= openHudApp();
+  const { url } = await app;
+  const { fault, density = 1, errors } = run;
+  const context = await browser.newContext({
+    viewport: DRAWING_VIEWPORT,
+    deviceScaleFactor: density,
+  });
+  try {
+    const page = await context.newPage();
+    page.on("console", (line) => line.type() === "error" && errors?.push(line.text()));
+    page.on("pageerror", (error) => errors?.push(error.message));
+    await page.goto(`${url}${fault === undefined ? "" : `?fault=${fault}`}`);
+    return await checkHud(page, { density });
+  } finally {
+    await context.close();
+  }
 }
