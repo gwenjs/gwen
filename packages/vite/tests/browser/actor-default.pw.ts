@@ -1,6 +1,7 @@
 /**
  * @file A save of an actor exported by default, or of a `satisfies` actor of an imported prefab,
- * runs its new code: the build gives it a name that stays. Real dev server, real page, real writes.
+ * runs its new code: the build gives it a name that stays. An actor the build cannot name reloads
+ * the page. Real dev server, real page, real writes.
  */
 
 import { expect, test, type Page } from "@playwright/test";
@@ -25,6 +26,13 @@ const actor = (tag: string, form: "default" | "satisfies", prefab = "../prefab")
   `import { defineActor } from "@gwenjs/core/actor";
 import { Prefab } from "${prefab}";
 ${form === "default" ? "export default" : "export const Hero ="} defineActor(Prefab, () => void ${made(tag)})${form === "default" ? "" : " satisfies object"};
+`;
+
+/** No name for the build: a `satisfies` actor whose prefab is read through a namespace import. */
+const unnamed = (tag: string): string =>
+  `import { defineActor } from "@gwenjs/core/actor";
+import * as prefabs from "../prefab";
+export const Hero = defineActor(prefabs.Prefab, () => void ${made(tag)}) satisfies object;
 `;
 
 const level = (
@@ -89,12 +97,20 @@ interface Options {
   readonly form?: "default" | "satisfies";
   readonly level?: string;
   readonly files?: Readonly<Record<string, string>>;
+  /** The actor file by tag, in place of the one `form` writes. */
+  readonly source?: (tag: string) => string;
 }
 
 /** The app on `main`, its hero tagged `old`. Returns what saves the hero tagged `new`. */
 async function boot(
   page: Page,
-  { main = "level", form = "default", level: scene = level("Hero"), files }: Options = {},
+  {
+    main = "level",
+    form = "default",
+    level: scene = level("Hero"),
+    files,
+    source = (tag) => actor(tag, form),
+  }: Options = {},
 ): Promise<() => Promise<void>> {
   const running = await openApp({
     without: [
@@ -115,7 +131,7 @@ export const Prefab = definePrefab([]);
 export const menu = defineScene("menu", () => {});
 `,
       "src/scenes/level.ts": scene,
-      [A]: actor("old", form),
+      [A]: source("old"),
       ...files,
     },
   });
@@ -128,7 +144,7 @@ export const menu = defineScene("menu", () => {});
     const ended = page.waitForEvent("console", (m) =>
       /\[GWEN HMR\] (applied|full reload)/.test(m.text()),
     );
-    running.edit(A, () => actor("new", form));
+    running.edit(A, () => source("new"));
     await ended;
   };
 }
@@ -180,6 +196,21 @@ test("default export pool", async ({ page }) => {
 
 test("satisfies, imported prefab", async ({ page }) => {
   await swapsLive(page, { form: "satisfies", level: level("{ Hero }") });
+});
+
+test("a counter name reloads and runs the new code", async ({ page }) => {
+  const lines = consoleLines(page);
+  const save = await boot(page, { level: level("{ Hero }"), source: unnamed });
+  await expect.poll(() => heroes(page)).toEqual(["old"]);
+
+  await save();
+
+  await expect.poll(() => loads(page)).toBe(2);
+  await expect.poll(() => heroes(page)).toEqual(["new"]);
+  expect(lines.filter((line) => line.includes("[GWEN HMR] applied"))).toEqual([]);
+  expect(lines.join("\n")).toMatch(
+    /actor "actor-\d+" has no written name: write defineActor\("Hero", …\)/,
+  );
 });
 
 test("two hero files", async ({ page }) => {
