@@ -143,6 +143,45 @@ it("reads PNG", async () => {
   }
 });
 
+/** An image of every filter, its PNG, and the RGBA bytes that `readPng` must give. */
+function sample(width: number, height: number, bpp: number) {
+  const pixels = new Uint8Array(width * height * bpp);
+  for (let i = 0; i < pixels.length; i++) pixels[i] = (i * i * 7 + i) % 256;
+  const rgba = Buffer.alloc(width * height * 4, 255);
+  for (let i = 0; i < width * height; i++) {
+    rgba.set(pixels.subarray(i * bpp, i * bpp + bpp), i * 4);
+  }
+  return { file: encode({ width, height, pixels, bpp, filters: [0, 1, 2, 3, 4] }), rgba };
+}
+
+it("readPng copies whole rows", async () => {
+  const readPng = present((await png()).readPng, "readPng");
+  for (const bpp of [4, 3]) {
+    for (const [width, height] of [
+      [4, 10],
+      [1, 5],
+    ] as const) {
+      const { file, rgba } = sample(width, height, bpp);
+      const set = vi.spyOn(Uint8Array.prototype, "set");
+      let picture: ReturnType<typeof readPng>;
+      let copies: number;
+      try {
+        picture = readPng(file);
+        copies = set.mock.calls.length;
+      } finally {
+        set.mockRestore();
+      }
+      expect(picture && rgba.equals(picture.data), `${width}x${height}, ${bpp} bytes`).toBe(true);
+      expect(copies, `copies of ${width}x${height}, ${bpp} bytes`).toBeLessThanOrEqual(height);
+    }
+    // A screenshot at density 2. No spy: one call a pixel would be millions of records.
+    const { file, rgba } = sample(1600, 2240, bpp);
+    const picture = readPng(file);
+    expect([picture?.width, picture?.height]).toEqual([1600, 2240]);
+    expect(picture && rgba.equals(picture.data), `1600x2240, ${bpp} bytes`).toBe(true);
+  }
+});
+
 it("refuses other PNG data", async () => {
   const readPng = present((await png()).readPng, "readPng");
   const pixels = new Uint8Array(16).fill(9);
