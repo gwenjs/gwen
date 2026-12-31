@@ -371,7 +371,7 @@ export interface GwenModuleDefinition<Options extends object = Record<string, ne
    * without running `setup` and checked for shape: a wrong entry, or a name used twice, is an
    * `APP:CONFIG_INVALID` issue. `GwenApp.constantCalls` lists them.
    *
-   * Nothing calls `check` yet: a wrong value of a call does not stop the build.
+   * `@gwenjs/vite` runs `check` on each call whose argument it reads, in a build and in dev.
    */
   constantCalls?: readonly GwenConstantCall[];
 

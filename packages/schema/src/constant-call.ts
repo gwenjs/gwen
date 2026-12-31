@@ -1,7 +1,7 @@
 /**
  * The rules of the calls that take constant data, `constantCalls` of a module.
  *
- * Types only. Nothing calls `check` yet: the module reader only checks the shape of a rule.
+ * Types only. The module reader checks the shape of a rule, and `@gwenjs/vite` runs `check`.
  *
  * @module
  */
@@ -29,6 +29,6 @@ export interface GwenConstantCall {
   from: string;
   /** Position of the argument that holds the data, from 0. */
   argument: number;
-  /** Checks the value of the argument. Nothing calls it yet. */
+  /** Checks the value of the argument. The build runs it, and the dev server. */
   check?(value: unknown, report: GwenConstantReport): void;
 }
