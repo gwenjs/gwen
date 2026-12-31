@@ -470,23 +470,49 @@ describe("virtual:gwen/hmr", () => {
     expect(reloads).toBe(1);
   });
 
-  it("a rename reloads for a written actor name and not for a generated one", async () => {
+  it("a counter name before and after reloads once and says what to write", async () => {
     const unnamed = () => defineActor(definePrefab([]), () => ({}));
     const [before, after] = [unnamed(), unnamed()];
-    expect(before.__actorName__).toMatch(/^actor-\d+$/);
-    expect(after.__actorName__).toMatch(/^actor-\d+$/);
+    const counter = /^actor-\d+$/;
+    expect(before.__actorName__).toMatch(counter);
+    expect(after.__actorName__).toMatch(counter);
     expect(after.__actorName__).not.toBe(before.__actorName__);
-    await applyHotUpdate(fakeHot(), { Hero: ["actor", before] }, { Hero: after });
-    expect(reloads).toBe(0);
-    const Hero = defineActor("hero", definePrefab([]), () => ({}));
+    const file = "src/actors/a.ts";
+    const stored = (reason: string) => ({ code: "VITE:HMR_NO_BOUNDARY", file, reason });
+    const hot = fakeHot();
+
+    await applyHotUpdate(hot, { Hero: ["actor", before] }, { Hero: after }, file);
+
+    const named = stored(
+      `actor "${before.__actorName__}" has no written name: write defineActor("Hero", …)`,
+    );
+    expect({ sent: hot.sent, reloads, line: infoLine() }).toStrictEqual({
+      sent: [["gwen:hmr-report", named]],
+      reloads: 1,
+      line: "",
+    });
+    expect(storedReload()).toEqual(named);
+
+    await applyHotUpdate(fakeHot(), { default: ["actor", before] }, { default: after }, file);
+    expect(storedReload()).toEqual(
+      stored(
+        `actor "${before.__actorName__}" (export "default") has no written name: write defineActor("Name", …)`,
+      ),
+    );
+    expect({ reloads, line: infoLine() }).toStrictEqual({ reloads: 2, line: "" });
+
+    // One definition exported twice: its counter name does not change.
+    sessionStorage.clear();
+    await applyHotUpdate(fakeHot(), { Hero: ["actor", before] }, { Hero: before }, file);
+    expect({ reloads, stored: storedReload() }).toStrictEqual({ reloads: 2, stored: null });
+
+    // One written name is a rename: from a counter name to it, and back.
     const Knight = defineActor("knight", definePrefab([]), () => ({}));
-    await applyHotUpdate(fakeHot(), { Hero: ["actor", Hero] }, { Hero: Knight });
-    expect(reloads).toBe(1);
-    // One written name is enough: from a generated name to a written one, and back.
-    await applyHotUpdate(fakeHot(), { Hero: ["actor", before] }, { Hero: Knight });
-    expect(reloads).toBe(2);
-    await applyHotUpdate(fakeHot(), { Hero: ["actor", Knight] }, { Hero: after });
-    expect(reloads).toBe(3);
+    await applyHotUpdate(fakeHot(), { Hero: ["actor", before] }, { Hero: Knight }, file);
+    expect(storedReload()).toEqual(stored(`actor "${before.__actorName__}" was renamed "knight"`));
+    await applyHotUpdate(fakeHot(), { Hero: ["actor", Knight] }, { Hero: after }, file);
+    expect(storedReload()).toEqual(stored(`actor "knight" was renamed "${after.__actorName__}"`));
+    expect(reloads).toBe(4);
   });
 
   it("the applied line appends the detail of the report", async () => {
