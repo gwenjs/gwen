@@ -9,6 +9,19 @@ const FR_FILE = "docs/fr/api/renderer-core.md";
 const FILES = [EN_FILE, FR_FILE];
 const FENCES_PER_PAGE = 40;
 const PAGES = guardedPagesOnDisk().filter((page) => FILES.includes(page.file));
+/** The direction of the world y in each projection, as each page says it. */
+const Y_DIRECTION: Record<string, string> = {
+  [EN_FILE]:
+    "World y goes up the screen with a perspective camera and down it with an orthographic one: " +
+    "not turned, a point of the top half gives `direction.y > 0` in perspective, and an " +
+    "`origin.y` under the camera's in orthographic.",
+  [FR_FILE]:
+    "Le y du monde monte à l'écran avec une caméra perspective et descend avec une " +
+    "orthographique : non tournée, un point de la moitié haute donne `direction.y > 0` en " +
+    "perspective, et un `origin.y` sous celui de la caméra en orthographique.",
+};
+/** Names no export backs yet. */
+const NOT_EXPORTED = ["screenToWorld", "ScreenToWorldPerspectiveError"];
 
 function page(file: string): GuidePage {
   const found = PAGES.find((entry) => entry.file === file);
@@ -123,12 +136,13 @@ describe("guarded renderer-core pages", () => {
   it("the pages document screenToRay", () => {
     for (const file of FILES) {
       const after = page(file).markdown.split("{#screentoray}")[1] ?? "";
-      const section = after.split(/^##/m)[0] ?? "";
-      // The call, and the direction of the world y in each projection.
-      const present = ["screenToRay(", "`direction.y > 0`", "`origin.y`"].filter((text) =>
+      const section = (after.split(/^##/m)[0] ?? "").replace(/\s+/g, " ");
+      const present = ["screenToRay(", Y_DIRECTION[file] ?? ""].filter((text) =>
         section.includes(text),
       );
-      expect({ file, present: present.length }).toEqual({ file, present: 3 });
+      expect({ file, present: present.length }).toEqual({ file, present: 2 });
+      const early = NOT_EXPORTED.filter((name) => page(file).markdown.includes(name));
+      expect({ file, early }).toEqual({ file, early: [] });
     }
   });
 

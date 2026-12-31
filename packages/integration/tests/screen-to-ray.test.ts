@@ -13,7 +13,9 @@ import type { RenderView, ViewportRegion } from "@gwenjs/renderer-core";
 import type { EntityId } from "@gwenjs/schema";
 import { defineActor, definePrefab, useActor, useTransform3D } from "#gwen/actor";
 import { useHook, type GwenEngine } from "#gwen/core";
+import { defineScene, onEnter, useSystem } from "#gwen/scene";
 import { defineSystem, onUpdate, useComponent } from "#gwen/system";
+import { runScenes } from "./fixtures/scene-driver/index";
 
 declare module "@gwenjs/schema" {
   interface GwenRuntimeHooks {
@@ -494,5 +496,42 @@ describe("screenToRay", () => {
       name: "GwenContextError",
       composable: "screenToRay",
     });
+  });
+
+  it("after replace, the first step of the new scene reads the camera that left", async () => {
+    exported();
+    const { engine, step } = await openGame();
+    const Eye = defineActor("RaySceneCamera", camera.OrthographicCameraPrefab, () =>
+      camera.useCamera({ projection: "orthographic", viewport: "main" }),
+    );
+    await engine.use(Eye._plugin);
+    const seen: string[] = [];
+    /** A scene that brings its camera at `x`; its system asks for a ray in `onUpdate`. */
+    const sceneAt = (name: string, x: number) => {
+      const Probe = defineSystem(`RayProbe${name}`, () => {
+        onUpdate(() => {
+          const thrown = thrownBy(() => {
+            seen.push(`${name} ${renderer.screenToRay(400, 300).origin.x}`);
+          });
+          if (thrown instanceof renderer.UnavailableCameraError) seen.push(`${name} none`);
+        });
+      });
+      return defineScene(name, () => {
+        useSystem(Probe());
+        const eye = useActor(Eye);
+        onEnter(() => {
+          engine.addComponent(eye.spawn(), camera.Camera, { x });
+        });
+      });
+    };
+    await runScenes(engine, [sceneAt("A", 100), sceneAt("B", 300)], "A");
+
+    for (let i = 0; i < 3; i += 1) await step();
+    expect(seen).toEqual(["A none", "A 100", "A 100"]);
+
+    await engine.inject("scenes").replace("B");
+    seen.length = 0;
+    for (let i = 0; i < 2; i += 1) await step();
+    expect(seen).toEqual(["B 100", "B 300"]);
   });
 });
