@@ -73,11 +73,10 @@ function checkCall(
   // Not an error of a kit: the pipeline wraps it, as for any unit.
   if (!isKitError(error)) throw error;
   const place = lineColumn(ctx.code, read.nodeAt(failure.path).start);
-  // An error of this copy of the schema, which says what the one of the kit says.
-  throw Object.assign(new GwenError(error.code, ""), {
+  // An error of this copy of the schema: the fields of the one of the kit, its message and stack.
+  throw Object.assign(new GwenError(error.code, ""), error, {
     message: error.message,
     stack: error.stack,
-    docsUrl: error.docsUrl,
     loc: { file: ctx.id, line: place.line, column: place.column - 1 },
   });
 }
