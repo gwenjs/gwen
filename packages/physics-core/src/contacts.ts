@@ -1,6 +1,6 @@
 /** `onContact`, `onContactEnd`, `onAnyContact` and the one contact object of each engine. */
 
-import { onDestroy, onDisable, onReset, useEntityId } from "#gwen/actor";
+import { onDisable, onEnable, useEntityId } from "#gwen/actor";
 import { useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
 import { GwenError, type EntityId } from "@gwenjs/schema";
@@ -185,15 +185,12 @@ export function onAnyContact(
 function ofActor<F>(rows: Rows<F>, entityId: EntityId, call: F): void {
   const added = { call, off: false };
   rows.set(entityId, [...(rows.get(entityId) ?? []), added]);
+  // Muted in the pool. Made in a state, both end with it: no callback of an ended state is held.
   onDisable(() => {
     added.off = true;
   });
-  onReset(() => {
+  onEnable(() => {
     added.off = false;
-  });
-  onDestroy(() => {
-    added.off = true;
-    rows.delete(entityId);
   });
   // The scope of a `useStates()` state ends with it, the one of the factory with the actor.
   getCurrentScope()?.onCleanup(() => {
