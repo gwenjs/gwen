@@ -4,6 +4,7 @@ import type { AnyGwenModule } from "@gwenjs/kit/module";
 import { formatReceived, type GwenConfigIssue, type GwenDefiner } from "@gwenjs/schema";
 import { isText } from "./constant-calls";
 import { isRecord } from "./kit-validators";
+import { FRAMEWORK_PACKAGES } from "./package-framework";
 
 /** Every kind a definer makes: the type refuses a missing or an extra one. */
 const MAKES = {
@@ -21,12 +22,21 @@ const A_KIND = `one of ${Object.keys(MAKES)
   .map((kind) => `"${kind}"`)
   .join(", ")}`;
 
+/** True for a source of GWEN: a package of GWEN with any subpath, `#gwen` or `#gwen/<x>`. */
+function isOfGwen(from: string): boolean {
+  const names = ["#gwen", ...FRAMEWORK_PACKAGES.filter((name) => name.startsWith("@gwenjs/"))];
+  return names.some((name) => from === name || from.startsWith(`${name}/`));
+}
+
 /** The wrong fields of an entry, each with what it takes. One field gives one fault. */
 function faultsOf(entry: Record<string, unknown>): (readonly [field: string, expected: string])[] {
   const { call, from, makes, takesName, optionsAt } = entry;
   const faults: (readonly [string, string])[] = [];
   if (!isText(call)) faults.push(["call", "the name exported"]);
   if (!isText(from)) faults.push(["from", "the import source"]);
+  else if (isOfGwen(from)) {
+    faults.push(["from", "a function of the package of the module, never one of GWEN"]);
+  }
   if (typeof makes !== "string" || !Object.hasOwn(MAKES, makes)) faults.push(["makes", A_KIND]);
   if (takesName !== undefined && takesName !== true) {
     faults.push(["takesName", "true, or no value"]);
