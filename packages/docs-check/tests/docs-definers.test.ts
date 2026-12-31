@@ -113,6 +113,21 @@ describe("definers", () => {
     }
   });
 
+  it("pages say what from refuses", () => {
+    for (const [dir, sentence] of [
+      [
+        "docs/api",
+        "`from` never names GWEN: a `@gwenjs/` dependency of `@gwenjs/app`, with any subpath, `#gwen` and `#gwen/<x>` are refused.",
+      ],
+      [
+        "docs/fr/api",
+        "`from` ne nomme jamais GWEN : une dépendance `@gwenjs/` de `@gwenjs/app`, avec tout sous-chemin, `#gwen` et `#gwen/<x>` sont refusés.",
+      ],
+    ] as const) {
+      expect(section(text(`${dir}/schema.md`), "{#definers}"), dir).toContain(sentence);
+    }
+  });
+
   it("JSDoc states each field rule", () => {
     const rules = {
       call: ["The name exported"],
