@@ -121,14 +121,11 @@ c12 does not read `.env`, rc files, `package.json`, or `$development` / `$test` 
 
 **Signature:**
 ```ts check
-import type { ViteUserConfig } from '@gwenjs/kit'
-
 interface GwenBuildHooks {
   'build:before': () => void
   'build:done':   () => void
   'module:before': (mod: { meta: { name: string } }) => void
   'module:done':   (mod: { meta: { name: string } }) => void
-  'vite:extendConfig': (config: ViteUserConfig) => void
 }
 ```
 
@@ -140,7 +137,6 @@ interface GwenBuildHooks {
 | `build:done` | After all modules have been set up |
 | `module:before` | Before each individual module's `setup()` |
 | `module:done` | After each individual module's `setup()` |
-| `vite:extendConfig` | When a module calls `gwen.extendViteConfig()` |
 
 **Example:**
 ```ts check

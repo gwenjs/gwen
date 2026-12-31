@@ -104,7 +104,7 @@ export default defineGwenModule({
   setup(options, gwen) {
     gwen.extendViteConfig(config => ({
       resolve: {
-        alias: { '~assets': './src/assets' },
+        alias: { '~assets': '/src/assets' },
       },
     }))
 
