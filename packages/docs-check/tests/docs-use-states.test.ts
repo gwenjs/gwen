@@ -197,7 +197,9 @@ it("each body and collider composable documents the refusal in a state", () => {
   const tag =
     "@throws {GwenError} `PHYSICS:MADE_IN_STATE` in the `enter` or `exit` of a `useStates()` state.";
   const silent = Object.entries(MAKERS)
-    .flatMap(([dim, names]) => names.map((name) => `packages/${dim}/src/composables/use-${name}.ts`))
+    .flatMap(([dim, names]) =>
+      names.map((name) => `packages/${dim}/src/composables/use-${name}.ts`),
+    )
     .filter((file) => !tsdoc(file).includes(tag));
   expect(silent).toEqual([]);
 });
