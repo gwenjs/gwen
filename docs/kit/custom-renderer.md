@@ -295,12 +295,14 @@ Composables are the public API for game code. Each composable:
 - Retrieves the service via `useService`
 - Creates the resource on the service
 - Registers `onDestroy` automatically — the game dev never has to
+- Hides the look with its owner, through `useOwnerVisibility`
 
 Create `src/composables/use-mytech-object.ts`:
 
 ```ts
 import { onDestroy } from '@gwenjs/core/actor'
 import { useService } from '@gwenjs/core/system'
+import { useOwnerVisibility } from '@gwenjs/renderer-core'
 
 export interface MyTechObjectHandle {
   setPosition(x: number, y: number): void
@@ -328,9 +330,21 @@ export function useMyTechObject(): MyTechObjectHandle {
 
   onDestroy(() => obj.destroy())
 
+  // Not shown while its owner sleeps, waits in its pool or is paused.
+  let ownerShown = true
+  let wanted = true
+  const apply = () => obj.setVisible(ownerShown && wanted)
+  useOwnerVisibility('useMyTechObject', (shown) => {
+    ownerShown = shown
+    apply()
+  })
+
   return {
     setPosition: (x, y) => obj.setPosition(x, y),
-    setVisible:  (v) => obj.setVisible(v),
+    setVisible:  (v) => {
+      wanted = v
+      apply()
+    },
     destroy:     () => obj.destroy(),
   }
 }
