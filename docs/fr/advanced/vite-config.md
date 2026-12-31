@@ -37,9 +37,9 @@ export default defineConfig({
 
 | Valeur | Ce que font `vite build` et `vite dev` |
 |---|---|
-| absente, `true`, `{}` | Remontent le tableau de `useQuery([A, B])` dans une constante de module (`_gwen_q`). Lisent une seule fois, avant la boucle, chaque `chunk.get(Def)` d'une boucle de lignes de chunk (`_gwen_c`). |
+| absente, `true`, `{}` | Remontent le tableau de `useQuery([A, B])` dans une constante de module. Lisent une seule fois, avant la boucle, chaque `chunk.get(Def)` d'une boucle de lignes de chunk. |
 | `{ debug: true }` | La même chose, et journalisent chaque boucle de lignes de chunk laissée telle quelle. Voir [Boucles ignorées](/fr/advanced/build-pipeline#skipped-loops). |
-| `false` | Ne remontent rien : le code du jeu ne contient ni `_gwen_q` ni `_gwen_c`. |
+| `false` | Ne remontent rien : les tableaux de `useQuery` et les appels `chunk.get(Def)` restent là où vous les avez écrits. |
 
 Avec `optimizer: false`, `// @gwen-no-optimize` n'a plus rien à garder tel qu'écrit. Il fait toujours taire l'avertissement [`VITE:HOT_PATH_LOOKUP`](/fr/api/errors#vite-hot-path-lookup). Les autres unités du [pipeline de build](/fr/advanced/build-pipeline), comme les noms et le contexte asynchrone, s'exécutent avec toutes les valeurs.
 
