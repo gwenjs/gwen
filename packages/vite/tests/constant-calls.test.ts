@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
+import { GwenError } from "@gwenjs/schema";
 import { createLogger, type Logger, type ViteDevServer } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
 import { gwen, type GwenPluginOptions } from "../src/index.js";
@@ -163,25 +164,34 @@ function placeOf(source: string, needle: string, add = 0): { line: number; colum
   return { line: before.length, column: before.at(-1)?.length ?? 0 };
 }
 
-/** A game with one file for each name: a block whose `check` returns what the name says. */
-function openReturning(names: readonly string[]): string {
-  const file = (name: string) => `${IMPORT}block({ w: 4, h: 1, returns: "${name}" });\n`;
-  return openGame(Object.fromEntries(names.map((name) => [`src/${name}.ts`, file(name)])));
+/** A file whose `check` returns what `name` says. */
+function returning(name: string): string {
+  return `${IMPORT}block({ w: 4, h: 1, returns: "${name}" });\n`;
 }
 
-/** For each file, the error under the one of the pipeline, or "passes". */
-async function stopsOf(root: string, names: readonly string[]): Promise<Record<string, string>> {
+function openReturning(names: readonly string[]): string {
+  return openGame(Object.fromEntries(names.map((name) => [`src/${name}.ts`, returning(name)])));
+}
+
+/** For each file, what the dev server stops with, or "passes". */
+async function stopsOf(root: string, names: readonly string[]): Promise<Record<string, unknown>> {
   const { ask } = await served(root);
-  const stops: Record<string, string> = {};
+  const stops: Record<string, unknown> = {};
   for (const name of names) {
-    const { message, shown } = await ask(`src/${name}.ts`);
-    const cause = causeOf(shown);
+    const { message, place, shown } = await ask(`src/${name}.ts`);
     if (message === "") stops[name] = "passes";
-    else if (message.includes(FAILED) && cause instanceof Error) {
-      stops[name] = `${cause.name}: ${cause.message}`;
-    } else stops[name] = message;
+    else {
+      const code = shown instanceof GwenError ? shown.code : shown;
+      const said = message.includes(PROMISE_LINE) ? PROMISE_LINE : message;
+      stops[name] = { code, said, place };
+    }
   }
   return stops;
+}
+
+/** The stop of a promise, at the argument of the call. */
+function refusedPromise(name: string): unknown {
+  return { code: FAILED, said: PROMISE_LINE, place: placeOf(returning(name), "{ w") };
 }
 
 /** What no one handled while `work` ran. Node tells it before the next macrotask. */
@@ -399,7 +409,8 @@ describe("constant calls in the build", { timeout: TIMEOUT }, () => {
   it("an async check that refuses stops the build", async () => {
     const names = ["awaited", "raised", "thrown"];
     const root = openReturning(names);
-    let stops: Record<string, string> = {};
+    const at = placeOf(returning("awaited"), "{ w");
+    let stops: Record<string, unknown> = {};
     let failure = "";
 
     const unhandled = await unhandledOf(async () => {
@@ -407,11 +418,10 @@ describe("constant calls in the build", { timeout: TIMEOUT }, () => {
       ({ failure } = await built(root, ["awaited"]));
     });
 
-    expect(stops).toEqual(
-      Object.fromEntries(names.map((name) => [name, `Error: ${PROMISE_LINE}`])),
-    );
+    expect(stops).toEqual(Object.fromEntries(names.map((name) => [name, refusedPromise(name)])));
     expect(failure).toContain(FAILED);
-    expect(failure).toContain(`Error: ${PROMISE_LINE}`);
+    expect(failure).toContain(PROMISE_LINE);
+    expect(failure).toContain(`src/awaited.ts:${at.line}:${at.column}`);
     expect(unhandled).toEqual([]);
   });
 
@@ -419,7 +429,8 @@ describe("constant calls in the build", { timeout: TIMEOUT }, () => {
     const thenables = ["promise", "object", "function", "refusing", "throwing"];
     const values = ["false", "null", "thenField"];
     const root = openReturning([...thenables, ...values]);
-    let stops: Record<string, string> = {};
+    const at = placeOf(returning("promise"), "{ w");
+    let stops: Record<string, unknown> = {};
     let failure = "";
 
     const unhandled = await unhandledOf(async () => {
@@ -428,11 +439,12 @@ describe("constant calls in the build", { timeout: TIMEOUT }, () => {
     });
 
     expect(stops).toEqual({
-      ...Object.fromEntries(thenables.map((name) => [name, `Error: ${PROMISE_LINE}`])),
+      ...Object.fromEntries(thenables.map((name) => [name, refusedPromise(name)])),
       ...Object.fromEntries(values.map((name) => [name, "passes"])),
     });
     expect(failure).toContain(FAILED);
-    expect(failure).toContain(`Error: ${PROMISE_LINE}`);
+    expect(failure).toContain(PROMISE_LINE);
+    expect(failure).toContain(`src/promise.ts:${at.line}:${at.column}`);
     expect(unhandled).toEqual([]);
   });
 
