@@ -66,6 +66,8 @@ function copyOwnFields(data: Partial<Record<string, unknown>>): Record<string, u
 export class EntityOpQueue {
   private capacity = 0;
   private opCount = 0;
+  /** Ops the running flush has applied, or is applying: those no longer wait. */
+  private applied = 0;
   private kinds = new Uint8Array(0);
   private indexes = new Uint32Array(0);
   private generations = new Uint32Array(0);
@@ -185,11 +187,13 @@ export class EntityOpQueue {
     for (const key of Object.keys(from)) target[key] = from[key];
   }
 
-  /** Newest queued add, remove, or destroy for this slot and component. `-1` when none. */
+  /** Newest waiting add, remove, or destroy for this slot and component. `-1` when none. */
   latestComponentOp(index: number, generation: number, typeId: number): number {
     let slot = this.headOf(index);
     while (slot !== NO_OP) {
       this.walked += 1;
+      // Newest first: when this op is applied, every older one is too.
+      if (slot < this.applied) break;
       if ((this.generations[slot] ?? 0) === generation) {
         const kind = this.kinds[slot] ?? 0;
         if (kind === OP_DESTROY) return slot;
@@ -227,6 +231,7 @@ export class EntityOpQueue {
       const generation = this.generations[cursor] ?? 0;
       const slot = cursor;
       cursor += 1;
+      this.applied = cursor;
       if (kind === OP_CREATE) applier.applyCreate(index, generation);
       else if (kind === OP_DESTROY) {
         const error = applier.applyDestroy(index, generation);
@@ -266,6 +271,7 @@ export class EntityOpQueue {
       }
     }
     this.opCount = 0;
+    this.applied = 0;
     this.structuralOps = 0;
   }
 
