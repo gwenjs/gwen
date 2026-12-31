@@ -17,25 +17,8 @@ const BUILT = new URL("../node_modules/@gwenjs/vite/src/pipeline/built-imports.t
   .href;
 const CLI = path.join(MODULES, "@gwenjs/plugin-conformance/dist/cli.js");
 const DEV_TEXT = "drops kit: a drop cannot rise";
+const TSC = path.join(MODULES, "typescript/bin/tsc");
 const DRIVER = fileURLToPath(new URL("./fixtures/publish-kit/frozen-run.ts", import.meta.url));
-/** Strict, and the `.d.ts` are read: a type that resolves to nothing is an error, not an `any`. */
-const STRICT_TSC = [
-  "--ignoreConfig",
-  "--noEmit",
-  "--strict",
-  "--skipLibCheck",
-  "false",
-  "--target",
-  "ES2022",
-  "--module",
-  "ESNext",
-  "--moduleResolution",
-  "bundler",
-  "--lib",
-  "ESNext,DOM",
-  "--types",
-  "node",
-];
 
 /** The helpers, loaded once the kit is there: a missing kit is a failed assertion. */
 async function helpers() {
@@ -97,12 +80,7 @@ describe("the published kit", { timeout: 400_000 }, () => {
 
   it("tsc passes and refuses a wrong use", async () => {
     const { help, kit: dir, root } = await installed();
-    const tsc = (cwd: string) =>
-      help.run(cwd, process.execPath, [
-        path.join(cwd === dir ? MODULES : path.join(root, "node_modules"), "typescript/bin/tsc"),
-        "-p",
-        "tsconfig.json",
-      ]);
+    const tsc = (cwd: string) => help.run(cwd, process.execPath, [TSC, "-p", "tsconfig.json"]);
 
     const kitChecked = await tsc(dir);
     expect(kitChecked.status, kitChecked.output).toBe(0);
@@ -156,14 +134,11 @@ useActor(Cloud).nope();
 
   it("the frozen kit has types where it is driven", () => {
     expect(existsSync(DRIVER), "the driver of the frozen kit").toBe(true);
-
-    // The typecheck of this package leaves `tests/fixtures` out: the driver is checked here.
-    const checked = spawnSync(
-      process.execPath,
-      [path.join(MODULES, "typescript/bin/tsc"), ...STRICT_TSC, DRIVER],
-      { cwd: path.dirname(MODULES), encoding: "utf8" },
-    );
-
-    expect({ status: checked.status, output: checked.stdout }).toEqual({ status: 0, output: "" });
+    // `tests/fixtures` is outside the typecheck. No `--skipLibCheck`: a lost type is an error here.
+    const flags = "--ignoreConfig --noEmit --strict --lib ESNext,DOM --moduleResolution bundler";
+    const args = [TSC, ...flags.split(" "), DRIVER];
+    const checked = spawnSync(process.execPath, args, { encoding: "utf8" });
+    expect(checked.stdout).toBe("");
+    expect(checked.status).toBe(0);
   });
 });

@@ -36,11 +36,8 @@ The types can name `@gwenjs/schema` when your source does not: those of an expor
 
 ## The manifest {#manifest}
 
-- `peerDependencies`: each GWEN package the kit imports. The game brings them.
-- `devDependencies`: the tools of the build, with each `@gwenjs/*` at an exact version.
-- `files`: what the tarball holds.
-- `sideEffects: false`: a bundler may drop what is not imported.
-- `exports`: each entry, with its `types` and its `import`.
+- `peerDependencies`: each GWEN package the kit imports, which the game brings. `devDependencies`: the tools of the build, with each `@gwenjs/*` at an exact version.
+- `files`: what the tarball holds. `sideEffects: false`: a bundler may drop what is not imported. `exports`: each entry, with its `types` and its `import`.
 
 <<< @/../packages/integration/tests/fixtures/publish-kit/kit/package.json
 
