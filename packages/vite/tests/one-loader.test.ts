@@ -459,8 +459,9 @@ it("reload after throw", { timeout: TIMEOUT }, async () => {
 });
 
 it("reload commonjs", { timeout: TIMEOUT }, async () => {
-  // An enum stops Node before it reads `dep`, which only jiti then holds, in the cache of `require`.
-  const row: Row = { name: "cjs", listed: "b", b: { hard: "enum", top: 'import "dep";' } };
+  // An `import` of `dep` would leave it in the loader of Node, which runs a file once whatever
+  // jiti removes. A `require` after an enum, which stops Node, leaves it to jiti alone.
+  const row: Row = { name: "cjs", listed: "b", b: { hard: "enum", top: 'require("dep");' } };
   const source = 'require("node:fs").appendFileSync(process.env.LOG, "EVAL dep 1\\n");\n';
   for (const restart of MODES) {
     const config = { hard: restart === "config-file" };
