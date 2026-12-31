@@ -176,6 +176,13 @@ test("fixture pins vite earlier and physics2d later", () => {
   assert.equal(dependencies["@gwenjs/physics2d"], later);
   assert.equal(manifest.packageManager, "pnpm@10.33.0");
 });
+test("fixture takes packageManager from the given root", () => {
+  withDir((dir) => {
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ packageManager: "pnpm@9.9.9" }));
+    const manifest = fixtureManifest({ earlier, later, root: dir });
+    assert.equal(manifest.packageManager, "pnpm@9.9.9");
+  });
+});
 test("missing or equal stamps are refused", () => {
   assert.equal(
     messageOf(() => fixtureManifest({})),
