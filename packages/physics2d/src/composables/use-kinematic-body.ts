@@ -27,6 +27,7 @@ import { bodyHandleOf, useActorBody2D } from "../plugin/actor-body";
  * @param options - Initial position, angle, and rotation lock configuration.
  * @returns A {@link KinematicBodyHandle} for controlling position and velocity.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics2d` is not registered.
+ * @throws {GwenError} `PHYSICS:MADE_IN_STATE` in the `enter` or `exit` of a `useStates()` state.
  *
  * @example
  * ```typescript

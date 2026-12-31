@@ -94,6 +94,7 @@ export interface UseCharacterControllerHandle {
  * @throws {GwenError} `PHYSICS3D:BODY_ALREADY_EXISTS` with another body composable,
  * `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED` at the 33rd controller.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
+ * @throws {GwenError} `PHYSICS:MADE_IN_STATE` in the `enter` or `exit` of a `useStates()` state.
  *
  * @example
  * ```typescript

@@ -21,6 +21,7 @@ import type { StaticBodyOptions } from "@gwenjs/physics-core";
  *   put a `group` on each collider.
  * @returns A {@link StaticBodyHandle} for enabling/disabling the body at runtime.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
+ * @throws {GwenError} `PHYSICS:MADE_IN_STATE` in the `enter` or `exit` of a `useStates()` state.
  *
  * @example
  * ```typescript

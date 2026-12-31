@@ -71,6 +71,7 @@ function isPreloadedBvhHandle(v: unknown): v is PreloadedBvhHandle {
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  * @throws {GwenError} When the build of the body refuses the mesh (`PHYSICS3D:INVALID_SHAPE` or
  *   `INVALID_MESH_BUFFER`): the spawn throws, no body stays and `ready` rejects with the error.
+ * @throws {GwenError} `PHYSICS:MADE_IN_STATE` in the `enter` or `exit` of a `useStates()` state.
  *
  * @example
  * ```typescript
