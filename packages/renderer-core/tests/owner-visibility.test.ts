@@ -211,6 +211,16 @@ describe("useOwnerVisibility", () => {
       expect(game.seen.answers, `modal: ${modal}`).toEqual([false, true]);
     }
 
+    // An actor the game paused, in no pool: hidden until it is resumed.
+    const held = await openPool();
+    held.acquire();
+    held.seen.scope?.pause();
+    held.seen.answers.length = 0;
+    await held.reload();
+    expect(held.seen.answers).toEqual([false]);
+    held.seen.scope?.resume();
+    expect(held.seen.answers).toEqual([false, true]);
+
     // A live actor of a sleeping scene is dormant too: it is not taken as pooled.
     const seen = heard();
     const make = () => actorOf("Asleep", seen);
