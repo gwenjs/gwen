@@ -59,3 +59,14 @@ describe("renderer contracts", () => {
     >();
   });
 });
+
+// `toGamePoint` is optional: a store of another author needs none
+expectTypeOf<Omit<ScreenInfoStore, "toGamePoint">>().toExtend<ScreenInfoStore>();
+expectTypeOf<ScreenInfoStore["toGamePoint"]>().toEqualTypeOf<
+  | ((
+      clientX: number,
+      clientY: number,
+      out: { x: number; y: number; scaleX: number; scaleY: number },
+    ) => void)
+  | undefined
+>();
