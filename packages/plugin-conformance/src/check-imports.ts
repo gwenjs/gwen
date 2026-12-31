@@ -51,6 +51,7 @@ const CONFORMANCE_TEST_ENTRIES: ReadonlySet<string> = new Set([
   `${CONFORMANCE_PACKAGE}/vitest`,
   `${CONFORMANCE_PACKAGE}/drawing`,
   `${CONFORMANCE_PACKAGE}/drawing-page`,
+  `${CONFORMANCE_PACKAGE}/hud`,
   `${CONFORMANCE_PACKAGE}/hud-page`,
 ]);
 const FILE_URL = /^file:/i;

@@ -336,6 +336,18 @@ Chaque constat a le code `CONFORMANCE:DRAWING` et nomme un cas : `size`, `anchor
 
 `picture-smooth` a sa propre règle, car chaque renderer mélange les texels à sa façon. Un pixel qui diffère de la référence passe quand chacun de ses canaux est entre les texels qui l'entourent, à 24 près. À mi-chemin de deux texels très différents, il doit aussi rester loin des deux : des pixels durs échouent donc. La mesure, sur une sonde : entre un renderer HTML et un renderer qui mélange en lumière linéaire, 540 pixels diffèrent de plus de 24, à la densité 1, jusqu'à 104 sur 255. Entre HTML et un canvas 2D, aucun pixel : 16 au plus. Sonde du 2026-12-28, son journal `probe-1.log`, hors de ce dépôt.
 
+## Suite HUD {#hud}
+
+Un renderer de [`#gwen/hud`](/fr/api/visual) lance cette suite. Elle lit des captures d'une vraie page, jamais ses éléments. Faites une application de test comme celle de la suite de dessin, dans son propre dossier, sans `cover.ts` ni `under.ts`. Sa config apporte le module qui implémente `hud`. Dans `src/scenes/main.ts`, le contenu de la scène principale est `hudPage(hud)` : `hud` est `import * as hud from "#gwen/hud"`, et `hudPage` vient de `@gwenjs/plugin-conformance/hud-page`.
+
+Le test attend `[]` de `checkHud(page, { density })`, de `@gwenjs/plugin-conformance/hud`, aux densités 1 et 2. La fenêtre est `DRAWING_VIEWPORT`, de la même entrée, et `deviceScaleFactor` vaut la densité. Chaque constat a le code `CONFORMANCE:DRAWING` et nomme un cas. Un constat sans nom de cas dit pourquoi la page n'a pas été lue. Un pixel est de l'encre quand un canal diffère de plus de 24 sur 255 de la page sans texte.
+
+- `corner` : un texte est dans son coin, dans cette moitié et dans la moitié haute de l'écran.
+- `same-name` : deux appelants d'un même nom ont chacun leur texte.
+- `stack` : les textes d'un coin sont empilés, le premier créé en haut ; le suivant ne le déplace pas.
+- `empty` : un texte `""`, ou jamais donné, ne prend pas de place.
+- `set-again` : `set` remplace le texte.
+
 ## Erreurs {#errors}
 
 Chaque constat a un code avec le préfixe `CONFORMANCE`. Chaque code a une cause et un correctif dans la [référence des erreurs](/fr/api/errors). Ce tableau relie chaque vérification à ses codes.
@@ -359,7 +371,7 @@ Chaque constat a un code avec le préfixe `CONFORMANCE`. Chaque code a une cause
 | `kit-names` | [`CONFORMANCE:KIT_NAME`](/fr/api/errors#conformance-kit-name) |
 | `manifest`, `RD1` | [`CONFORMANCE:MANIFEST`](/fr/api/errors#conformance-manifest), [`CONFORMANCE:EXTENSION_OFFICIAL`](/fr/api/errors#conformance-extension-official), [`CONFORMANCE:BASE_NOT_EXTENSIBLE`](/fr/api/errors#conformance-base-not-extensible) |
 | `lockfile` | [`CONFORMANCE:LOCKFILE_DRIFT`](/fr/api/errors#conformance-lockfile-drift) |
-| `checkDrawing` | [`CONFORMANCE:DRAWING`](/fr/api/errors#conformance-drawing) |
+| `checkDrawing`, `checkHud` | [`CONFORMANCE:DRAWING`](/fr/api/errors#conformance-drawing) |
 | `lockfile` (pas de lockfile, un `lockfileVersion` autre que 9.0, une ref qui ne se résout pas), un `profile` invalide venant d'un appelant JS, une spec runtime invalide | [`CONFORMANCE:INVALID_SPEC`](/fr/api/errors#conformance-invalid-spec) |
 | `R1` | [`CONFORMANCE:RUNTIME_SHAPE`](/fr/api/errors#conformance-runtime-shape) |
 | `R2`, `R10`, `RX6` | [`CONFORMANCE:RUNTIME_REQUIRES`](/fr/api/errors#conformance-runtime-requires) |

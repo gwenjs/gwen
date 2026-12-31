@@ -28,4 +28,6 @@ export const STEPS = {
   "set-again": [left(NEXT, FIRST)],
 } satisfies Record<string, readonly Text[]>;
 
-export const isStep = (name: string): name is keyof typeof STEPS => Object.hasOwn(STEPS, name);
+export type Step = keyof typeof STEPS;
+
+export const isStep = (name: string): name is Step => Object.hasOwn(STEPS, name);

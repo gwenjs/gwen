@@ -12,7 +12,7 @@ import {
   type Rgb,
   type Shape,
 } from "./drawing/cases.js";
-import { readPng, type Picture } from "./drawing/png.js";
+import { TOLERANCE, differs, readPng, rgbAt, type Picture } from "./drawing/png.js";
 import { ConformanceErrorCodes } from "./errors.generated.js";
 import type { ConformanceFinding } from "./types.js";
 
@@ -29,8 +29,6 @@ export interface CheckDrawingOptions {
   readonly density: number;
 }
 
-/** A channel of a pixel may differ by this much, of 255. */
-const TOLERANCE = 24;
 /**
  * Near the edge of a round or turned shape, two renderers blend a pixel differently: up to 67 of
  * 255 in a probe of 2026-12-28 at density 2 (its log `probe-2.log`, not in this repository). A
@@ -178,14 +176,6 @@ function unfit(state: State, density: number): ConformanceFinding | undefined {
   }
   return undefined;
 }
-
-const rgbAt = ({ width, data }: Picture, x: number, y: number): Rgb => {
-  const at = (y * width + x) * 4;
-  return [data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0];
-};
-
-const differs = (a: Rgb, b: Rgb): boolean =>
-  a.some((channel, i) => Math.abs(channel - (b[i] ?? 0)) > TOLERANCE);
 
 /**
  * What is wrong with case `index`, with its hint: its reference at a computed point, else its

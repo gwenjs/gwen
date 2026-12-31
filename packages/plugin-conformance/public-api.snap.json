@@ -38,6 +38,10 @@
     "values": ["drawingPage"],
     "types": []
   },
+  "./hud": {
+    "values": ["DRAWING_VIEWPORT", "checkHud"],
+    "types": ["CheckHudOptions", "HudTarget"]
+  },
   "./hud-page": {
     "values": ["hudPage"],
     "types": []

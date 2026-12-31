@@ -1,5 +1,9 @@
 /** Reads the PNG of a screenshot with the `zlib` of Node: 8-bit RGB or RGBA, not interlaced. */
 import { inflateSync } from "node:zlib";
+import type { Rgb } from "./cases.js";
+
+/** A channel of a pixel may differ by this much, of 255. */
+export const TOLERANCE = 24;
 
 export interface Picture {
   readonly width: number;
@@ -7,6 +11,14 @@ export interface Picture {
   /** Four bytes for each pixel, row by row. */
   readonly data: Uint8Array;
 }
+
+export const rgbAt = ({ width, data }: Picture, x: number, y: number): Rgb => {
+  const at = (y * width + x) * 4;
+  return [data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0];
+};
+
+export const differs = (a: Rgb, b: Rgb): boolean =>
+  a.some((channel, i) => Math.abs(channel - (b[i] ?? 0)) > TOLERANCE);
 
 /** The header and the inflated data of the file, or `undefined` when a chunk is wrong. */
 function chunks(file: Buffer): { readonly header: Buffer; readonly rows: Buffer } | undefined {
