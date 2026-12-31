@@ -1,11 +1,15 @@
-/** On real wasm, `getComponentAfterPendingOps` sees what an open chunk loop holds back (#2338). */
+/**
+ * On real wasm, `getComponentAfterPendingOps` and `isAliveAfterPendingOps` see what an open chunk
+ * loop holds back (#2338).
+ */
+import { GwenError } from "@gwenjs/schema";
 import { describe, expect, it } from "vitest";
 
 import { defineComponent, Types } from "../../src/schema";
 import type { GwenEngine } from "../../src/engine/types/engine";
 import type { EntityId } from "../../src/engine/engine-api";
 import { defineActor, definePrefab } from "../../src/actor/index";
-import { getComponentAfterPendingOps } from "../../src/index";
+import { getComponentAfterPendingOps, isAliveAfterPendingOps } from "../../src/index";
 import { createRealEngine } from "./harness.js";
 
 const Marker = defineComponent({
@@ -78,6 +82,17 @@ function addFull(engine: GwenEngine, data: { x?: number; count?: number } = {}):
   const id = engine.createEntity();
   engine.addComponent(id, Full, data);
   return id;
+}
+
+/** The code of the `GwenError` that `run` throws, or `"accepted"`. */
+function codeOf(run: () => unknown): string {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof GwenError) return error.code;
+    throw error;
+  }
+  return "accepted";
 }
 
 /** Write through a read result. Dev freezes it, as `getComponent` does: the write is refused. */
@@ -242,5 +257,102 @@ describe("getComponentAfterPendingOps", () => {
       });
       expect(seen).toEqual([1, 2, 3, undefined, undefined, 2]);
       expect(made === undefined ? undefined : engine.getComponent(made, Full)?.x).toBe(3);
+    }));
+});
+
+describe("isAliveAfterPendingOps", () => {
+  const slot = (id: EntityId) => Number(id) % 2 ** 32;
+
+  it("an entity made in the loop is alive", () =>
+    withEngine((engine) => {
+      expect(isAliveAfterPendingOps).toBeTypeOf("function");
+      const seen = inLoop(engine, () => {
+        const made = engine.createEntity();
+        return [isAliveAfterPendingOps(engine, made), engine.isAlive(made)];
+      });
+      expect(seen).toEqual([true, false]);
+    }));
+
+  it("an entity destroyed in the loop is dead there and after", () =>
+    withEngine((engine) => {
+      expect(isAliveAfterPendingOps).toBeTypeOf("function");
+      const kept = engine.createEntity();
+      const doomed = engine.createEntity();
+      const answers = () => [kept, doomed].map((id) => isAliveAfterPendingOps(engine, id));
+      const there = inLoop(engine, () => {
+        engine.destroyEntity(doomed);
+        return { pending: answers(), stored: engine.isAlive(doomed) };
+      });
+      expect(there).toEqual({ pending: [true, false], stored: true });
+      expect(answers()).toEqual([true, false]);
+    }));
+
+  it("tells a removed component from a destroyed entity", () =>
+    withEngine((engine) => {
+      expect(isAliveAfterPendingOps).toBeTypeOf("function");
+      const removed = addFull(engine);
+      const destroyed = addFull(engine);
+      const seen = inLoop(engine, () => {
+        engine.removeComponent(removed, Full);
+        engine.destroyEntity(destroyed);
+        const ids = [removed, destroyed];
+        return {
+          alive: ids.map((id) => isAliveAfterPendingOps(engine, id)),
+          rows: ids.map((id) => read(engine, id)),
+        };
+      });
+      expect(seen).toEqual({ alive: [true, false], rows: [undefined, undefined] });
+    }));
+
+  it("the id of a reused slot is dead", () =>
+    withEngine((engine) => {
+      expect(isAliveAfterPendingOps).toBeTypeOf("function");
+      const old = engine.createEntity();
+      const answers = (ids: EntityId[]) => ids.map((id) => isAliveAfterPendingOps(engine, id));
+      const seen = inLoop(engine, () => {
+        engine.destroyEntity(old);
+        const reused = engine.createEntity();
+        return { reused, pending: answers([old, reused]) };
+      });
+      expect(slot(seen.reused)).toBe(slot(old));
+      expect(seen.pending).toEqual([false, true]);
+      expect(answers([old, seen.reused])).toEqual([false, true]);
+    }));
+
+  it("each engine answers for its own entity", () =>
+    withEngine(async (engine) => {
+      expect(isAliveAfterPendingOps).toBeTypeOf("function");
+      const here = engine.createEntity();
+      await withEngine((other) => {
+        const twin = other.createEntity();
+        expect(twin).toBe(here);
+        const seen = inLoop(engine, () => {
+          engine.destroyEntity(here);
+          return [isAliveAfterPendingOps(engine, here), isAliveAfterPendingOps(other, twin)];
+        });
+        expect(seen).toEqual([false, true]);
+      });
+    }));
+
+  it("refuses an id that is not a bigint", () =>
+    withEngine((engine) => {
+      expect(isAliveAfterPendingOps).toBeTypeOf("function");
+      const bad: EntityId = JSON.parse("1");
+      const code = () => codeOf(() => isAliveAfterPendingOps(engine, bad));
+      expect([code(), inLoop(engine, code)]).toEqual([
+        "CORE:INVALID_ENTITY_ID",
+        "CORE:INVALID_ENTITY_ID",
+      ]);
+    }));
+
+  it("refuses a stopped engine", () =>
+    withEngine(async (engine) => {
+      expect(isAliveAfterPendingOps).toBeTypeOf("function");
+      const id = engine.createEntity();
+      const bad: EntityId = JSON.parse("1");
+      await engine.startExternal();
+      await engine.stop();
+      const codes = [id, bad].map((target) => codeOf(() => isAliveAfterPendingOps(engine, target)));
+      expect(codes).toEqual(["CORE:ENGINE_DISPOSED", "CORE:ENGINE_DISPOSED"]);
     }));
 });
