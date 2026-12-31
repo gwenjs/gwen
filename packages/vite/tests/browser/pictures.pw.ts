@@ -1,5 +1,7 @@
 /** `pictureOf` and `forgetPicture` in a real game: one load for each engine and each url. */
+import { once } from "node:events";
 import { createServer } from "node:http";
+import { connect } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, type App } from "./support";
 import type {} from "../fixtures/pictures-app/src/globals";
@@ -362,6 +364,31 @@ async function otherOrigin(): Promise<{ readonly url: string; close(): Promise<v
     close: () => new Promise((done) => server.close(() => done())),
   };
 }
+
+test("the other origin closes with a connection that sent nothing", async () => {
+  const other = await otherOrigin();
+  const silent = connect(Number(new URL(other.url).port), "127.0.0.1");
+  const seen = { ended: false, clientClosed: false };
+  // A reset is a close too: it must not throw.
+  silent.on("error", () => {});
+  silent.on("close", () => {
+    seen.clientClosed = true;
+  });
+  // Without a reader, the end sent by the server is never seen.
+  silent.resume();
+  try {
+    await once(silent, "connect");
+    // Connections are accepted in order: after this answer, the server holds the silent one.
+    const answer = await fetch(`${other.url}/shared.png`);
+    await answer.arrayBuffer();
+    void other.close().then(() => {
+      seen.ended = true;
+    });
+    await expect.poll(() => seen).toEqual({ ended: true, clientClosed: true });
+  } finally {
+    silent.destroy();
+  }
+});
 
 test("another origin needs CORS", async ({ page }) => {
   const other = await otherOrigin();
