@@ -9,16 +9,14 @@ import { describe, expect, it } from "vitest";
 const FROZEN = fileURLToPath(new URL("../fixtures/publish-kit-frozen/index.js", import.meta.url));
 const RUN = new URL("../fixtures/publish-kit/frozen-run.ts", import.meta.url).href;
 
-/** What `frozen-run.ts` of the fixtures gives: it imports core, which this package may not. */
-interface Run {
-  play(scene: "rain" | "sky"): Promise<{ drops: number; names: (string | undefined)[] }>;
-}
-
 describe("the frozen kit", () => {
   it("the frozen kit plays on today's core", async () => {
     expect(existsSync(FROZEN), "the frozen kit").toBe(true);
     expect(readFileSync(FROZEN, "utf8")).toMatch(/commit [0-9a-f]{9}.*Never write it again/);
-    const run: Run = await import(/* @vite-ignore */ RUN);
+    // Its type puts the driver, and the types frozen beside the kit, in the typecheck of this package.
+    const run: typeof import("../fixtures/publish-kit/frozen-run.ts") = await import(
+      /* @vite-ignore */ RUN
+    );
 
     // `deps`: this scene never names `Drop`, only the actor it spawns does.
     const sky = await run.play("sky");
