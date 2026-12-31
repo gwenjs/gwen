@@ -16,6 +16,7 @@ import { unwrap } from "./transforms/unwrap.js";
 
 const KEPT = "__gwenKept";
 
+/** No side effect: a game still drops an unused one. */
 const KEPT_HELPER = `
 function ${KEPT}(value) {
   return value;
@@ -47,8 +48,7 @@ export const keepUnread: GwenSourceTransform = {
     for (const call of calls) {
       const callee = ctx.resolveCallee(call);
       if (callee === null || !READ.has(callee)) continue;
-      // Pure: an unused one still leaves the bundle of a game.
-      edits.push({ kind: "insert", at: call.start, text: `/* @__PURE__ */ ${KEPT}(` });
+      edits.push({ kind: "insert", at: call.start, text: `${KEPT}(` });
       edits.push({ kind: "insert", at: call.end, text: ")" });
     }
     if (edits.length > 0) edits.push({ kind: "insert", at: ctx.code.length, text: KEPT_HELPER });
