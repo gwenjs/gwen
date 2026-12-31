@@ -3,7 +3,7 @@
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context.js";
 import type { EntityId } from "../../engine/engine-api";
 import { unwrapEngine, useEngine } from "../../engine/engine-local";
-import { _actorCtx } from "./actor-context";
+import { _actorCtx, _actorScopes } from "./actor-context";
 import { madeTablesOf } from "./end-actor";
 import { isAsleep } from "./instance-api";
 import { _inState } from "./run-in-actor";
@@ -44,7 +44,11 @@ export function useTrait<T extends object>(trait: Trait<T>, impl: NoInfer<T>): v
   if (ctx === null || _inState.has(ctx)) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, "useTrait");
   }
-  trait.given.set(ctx.instance._scope, impl);
+  const { instance } = ctx;
+  const life = instance._scope;
+  trait.given.set(life, impl);
+  // A hot swap whose factory throws disposes the actor scope and keeps the instance.
+  if (__GWEN_DEV__) _actorScopes.get(instance)?.onCleanup(() => trait.given.delete(life));
 }
 
 /**
