@@ -10,6 +10,7 @@ import type { Alias, Plugin } from "vite";
 import type { AutoImport } from "@gwenjs/kit";
 import { GwenError, type GwenSourceTransform as KitSourceTransform } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../errors.generated.js";
+import { CONSTANT_CALLS_UNIT } from "../transforms/constant-calls.js";
 import { applyEdits } from "./apply-edits.js";
 import {
   collectTerminalSources,
@@ -69,6 +70,9 @@ function readOwnLoc(err: GwenError): SourceLoc | undefined {
   if (!isSourceLoc(loc)) return undefined;
   return loc;
 }
+
+/** The units a load of `gwen.config.ts` registers: `rearm` drops them for the next load. */
+const CONFIG_UNITS: ReadonlySet<string> = new Set(["gwen:variant-guard", CONSTANT_CALLS_UNIT]);
 
 /** One recorded warning, in the shape of the kit host log. */
 interface PendingWarning {
@@ -170,6 +174,8 @@ function createContext(
 type ArmedPipeline = Plugin & {
   api: GwenTransformPipelineApi;
   rearm(): void;
+  /** A line in the log of the config that runs. */
+  info(line: string): void;
   /** Takes a load's skip log at once, and its units and definers from the next `buildStart`. */
   reconfigure(load: { units: readonly GwenSourceTransform[]; debug: boolean } & DefinerList): void;
 };
@@ -203,6 +209,8 @@ export function createTransformPipeline(options: {
   const barrelCache = new Map<string, Barrels>();
   /** Per module, the `once` counts of its last successful transform on this pipeline. */
   const told = new Map<string, ReadonlyMap<string, number>>();
+  /** The modules the constant calls refused, until they pass. */
+  const refused = new Set<string>();
 
   function liveNames(): readonly NamedUnit[] {
     return [...builtIns, ...kitUnits, ...registered];
@@ -252,7 +260,8 @@ export function createTransformPipeline(options: {
 
   /**
    * Clears the live kit units, puts the live registrations back to those of the last
-   * `buildStart` minus the variant guard, and clears the barrel cache. What a refused load,
+   * `buildStart` minus the units of the config (the variant guard and the constant calls), and
+   * clears the barrel cache. What a refused load,
    * or the server it left running, registered since is dropped. Before the first `buildStart`
    * every other registration stays. Opens the re-arm window so `register` and `registerKit`
    * are accepted. Does not unfreeze: `transform` keeps `frozenKit`, `frozenRegistered`
@@ -261,7 +270,7 @@ export function createTransformPipeline(options: {
   function rearm(): void {
     kitUnits.length = 0;
     const running = frozen ? frozenRegistered : registered;
-    const kept = running.filter((unit) => unit.name !== "gwen:variant-guard");
+    const kept = running.filter((unit) => !CONFIG_UNITS.has(unit.name));
     registered.length = 0;
     registered.push(...kept);
     barrelCache.clear();
@@ -421,10 +430,12 @@ export function createTransformPipeline(options: {
           try {
             produced = await unit.run(parsed.program, context);
           } catch (caught) {
+            if (unit.name === CONSTANT_CALLS_UNIT) refused.add(id);
             rethrowUnitFailure(unit.name, id, caught);
           }
           for (const edit of produced) tagged.push(tagEdit(edit, unit.name));
         }
+        refused.delete(id);
         const counts = new Map<string, number>();
         for (const { once, ...log } of pending) {
           const count = once === undefined ? 0 : (counts.get(once) ?? 0) + 1;
@@ -451,8 +462,17 @@ export function createTransformPipeline(options: {
       if (!barrelCache.has(id)) return;
       barrelCache.clear();
     },
+    // Vite sends nothing for a save of a module it never analyzed: a file refused at its first
+    // load would stay on the page.
+    hotUpdate({ modules }): void {
+      const stuck = modules.some(
+        ({ id, isSelfAccepting }) => isSelfAccepting === undefined && refused.has(id ?? ""),
+      );
+      if (stuck) this.environment.hot.send({ type: "full-reload" });
+    },
     rearm,
     reconfigure,
+    info: (line) => logger?.info(line),
     api,
   };
 

@@ -50,6 +50,7 @@ import { optimizerSetup } from "./pipeline/registry.js";
 import { createTransformPipeline } from "./pipeline/transform-pipeline.js";
 import { entryIds } from "./plugins/engine-entry.js";
 import { prebundleExternals, prebundlePlugin, providerIncludes } from "./provider-prebundle.js";
+import { createConstantCalls } from "./transforms/constant-calls.js";
 import { createVariantGuard, installedBy } from "./transforms/variant-guard.js";
 import { coversCore, enginePluginPackages } from "./ssr-no-external.js";
 
@@ -238,6 +239,9 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
         ...installedBy(gwenConfig, app, APP_PACKAGE_JSON, () => _underVitest),
       }),
     );
+    const { debug } = gwenConfig.engine;
+    const constants = createConstantCalls(app.constantCalls, debug, (line) => pipeline.info(line));
+    if (constants !== null) pipeline.api.register(constants);
     const rootedFor = (vite: string): RootedPlugins => rootPlugins(loading, gwenConfig, app, vite);
     const rooted = rootedFor(loading);
     _next = { rooted, app, rootedFor };
