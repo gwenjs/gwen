@@ -5,20 +5,20 @@ description: Comment GWEN réécrit votre source au build, quels appels il recon
 
 # Pipeline de build
 
-`@gwenjs/vite` réécrit le source de votre jeu avant que Vite ne le bundle. Il injecte des noms lisibles, enveloppe les `await` dans les callbacks de contexte et remonte les tableaux de requêtes. Il lit aussi une seule fois les colonnes d'une boucle de lignes de chunk. Vous écrivez du code GWEN ordinaire. Le pipeline fait le reste.
+`@gwenjs/vite` réécrit le source de votre jeu avant que Vite ne le bundle. Il injecte des noms lisibles, enveloppe les `await` dans les callbacks de contexte et remonte les tableaux de requêtes. Il lit aussi une seule fois les colonnes d'une boucle de lignes de chunk. [`optimizer: false`](/fr/advanced/vite-config#optimizer) désactive ces deux remontées. Vous écrivez du code GWEN ordinaire. Le pipeline fait le reste.
 
 ## Fonctionnement
 
-- **Une seule analyse par module.** Le plugin `gwen:transform-pipeline` analyse chaque module script une fois (`packages/vite/src/pipeline/transform-pipeline.ts:305`). Chaque unité lit ce même programme.
-- **Des unités pures.** Une unité lit le programme et renvoie une liste d'éditions. Elle n'écrit jamais le fichier et ne ré-analyse jamais (`packages/vite/src/pipeline/transform-pipeline.ts:349-357`).
-- **Éditions appliquées ensemble.** Le pipeline rassemble les éditions de toutes les unités, puis les applique en une seule étape (`packages/vite/src/pipeline/transform-pipeline.ts:410`). Deux éditions sur la même plage lèvent `VITE:TRANSFORM_EDIT_CONFLICT`.
-- **S'exécute en premier.** Le plugin utilise `enforce: "pre"` (`packages/vite/src/pipeline/transform-pipeline.ts:282`) : les unités voient votre source avant les autres plugins.
-- **Serve égale build.** Le hook `transform` exécute les mêmes unités dans `vite dev` et `vite build`. Seuls les fichiers d'assets émis diffèrent : ils n'existent qu'au build (`packages/vite/src/pipeline/transform-pipeline.ts:319-323`).
+- **Une seule analyse par module.** Le plugin `gwen:transform-pipeline` analyse chaque module script une fois (`packages/vite/src/pipeline/transform-pipeline.ts:316`). Chaque unité lit ce même programme.
+- **Des unités pures.** Une unité lit le programme et renvoie une liste d'éditions. Elle n'écrit jamais le fichier et ne ré-analyse jamais (`packages/vite/src/pipeline/transform-pipeline.ts:360-368`).
+- **Éditions appliquées ensemble.** Le pipeline rassemble les éditions de toutes les unités, puis les applique en une seule étape (`packages/vite/src/pipeline/transform-pipeline.ts:421`). Deux éditions sur la même plage lèvent `VITE:TRANSFORM_EDIT_CONFLICT`.
+- **S'exécute en premier.** Le plugin utilise `enforce: "pre"` (`packages/vite/src/pipeline/transform-pipeline.ts:293`) : les unités voient votre source avant les autres plugins.
+- **Serve égale build.** Le hook `transform` exécute les mêmes unités dans `vite dev` et `vite build`. Seuls les fichiers d'assets émis diffèrent : ils n'existent qu'au build (`packages/vite/src/pipeline/transform-pipeline.ts:330-334`).
 - **Aucun module ignoré.** Un module qui ne peut pas être analysé fait échouer le build avec `VITE:TRANSFORM_PARSE_FAILED` (`packages/vite/src/pipeline/parse.ts:69`).
 
 ## Unités
 
-`BUILT_IN_UNITS` liste les unités qui s'exécutent toujours, dans l'ordre d'application (`packages/vite/src/pipeline/registry.ts:13`).
+`BUILT_IN_UNITS` liste les unités intégrées, dans l'ordre d'application (`packages/vite/src/pipeline/registry.ts:13`). Elles s'exécutent quelle que soit la config, sauf `gwen:query-hoist` : [`optimizer: false`](/fr/advanced/vite-config#optimizer) la retire.
 
 | Unité | Rôle |
 |---|---|
@@ -27,7 +27,7 @@ description: Comment GWEN réécrit votre source au build, quels appels il recon
 | `gwen:actor-name` | Insère le nom de la variable dans une déclaration `defineActor`. `export default defineActor(…)` reçoit le nom du fichier et un hash court du chemin du fichier depuis la racine du projet (`hero-k3f9`), le même en dev et en release : un fichier déplacé ou renommé renomme son acteur. Un export par défaut, et un appel sous `satisfies` ou `as` au niveau du module, ne sont nommés que si l'appel ne donne sûrement aucun nom : le premier argument est absent, une fonction, `definePrefab()`, une `const` de celui-ci, ou un import nommé ou par défaut d'un tel prefab depuis un fichier script hors de `node_modules`. Le build lit ce fichier quand il transforme le fichier de l'acteur. Sans ligne `useActor` alors. Comme pour un appel nu, un second acteur de ce nom sur un moteur est refusé (`CORE:ACTOR_NAME_DUPLICATE`). |
 | `gwen:prefab-name` | Donne à `const Bullet = definePrefab(list)` l'option `name: "Bullet"`. Un `name` écrit à la main et des options qui ne sont pas un objet littéral restent tels quels. `prefab.disableNameInjection` de `gwenVitePlugin()` la retire. |
 | `gwen:layout-name` | Nomme `const Level1 = defineLayout(...)`. |
-| `gwen:query-hoist` | Remonte le tableau de `useQuery([A, B])` dans une constante de module. |
+| `gwen:query-hoist` | Remonte le tableau de `useQuery([A, B])` dans une constante de module, sauf avec `optimizer: false`. |
 | `gwen:hot-path-warn` | Avertit quand `useQuery`, `useService` ou `useWasmModule` est appelé dans un callback de frame. Elle ne modifie jamais la source. |
 
 Un plugin peut ajouter une unité avant `buildStart` avec `register()` sur le pipeline. Un module en ajoute une avec `kit.addSourceTransform`. Le module de physique, les plugins de physique et `gwen()` le font :
@@ -39,7 +39,7 @@ Un plugin peut ajouter une unité avant `buildStart` avec `register()` sur le pi
 
 `gwenVitePlugin()` n'a pas de config résolue : il n'exécute pas la garde (`packages/vite/tests/transform-pipeline/variant-guard.test.ts:284`). Seuls les modules sous la racine du projet sont vérifiés.
 
-`OPTIMIZER_UNITS` liste les unités qui s'exécutent sauf avec `optimizer: false`. Elles s'exécutent après les unités intégrées (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/plugins/index.ts:90`). Avec `optimizer: false`, elles ne sont pas enregistrées.
+`OPTIMIZER_UNITS` liste les unités qui s'exécutent sauf avec `optimizer: false`. Elles s'exécutent après les unités intégrées (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/plugins/index.ts:89`). Avec `optimizer: false`, elles ne sont pas enregistrées, et l'unité intégrée `gwen:query-hoist` non plus.
 
 | Unité | Rôle |
 |---|---|
@@ -118,13 +118,13 @@ Quand `NODE_ENV` n'est pas `production`, l'unité avertit avec [`VITE:CHUNK_LOOP
 
 Toute autre boucle reste silencieuse. Une boucle de chunk que l'unité n'inspecte pas, comme sous un `if` dans le callback ou dans une fonction auxiliaire, reste silencieuse.
 
-Avec `optimizer: { debug: true }`, l'unité journalise une ligne pour chaque boucle de lignes de chunk qu'elle inspecte et laisse telle quelle, par le logger de Vite. `vite dev` et `vite build` journalisent les mêmes lignes, dans l'ordre du source :
+Avec `optimizer: { debug: true }`, écrit dans [`gwen.config.ts`](/fr/advanced/vite-config#optimizer) ou passé à la factory, l'unité journalise une ligne pour chaque boucle de lignes de chunk qu'elle inspecte et laisse telle quelle, par le logger de Vite. `vite dev` et `vite build` journalisent les mêmes lignes, dans l'ordre du source :
 
 ```text
 [gwen:hot-path] skip src/systems/skipped.ts:8 — P5
 ```
 
-`src/systems/skipped.ts` est le chemin du module relatif à la racine de Vite, `8` est la ligne de la boucle, et `P5` est la première précondition qu'elle a manquée. Une boucle interne est jugée dans l'ordre P7, P3, P5. La ligne est celle du `for...of` externe pour P1, P2 et P4, celle du `for` interne pour P3 et P5, et l'une ou l'autre pour P7. Avec `optimizer: true`, `{ debug: false }` ou sans option, aucune ligne `skip` n'est journalisée.
+`src/systems/skipped.ts` est le chemin du module relatif à la racine de Vite, `8` est la ligne de la boucle, et `P5` est la première précondition qu'elle a manquée. Une boucle interne est jugée dans l'ordre P7, P3, P5. La ligne est celle du `for...of` externe pour P1, P2 et P4, celle du `for` interne pour P3 et P5, et l'une ou l'autre pour P7. Avec `optimizer: true`, `{ debug: false }` ou sans rien, aucune ligne `skip` n'est journalisée.
 
 Certaines boucles ne journalisent rien. Un `// @gwen-no-optimize` avant la première instruction du module, avant l'appel de frame, ou avant l'instruction de la fabrique qui contient la boucle externe cache la boucle à l'unité : aucune ligne n'est journalisée (seule une directive sur le `for...of` externe lui-même journalise P7). Un callback de frame passé par référence, comme `onUpdate(step)`, n'a aucune boucle à inspecter. Une boucle interne sans `chunk.get(Def)` hors d'un appel, qui passe toutes les préconditions, n'a rien à remonter : elle ne journalise rien non plus. Une boucle qui contient déjà une lecture `x ??= chunk.get(Def)` est laissée telle quelle et ne journalise rien.
 
@@ -143,7 +143,7 @@ Une unité ne reconnaît jamais un appel par son texte. Elle résout l'appelé p
 | Membre d'un autre objet | `utils.defineSystem(...)` où `utils` n'est pas un import d'espace de noms | Non |
 | Autre paquet | `import { defineSystem } from 'some-lib'` | Non |
 
-Les règles sont dans `packages/vite/src/pipeline/resolve-callee.ts` : un membre d'espace de noms demande un import d'espace de noms (`:188-195`), une déclaration locale l'emporte sur l'import (`:211`), et un auto-import ne vaut que pour un nom sans déclaration (`:210`). Une source hors de `CANONICAL` ne correspond jamais (`packages/vite/src/pipeline/canonical.ts:81-88`). Le pipeline suit les barrels du projet avant l'exécution des unités (`packages/vite/src/pipeline/transform-pipeline.ts:318`). Les scanners ne les suivent pas (voir plus bas).
+Les règles sont dans `packages/vite/src/pipeline/resolve-callee.ts` : un membre d'espace de noms demande un import d'espace de noms (`:188-195`), une déclaration locale l'emporte sur l'import (`:211`), et un auto-import ne vaut que pour un nom sans déclaration (`:210`). Une source hors de `CANONICAL` ne correspond jamais (`packages/vite/src/pipeline/canonical.ts:81-88`). Le pipeline suit les barrels du projet avant l'exécution des unités (`packages/vite/src/pipeline/transform-pipeline.ts:329`). Les scanners ne les suivent pas (voir plus bas).
 
 ## Recherches à chaque frame {#per-frame-lookups}
 
@@ -172,11 +172,11 @@ export const Audio = defineSystem("Audio", () => {
 });
 ```
 
-Chaque transformation d'un module journalise ses propres avertissements de recherche (`packages/vite/src/pipeline/transform-pipeline.ts:404-408`) : une nouvelle transformation dans `vite dev` les journalise donc à nouveau.
+Chaque transformation d'un module journalise ses propres avertissements de recherche (`packages/vite/src/pipeline/transform-pipeline.ts:415-419`) : une nouvelle transformation dans `vite dev` les journalise donc à nouveau.
 
 ## Désactiver une optimisation {#opting-out}
 
-`// @gwen-no-optimize` désactive les unités d'optimisation là où il s'applique (`packages/vite/src/pipeline/opt-out.ts:27`). Seules `gwen:query-hoist` (`packages/vite/src/transforms/query-hoist.ts:191`), `gwen:hot-path-warn` (`packages/vite/src/transforms/hot-path-warn.ts:70`) et `gwen:hoist-chunk-columns` (`packages/vite/src/transforms/hoist-chunk-columns.ts:391`) le lisent.
+`// @gwen-no-optimize` désactive les unités d'optimisation là où il s'applique (`packages/vite/src/pipeline/opt-out.ts:27`). Seules `gwen:query-hoist` (`packages/vite/src/transforms/query-hoist.ts:191`), `gwen:hot-path-warn` (`packages/vite/src/transforms/hot-path-warn.ts:70`) et `gwen:hoist-chunk-columns` (`packages/vite/src/transforms/hoist-chunk-columns.ts:391`) le lisent. Pour désactiver les deux remontées dans tout le jeu, écrivez [`optimizer: false`](/fr/advanced/vite-config#optimizer).
 
 - **Jeton exact.** Le texte du commentaire doit être `@gwen-no-optimize` et rien d'autre. `// @gwen-no-optimize-later` et `// @gwen-no-optimize please` ne sont pas des directives (`packages/vite/src/pipeline/opt-out.ts:32`).
 - **Formes de commentaire.** `// ...` et `/* ... */` fonctionnent. Un JSDoc `/** ... */` ne fonctionne pas.

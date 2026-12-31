@@ -64,7 +64,7 @@ export default defineConfig({
 | `layout.disableNameInjection` | `boolean` | `false` | Quand la valeur est vraie, l'unité `gwen:layout-name` n'est pas enregistrée. |
 | `prefab.disableNameInjection` | `boolean` | `false` | Quand la valeur est vraie, l'unité `gwen:prefab-name` n'est pas enregistrée. Un prefab sans nom est alors `anonymous` dans les messages d'erreur. |
 | `tween` | `GwenTweenOptions` | — | Options transmises au transform tween. |
-| `optimizer` | `boolean \| GwenOptimizerUserOptions` | `true` | Enregistre `gwen:hoist-chunk-columns` sauf avec `optimizer: false`. Voir plus bas. |
+| `optimizer` | `boolean \| GwenOptimizerUserOptions` | `true` | Remonte les tableaux de requêtes et les colonnes de chunk, sauf avec `optimizer: false`. Voir plus bas. |
 
 `gwen({ debug })` remplace `engine.debug` du `gwen.config.ts` chargé. `logger.minLevel` suit (`debug` si `true`, `warn` si `false`), sauf si la config fixe un autre niveau. Sans l'option, la config décide (`GwenPluginOptions.debug`).
 
@@ -92,7 +92,7 @@ En dev, GWEN pose `import.meta.hot.prune` dans un fichier qui appelle `defineAct
 
 ### L'option `optimizer`
 
-L'optimiseur est actif par défaut. Il enregistre `gwen:hoist-chunk-columns` après les unités intégrées (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/pipeline/registry.ts:27`). L'unité lit une seule fois, avant la boucle, chaque `chunk.get(Def)` d'une boucle de lignes de chunk. Voir [Remonter les lectures de colonnes](/fr/advanced/build-pipeline#hoisting-column-lookups). `optimizer: false` laisse le pipeline inchangé. `true` et un objet le gardent actif. L'option accepte `boolean` ou `{ debug?: boolean }`. `gwen()` accepte la même option (`GwenPluginOptions.optimizer`).
+L'optimiseur est actif par défaut. Il garde `gwen:query-hoist` parmi les unités intégrées, et enregistre `gwen:hoist-chunk-columns` après elles (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/pipeline/registry.ts:27`). L'unité lit une seule fois, avant la boucle, chaque `chunk.get(Def)` d'une boucle de lignes de chunk. Voir [Remonter les lectures de colonnes](/fr/advanced/build-pipeline#hoisting-column-lookups). `optimizer: false` retire ces deux unités et aucune autre. `true` et un objet le gardent actif. L'option accepte `boolean` ou `{ debug?: boolean }`. `gwen()` accepte la même option (`GwenPluginOptions.optimizer`) : donnée, elle l'emporte en entier sur la [clé `optimizer`](/fr/advanced/vite-config#optimizer) de `gwen.config.ts`. `gwenVitePlugin()` ne lit pas ce fichier.
 
 Avec `{ debug: true }`, l'unité journalise une ligne pour chaque boucle de lignes de chunk qu'elle inspecte et laisse telle quelle, par le logger de Vite, dans `vite dev` et dans `vite build`. La sortie ne change pas. `true` et `{ debug: false }` ne journalisent aucune ligne `skip`. Avec chacune de ces valeurs, un build de dev avertit avec [`VITE:CHUNK_LOOP_NOT_HOISTED`](/fr/api/errors#vite-chunk-loop-not-hoisted), une fois par boucle, pour une boucle de lignes laissée telle quelle qui garde un `chunk.get(Def)` à chaque ligne. Toute autre boucle reste silencieuse.
 

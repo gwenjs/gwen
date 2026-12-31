@@ -46,11 +46,15 @@ function systemOf(code: string): string {
   return at < 0 ? "" : code.slice(at);
 }
 
+/** `code` from the head of its first row loop to the end of the chunk. */
+function fromRowHead(code: string): string {
+  const at = code.indexOf("for (let i = 0; i < chunk.count");
+  return at < 0 ? "" : code.slice(at);
+}
+
 /** The row loop of the built system, from its head to the end of the chunk. */
 function rowLoopOf(code: string): string {
-  const system = systemOf(code);
-  const at = system.indexOf("for (let i = 0; i < chunk.count");
-  return at < 0 ? "" : system.slice(at);
+  return fromRowHead(systemOf(code));
 }
 
 /** Every value of every numeric literal of `code`, sorted. */
@@ -80,17 +84,15 @@ describe("an optimizer build", () => {
   it("an optimizer build hoists the column reads out of the row loop", async () => {
     const on = await chunksOf(true);
     const off = await chunksOf(false);
-    // The query descriptor array sits at module scope, before the system it feeds, in both builds.
-    for (const code of [on, off]) {
-      expect(systemOf(code)).toMatch(
-        /^(?:const|var) _gwen_q\d+ = \[[^\n]*\n(?:const|var) Spinner = /,
-      );
-    }
+    // The query descriptor array sits at module scope, before the system it feeds. `false` hoists
+    // no query array either.
+    expect(systemOf(on)).toMatch(/^(?:const|var) _gwen_q\d+ = \[[^\n]*\n(?:const|var) Spinner = /);
+    expect(off).not.toContain("_gwen_q");
     expect(rowLoopOf(on)).not.toBe("");
     expect(on).toContain("_gwen_c0");
     expect(rowLoopOf(on)).not.toContain("chunk.get(");
     expect(off).not.toContain("_gwen_c0");
-    expect(rowLoopOf(off)).toContain("chunk.get(");
+    expect(fromRowHead(off)).toContain("chunk.get(");
   }, 120_000);
 
   it("gwen() with no optimizer option hoists the column reads out of the row loop", async () => {

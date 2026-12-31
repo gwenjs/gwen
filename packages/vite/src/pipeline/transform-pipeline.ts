@@ -164,8 +164,13 @@ function createContext(
   return { ...context, emitFile };
 }
 
-/** Plugin plus the in-process re-arm. `rearm` is not part of {@link GwenTransformPipelineApi}. */
-type ArmedPipeline = Plugin & { api: GwenTransformPipelineApi; rearm(): void };
+/** Plugin plus what `gwen()` does in process. Neither is part of {@link GwenTransformPipelineApi}. */
+type ArmedPipeline = Plugin & {
+  api: GwenTransformPipelineApi;
+  rearm(): void;
+  /** Takes a load's skip log at once, and its units from the next `buildStart`. */
+  reconfigure(load: { units: readonly GwenSourceTransform[]; debug: boolean }): void;
+};
 
 export function createTransformPipeline(options: {
   units: GwenSourceTransform[];
@@ -174,6 +179,7 @@ export function createTransformPipeline(options: {
 }): ArmedPipeline {
   const autoImports = options.autoImports ?? [];
   const builtIns = [...options.units];
+  let logSkips = options.debug === true;
   const kitUnits: KitSourceTransform[] = [];
   const registered: GwenSourceTransform[] = [];
   let ordered: readonly NamedUnit[] = builtIns;
@@ -257,6 +263,11 @@ export function createTransformPipeline(options: {
     rearmed = true;
   }
 
+  function reconfigure(load: { units: readonly GwenSourceTransform[]; debug: boolean }): void {
+    builtIns.splice(0, builtIns.length, ...load.units);
+    logSkips = load.debug;
+  }
+
   const api: GwenTransformPipelineApi = {
     register(unit): void {
       refuseFrozen();
@@ -332,7 +343,7 @@ export function createTransformPipeline(options: {
         });
         const prefabs = await importedPrefabs(parsed.program, resolver, { ...deps, autoImports });
         const pending: PendingWarning[] = [];
-        const debugLines: string[] | undefined = options.debug === true ? [] : undefined;
+        const debugLines: string[] | undefined = logSkips ? [] : undefined;
         const context = createContext(
           id,
           code,
@@ -427,6 +438,7 @@ export function createTransformPipeline(options: {
       barrelCache.clear();
     },
     rearm,
+    reconfigure,
     api,
   };
 

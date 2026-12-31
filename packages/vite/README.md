@@ -70,7 +70,8 @@ interface GwenPluginOptions {
   // Folder of the gwen.config.ts whose Vite plugins run. Default: process.cwd().
   // Set it to the Vite root when the current folder is another one.
   root?: string;
-  // On by default: gwen:hoist-chunk-columns is registered. optimizer: false opts out.
+  // On by default: query arrays and chunk columns are hoisted. optimizer: false hoists neither.
+  // Given, it wins whole over `optimizer` of gwen.config.ts.
   optimizer?: boolean | { debug?: boolean };
   // When set, replaces engine.debug of gwen.config.ts (and the log level that follows it).
   debug?: boolean;

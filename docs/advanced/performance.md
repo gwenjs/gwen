@@ -5,7 +5,7 @@ description: Chunk loops for bulk work, shared functions, and the optimizer opti
 
 # Performance Patterns
 
-Use an actor for one named object. Use a system chunk loop when the same logic applies to many entities. The optimizer is on by default (`optimizer: true`): the build reads the columns of a chunk row loop once for you, for the loops that meet its preconditions. Set `optimizer: false` to opt out.
+Use an actor for one named object. Use a system chunk loop when the same logic applies to many entities. The optimizer is on by default (`optimizer: true`): the build reads the columns of a chunk row loop once for you, for the loops that meet its preconditions. Set `optimizer: false` in [`gwen.config.ts`](/advanced/vite-config#optimizer) to opt out.
 
 ## 1. Hybrid actor / system architecture
 
@@ -261,7 +261,7 @@ assert.equal(readBack, 11);
 
 ## 4. The optimizer option
 
-On by default (`optimizer: true`), `gwen:hoist-chunk-columns` moves each `chunk.get(Def)` of a chunk row loop out of the loop. It reads it once, in a `const` before the row loop, and the loop uses that local. In a loop with a call, such as `emit`, the locals are read again after a call that ran: a call in a rare branch keeps the gain, and a call on every row gains little. The rewrite keeps the loop's results. It runs only on loops that pass its preconditions. A loop that fails one stays as you wrote it. A dev build warns [`VITE:CHUNK_LOOP_NOT_HOISTED`](/api/errors#vite-chunk-loop-not-hoisted) once per loop for a row loop left as written whose rows read `chunk.get(Def)`. Every other loop is silent. See [Hoisting column lookups](/advanced/build-pipeline#hoisting-column-lookups) for the preconditions and the generated names, and [`gwenVitePlugin`](/api/vite) for the option.
+On by default (`optimizer: true`), `gwen:hoist-chunk-columns` moves each `chunk.get(Def)` of a chunk row loop out of the loop. It reads it once, in a `const` before the row loop, and the loop uses that local. In a loop with a call, such as `emit`, the locals are read again after a call that ran: a call in a rare branch keeps the gain, and a call on every row gains little. The rewrite keeps the loop's results. It runs only on loops that pass its preconditions. A loop that fails one stays as you wrote it. A dev build warns [`VITE:CHUNK_LOOP_NOT_HOISTED`](/api/errors#vite-chunk-loop-not-hoisted) once per loop for a row loop left as written whose rows read `chunk.get(Def)`. Every other loop is silent. See [Hoisting column lookups](/advanced/build-pipeline#hoisting-column-lookups) for the preconditions and the generated names, [the `optimizer` key](/advanced/vite-config#optimizer) of `gwen.config.ts`, and [`gwenVitePlugin`](/api/vite) for the option. `optimizer: false` also leaves the array of `useQuery([A, B])` where you wrote it.
 
 Two tools keep you in control:
 

@@ -145,9 +145,10 @@ export interface GwenViteOptions {
   localModules?: LocalModulesOptions | false;
 
   /**
-   * Registers `gwen:hoist-chunk-columns`, after the built-in units, unless `optimizer: false`.
-   * It reads each `chunk.get(Def)` of a chunk row loop once, before that loop.
-   * `false` leaves the pipeline unchanged. An options object keeps it on.
+   * On unless `optimizer: false`. It hoists the array of `useQuery([A, B])` to a module constant
+   * (`gwen:query-hoist`, a built-in unit), and `gwen:hoist-chunk-columns`, after the built-in
+   * units, reads each `chunk.get(Def)` of a chunk row loop once, before that loop.
+   * `false` removes both units and keeps every other one. An options object keeps it on.
    *
    * @default true
    */

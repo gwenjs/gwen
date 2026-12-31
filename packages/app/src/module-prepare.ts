@@ -4,6 +4,7 @@ import { BUILT_IN_MODULES } from "./built-in-modules";
 import { readConfigFile, type ResolvedGwenConfig } from "./config";
 import { featureIssues, moduleFeatures, type FeatureRegistry } from "./features";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
+import { optimizerIssues } from "./optimizer";
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
@@ -23,6 +24,7 @@ const RESERVED_KEYS = new Set([
   "mainScene",
   "features",
   "contracts",
+  "optimizer",
 ]);
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
@@ -150,7 +152,11 @@ export function prepareModules(
     (mod) => optionsByName.get(mod.meta.name) ?? {},
     featureSources,
   );
-  const issues: GwenConfigIssue[] = [...featureIssues(record.features, plan.known), ...plan.issues];
+  const issues: GwenConfigIssue[] = [
+    ...featureIssues(record.features, plan.known),
+    ...optimizerIssues(record.optimizer),
+    ...plan.issues,
+  ];
   for (const key of Object.keys(record)) {
     if (RESERVED_KEYS.has(key) || sections.has(key)) continue;
     issues.push(

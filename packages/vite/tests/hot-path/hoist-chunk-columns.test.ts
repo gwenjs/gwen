@@ -159,14 +159,9 @@ it("an unset optimizer registers the unit once after gwen:hot-path-warn", () => 
 });
 
 it("the unit is the only addition: optimizer: true keeps every other unit and their order", () => {
-  expect(unitNames(gwenVitePlugin({ optimizer: true }))).toEqual([
-    ...unitNames(gwenVitePlugin({ optimizer: false })),
-    UNIT,
-  ]);
-  expect(unitNames(gwen({ optimizer: true }))).toEqual([
-    ...unitNames(gwen({ optimizer: false })),
-    UNIT,
-  ]);
+  const builtIns = BUILT_IN_UNITS.map((unit) => unit.name);
+  expect(unitNames(gwenVitePlugin({ optimizer: true }))).toEqual([...builtIns, UNIT]);
+  expect(unitNames(gwen({ optimizer: true }))).toEqual([...builtIns, UNIT]);
 });
 
 const DIRECTIVE = "// @gwen-no-optimize";

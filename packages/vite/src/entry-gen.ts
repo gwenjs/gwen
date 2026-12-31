@@ -10,7 +10,6 @@ import { sceneBinding } from "./scanners/scene-export.js";
 /**
  * Resolved config the entry inlines.
  * Own keys other than the reserved set become `sections`.
- * The reserved set matches `RESERVED_KEYS` in `packages/app/src/app.ts:29`.
  * `plugins` and `logger.providers` are declarations the entry imports: they are not inlined.
  */
 export interface EntryResolvedConfig {
@@ -42,6 +41,7 @@ const RESERVED_CONFIG_KEYS = new Set([
   "localModulesDir",
   "mainScene",
   "contracts",
+  "optimizer",
 ]);
 
 function resolvedSections(resolved: EntryResolvedConfig): Record<string, unknown> {
