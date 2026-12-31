@@ -81,6 +81,10 @@ it("the risky forms run", async () => {
     '  Minion = defineActor("Minion", () => {});',
     "export const Mixed = defineActor(() => { useActor(A); useActor(Late); }, options),",
     '  Late = defineActor("Late", () => {});',
+    "export const Boxed = defineActor(() => { useActor(Boxee); }),",
+    "  { Boxee } = { Boxee: A };",
+    "export const Rowed = defineActor(() => { useActor(Rowee); }),",
+    "  [Rowee] = [B];",
     "",
   ].join("\n");
 
@@ -97,6 +101,8 @@ it("the risky forms run", async () => {
     NoKey: ["A"],
     Chief: ["Minion", "A"],
     Mixed: ["B", "A", "Late"],
+    Boxed: ["A"],
+    Rowed: ["B"],
     Counted: ["B", "A"],
     Inherited: ["B", "A"],
   });
