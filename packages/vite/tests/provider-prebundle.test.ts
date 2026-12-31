@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { createLogger, type AliasOptions, type Plugin } from "vite";
 import { expect, it } from "vitest";
@@ -383,11 +384,22 @@ it("a package that resolves nowhere warns one line, cold and warm", async () => 
     name: "fixture-virtual",
     resolveId: (id) => (id === "virtual:fixture-row" ? `\0${id}` : null),
   };
+  /** Its `buildStart` fills its table of ids, as a plugin that reads files first does. */
+  const late = new Set<string>();
+  const lateVirtual: Plugin = {
+    name: "fixture-late-virtual",
+    async buildStart() {
+      late.clear();
+      await setTimeout(50);
+      late.add("virtual:fixture-late");
+    },
+    resolveId: (id) => (late.has(id) ? `\0${id}` : null),
+  };
   const broken = await optimizerOf(links, {
     declared: [{ fixture: "state", linked: true }, { fixture: "writer" }],
     starts: 2,
     alias: (root) => ({ "fixture-alias": join(root, "src/alias.ts") }),
-    plugins: [virtual],
+    plugins: [virtual, lateVirtual],
     files: () => ({
       // The own package is not built, and a built copy of it is installed.
       "package.json": manifest(OWN, "./dist/index.js"),
@@ -403,6 +415,7 @@ it("a package that resolves nowhere warns one line, cold and warm", async () => 
         OWN,
         "fixture-alias",
         "virtual:fixture-row",
+        "virtual:fixture-late",
         "@gwenjs/renderer-core",
       ),
       "src/modules/unused.ts":
