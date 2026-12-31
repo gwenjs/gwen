@@ -10,7 +10,7 @@ import {
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createLogger,
@@ -425,11 +425,18 @@ export const hooks = defineHooks<{ "game:over": () => void }>();
     const held = watched(server).filter((path) => left.some((folder) => path.startsWith(folder)));
     expect(held).toEqual([]);
 
-    // No `vite.root`, even through a link: the watcher gets no other folder than the root of Vite.
-    const plain = await open(linked(game(files, { keys, root: null })), [], WATCHED);
-    const { root: vite } = plain.server.config;
-    const out = watched(plain.server).filter((path) => !`${path}/`.startsWith(`${vite}/`));
-    expect(out).toEqual([]);
+    // No `vite.root`, even through a link: the watch of Vite alone. A modules folder out of the
+    // game shows it: only GWEN can give that folder to the watcher.
+    const out = realpathSync(mkdtempSync(join(tmpdir(), "gwen-src-root-mods-")));
+    games.push(out);
+    write(out, "m.ts", "export default { meta: {}, setup() {} };\n");
+    const outside = `localModulesDir: "../${basename(out)}",`;
+    const plain = await open(linked(game({}, { keys: outside, root: null })), [], WATCHED);
+    const scene = join(plain.server.config.root, "src/scenes/main.ts");
+    await vi.waitFor(() => {
+      expect(watched(plain.server)).toContain(scene);
+    }, WAIT);
+    expect(watched(plain.server).filter((path) => path.startsWith(out))).toEqual([]);
   });
 
   it("module restarts", async () => {
