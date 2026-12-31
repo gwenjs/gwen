@@ -18,7 +18,7 @@ declare module "virtual:gwen/env" {
   /** The current version of `@gwenjs/core`. */
   export const GWEN_VERSION: string;
 
-  /** Same value as `__GWEN_DEV__` for this build. Build: `true` only in mode `development`. Serve: Vite's `import.meta.env.DEV`. */
+  /** Same value as `__GWEN_DEV__` for this build. Build: `true` only in mode `development`. Serve: `true`. */
   export const GWEN_DEV: boolean;
 }
 

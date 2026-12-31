@@ -8,11 +8,9 @@ import type { ResolvedConfig } from "vite";
  *   defaults `NODE_ENV` to `production` on build when it is unset, so
  *   `import.meta.env.DEV` stays `false` for `--mode development`
  *   (vite.dev/guide/env-and-mode, "NODE_ENV and Modes").
- * - Serve and preview: Vite's `import.meta.env.DEV` (`vite` / `vite dev` give `true`).
+ * - Serve and preview: `true`, whatever `NODE_ENV` and the mode are. Vite's
+ *   `import.meta.env.DEV` follows `NODE_ENV`: a dev server with a production core swaps nothing.
  */
-export function devFromResolvedConfig(
-  config: Pick<ResolvedConfig, "env" | "command" | "mode">,
-): boolean {
-  if (config.command === "build") return config.mode === "development";
-  return config.env.DEV;
+export function devFromResolvedConfig(config: Pick<ResolvedConfig, "command" | "mode">): boolean {
+  return config.command === "serve" || config.mode === "development";
 }
