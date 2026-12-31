@@ -8,15 +8,18 @@ import { hasEnded, madeTablesOf } from "./end-actor";
 import { isAsleep } from "./instance-api";
 import { _inState } from "./run-in-actor";
 
+/**
+ * The key of what `useTrait()` gave, by the scope of the life: a hot swap makes a new scope. It is
+ * not exported, so a trait has no field that a kit can read.
+ */
+const GIVEN: unique symbol = /* @__PURE__ */ Symbol("gwen.trait.given");
+
 /** One thing an actor can do. Made by {@link defineTrait}: two values are two traits. */
 export interface Trait<T extends object> {
   /** For messages only. */
   readonly name: string;
-  /**
-   * What `useTrait()` gave, by the scope of the life: a hot swap makes a new scope.
-   * Do not read it: use `useTraitOf()`.
-   */
-  readonly given: WeakMap<object, T>;
+  /** What the actors gave. Read it with `useTraitOf()`. */
+  readonly [GIVEN]: WeakMap<object, T>;
 }
 
 /**
@@ -27,7 +30,7 @@ export interface Trait<T extends object> {
  */
 /* @__NO_SIDE_EFFECTS__ */
 export function defineTrait<T extends object>(name: string): Trait<T> {
-  return Object.freeze({ name, given: new WeakMap<object, T>() });
+  return Object.freeze({ name, [GIVEN]: new WeakMap<object, T>() });
 }
 
 /**
@@ -46,12 +49,12 @@ export function useTrait<T extends object>(trait: Trait<T>, impl: NoInfer<T>): v
   }
   const { instance } = ctx;
   const life = instance._scope;
-  trait.given.set(life, impl);
+  trait[GIVEN].set(life, impl);
   // A hot swap whose factory throws disposes the actor scope and keeps the instance.
   // A normal end keeps it: every callback of the teardown gets the same answer as in production.
   if (__GWEN_DEV__) {
     _actorScopes.get(instance)?.onCleanup(() => {
-      if (!hasEnded(instance)) trait.given.delete(life);
+      if (!hasEnded(instance)) trait[GIVEN].delete(life);
     });
   }
 }
@@ -73,6 +76,6 @@ export function useTraitOf<T extends object>(trait: Trait<T>): (entity: EntityId
   return (entity) => {
     const instance = madeTablesOf(engine)?.instances.get(entity);
     if (instance === undefined || isAsleep(instance)) return undefined;
-    return trait.given.get(instance._scope);
+    return trait[GIVEN].get(instance._scope);
   };
 }
