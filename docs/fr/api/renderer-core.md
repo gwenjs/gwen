@@ -248,25 +248,7 @@ Hôte `screenService`. `devicePixelRatio` vaut `1` avant tout appel à `setConta
 - Sans racine, avant le démarrage du moteur et après son arrêt, `out` reçoit le point tel que donné, avec un ratio de 1.
 - Un `rotate` CSS du jeu, ou d'un élément autour de lui, n'est pas pris en charge.
 
-```ts check
-import { definePlugin } from '@gwenjs/kit/plugin'
-
-export const PointerPlugin = definePlugin({ provides: [] }, () => ({
-  name: 'my-game:pointer',
-  requires: { services: ['screenService'] },
-  setup(engine) {
-    const screen = engine.inject('screenService')
-    // Un seul objet, écrit à chaque mouvement.
-    const out = { x: 0, y: 0, scaleX: 1, scaleY: 1 }
-    const onMove = (event: PointerEvent): void => {
-      screen.toGamePoint?.(event.clientX, event.clientY, out)
-      // out.x, out.y : le pointeur, en pixels du jeu
-    }
-    window.addEventListener('pointermove', onMove)
-    engine.hooks.hook('engine:stop', () => window.removeEventListener('pointermove', onMove))
-  },
-}))
-```
+Exemple : lisez `screen = engine.inject('screenService')` une fois, gardez un seul `const out = { x: 0, y: 0, scaleX: 1, scaleY: 1 }`, et appelez `screen.toGamePoint?.(event.clientX, event.clientY, out)` dans votre écouteur `pointermove`. Chaque mouvement écrit le même `out` : `out.x` et `out.y` sont le pointeur dans le jeu.
 
 ## `pictureOf(engine, ref)`
 
