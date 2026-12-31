@@ -41,8 +41,8 @@ describe("core-free packages", () => {
 
     const files = walkScripts(path.join(packageRoot, "src"), () => false);
     expect(files.length).toBeGreaterThan(0);
-    // The two pages run in a game: they alone import these two engine entries
-    const pages = ["drawing-page.ts", "hud-page.ts"].map((name) =>
+    // The pages run in a game: they alone import these engine entries
+    const pages = ["drawing-page.ts", "hud-page.ts", "clock-page.ts"].map((name) =>
       path.join(packageRoot, "src", name),
     );
     const inGame = ["#gwen/actor", "#gwen/scene", "#gwen/system"];
