@@ -131,6 +131,25 @@ test("a scene under the page that is not kept", async ({ browser }) => {
   await told(browser, "plain");
 });
 
+/** A renderer that throws is not a game with no scene under the page: its error lines. */
+async function broken(browser: Browser, fault: string): Promise<string[]> {
+  const errors: string[] = [];
+  expect(failed(await check(browser, { fault, errors }))).toEqual([
+    "the page is not ready: it does not run drawingPage",
+  ]);
+  return errors.filter((line) => line.includes("renderer broke"));
+}
+
+test("a renderer that throws under the page", async ({ browser }) => {
+  expect(await broken(browser, "throws")).not.toEqual([]);
+});
+
+test("a renderer that throws on the page", async ({ browser }) => {
+  // The page is pushed once, not again each time the scene under it wakes.
+  const lines = await broken(browser, "picture-throws");
+  expect(lines.filter((line) => line.includes("CORE:PLUGIN_RUNTIME_ERROR"))).toHaveLength(1);
+});
+
 test("an actor acquired again", async ({ browser }) => {
   await fails(browser, "stale", "reused");
 });
