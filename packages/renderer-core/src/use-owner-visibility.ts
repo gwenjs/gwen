@@ -42,14 +42,16 @@ export function useOwnerVisibility(
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_CLEANUP_CONTEXT, caller);
   }
   const isActor = scope.meta.type === "actor";
+  // First: after the factory of an actor, it is this read that throws, with the name of `caller`.
+  const entity = isActor ? useEntityId(caller) : undefined;
   let paused = scope.state === "dormant";
   // True at the start for a hot reload of a pooled actor: its scope is paused, or covered by a modal.
   // A dormant entity says nothing under an `asleep` scope, nor under an `active` one: a look made
   // while the scene wakes finds its entity not woken yet.
   let pooled =
     (scope.state === "dormant" || scope.state === "covered") &&
-    isActor &&
-    isEntityDormant(useEngine(caller), useEntityId(caller));
+    entity !== undefined &&
+    isEntityDormant(useEngine(caller), entity);
   const sleepHides = options?.sleepHides ?? true;
   let told: boolean | undefined;
   const tell = (): void => {
