@@ -250,6 +250,7 @@ describe("findWrongDefiners", () => {
       "virtual-kit",
       "gone-kit",
       "./src/plain.ts?raw",
+      "./src/plain.ts?v=1&raw",
       "./src/view.vue",
       "./src/broken",
       "./src/common",
