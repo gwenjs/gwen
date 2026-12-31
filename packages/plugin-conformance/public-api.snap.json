@@ -46,6 +46,10 @@
     "values": ["hudPage"],
     "types": []
   },
+  "./clock": {
+    "values": ["DRAWING_VIEWPORT", "checkClock"],
+    "types": ["CheckClockOptions", "ClockTarget"]
+  },
   "./clock-page": {
     "values": ["clockPage"],
     "types": ["ClockSheet"]

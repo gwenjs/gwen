@@ -28,6 +28,7 @@ export default defineConfig({
         "drawing-page": resolve(__dirname, "src/drawing-page.ts"),
         hud: resolve(__dirname, "src/hud.ts"),
         "hud-page": resolve(__dirname, "src/hud-page.ts"),
+        clock: resolve(__dirname, "src/clock.ts"),
         "clock-page": resolve(__dirname, "src/clock-page.ts"),
       },
       formats: ["es"],
