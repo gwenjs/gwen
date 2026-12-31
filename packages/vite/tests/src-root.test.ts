@@ -29,6 +29,9 @@ const ENTRY = "\0/@gwenjs/gwen-entry";
 const SCENES = "\0/@gwenjs/gwen-scenes";
 const PAGE = '<!doctype html><script type="module" src="/@gwenjs/gwen-entry"></script>';
 
+/** A save seen late writes again, but not while the restart runs. */
+const SAVED = { timeout: 30_000, interval: 2_000 };
+
 const games: string[] = [];
 const servers: ViteDevServer[] = [];
 
@@ -66,6 +69,14 @@ function game(files: Readonly<Record<string, string>> = {}, options: GameOptions
   return made;
 }
 
+/** A symbolic link to the folder `made`: the game opened through it. */
+function linked(made: string): string {
+  const link = `${made}-link`;
+  symlinkSync(made, link);
+  games.push(link);
+  return link;
+}
+
 /** A listening dev server of `root`, as the CLI makes it. */
 async function open(root: string, more: readonly Plugin[] = [], options: ServerOptions = {}) {
   const logs: string[] = [];
@@ -98,6 +109,21 @@ async function get(server: ViteDevServer, path: string) {
   return { status: answer.status, body: await answer.text() };
 }
 
+const HERO = `import { defineActor, definePrefab } from "@gwenjs/core/actor";
+const Prefab = definePrefab([]);
+export default defineActor(Prefab, () => ({}));
+`;
+
+/** What the dev server says of the default actor of `src/actors/<name>.ts` of the game at `root`. */
+async function actorOf(root: string, name = "hero") {
+  const { server } = await open(root, [gwenActorPlugin({ actors: {} })], UNCHECKED);
+  const served = textOf(await server.transformRequest(join(root, `src/actors/${name}.ts`)));
+  return {
+    listed: await load(server, "\0virtual:gwen/actors"),
+    named: /__gwenRan\(import\.meta\.hot, __gwenRun, (.*)\);/.exec(served)?.[1] ?? "not named",
+  };
+}
+
 const ADDRESSED = {
   keys: 'globalCss: ["./src/a.css"], plugins: [{ src: "./src/own/p", export: "P" }],',
 };
@@ -119,23 +145,10 @@ async function addresses(server: ViteDevServer): Promise<string[]> {
 
 describe("src is read beside gwen.config.ts", { timeout: TIMEOUT }, () => {
   it("actor named", async () => {
-    const files = {
-      "src/actors/hero.ts": `import { defineActor, definePrefab } from "@gwenjs/core/actor";
-const Prefab = definePrefab([]);
-export default defineActor(Prefab, () => ({}));
-`,
-    };
-    const names = async (root: string) => {
-      const { server } = await open(root, [gwenActorPlugin({ actors: {} })], UNCHECKED);
-      const served = textOf(await server.transformRequest(join(root, "src/actors/hero.ts")));
-      return {
-        listed: await load(server, "\0virtual:gwen/actors"),
-        named: /__gwenRan\(import\.meta\.hot, __gwenRun, (.*)\);/.exec(served)?.[1],
-      };
-    };
-    const plain = await names(game(files, { root: null }));
+    const files = { "src/actors/hero.ts": HERO };
+    const plain = await actorOf(game(files, { root: null }));
     const root = game(files);
-    const moved = await names(root);
+    const moved = await actorOf(root);
     expect(moved.listed).toContain(`import('${join(root, "src/actors/hero.ts")}')`);
     expect(plain.named).toMatch(/^"src\/actors\/hero\.ts", \["hero-\w{4}"\]$/);
     expect(moved.named).toBe(plain.named);
@@ -303,6 +316,71 @@ export const hooks = defineHooks<{ "game:over": () => void }>();
     await server.restart();
     expect(logs).toContain("server restart failed");
     expect(await answers()).toEqual(before);
+  });
+
+  describe.each([
+    ["without vite.root", null],
+    ["with vite.root", "web"],
+  ])("a game opened through a symbolic link, %s", (_, vite) => {
+    it("linked actor", async () => {
+      const made = game({ "src/actors/hero.ts": HERO }, { root: vite });
+      const { listed, named } = await actorOf(linked(made));
+      expect(listed).toContain(
+        vite === null ? "/src/actors/hero.ts" : join(made, "src/actors/hero.ts"),
+      );
+      expect(named).toMatch(/^"src\/actors\/hero\.ts", \["hero-\w{4}"\]$/);
+    });
+
+    it("linked barrel", async () => {
+      const made = game(
+        {
+          "src/define.ts": 'export { defineActor } from "@gwenjs/core/actor";\n',
+          "src/actors/hero.ts": HERO.replace("defineActor, ", "").concat(
+            'import { defineActor } from "../define";\n',
+          ),
+        },
+        { root: vite },
+      );
+      const { named } = await actorOf(linked(made));
+      expect(named).toMatch(/^"src\/actors\/hero\.ts", \["hero-\w{4}"\]$/);
+    });
+
+    it("linked addresses", async () => {
+      const made = game(ADDRESS_FILES, { ...ADDRESSED, root: vite });
+      const { server } = await open(linked(made));
+      expect(await addresses(server)).toEqual(
+        vite === null
+          ? ["/src/a.css", "/src/own/p", "/src/scenes/main.ts"]
+          : [
+              `/@fs${join(made, "src/a.css")}`,
+              join(made, "src/own/p"),
+              join(made, "src/scenes/main.ts"),
+            ],
+      );
+    });
+
+    it("linked config saved", async () => {
+      const made = game({}, { root: vite });
+      const root = linked(made);
+      const { logs } = await open(root, [], { watch: {} });
+      // The watcher may not be ready at the first write: each try writes a new text.
+      let saved = 0;
+      await vi.waitFor(() => {
+        saved += 1;
+        write(root, "gwen.config.ts", `${config(made, { root: vite })}// ${saved}\n`);
+        expect(logs).toContain("server restarted.");
+      }, SAVED);
+    });
+  });
+
+  it("linked, links preserved", async () => {
+    const made = game(ADDRESS_FILES, {
+      ...ADDRESSED,
+      root: null,
+      vite: "resolve: { preserveSymlinks: true },",
+    });
+    const { server } = await open(linked(made));
+    expect(await addresses(server)).toEqual(["/src/a.css", "/src/own/p", "/src/scenes/main.ts"]);
   });
 
   it("docs say vite.root", () => {
