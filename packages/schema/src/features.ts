@@ -77,7 +77,9 @@ export type GwenFeaturesConfig = Partial<Record<GwenFeatureName, boolean>>;
  *   the use does not prove the need: under `false` it warns instead of failing.
  * - `call` + `option`: a call of that export of `from` sets the key `option` in an object
  *   literal argument, at any depth. `argument` (0-based) names the one argument to read; absent,
- *   every argument is read. With `value`, only that literal counts.
+ *   every argument is read. With `value`, only that literal counts. With `topLevel`, the option
+ *   is a key of the argument itself: the value of another key is not read, except a literal
+ *   `__proto__: value`, which gives its keys to the object, and an array argument is no use.
  * - `call` + `argument` + `value`, no `option`: the argument of that index of the call is compared
  *   with `value` (`defineAsset("image", url)`). A readable literal or constant number that differs,
  *   or an absent argument, is no use. An argument the build cannot read, or a spread at or before
@@ -95,6 +97,7 @@ export type GwenFeatureRule =
       readonly from: string;
       readonly doubt?: true;
       readonly what?: string;
+      readonly topLevel?: never;
     }
   | {
       readonly call: string;
@@ -103,6 +106,8 @@ export type GwenFeatureRule =
       readonly argument?: number;
       readonly value?: string | number | boolean;
       readonly what?: string;
+      /** The option is a key of the argument itself. Absent: it is searched at any depth. */
+      readonly topLevel?: true;
     }
   | {
       readonly call: string;
@@ -110,8 +115,9 @@ export type GwenFeatureRule =
       readonly argument: number;
       readonly value: string | number | boolean;
       readonly what?: string;
+      readonly topLevel?: never;
     }
-  | { readonly service: string; readonly what?: string };
+  | { readonly service: string; readonly what?: string; readonly topLevel?: never };
 
 /**
  * One feature a module declares or extends.

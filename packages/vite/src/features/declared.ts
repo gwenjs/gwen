@@ -275,10 +275,13 @@ class Declared {
     for (const argument of read) this.readValue(rule, argument);
   }
 
-  /** Looks for the option in an object literal, at any depth. */
+  /** Looks for the option in an object literal: at any depth, or in its own keys (`topLevel`). */
   private readValue(rule: DeclaredRule, node: Node): void {
     if (!("option" in rule.rule) || holdsNoOption(node)) return;
+    const topLevel = rule.rule.topLevel === true;
     if (node.type === "ArrayExpression") {
+      // An array has no key of the argument.
+      if (topLevel) return;
       for (const element of node.elements) if (element !== null) this.readValue(rule, element);
       return;
     }
@@ -297,8 +300,10 @@ class Declared {
         continue;
       }
       if (key !== rule.rule.option) {
-        // The option is searched at any depth: what the scan cannot read is a doubt.
-        this.readValue(rule, property.value);
+        // At any depth, what the scan cannot read is a doubt. With `topLevel`, only the value
+        // of a `__proto__` that sets the prototype is read: it gives its keys to the object.
+        const prototype = key === "__proto__" && !property.computed && !property.shorthand;
+        if (!topLevel || prototype) this.readValue(rule, property.value);
         continue;
       }
       const expected = rule.rule.value;

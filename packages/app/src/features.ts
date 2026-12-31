@@ -78,7 +78,9 @@ function isRule(value: unknown): value is GwenFeatureRule {
   if ("service" in value) return text("service");
   if (!text("from")) return false;
   if (text("import")) return true;
-  return text("call") && ("option" in value ? text("option") : comparesArgument(value));
+  if (!text("call")) return false;
+  if (!("option" in value)) return comparesArgument(value);
+  return text("option") && (value["topLevel"] === undefined || value["topLevel"] === true);
 }
 
 /** A `call` rule with no `option`: the index of the argument and the value it is compared with. */
