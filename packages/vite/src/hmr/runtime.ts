@@ -269,7 +269,7 @@ export async function applyHotUpdate(
     // would keep its code.
     // Every export is read before the first swap: a file that renames one swaps none of them.
     // The docs cite lines below this loop: its length does not change.
-    const reason = renameOf(prev[name], next[name]);
+    const reason = renameOf(name, prev[name], next[name]);
     if (reason !== undefined) {
       requestReload(hot, {
         code: ViteErrorCodes.HMR_NO_BOUNDARY,
@@ -433,17 +433,23 @@ function isGenerated(name: string): boolean {
   return digits !== "" && [...digits].every((digit) => digit >= "0" && digit <= "9");
 }
 
-/** Why the save of an export reloads: it renames the actor, system or zone it defines. */
+/**
+ * Why the save of the export `name` reloads: it renames the actor, system or zone it defines, or
+ * its actor has no written name to keep.
+ */
 function renameOf(
+  name: string,
   slot: readonly [string, unknown] | undefined,
   after: unknown,
 ): string | undefined {
   const kind = slot?.[0];
   const before = slot?.[1];
   if (isActor(before) && isActor(after)) {
+    const from = before.__actorName__;
+    const to = after.__actorName__;
     // The build cannot name every actor: such a one gets a new `actor-<n>` at each module run.
-    if (isGenerated(before.__actorName__) && isGenerated(after.__actorName__)) return undefined;
-    return renamed("actor", before.__actorName__, after.__actorName__);
+    if (from !== to && isGenerated(from) && isGenerated(to)) return unwritten(name, from);
+    return renamed("actor", from, to);
   }
   if (kind === "system" && isSystem(before) && isSystem(after)) {
     return renamed("system", before.name, after.name);
@@ -452,6 +458,13 @@ function renameOf(
     return renamed("zone", before.zoneName, after.zoneName);
   }
   return undefined;
+}
+
+/** No swap carries a counter name to the next one: the reason says which name to write. */
+function unwritten(name: string, from: string): string {
+  return name === "default"
+    ? `actor "${from}" (export "default") has no written name: write defineActor("Name", …)`
+    : `actor "${from}" has no written name: write defineActor("${name}", …)`;
 }
 
 function renamed(kind: string, from: string, to: string): string | undefined {
