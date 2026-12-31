@@ -17,6 +17,8 @@ import { createLogger, type InlineConfig, type Plugin } from "vite";
 import { build } from "./isolated-server.js";
 import { afterAll, describe, expect, it } from "vitest";
 import { gwen } from "../src/index.js";
+import { BUILT_IN_UNITS } from "../src/pipeline/registry.js";
+import { runPipeline } from "./transform-pipeline/helpers.js";
 
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const variants = ["light", "physics2d", "physics3d"] as const;
@@ -1010,6 +1012,31 @@ describe("what a game does not import", () => {
       (word) =>
         `definePhysicsModule({ name: "${word}", defaults: {}, plugin: { from: "x" }, vitePlugin: () => ({ name: "x" }), autoImports: [] })`,
     );
+  });
+
+  it("unused actors that need a shared actor", async () => {
+    const named = (word: string, factory = ""): string =>
+      `defineActor(definePrefab([]), () => { console.log("${word}"); ${factory}}`;
+    const words = Array.from({ length: 40 }, (_, i) => `need-word-${String(i).padStart(2, "0")}`);
+    const source = [
+      `import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";`,
+      `export const Shared = ${named("need-shared")});`,
+      `export const Given = ${named("need-given")});`,
+      `export const Other = ${named("need-other")});`,
+      // The used actor and every third other one name a dependency by hand.
+      ...words.map((word, i) => {
+        const given = i === 0 ? "Given" : "Other";
+        const options = i % 3 === 0 ? `, { deps: [${given}] }` : "";
+        return `export const d${i} = ${named(word, "useActor(Shared); ")}${options});`;
+      }),
+      "",
+    ].join("\n");
+    const out = await runPipeline(source, { id: "/pkg/index.ts", units: BUILT_IN_UNITS });
+    const all = [...words, "need-shared", "need-given", "need-other"];
+
+    const kept = await wordsKept("needs", { "index.js": out?.code ?? source }, "d0", all);
+
+    expect(kept).toEqual(["need-word-00", "need-shared", "need-given"]);
   });
 
   it("boss leaves", async () => {

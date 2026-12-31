@@ -5,6 +5,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, expect, it } from "vitest";
 import type { ActorDefinition } from "@gwenjs/core/actor";
 import { createEngine } from "@gwenjs/core/node";
+import { prefabReader, type PrefabRead } from "../src/features/no-prefab.js";
+import { parseSync } from "oxc-parser";
+import type { Program } from "oxc-parser";
+import { walk } from "../src/oxc/index.js";
 import { BUILT_IN_UNITS } from "../src/pipeline/registry.js";
 import { runPipeline } from "./transform-pipeline/helpers.js";
 
@@ -65,4 +69,39 @@ it("transformed actor runs", async () => {
     deps: burst._plugin._deps?.map((plugin) => plugin.name),
     alive: ids.map((id) => engine.isAlive(id)),
   }).toEqual({ names: ["Spark", "Burst"], deps: ["Spark"], alive: [true, true] });
+});
+
+/** What `features/no-prefab.ts` says of each `defineActor` call, in source order. */
+function reads(code: string): PrefabRead[] {
+  const program: Program = parseSync("actors.ts", code).program;
+  const read = prefabReader(program);
+  const found: PrefabRead[] = [];
+  walk(program, {
+    enter(node) {
+      if (node.type !== "CallExpression" || node.callee.type !== "Identifier") return;
+      if (node.callee.name === "defineActor") found.push(read(node));
+    },
+  });
+  return found;
+}
+
+it("a written list keeps the no-prefab read", async () => {
+  const source = [
+    'import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";',
+    "const prefab = definePrefab([]);",
+    "const deps = [];",
+    'export const A = defineActor("A", () => {});',
+    "export const Bare = defineActor(() => { useActor(A); });",
+    "export const Full = defineActor(prefab, () => { useActor(A); });",
+    "export const Short = defineActor(() => { useActor(A); }, { deps });",
+    "export const Held = defineActor(prefab, () => {}, { deps });",
+    "",
+  ].join("\n");
+
+  const out = await runPipeline(source, { id: "/src/no-prefab.ts", units: BUILT_IN_UNITS });
+  const code = out === null ? source : out.code;
+
+  expect(code).toContain("() => { useActor(A); }, { deps: [A] });");
+  expect(reads(code)).toEqual(reads(source));
+  expect(reads(source)).toEqual(["sure", "sure", "off", "sure", "off"]);
 });
