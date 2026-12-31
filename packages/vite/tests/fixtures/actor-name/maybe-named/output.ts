@@ -9,7 +9,7 @@ loose = prefab;
 export const Local = defineActor(LOCAL, prefab, () => 0) satisfies object;
 export const Named = defineActor(NAME, prefab, () => 0) satisfies object;
 export const Short = defineActor(NAME, () => 0) satisfies object;
-export const Imported = defineActor(ImportedPrefab, () => 0) satisfies object;
+export const Imported = defineActor("Imported", ImportedPrefab, () => 0) satisfies object;
 export const Loose = defineActor(loose, () => 0) satisfies object;
 export const Text = defineActor("text", prefab, () => 0) satisfies object;
 export const Templated = defineActor(`t`, prefab, () => 0) satisfies object;
