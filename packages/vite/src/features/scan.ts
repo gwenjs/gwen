@@ -15,6 +15,7 @@
  * `@gwenjs/kit` turns `sceneNavigation` on and `sceneHistory` on as a `doubt`: `cb` gets the navigator.
  * `holdSimulation` turns `simulationHold` on, read by its name outside types.
  * `spawn`, `acquire` and `x.add` are read by name for their place (`place-3d.ts`), when a rule asks.
+ * In a package module each use carries when it counts (`reach.ts`), when the caller asks for it.
  */
 import type { Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
@@ -23,6 +24,7 @@ import { declaredUses, ruleMayMatch } from "./declared.js";
 import { importReferences, type ImportReference } from "./import-references.js";
 import type { DeclaredRule, FeatureUse } from "./names.js";
 import { mayPlace, placeUses } from "./place-3d.js";
+import type { ReachAt } from "./reach.js";
 import { literalKey, sceneOptionUses, type Found } from "./scene-options.js";
 
 type Api =
@@ -506,13 +508,15 @@ class Scan {
 
 /**
  * The uses of optional features in one parsed module, in source order, one per feature and line.
- * `rules` are the rules the modules declare, already narrowed to this module.
+ * `rules` are the rules the modules declare, already narrowed to this module. `reachAt`, for a
+ * package module, gives each use its reach: two units of a line then keep a use each.
  */
 export function scanProgram(
   program: Program,
   code: string,
   file: string,
   rules: readonly DeclaredRule[] = [],
+  reachAt?: ReachAt,
 ): FeatureUse[] {
   const importAt = importReferences(program);
   const facts = collect(program);
@@ -528,11 +532,13 @@ export function scanProgram(
   const uses = new Map<string, FeatureUse & { readonly guess: boolean }>();
   for (const { feature, at, what, doubt, guess } of found.sort((a, b) => a.at - b.at)) {
     const line = lineColumn(code, at).line;
-    const key = `${feature}:${line}`;
+    const place = reachAt?.(at);
+    const key = `${feature}:${line}:${place?.unit ?? ""}`;
     const kept = uses.get(key);
     // The first use of a line stays, but a guess gives way to a sure one.
     if (kept !== undefined && (!kept.guess || doubt)) continue;
-    uses.set(key, { feature, what, file, line, doubt, guess: guess === true });
+    const reach = place && { reach: place.reach };
+    uses.set(key, { feature, what, file, line, doubt, guess: guess === true, ...reach });
   }
   return [...uses.values()].map(({ guess: _guess, ...use }) => use);
 }
@@ -551,7 +557,8 @@ const ENGINE_PACKAGES: ReadonlySet<string> = new Set(["@gwenjs/core", "@gwenjs/k
  * build. `own` are the features the package of the module declares rules for: its own runtime does
  * not turn them on, only the game does. Its uses of other features stay. A module the parser
  * refuses fails the build (`VITE:TRANSFORM_PARSE_FAILED`). `parse` gives the tree of `code`: a
- * caller that reads the tree too passes its own, so the text is parsed once.
+ * caller that reads the tree too passes its own, so the text is parsed once. `reachAt` reads the
+ * reach of a package module on that tree: it is called for the offsets of the uses only.
  */
 export function featureUsesIn(
   code: string,
@@ -560,12 +567,13 @@ export function featureUsesIn(
   owner?: string,
   own: ReadonlySet<string> = new Set(),
   parse: (path: string) => Program = (path) => parseModule(path, code).program,
+  reachAt?: ReachAt,
 ): FeatureUse[] {
   if ((owner !== undefined && ENGINE_PACKAGES.has(owner)) || !isScriptModule(id)) return [];
   const active = rules.filter(
     (rule) => ruleMayMatch(code, rule.rule) || (rule.place === true && mayPlace(code)),
   );
   if (!mayUseFeatures(code) && active.length === 0) return [];
-  const uses = scanProgram(parse(id), code, pathWithoutQuery(id), active);
+  const uses = scanProgram(parse(id), code, pathWithoutQuery(id), active, reachAt);
   return own.size === 0 ? uses : uses.filter((use) => !own.has(use.feature));
 }
