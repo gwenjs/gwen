@@ -90,6 +90,7 @@ function queryConst(ctx: TransformContext, scope: ScopeIndex, right: Node) {
   const declaration = found.variableNode;
   const init = declaration.declarations.find((one) => one.id.start === found.node.start)?.init;
   if (init?.type !== "CallExpression" || ctx.resolveCallee(init) !== "useQuery") return null;
+  if (ctx.definerOf(init) !== null) return null;
   return { name: right.name, declaration, init };
 }
 

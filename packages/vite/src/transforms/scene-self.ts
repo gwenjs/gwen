@@ -89,6 +89,8 @@ function readScenes(program: Program, ctx: TransformContext): Scenes {
         if (bound !== null) written.add(bound);
       }
       if (node.type !== "CallExpression" || ctx.resolveCallee(node) !== "defineScene") return;
+      // A definer's arguments are its own: the second one is no factory of GWEN.
+      if (ctx.definerOf(node) !== null) return;
       const factory = node.arguments[1];
       if (factory?.type === "Identifier") given.add(factory);
       else if (factory !== undefined) factories.add(factory);

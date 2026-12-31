@@ -214,7 +214,7 @@ function queryDefinitions(
     const init = declarator.init;
     if (init === null || init.type !== "CallExpression") return null;
     if (ctx.resolveCallee(init) !== "useQuery" || init.arguments.length !== 1) return null;
-    const tuple = init.arguments[0];
+    const tuple = ctx.definerOf(init) === null ? init.arguments[0] : undefined;
     if (tuple === undefined || tuple.type !== "ArrayExpression") return null;
     if (tuple.elements.length === 0) return null;
     const defs: ScopeTrackerNode[] = [];

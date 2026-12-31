@@ -16,11 +16,13 @@ import { walk } from "../oxc/index.js";
 import { calleeFor, isVirtualSource } from "./canonical.js";
 import { buildImportTable, type ImportBinding } from "./import-table.js";
 import { createScopeIndex, type ScopeIndex } from "./scope-index.js";
+import { DEFINER_CALLEES } from "./types.js";
 import type {
   GwenAstArgument,
   GwenAstNode,
   GwenCallee,
   GwenCallSite,
+  GwenDefiner,
   GwenImportBinding,
 } from "./types.js";
 import type { ScopeTrackerNode } from "oxc-walker";
@@ -31,10 +33,12 @@ export interface ModuleResolverInput {
   readonly autoImports: readonly AutoImport[];
   /** Origin binding per local import name. The barrel pass fills it before units run. */
   readonly followed: ReadonlyMap<string, GwenImportBinding>;
+  readonly definers?: readonly GwenDefiner[] | undefined;
 }
 
 export interface ModuleResolver {
   resolveCallee(node: CallExpression): GwenCallee | null;
+  definerOf(node: CallExpression): GwenDefiner | null;
   resolveImport(node: Node): GwenImportBinding | null;
   calls(): readonly GwenCallSite[];
   isModuleScopeBinding(name: string, at: number): boolean;
@@ -148,7 +152,7 @@ function classifyArgument(argument: Argument): GwenAstArgument {
 }
 
 export function createModuleResolver(input: ModuleResolverInput): ModuleResolver {
-  const { program, code, autoImports, followed } = input;
+  const { program, code, autoImports, followed, definers = [] } = input;
   const scope: ScopeIndex = createScopeIndex(program);
   let table: Map<string, ImportBinding> | undefined;
   let cachedCalls: readonly GwenCallSite[] | undefined;
@@ -230,10 +234,25 @@ export function createModuleResolver(input: ModuleResolverInput): ModuleResolver
     return null;
   }
 
+  function definerFor({ source, imported }: GwenImportBinding): GwenDefiner | null {
+    return definers.find((one) => one.call === imported && one.from === source) ?? null;
+  }
+
   function resolveCallee(node: CallExpression): GwenCallee | null {
     const binding = resolveImport(node);
     if (binding === null) return null;
-    return calleeFor(binding.source, binding.imported);
+    const own = calleeFor(binding.source, binding.imported);
+    if (own !== null) return own;
+    const definer = definerFor(binding);
+    return definer === null ? null : DEFINER_CALLEES[definer.makes];
+  }
+
+  /** A function of GWEN wins over a definer. */
+  function definerOf(node: CallExpression): GwenDefiner | null {
+    if (definers.length === 0) return null;
+    const binding = resolveImport(node);
+    if (binding === null || calleeFor(binding.source, binding.imported) !== null) return null;
+    return definerFor(binding);
   }
 
   function toCallSite(node: CallExpression): GwenCallSite {
@@ -294,5 +313,5 @@ export function createModuleResolver(input: ModuleResolverInput): ModuleResolver
   }
 
   const found = { resolveCallee, resolveImport, calls, isModuleScopeBinding, resolveConstString };
-  return { ...found, bindingOf };
+  return { ...found, bindingOf, definerOf };
 }

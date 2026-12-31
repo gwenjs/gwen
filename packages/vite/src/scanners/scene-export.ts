@@ -4,8 +4,10 @@
  */
 import * as path from "node:path";
 import type { CallExpression, Class, Node, Program, VariableDeclaration } from "oxc-parser";
-import { getCallArgs } from "../oxc/index.js";
+import { getCallArgs, walk } from "../oxc/index.js";
 import type { ModuleResolver } from "../pipeline/resolve-callee.js";
+import type { ScanOptions } from "./index.js";
+import { readScanned } from "./read.js";
 
 /** What a scene file exports. `sceneName` is null when it has no string literal name. */
 export interface SceneExport {
@@ -19,6 +21,20 @@ export interface SceneExport {
 /** The binding the scenes module imports the scene of `file` under: its export name may be shared. */
 export function sceneBinding(file: string): string {
   return `__gwenScene_${Buffer.from(path.basename(file, ".ts")).toString("hex")}`;
+}
+
+/** How `file` writes the scene definer it calls first, else `defineScene`: for an error hint. */
+export function sceneCallName(file: string, options: ScanOptions | undefined): string {
+  const { autoImports = [], definers } = options ?? {};
+  const { program, resolver, code } = readScanned(file, "scanScenes", autoImports, definers);
+  let written: string | undefined;
+  walk(program, {
+    enter(node) {
+      if (node.type !== "CallExpression" || resolver.definerOf(node)?.makes !== "scene") return;
+      written ??= code.slice(node.callee.start, node.callee.end);
+    },
+  });
+  return written ?? "defineScene";
 }
 
 function stringOf(node: Node | null | undefined): string | null {

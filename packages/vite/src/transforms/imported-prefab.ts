@@ -1,5 +1,6 @@
 /**
- * The imports that hold a prefab: `defineActor(X, factory)` then surely gives no name. Read only
+ * The imports that hold a prefab: `defineActor(X, factory)`, or a definer with `takesName`, then
+ * surely gives no name. Read only
  * for a default export or a wrapped call. A change of the imported file alone renames nothing.
  */
 
@@ -12,17 +13,21 @@ import { followBarrels, type BarrelDeps } from "../pipeline/barrel.js";
 import { buildImportTable, type ImportBinding } from "../pipeline/import-table.js";
 import { isScriptModule, parseModule } from "../pipeline/parse.js";
 import { createModuleResolver, type ModuleResolver } from "../pipeline/resolve-callee.js";
+import type { GwenDefiner } from "../pipeline/types.js";
 import { patternNames } from "./actor-name.js";
 import * as declared from "./named-declarator.js";
 import { unwrap } from "./unwrap.js";
 
-type Deps = BarrelDeps & { readonly autoImports: readonly AutoImport[] };
+type Deps = BarrelDeps & {
+  readonly autoImports: readonly AutoImport[];
+  readonly definers: readonly GwenDefiner[];
+};
 
-/** The identifiers that the default export and the wrapped `defineActor` calls start with. */
+/** The identifiers that the default export and the wrapped calls that take a name start with. */
 function firstArguments(program: Program, resolver: ModuleResolver): ReadonlySet<string> {
   const names = new Set<string>();
   const add = (call: Node | null): void => {
-    if (call?.type !== "CallExpression" || resolver.resolveCallee(call) !== "defineActor") return;
+    if (call?.type !== "CallExpression" || !declared.takesBindingName(call, resolver)) return;
     const first = call.arguments[0];
     if (first === undefined || first.type === "SpreadElement") return;
     const value = unwrap(first);
@@ -87,7 +92,8 @@ async function holdsPrefab(
   const inner: Deps = { ...deps, importer: id };
   const imports = buildImportTable(program);
   const followed = await followBarrels(imports, inner);
-  const resolver = createModuleResolver({ program, code, autoImports: deps.autoImports, followed });
+  const { autoImports, definers } = deps;
+  const resolver = createModuleResolver({ program, code, autoImports, followed, definers });
   const topLevel = declared.topLevelVariableDeclarations(program);
   const from = (source: string, imported: string) =>
     holdsPrefab({ source, imported, kind: "named" }, inner, seen);
@@ -127,7 +133,7 @@ async function holdsPrefab(
   return undefined;
 }
 
-/** The local names, among those a `defineActor` call starts with, of imports that hold a prefab. */
+/** The local names, among those a call that takes a name starts with, of imported prefabs. */
 export async function importedPrefabs(
   program: Program,
   resolver: ModuleResolver,

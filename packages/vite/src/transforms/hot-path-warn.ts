@@ -3,7 +3,7 @@
  * inside the function given to `onBeforeUpdate`, `onUpdate`, `onAfterUpdate` or `onRender`.
  * That function runs every frame, so the lookup runs every frame. The unit never edits
  * and never raises: it returns no edit and logs `VITE:HOT_PATH_LOOKUP` once per call site.
- * Names are the resolved GWEN names (`ctx.resolveCallee`), not local aliases.
+ * Names are resolved GWEN names (`ctx.resolveCallee`), not local aliases; a definer's is as written.
  * A `defineSystem` or `defineActor` call inside the callback is a barrier: its own
  * factory is a setup, so a lookup there is not per frame.
  * Another function (`forEach(() => ...)`) does not change the answer: the nearest
@@ -12,10 +12,10 @@
  * `// @gwen-no-optimize` silences a module, a statement or a frame call (`ctx.isOptedOut`).
  */
 
-import type { ArrowFunctionExpression, Function } from "oxc-parser";
+import type { ArrowFunctionExpression, CallExpression, Function } from "oxc-parser";
 import { ViteErrorCodes } from "../errors.generated.js";
 import { walk, type Node, type WalkerThisContextEnter } from "../oxc/index.js";
-import type { GwenCallee, GwenSourceTransform } from "../pipeline/types.js";
+import type { GwenCallee, GwenSourceTransform, TransformContext } from "../pipeline/types.js";
 
 /** The callee that decides the frame callback. `null` marks a setup barrier. */
 type Scope = string | null;
@@ -95,7 +95,7 @@ export const hotPathWarn: GwenSourceTransform = {
           ViteErrorCodes.HOT_PATH_LOOKUP,
           node,
           `Called inside ${callback}(); it runs every frame.`,
-          { composable: callee, hint: hintFor(callee, callback) },
+          lookupOptions(ctx, node, callee, callback),
         );
       },
       leave(node) {
@@ -106,3 +106,10 @@ export const hotPathWarn: GwenSourceTransform = {
     return [];
   },
 };
+
+/** A definer is named as the file writes it, a GWEN function by its own name. */
+function lookupOptions(ctx: TransformContext, call: CallExpression, own: string, callback: string) {
+  const written = ctx.code.slice(call.callee.start, call.callee.end);
+  const composable = ctx.definerOf(call) === null ? own : written;
+  return { composable, hint: hintFor(composable, callback) };
+}

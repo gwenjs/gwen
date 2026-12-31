@@ -51,6 +51,31 @@ export type GwenCallee =
   | "useService"
   | "useWasmModule";
 
+/** The GWEN function a call of a definer stands for. */
+export const DEFINER_CALLEES = {
+  scene: "defineScene",
+  actor: "defineActor",
+  system: "defineSystem",
+  prefab: "definePrefab",
+  query: "useQuery",
+  component: "defineComponent",
+  layout: "defineLayout",
+  zone: "defineZone",
+} as const satisfies Record<string, GwenCallee>;
+
+/** A package's function that makes what one of GWEN makes. `from` is compared letter for letter. */
+export interface GwenDefiner {
+  readonly call: string;
+  readonly from: string;
+  readonly makes: keyof typeof DEFINER_CALLEES;
+  readonly takesName?: true;
+}
+
+/** The definers a pipeline or a scanner reads. None by default. */
+export interface DefinerList {
+  readonly definers?: readonly GwenDefiner[];
+}
+
 /** One edit against the original source. Offsets are in that original text. */
 export type TransformEdit =
   | { kind: "insert"; at: number; text: string }
@@ -70,6 +95,8 @@ export interface TransformContext {
   /** Local names of the imports that hold a prefab, among those a `defineActor` call starts with. */
   readonly importedPrefabs: ReadonlySet<string>;
   resolveCallee(node: CallExpression): GwenCallee | null;
+  /** The definer called, or `null`: its arguments are the package's, not those of GWEN. */
+  definerOf(node: CallExpression): GwenDefiner | null;
   calls(): readonly GwenCallSite[];
   resolveImport(node: Node): GwenImportBinding | null;
   isModuleScopeBinding(name: string, at: number): boolean;
