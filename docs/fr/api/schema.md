@@ -152,7 +152,7 @@ Un module dit dans `constantCalls` qu'un appel de son paquet prend des données 
 
 Un module dit dans `definers` qu'une fonction de son paquet fabrique ce que fabrique une fonction de GWEN. `GwenDefiner` est un type, exporté par `@gwenjs/schema` et `@gwenjs/kit/module`.
 
-`gwen()` ne lit pas encore `definers` : en déclarer une ne change rien au build. `GwenApp.definers` les liste. Une entrée fausse, ou le même couple `call` et `from` deux fois, est un problème `APP:CONFIG_INVALID` avec son chemin, par exemple `<module>.definers.0.makes`.
+`gwen()` ne lit pas encore `definers` : en déclarer une ne change rien au build. `GwenApp.definers` les liste. Une entrée fausse, ou le même couple `call` et `from` deux fois, est un problème `APP:CONFIG_INVALID` avec son chemin, par exemple `<module>.definers.0.makes`. `from` ne nomme jamais GWEN : une dépendance `@gwenjs/` de `@gwenjs/app`, avec tout sous-chemin, `#gwen` et `#gwen/<x>` sont refusés.
 
 ### GwenDefiner
 

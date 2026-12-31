@@ -171,8 +171,8 @@ describe("findWrongDefiners", () => {
     write(kit, {
       "package.json": '{ "name": "linked-kit", "type": "module", "exports": "./src/index.ts" }\n',
       "src/index.ts": `
-        import type { Imported } from "./types";
-        import { type Inline } from "./types";
+        import type { Imported } from "./values";
+        import { type Inline } from "./values";
         interface Local {}
         declare function ambient(): void;
         export type * from "./more";
@@ -184,7 +184,10 @@ describe("findWrongDefiners", () => {
         export declare namespace Space {}
         export { Local, ambient, Imported, Inline };
         export { OnlyType, AlsoDeclared } from "./types";
-        export type { real } from "./types";
+        export type { real } from "./values";
+        interface defineMix {}
+        const defineMix = () => {};
+        export { defineMix };
         export function defineLevel(name: string): void;
         export function defineLevel(name: unknown) {}
         export interface defineBoth {}
@@ -193,15 +196,16 @@ describe("findWrongDefiners", () => {
       "src/types.ts": `
         export interface OnlyType {}
         export declare class AlsoDeclared {}
-        export interface Imported {}
-        export interface Inline {}
       `,
+      "src/values.ts": "export const Imported = 1,\n  Inline = 1,\n  real = 1;\n",
       "src/more.ts": "export const hidden = () => {};\n",
     });
     const { root, deps } = await game({});
     mkdirSync(join(root, "node_modules"), { recursive: true });
     symlinkSync(kit, join(root, "node_modules", "linked-kit"), "dir");
-    const functions = ["defineLevel", "defineBoth"].map((name) => definer(name, "linked-kit"));
+    const functions = ["defineLevel", "defineBoth", "defineMix"].map((name) =>
+      definer(name, "linked-kit"),
+    );
     const types = [
       ...["defineShape", "defineKind", "defineGhost", "defineMirage", "Space"],
       ...["Local", "ambient", "Imported", "Inline", "OnlyType", "AlsoDeclared", "real", "hidden"],
