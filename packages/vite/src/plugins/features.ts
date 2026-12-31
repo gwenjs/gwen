@@ -288,8 +288,8 @@ export function gwenFeaturesPlugin(
             imports: graph.imports.read(id, code, () => tree),
             cut,
           };
-          // A module that waits is not parsed yet, a late one must be judged now.
-          const link = text && (waits || graph.settled) ? await linkOf(this, id, text) : undefined;
+          // A module that waits is not parsed yet: the scan needs its links now.
+          const link = text && waits ? await linkOf(this, id, text) : undefined;
           loads = link?.loads ?? [];
           graph.record(id, uses, link?.module, link ? undefined : text);
           // A use of a false feature in the game fails here. In a package, the end of the scan says.
@@ -324,7 +324,7 @@ export function gwenFeaturesPlugin(
       else {
         await Promise.all(graph.linking);
         graph.finish((found) => resolveFeatures(plan, found));
-        // A module that waited shows its edges once parsed, after the values were given.
+        // A late module, and the edges of one that waited, show after the values are given.
         graph.refuse();
       }
       // One message per doubted feature: a note when the flag is on to stay safe, a warning when
