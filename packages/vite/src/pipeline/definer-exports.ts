@@ -50,6 +50,8 @@ interface Run {
 
 type Declaration = Extract<Program["body"][number], { type: "ExportDefaultDeclaration" }>;
 type Answer = "found" | "absent" | "doubt";
+/** By file and name, the answer of each search; `null` while it runs. */
+type Seen = Map<string, Answer | null>;
 
 /** How many exports a reason lists. */
 const LISTED = 10;
@@ -197,17 +199,25 @@ async function load(
   return exports === null ? "doubt" : { file, ...exports };
 }
 
-/** `seen` holds each file and name already searched: it ends the cycles. */
-async function find(module: Module, name: string, run: Run, seen: Set<string>): Promise<Answer> {
-  seen.add(JSON.stringify([module.file, name]));
+/** `null` for a cycle: the search of this file and name still runs. */
+async function find(module: Module, name: string, run: Run, seen: Seen): Promise<Answer | null> {
+  const key = JSON.stringify([module.file, name]);
+  const known = seen.get(key);
+  if (known !== undefined) return known;
+  seen.set(key, null);
+  const answer = await search(module, name, run, seen);
+  seen.set(key, answer);
+  return answer;
+}
+
+async function search(module: Module, name: string, run: Run, seen: Seen): Promise<Answer> {
   const ref = module.names.get(name);
   if (ref === null) return "found";
   if (ref !== undefined) {
     const next = await load(ref.source, module.file, run);
     if (next === null || next === "doubt") return "doubt";
     // Names that lead back to themselves: nothing is said.
-    if (seen.has(JSON.stringify([next.file, ref.imported]))) return "doubt";
-    return find(next, ref.imported, run, seen);
+    return (await find(next, ref.imported, run, seen)) ?? "doubt";
   }
   // `export *` never gives `default`.
   if (name === "default") return "absent";
@@ -218,7 +228,6 @@ async function find(module: Module, name: string, run: Run, seen: Set<string>): 
       answer = "doubt";
       continue;
     }
-    if (seen.has(JSON.stringify([next.file, name]))) continue;
     const behind = await find(next, name, run, seen);
     if (behind === "found") return "found";
     if (behind === "doubt") answer = "doubt";
@@ -263,7 +272,7 @@ export async function findWrongDefiners(
     if (module === "doubt") continue;
     if (module === null) {
       wrong.push({ definer, reason: `${JSON.stringify(definer.from)} resolves to nothing.` });
-    } else if ((await find(module, definer.call, run, new Set())) === "absent") {
+    } else if ((await find(module, definer.call, run, new Map())) === "absent") {
       const exported = await namesOf(module, run, new Set());
       wrong.push({ definer, reason: absentReason(definer, exported) });
     }
