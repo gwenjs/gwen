@@ -333,6 +333,10 @@ export type {
 
 export type { GwenConstantCall, GwenConstantReport } from "./constant-call";
 
+// ─── Definers ────────────────────────────────────────────────────────────────
+
+export type { GwenDefiner } from "./definer";
+
 // ─── Source transform ────────────────────────────────────────────────────────
 
 export type {

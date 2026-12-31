@@ -10,6 +10,7 @@ import type { ResolvedGwenConfig } from "./config";
 import { readConstantCalls } from "./constant-calls";
 import { linkContracts } from "./contracts";
 import { resolveCoreBuild } from "./core-build";
+import { readDefiners } from "./definers";
 import { causeText } from "./error-codes";
 import { FeatureRegistry } from "./features";
 import type { FrameworkProviderTable } from "./framework-providers";
@@ -53,6 +54,7 @@ interface Project {
   readonly picked: ReturnType<typeof resolveCoreBuild>;
   readonly linked: ReturnType<typeof linkContracts>;
   readonly constants: ReturnType<typeof readConstantCalls>;
+  readonly definers: ReturnType<typeof readDefiners>;
   readonly runs: ReturnType<typeof prepareModules>["builtIn"];
   readonly issues: GwenConfigIssue[];
 }
@@ -97,8 +99,10 @@ export async function readProject(config: ResolvedGwenConfig, reading: Reading):
   const running = runs.map((run) => run.mod);
   const linked = linkContracts(running, config.contracts, readConfigFile(config));
   const constants = readConstantCalls(running);
-  const issues = [graph, prepared, picked, linked, constants].flatMap((each) => each.issues);
-  return { defaults, graph, prepared, picked, linked, constants, runs, issues };
+  const definers = readDefiners(running);
+  const read = [graph, prepared, picked, linked, constants, definers];
+  const issues = read.flatMap((each) => each.issues);
+  return { defaults, graph, prepared, picked, linked, constants, definers, runs, issues };
 }
 
 /** {@link readProject} for `GwenApp.inspect`: each problem is kept and the reading goes on. */

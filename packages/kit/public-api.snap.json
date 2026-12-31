@@ -74,6 +74,7 @@
       "GwenCallSite",
       "GwenConstantCall",
       "GwenConstantReport",
+      "GwenDefiner",
       "GwenErrorCodeString",
       "GwenImportBinding",
       "GwenKit",

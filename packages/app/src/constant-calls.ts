@@ -9,7 +9,7 @@ import { isRecord, isTransformName } from "./kit-validators";
 
 type Field = readonly [field: string, expected: string, accepts: (value: unknown) => boolean];
 
-function isText(value: unknown): boolean {
+export function isText(value: unknown): value is string {
   return typeof value === "string" && value !== "";
 }
 

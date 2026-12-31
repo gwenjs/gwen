@@ -162,7 +162,7 @@ Types: `ComponentType`, `EntityId`, `ExtensionRegistry`, `GwenDeclaredPlugin`, `
 
 Values: `GwenModuleDefinitionError`, `defineGwenModule`, `isGwenModuleBare`, `isGwenModuleCall`, `moduleValueName`, `optionalModule`, `validateGwenModule`
 
-Types: `AnyGwenModule`, `GwenAstArgument`, `GwenAstNode`, `GwenBaseConfig`, `GwenBroughtModules`, `GwenBuildHooks`, `GwenCallSite`, `GwenConstantCall`, `GwenConstantReport`, `GwenErrorCodeString`, `GwenImportBinding`, `GwenKit`, `GwenModule`, `GwenModuleBare`, `GwenModuleCall`, `GwenModuleDefinition`, `GwenModuleFactory`, `GwenOptionalSlot`, `GwenSlotOverrides`, `GwenSourceRange`, `GwenSourceTransform`, `GwenTransformContext`, `GwenTransformEdit`, `PluginDeclaration`
+Types: `AnyGwenModule`, `GwenAstArgument`, `GwenAstNode`, `GwenBaseConfig`, `GwenBroughtModules`, `GwenBuildHooks`, `GwenCallSite`, `GwenConstantCall`, `GwenConstantReport`, `GwenDefiner`, `GwenErrorCodeString`, `GwenImportBinding`, `GwenKit`, `GwenModule`, `GwenModuleBare`, `GwenModuleCall`, `GwenModuleDefinition`, `GwenModuleFactory`, `GwenOptionalSlot`, `GwenSlotOverrides`, `GwenSourceRange`, `GwenSourceTransform`, `GwenTransformContext`, `GwenTransformEdit`, `PluginDeclaration`
 
 <!-- readme-exports:end -->
 

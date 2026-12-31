@@ -80,6 +80,7 @@
       "GwenConstantReport",
       "GwenContractEntries",
       "GwenCoreBuildName",
+      "GwenDefiner",
       "GwenDisposable",
       "GwenEngineBase",
       "GwenEngineConfig",

@@ -15,6 +15,7 @@ import {
   type AnyGwenModule,
   type GwenSourceTransform,
   type GwenConstantCall,
+  type GwenDefiner,
 } from "@gwenjs/kit/module";
 import { createHooks } from "hookable";
 import { mkdirSync } from "node:fs";
@@ -89,6 +90,7 @@ export class GwenApp {
   private _optionalSlots: ProjectInspection["optionalSlots"] = [];
   private _replacedLists: readonly ReplacedList[] = [];
   private _constantCalls: readonly GwenConstantCall[] = [];
+  private _definers: readonly GwenDefiner[] = [];
   private readonly _providers: FrameworkProviderTable;
   private readonly _packages = new PackageGate();
 
@@ -220,6 +222,14 @@ export class GwenApp {
   }
 
   /**
+   * Returns the `definers` of every module that runs, in setup order. Empty before
+   * {@link setupModules}. Each call returns a fresh array. The definers keep their identity.
+   */
+  get definers(): GwenDefiner[] {
+    return [...this._definers];
+  }
+
+  /**
    * Returns a snapshot of the plugin declarations registered by modules, in setup order, except
    * `gwen:viewports` and `gwen:screen` ({@link GwenApp.bootstrapDeclarations}).
    * Built-in scene and tween declarations come first, then config modules, then local
@@ -277,21 +287,22 @@ export class GwenApp {
    * ```
    */
   async setupModules(config: ResolvedGwenConfig, options?: { root?: string }): Promise<void> {
-    const { defaults, graph, prepared, picked, linked, constants, runs, issues } =
-      await readProject(config, {
-        root: options?.root ?? process.cwd(),
-        providers: this._providers,
-        packages: this._packages,
-        features: this.features,
-        entries: () => loadConfigEntries(config.modules ?? []),
-        failed: this._packages.failed,
-      });
+    const project = await readProject(config, {
+      root: options?.root ?? process.cwd(),
+      providers: this._providers,
+      packages: this._packages,
+      features: this.features,
+      entries: () => loadConfigEntries(config.modules ?? []),
+      failed: this._packages.failed,
+    });
+    const { defaults, graph, prepared, picked, linked, constants, runs, issues } = project;
     this._defaultModuleNames = new Set(defaults.map((each) => each.name));
     if (issues.length > 0) throw new GwenAppConfigError(readConfigFile(config), issues);
     this._coreBuild = picked.resolution;
     this._contractLinks = linked.links;
     this._contractClashes = linked.clashes;
     this._constantCalls = constants.rules;
+    this._definers = project.definers.definers;
     this._modules = installedModules(graph, runs);
     this._optionalSlots = graph.optional;
     this._replacedLists = graph.replaced;
