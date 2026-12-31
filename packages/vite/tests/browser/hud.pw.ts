@@ -108,6 +108,8 @@ test("the hud page changes step", async ({ page }) => {
 });
 
 test("the hud fixture passes", async ({ browser }) => {
+  // Nine screenshots at each density, four times the pixels at density 2.
+  test.slow();
   const errors: string[] = [];
   expect(await check(browser, { errors })).toEqual([]);
   expect(await check(browser, { density: 2, errors })).toEqual([]);

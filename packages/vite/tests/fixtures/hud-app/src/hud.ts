@@ -18,7 +18,9 @@ function boxOf(corner: Corner): HTMLDivElement {
   // In the other half of the screen.
   const at = fault === `corner-${side}` ? "500px" : "8px";
   const column = fault === `stack-${side}` ? "column-reverse" : "column";
-  box.style.cssText = `position:fixed;top:8px;${side}:${at};display:flex;flex-direction:${column}`;
+  // The texts of the right corner end at the same edge: the first does not move.
+  const align = side === "left" ? "flex-start" : "flex-end";
+  box.style.cssText = `position:fixed;top:8px;${side}:${at};display:flex;flex-direction:${column};align-items:${align}`;
   boxes.set(corner, box);
   return box;
 }
