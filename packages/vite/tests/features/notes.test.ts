@@ -4,24 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Plugin } from "vite";
-import type { FeatureUse, ModuleFeatureInput } from "../../src/features/names.js";
-import { buildGame, NAV, project, readLast, TIMEOUT } from "./reach-helpers.js";
+import type { FeatureUse } from "../../src/features/names.js";
+import { BEACON, buildGame, NAV, project, readLast, TIMEOUT } from "./reach-helpers.js";
 import type { GameOptions, Outcome, Project } from "./reach-helpers.js";
-
-/** One rule of each kind: a written key and a doubt import are doubts by themselves. */
-const BEACON: ModuleFeatureInput = {
-  name: "beacon",
-  module: "@acme/beacon",
-  required: false,
-  flag: "__GWEN_BEACON__",
-  uses: [
-    { service: "beacon" },
-    { import: "useBeacon", from: "@acme/beacon", doubt: true },
-    { call: "makeLamp", from: "@acme/beacon", option: "lit" },
-  ],
-  with: [],
-  packages: [],
-};
 
 const SERVICE = `the "beacon" service`;
 const IMPORTED = "`useBeacon` of @acme/beacon";
@@ -148,23 +133,17 @@ describe("gwen:features — the notes of a build", { timeout: TIMEOUT }, () => {
   });
 
   it("warning on a shared line", async () => {
-    const off = async (): Promise<readonly string[]> =>
-      (await build({ features: { beacon: false } })).warnings;
-    // The compiler splits a line of a `.ts`: the source is read again to find the written key.
-    const split = async (code: string): Promise<readonly string[]> => {
-      game.write("game.ts", `${TYPES}export const a = ${code};\n`);
-      return off();
+    // The compiler splits a line of a `.ts`, and keeps one of a `.js`.
+    const off = async (file: string, code: string): Promise<readonly string[]> => {
+      game.write(file, `${file.endsWith(".ts") ? TYPES : ""}export const a = ${code};\n`);
+      return (await build({ features: { beacon: false } })).warnings;
     };
-    const object = await split(`(e, o) => ({ s: e.useService("beacon"), l: makeLamp(o) })`);
-    const calls = await split(`(e, m) => { e.useService("beacon"); e[m]("beacon"); }`);
-    // A `.js` keeps its line: the warning still names the written key, the first use.
-    game.write("main.js", `export const a = (e, o) => [e.useService("beacon"), makeLamp(o)];\n`);
     const ts = [warning("game.ts:7", SERVICE)];
-    expect({ object, calls, js: await off() }).toEqual({
-      object: ts,
-      calls: ts,
-      js: [warning("main.js:1", SERVICE)],
-    });
+    expect({
+      object: await off("game.ts", `(e, o) => ({ s: e.useService("beacon"), l: makeLamp(o) })`),
+      calls: await off("game.ts", `(e, m) => { e.useService("beacon"); e[m]("beacon"); }`),
+      js: await off("main.js", `(e, o) => [e.useService("beacon"), makeLamp(o)]`),
+    }).toEqual({ object: ts, calls: ts, js: [warning("main.js:1", SERVICE)] });
   });
 
   it("doubt import rule", async () => {

@@ -509,7 +509,8 @@ class Scan {
 }
 
 /**
- * The uses of optional features in one parsed module, in source order, one per feature and line.
+ * The uses of optional features in one parsed module, in source order, one per feature and line,
+ * two when a doubt of a rule alone comes before one the scan could not read.
  * `rules` are the rules the modules declare, already narrowed to this module. `reachAt`, for a
  * package module, gives each use its reach: two units of a line then keep a use each.
  */
@@ -537,14 +538,13 @@ export function scanProgram(
   for (const { feature, at, what, doubt, guess, quiet } of found.sort((a, b) => a.at - b.at)) {
     const line = lineColumn(code, at).line;
     const place = reachAt?.(at);
-    const key = `${feature}:${line}:${place?.unit ?? ""}`;
+    const own = `${feature}:${line}:${place?.unit ?? ""}`;
+    // Beside a doubt of a rule alone, one the scan could not read is kept too: only it has a note.
+    const beside = uses.get(own)?.quiet === true && doubt && quiet !== true;
+    const key = beside ? `${own}:unread` : own;
     const kept = uses.get(key);
-    if (kept !== undefined) {
-      // A doubt on code the scan could not read wins over one of a rule alone: it has a note.
-      const unread = kept.quiet === true && doubt && quiet !== true;
-      // Else the first use of a line stays, but a guess gives way to a sure one.
-      if (!unread && (!kept.guess || doubt)) continue;
-    }
+    // The first use of a line stays, but a guess gives way to a sure one.
+    if (kept !== undefined && (!kept.guess || doubt)) continue;
     const rest = { ...(quiet && { quiet }), ...(place && { reach: place.reach }) };
     uses.set(key, { feature, what, file, line, doubt, guess: guess === true, ...rest });
   }

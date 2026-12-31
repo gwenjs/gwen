@@ -3,11 +3,11 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Plugin } from "vite";
 import type { FeaturesOption } from "../../src/features/flags.js";
-import type { ModuleFeatureInput } from "../../src/features/names.js";
 import type { GwenDefiner } from "../../src/pipeline/types.js";
 import { gwenFeaturesPlugin } from "../../src/plugins/features.js";
 import { createServer } from "../isolated-server.js";
-import { buildGame, project, READER, readLast, TIMEOUT, type Project } from "./reach-helpers.js";
+import { BEACON, buildGame, project, READER, readLast, TIMEOUT } from "./reach-helpers.js";
+import type { Project } from "./reach-helpers.js";
 
 /** Six lines the compiled text does not keep: every line under them moves. */
 const TYPES = `export interface Cave {\n  readonly depth: number;\n}\nexport type Depth = {\n  readonly value: number;\n};\n`;
@@ -201,16 +201,7 @@ describe("gwen:features — the place a message names", { timeout: TIMEOUT }, ()
 
   it("dev keeps the line after a later config", async () => {
     // A rule of a module: the line of the source is found with the rules of that server only.
-    const beacon: ModuleFeatureInput = {
-      name: "beacon",
-      module: "@acme/beacon",
-      required: false,
-      flag: "__GWEN_BEACON__",
-      uses: [{ call: "makeLamp", from: "@acme/beacon", option: "lit" }],
-      with: [],
-      packages: [],
-    };
-    let modules = [beacon];
+    let modules = [BEACON];
     const plugin = gwenFeaturesPlugin(
       () => ({ beacon: false }),
       undefined,
