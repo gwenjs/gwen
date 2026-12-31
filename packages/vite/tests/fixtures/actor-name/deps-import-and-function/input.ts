@@ -2,6 +2,7 @@ import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 
 export const prefab = definePrefab([]);
 
+// prettier-ignore
 export const Boss = defineActor(prefab, () => {
   useActor(Other);
   useActor(Helper);

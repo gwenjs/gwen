@@ -4,10 +4,10 @@ export const prefab = definePrefab([], { name: "prefab" });
 
 export const A = defineActor("A", prefab, () => 0);
 
+// prettier-ignore
 export const Boss = defineActor("Boss", prefab, () => {
   useActor(A);
   useActor(A);
-});
-Boss._plugin._deps = [A._plugin];
+}, { deps: [A] });
 
 export const kept = (/*@map*/ bossMark) => bossMark;

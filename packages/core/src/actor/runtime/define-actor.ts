@@ -295,8 +295,8 @@ export function defineActor<Props, PublicAPI>(
     despawn,
   };
 
-  // The Vite transform may later overwrite this with the injected array.
-  // Explicit options take precedence during the current module evaluation.
+  // The Vite transform writes what the factory needs into `options.deps`. It assigns `_deps`
+  // after the declaration only for a dependency declared later in that declaration.
   if (options?.deps !== undefined) _plugin._deps = options.deps.map((d) => d._plugin);
 
   const definition: ActorDefinition<Props, PublicAPI> = {

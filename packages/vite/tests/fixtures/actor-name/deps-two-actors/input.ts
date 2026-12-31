@@ -6,6 +6,7 @@ export const A = defineActor("A", prefab, () => 0);
 
 export const B = defineActor("B", prefab, () => 0);
 
+// prettier-ignore
 export const Boss = defineActor(prefab, () => {
   useActor(A);
   useActor(B);

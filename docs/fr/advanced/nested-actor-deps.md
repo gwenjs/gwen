@@ -82,9 +82,9 @@ const bullet = useActor(BulletActor)
 
 `useActor(Y)` fait échouer le build avec `VITE:TRANSFORM_UNSUPPORTED` quand `Y` n'est pas une liaison de portée module (paramètre de factory ou liaison locale), ou quand `Y` est un `const`, un `let`, un `var` ou une `class` déclaré après l'acteur. Un import ou une déclaration de fonction est accepté. Déclarez `Y` à la portée du module, au-dessus de l'acteur, ou listez-le avec l'option `deps`.
 
-### Une option `deps` explicite l'emporte
+### Votre option `deps` passe en premier
 
-Quand l'appel `defineActor` passe déjà une option `deps` dans un objet littéral `{ deps: [...] }` écrit après le factory, le transform n'analyse pas le factory et n'écrit pas une autre liste de dépendances. L'option que vous avez écrite est celle qui s'exécute. Une valeur `deps` passée par une variable n'est pas vue, et le transform écrit quand même sa propre liste. Une liste de dépendances déjà présente dans le module est laissée telle quelle.
+Le transform écrit sa liste dans l'option `deps` de l'appel `defineActor`. Quand vous passez déjà `deps`, dans l'appel ou par une variable, vos acteurs viennent en premier et ceux trouvés dans le factory suivent, sans doublon. Quand l'appel lui-même écrit une clé `deps`, un `useActor(Y)` impossible à lister (liaison locale, paramètre, déclaration plus bas) est ignoré et ne fait pas échouer le build. Une liste de dépendances affectée à la main dans le module est laissée telle quelle.
 
 ### Sans `@gwenjs/vite`
 

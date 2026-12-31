@@ -4,6 +4,7 @@ export const prefab = definePrefab([]);
 
 export const A = defineActor("A", prefab, () => 0);
 
+// prettier-ignore
 export const Named = defineActor("Kept", prefab, () => {
   useActor(A);
 });
