@@ -56,6 +56,18 @@ const listsOf = /* @__PURE__ */ new WeakMap<object, Lists>();
 /** Stands for the callback of an ended state until its list can shrink. */
 function ended(): void {}
 
+/** `fn`, which pins `lists` while it runs. Apart: {@link claim} makes no context with no `fn`. */
+function pinning(fn: VoidFn, lists: Lists): VoidFn {
+  return (): void => {
+    lists.pinned += 1;
+    try {
+      fn();
+    } finally {
+      lists.pinned -= 1;
+    }
+  };
+}
+
 /**
  * Add to `made` what an `enter` put on `list` from `from` on. Each one stays at its place, so a loop
  * on the list still reaches it, and pins the lists of its actor while it runs.
@@ -64,14 +76,7 @@ function claim(list: VoidFn[], from: number, made: VoidFn[] | null, lists: Lists
   for (let i = from; i < list.length; i++) {
     const fn = uncheckedAt(list, i);
     if (fn === ended || claimed.has(fn)) continue;
-    const call = (): void => {
-      lists.pinned += 1;
-      try {
-        fn();
-      } finally {
-        lists.pinned -= 1;
-      }
-    };
+    const call = pinning(fn, lists);
     claimed.add(call);
     list[i] = call;
     (made ??= []).push(call);
