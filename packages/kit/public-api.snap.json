@@ -72,6 +72,8 @@
       "GwenBroughtModules",
       "GwenBuildHooks",
       "GwenCallSite",
+      "GwenConstantCall",
+      "GwenConstantReport",
       "GwenErrorCodeString",
       "GwenImportBinding",
       "GwenKit",

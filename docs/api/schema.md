@@ -125,6 +125,28 @@ Dependency range of the linked framework group: core, kit, schema, math, physics
 
 Values: `CORE_RANGE`, `FRAMEWORK_RANGES`.
 
+## Constant calls {#constant-calls}
+
+A module says in `constantCalls` that a call of its package takes constant data. `GwenConstantCall` and `GwenConstantReport` are types, exported by `@gwenjs/schema` and `@gwenjs/kit/module`.
+
+Nothing calls `check` yet: a wrong value of a call does not stop the build.
+
+### GwenConstantCall
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | `string` | `<namespace>:<rule>` in lower case, as a source transform. `gwen:` is reserved. |
+| `call` | `string` | The name exported. |
+| `from` | `string` | The import source. |
+| `argument` | `number` | Position of the argument that holds the data, from 0. |
+| `check` | `(value: unknown, report: GwenConstantReport) => void` | Checks the value of the argument. Optional. |
+
+### GwenConstantReport
+
+| Method | Description |
+|---|---|
+| `raise(path: readonly (string \| number)[], error: GwenError): never` | Stops the build at the value of `path`, with the error of the kit. An empty path (`[]`) is the argument itself. |
+
 ## Assets contract
 
 Types only. A loader package provides `AssetsService` and extends `AssetValueMap`. This contract has no runtime value. `ASSETS:` codes belong to `@gwenjs/assets`.

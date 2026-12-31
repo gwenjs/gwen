@@ -328,6 +328,10 @@ export type {
   GwenSlotOverrides,
 } from "./module-slots";
 
+// ─── Constant calls ──────────────────────────────────────────────────────────
+
+export type { GwenConstantCall, GwenConstantReport } from "./constant-call";
+
 // ─── Source transform ────────────────────────────────────────────────────────
 
 export type {

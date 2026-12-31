@@ -7,6 +7,7 @@ import type { AnyGwenModule, GwenBuildHooks } from "@gwenjs/kit/module";
 import type { GwenConfigIssue } from "@gwenjs/schema";
 import { pushModuleIssues, readConfigFile, readExplicitVariant } from "./config";
 import type { ResolvedGwenConfig } from "./config";
+import { readConstantCalls } from "./constant-calls";
 import { linkContracts } from "./contracts";
 import { resolveCoreBuild } from "./core-build";
 import { causeText } from "./error-codes";
@@ -51,6 +52,7 @@ interface Project {
   readonly prepared: ReturnType<typeof prepareModules>;
   readonly picked: ReturnType<typeof resolveCoreBuild>;
   readonly linked: ReturnType<typeof linkContracts>;
+  readonly constants: ReturnType<typeof readConstantCalls>;
   readonly runs: ReturnType<typeof prepareModules>["builtIn"];
   readonly issues: GwenConfigIssue[];
 }
@@ -94,8 +96,9 @@ export async function readProject(config: ResolvedGwenConfig, reading: Reading):
   const runs = [...prepared.builtIn, ...prepared.users];
   const running = runs.map((run) => run.mod);
   const linked = linkContracts(running, config.contracts, readConfigFile(config));
-  const issues = [...graph.issues, ...prepared.issues, ...picked.issues, ...linked.issues];
-  return { defaults, graph, prepared, picked, linked, runs, issues };
+  const constants = readConstantCalls(running);
+  const issues = [graph, prepared, picked, linked, constants].flatMap((each) => each.issues);
+  return { defaults, graph, prepared, picked, linked, constants, runs, issues };
 }
 
 /** {@link readProject} for `GwenApp.inspect`: each problem is kept and the reading goes on. */

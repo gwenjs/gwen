@@ -195,7 +195,7 @@ export const InputPlugin = definePlugin(
 
 Build-time module authoring.
 
-**Exports:** `defineGwenModule`, `validateGwenModule`, `GwenModuleDefinitionError`, `GwenModule` (type), `GwenModuleDefinition` (type), `GwenKit` (type), `GwenBuildHooks` (type), `GwenBaseConfig` (type)
+**Exports:** `defineGwenModule`, `validateGwenModule`, `GwenModuleDefinitionError`, `GwenModule` (type), `GwenModuleDefinition` (type), `GwenKit` (type), `GwenBuildHooks` (type), `GwenBaseConfig` (type), `GwenConstantCall` (type), `GwenConstantReport` (type)
 
 **Usage:**
 ```ts check
@@ -270,6 +270,7 @@ interface GwenModuleDefinition<Options extends object = Record<string, never>> {
   }
   defaults?: DeepPartial<Options>
   implements?: import('@gwenjs/schema').GwenImplements
+  constantCalls?: readonly import('@gwenjs/schema').GwenConstantCall[]
   features?: readonly GwenModuleFeature[] | ((options: Options) => readonly GwenModuleFeature[])
   setup(options: Options, gwen: GwenKit): void | Promise<void>
   validate?(options: Options): readonly GwenConfigIssue[]
@@ -280,6 +281,8 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B 
 interface Options { mixer: { volume: number; muted: boolean } }
 export const definition: Equal<GwenModuleDefinition<Options>, EngineDefinition<Options>> = true
 ```
+
+`constantCalls` lists the calls of the module that take constant data, see [`GwenConstantCall`](./schema#constant-calls). It is data, read without running `setup`. A wrong entry, or a name used twice, is an `APP:CONFIG_INVALID` issue with its path, for example `<module>.constantCalls.0.argument`. `GwenApp.constantCalls` lists the rules. Nothing calls `check` yet: a wrong value of a call does not stop the build.
 
 #### GwenKit
 

@@ -125,6 +125,28 @@ Plage de dépendance du groupe framework lié : core, kit, schema, math, physics
 
 Valeurs : `CORE_RANGE`, `FRAMEWORK_RANGES`.
 
+## Appels à données constantes {#constant-calls}
+
+Un module dit dans `constantCalls` qu'un appel de son paquet prend des données constantes. `GwenConstantCall` et `GwenConstantReport` sont des types, exportés par `@gwenjs/schema` et `@gwenjs/kit/module`.
+
+Rien n’appelle encore `check` : une valeur fausse dans un appel n'arrête pas le build.
+
+### GwenConstantCall
+
+| Champ | Type | Description |
+|---|---|---|
+| `name` | `string` | `<espace>:<règle>` en minuscules, comme une transformation de source. `gwen:` est réservé. |
+| `call` | `string` | Le nom exporté. |
+| `from` | `string` | La source de l'import. |
+| `argument` | `number` | Position de l'argument qui porte les données, à partir de 0. |
+| `check` | `(value: unknown, report: GwenConstantReport) => void` | Vérifie la valeur de l'argument. Facultatif. |
+
+### GwenConstantReport
+
+| Méthode | Description |
+|---|---|
+| `raise(path: readonly (string \| number)[], error: GwenError): never` | Arrête le build à la valeur de `path`, avec l'erreur du kit. Un chemin vide (`[]`) désigne l'argument lui-même. |
+
 ## Contrat des assets
 
 Types seulement. Un package de chargement fournit `AssetsService` et étend `AssetValueMap`. Ce contrat n'a aucune valeur à l'exécution. Les codes `ASSETS:` appartiennent à `@gwenjs/assets`.

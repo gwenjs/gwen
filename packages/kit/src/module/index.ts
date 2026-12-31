@@ -28,4 +28,6 @@ export type {
   GwenErrorCodeString,
   GwenTransformContext,
   GwenSourceTransform,
+  GwenConstantCall,
+  GwenConstantReport,
 } from "@gwenjs/schema";
