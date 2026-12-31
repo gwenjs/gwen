@@ -31,7 +31,8 @@
     "**/*.d.ts",
     "crate/**",
     "**/wasm/**",
-    "packages/*/build-tools/**"
+    "packages/*/build-tools/**",
+    "packages/vite/tests/fixtures/built-code/**"
   ],
   "overrides": [
     {
