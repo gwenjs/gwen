@@ -31,6 +31,8 @@ These files are injected as static `import` statements in the virtual entry modu
 
 It does not change the folder of the game, the one of `gwen.config.ts`. GWEN reads there `src/`, the local plugins and modules, `globalCss`, a relative `src` of a plugin and `dist/gwen-manifest.json`, and writes `.gwen` there. A game that kept its scenes in `web/src/scenes` moves them to `src/scenes`.
 
+When `vite.root` is a folder of the game, such as `web`, the dev server also watches `gwen.config.ts`, `src` and the local plugins and modules folders. A plugins or modules folder out of `src` must be there when the server starts. The dev server serves the folder of the game beside Vite's default. A `server.fs.allow` you write stays as written: add the folder of the game to it. A Vite root out of the folder of the game is not supported.
+
 ## Vite plugins
 
 Put a Vite plugin in `vite.plugins`. It runs in `gwen build` and in `gwen dev`, as if written after `gwen()` in a `vite.config.ts`. A change of `gwen.config.ts` restarts the dev server with the new plugins.

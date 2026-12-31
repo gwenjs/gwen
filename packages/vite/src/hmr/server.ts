@@ -2,11 +2,11 @@ import { existsSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { ViteDevServer } from "vite";
 import { ViteErrorCodes } from "../errors.generated.js";
+import { gameRoot } from "../game-root.js";
 import { followFirstScan } from "./first-scan.js";
 import type { GwenHmrReload } from "./runtime.js";
 
 const RELOAD_EVENT = "gwen:hmr-reload";
-
 type SendServer = Pick<ViteDevServer, "ws" | "config">;
 type WatchServer = Pick<ViteDevServer, "ws" | "config" | "watcher" | "moduleGraph">;
 
@@ -137,7 +137,7 @@ export function watchFileList(
     last.set(file, event);
     const mod = server.moduleGraph.getModuleById(spec.virtual);
     if (mod !== undefined && mod !== null) server.moduleGraph.invalidateModule(mod);
-    const shown = shownPath(server.config.root, file);
+    const shown = shownPath(gameRoot(server.config), file);
     queueReload(server, {
       code: ViteErrorCodes.HMR_FILE_LIST_CHANGED,
       file: shown,
@@ -161,7 +161,7 @@ export function watchRestart(
 ): () => void {
   return listen(server, ["change", "add", "unlink"], (event, file) => {
     if (!spec.match(file)) return;
-    const shown = shownPath(server.config.root, file);
+    const shown = shownPath(gameRoot(server.config), file);
     queueReload(
       server,
       { code: spec.code, file: shown, reason: `${shown} ${VERB[event]}` },
