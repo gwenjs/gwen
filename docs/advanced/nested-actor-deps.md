@@ -84,7 +84,7 @@ const bullet = useActor(BulletActor)
 
 ### Your `deps` option comes first
 
-The transform writes its list in the `deps` option of the `defineActor` call. When you already pass `deps`, in the call or through a variable, your actors come first and the ones found in the factory follow, with no double. When the call itself writes a `deps` key, a `useActor(Y)` that cannot be listed (a local, a parameter, a later declaration) is skipped and does not fail the build. A dependency list the module assigns by hand is left as it is.
+The transform writes its list in the `deps` option of the `defineActor` call. When you already pass `deps`, in the call or through a variable, your actors come first and the ones found in the factory follow, with no double. When the call itself writes a `deps` key, a `useActor(Y)` that cannot be listed (a local, a parameter, a later declaration) is skipped and does not fail the build. A factory written in parentheses builds the same way: such a name is skipped there too. A dependency list the module assigns by hand is left as it is.
 
 ### Without `@gwenjs/vite`
 
