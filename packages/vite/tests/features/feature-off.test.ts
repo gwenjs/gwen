@@ -10,6 +10,9 @@ function use(feature: string, file = "src/game.ts", line = 3): FeatureUse {
   return { feature, what: `a use of ${feature}`, file, line, doubt: false };
 }
 
+/** The place of a use whose line is the one of the source. */
+const written = ({ file, line }: FeatureUse): string => `${file}:${line}`;
+
 /** The code and message of the error `run` throws. `no throw` when it does not throw. */
 function failureOf(run: () => unknown): { readonly code: string; readonly message: string } {
   try {
@@ -24,7 +27,9 @@ function failureOf(run: () => unknown): { readonly code: string; readonly messag
 describe("FEATURE_OFF — plan and resolve", () => {
   it("resolveFeatures throws on a use of a false feature", () => {
     const plan = planFeatures({ sceneHistory: false });
-    const failure = failureOf(() => resolveFeatures(plan, [use("sceneHistory", "src/a.ts", 3)]));
+    const failure = failureOf(() =>
+      resolveFeatures(plan, [use("sceneHistory", "src/a.ts", 3)], written),
+    );
     expect(failure.code).toBe(CODE);
     expect(failure.message).toContain("src/a.ts:3");
     expect(failure.message).toContain("features.sceneHistory is false in the config");
@@ -78,13 +83,19 @@ describe("FEATURE_OFF — plan and resolve", () => {
 
   it("a with source on by a use throws on a false target", () => {
     const hold = planFeatures({ simulationHold: false, hiddenHold: false });
-    const failure = failureOf(() => resolveFeatures(hold, [use("sceneGuards", "src/a.ts", 3)]));
+    const failure = failureOf(() =>
+      resolveFeatures(hold, [use("sceneGuards", "src/a.ts", 3)], written),
+    );
     expect(failure.code).toBe(CODE);
     expect(failure.message).toContain("features.simulationHold is false in the config");
     expect(failure.message).toContain('"scenes" is on');
     expect(failure.message).toContain("src/a.ts:3");
     const scenes = failureOf(() =>
-      resolveFeatures(planFeatures({ scenes: false }), [use("sceneGuards", "src/b.ts", 5)]),
+      resolveFeatures(
+        planFeatures({ scenes: false }),
+        [use("sceneGuards", "src/b.ts", 5)],
+        written,
+      ),
     );
     expect(scenes.code).toBe(CODE);
     expect(scenes.message).toContain("features.scenes is false in the config");

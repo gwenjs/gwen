@@ -10,6 +10,7 @@
 import { GwenError } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../errors.generated.js";
 import { devHint } from "../pipeline/dev-hint.js";
+import { fileAlone, type PlaceOf } from "./flags.js";
 import type { LinkedModule } from "./asks.js";
 import { liveUses, type ModuleText } from "./live.js";
 import { ImportsCache } from "./module-imports.js";
@@ -212,12 +213,13 @@ export class FeatureGraph {
   /**
    * Reads again which uses the game reaches, at the end. Throws `VITE:FEATURE_OFF` for one of a
    * left out feature: a late module. A doubt counts if the scan read it and `fixed` lacks it.
+   * `place` writes where that use is, once it is refused.
    */
-  refuse(fixed: ReadonlyMap<string, unknown>): void {
+  refuse(fixed: ReadonlyMap<string, unknown>, place: PlaceOf = fileAlone): void {
     this.reached = liveUses(this.uses, this.links, this.edges, this.whole);
     for (const use of this.reached.keys()) {
       const counts = !use.doubt || (this.read.has(use) && !fixed.has(use.feature));
-      if (counts && this.values.get(use.feature) === false) throw this.leftOut(use);
+      if (counts && this.values.get(use.feature) === false) throw this.leftOut(use, place);
     }
   }
 
@@ -305,10 +307,10 @@ export class FeatureGraph {
     } else this.arm();
   }
 
-  private leftOut(use: FeatureUse): GwenError {
+  private leftOut(use: FeatureUse, place: PlaceOf): GwenError {
     return new GwenError(
       ViteErrorCodes.FEATURE_OFF,
-      `${use.file}:${use.line} uses ${use.what}, but the "${use.feature}" feature was left out: ` +
+      `${place(use)} uses ${use.what}, but the "${use.feature}" feature was left out: ` +
         `the scan was over when this module was read.`,
       {
         composable: "gwen",

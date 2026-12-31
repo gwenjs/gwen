@@ -143,6 +143,7 @@ describe("gwen() — FEATURE_OFF with pre-bundled packages on the dev server", (
       path.join(root, "linked/fixture-plugin"),
       path.join(root, "node_modules/fixture-plugin"),
     );
+    writePackage("node_modules/installed-plugin", "installed-plugin", USE);
     write("main.js", `export { go } from "fixture-plugin";\n`);
     await withServer(["@gwenjs/core/scene"], async (server) => {
       await expectCoreServed(server);
@@ -152,6 +153,13 @@ describe("gwen() — FEATURE_OFF with pre-bundled packages on the dev server", (
       ).rejects.toMatchObject({
         code: CODE,
         message: expect.stringContaining("linked/fixture-plugin/index.js:2"),
+      });
+      // An installed one the optimizer leaves alone, its use in a function: the line stays.
+      await expect(
+        server.transformRequest("/node_modules/installed-plugin/index.js"),
+      ).rejects.toMatchObject({
+        code: CODE,
+        message: expect.stringContaining("node_modules/installed-plugin/index.js:2"),
       });
     });
   }, 60_000);
