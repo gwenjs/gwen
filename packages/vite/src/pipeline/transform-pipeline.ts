@@ -462,13 +462,13 @@ export function createTransformPipeline(options: {
       if (!barrelCache.has(id)) return;
       barrelCache.clear();
     },
-    // Vite sends nothing for a save of a module it never analyzed: a file refused at its first
-    // load would stay on the page.
-    hotUpdate({ modules }): void {
-      const stuck = modules.some(
+    // Vite stops at a module it never analyzed, so a file refused at its first load would stay on
+    // the page. Its importers are analyzed: Vite walks up from them and decides what to send.
+    hotUpdate({ modules }) {
+      const stuck = modules.filter(
         ({ id, isSelfAccepting }) => isSelfAccepting === undefined && refused.has(id ?? ""),
       );
-      if (stuck) this.environment.hot.send({ type: "full-reload" });
+      return [...modules, ...stuck.flatMap(({ importers }) => [...importers])];
     },
     rearm,
     reconfigure,
