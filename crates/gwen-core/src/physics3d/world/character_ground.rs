@@ -108,35 +108,6 @@ pub(super) fn step_ahead(
     })
 }
 
-/// Where a climb that took `shape` from `pose` up and along to `end` leaves it: back down on what
-/// is under it, so it keeps only the height that the move along needs. Returns the move from
-/// `pose`. `None` when that is no higher, or when a fall would slide the character off what holds
-/// it.
-pub(super) fn set_down(
-    queries: &QueryPipeline,
-    cc: &KinematicCharacterController,
-    shape: &dyn Shape,
-    pose: &Pose,
-    mut end: Pose,
-) -> Option<Vector> {
-    let up = end.translation.y - pose.translation.y;
-    let options = ShapeCastOptions {
-        target_distance: length(cc.offset),
-        stop_at_penetration: false,
-        max_time_of_impact: up.max(0.0),
-        compute_impact_geometry_on_penetration: true,
-    };
-    let (_, under) = queries.cast_shape(&end, -Vector::Y, shape, options)?;
-    end.translation.y -= under.time_of_impact;
-    // A face too steep to stand on holds a round shape by its side, which then follows the edge
-    // up. Under a flat bottom it holds nothing: a box lifted so would fall back the next frame.
-    let bottom = shape.compute_local_aabb().mins.y;
-    let held = under.normal1.y >= cc.max_slope_climb_angle.cos()
-        || under.witness2.y > bottom + length(cc.offset);
-    let moved = end.translation - pose.translation;
-    (moved.y > 0.0 && held).then_some(moved)
-}
-
 /// The lengths of a controller are all set in metres.
 pub(super) fn length(value: CharacterLength) -> f32 {
     let (CharacterLength::Absolute(metres) | CharacterLength::Relative(metres)) = value;
