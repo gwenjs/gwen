@@ -111,12 +111,12 @@ export async function importUserFile(
   // An entry jiti holds is the one the config runs. The config itself always asks Node first: a
   // second load gives the first value.
   if (config === undefined && ours.has(path)) return byJiti();
+  // A restart of Vite can run a new `gwen()`, which asks for no `fresh`: a changed file is still
+  // read again, whoever reads the config now.
+  if (config !== undefined && changedOnDisk()) forget();
   try {
     return await readByNode(path);
   } catch (error) {
-    // A restart of Vite can run a new `gwen()`, which asks for no `fresh`: a changed file is
-    // still read again.
-    if (config !== undefined && changedOnDisk()) forget();
     return byJiti({ error });
   }
 }
