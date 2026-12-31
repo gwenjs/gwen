@@ -56,7 +56,8 @@ describe.runIf(__GWEN_DEV__)("useTraitOf and hotReplaceActor", () => {
       const id = engine.run(() => useActor(Unit).spawn());
       const before = read(id)?.tag;
       const report = await hotReplaceActor(Unit, unit("half", true));
-      expect([before, report.failed, read(id)]).toEqual(["old", 1, undefined]);
+      const applied = expect.objectContaining({ status: "applied", failed: 1 });
+      expect([before, report, read(id)]).toEqual(["old", applied, undefined]);
     } finally {
       await engine.stop();
     }
