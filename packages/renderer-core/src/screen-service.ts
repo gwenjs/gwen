@@ -18,7 +18,9 @@ import type {
   ViewportRegion,
   ViewportScreenInfo,
 } from "@gwenjs/schema";
+import { canvasOf, type LayerManager } from "./layer-manager.js";
 import { ScreenErrorCodes } from "./screen-errors.js";
+import { scrollBack, writesHeight } from "./screen-size-providers.js";
 import type { ViewportManager } from "./viewport-manager.js";
 
 export type {
@@ -95,6 +97,25 @@ export function placeRect(
   out.height = (sides[3] ?? 0) * ky - out.y;
 }
 
+/** Game pixels per page pixel on one axis: 1 for a side of 0, or under 1 px from the one of the game. */
+function ratioOf(game: number, side: number): number {
+  return game === 0 || side === 0 || Math.abs(side - game) < 1 ? 1 : game / side;
+}
+
+/**
+ * Whether the height of `root` is one its page wrote: only a `body` can have none. The question
+ * writes its style for a moment, so the scroll of the window and of `body` is put back.
+ */
+function hasHeight(root: HTMLElement): boolean {
+  if (root !== root.ownerDocument.body) return true;
+  const { scrollX, scrollY } = window;
+  const { scrollTop } = root;
+  const writes = writesHeight(root);
+  if (root.scrollTop !== scrollTop) root.scrollTop = scrollTop;
+  scrollBack(scrollX, scrollY);
+  return writes;
+}
+
 /** The pixels of `useScreen()` are CSS pixels. */
 const css = { x: 0, y: 0, width: 0, height: 0 };
 const CSS_DENSITY = { dpr: 1 };
@@ -109,6 +130,8 @@ export class ScreenServiceImpl implements ScreenService {
   ch = 0;
   private _dpr = 1;
   private _provider: ViewportBoundsProvider | undefined;
+  /** The layers of the render host while the game runs: `toGamePoint` measures them. */
+  layers: LayerManager | undefined;
 
   constructor(log: GwenLogger, vm: ViewportManager) {
     this._log = log;
@@ -174,6 +197,38 @@ export class ScreenServiceImpl implements ScreenService {
         info.bounds = undefined;
       }
     }
+  }
+
+  toGamePoint(
+    clientX: number,
+    clientY: number,
+    out: { x: number; y: number; scaleX: number; scaleY: number },
+  ): void {
+    const layers = this.layers;
+    const root = layers?.root;
+    if (layers === undefined || root === undefined) {
+      out.x = clientX;
+      out.y = clientY;
+      out.scaleX = out.scaleY = 1;
+      return;
+    }
+    const canvas = canvasOf(layers);
+    const rect = (canvas ?? root).getBoundingClientRect();
+    let { left, top, width, height } = rect;
+    if (canvas === undefined) {
+      // The padding box, not rounded: `offset` and `client` sides differ by borders and scroll bar.
+      left += root.clientLeft;
+      top += root.clientTop;
+      width = root.clientWidth && width - (root.offsetWidth - root.clientWidth);
+      height = root.clientHeight && height - (root.offsetHeight - root.clientHeight);
+    }
+    const scaleX = ratioOf(this.cw, width);
+    let scaleY = ratioOf(this.ch, height);
+    if (scaleY !== 1 && canvas === undefined && !hasHeight(root)) scaleY = 1;
+    out.x = (clientX - left) * scaleX;
+    out.y = (clientY - top) * scaleY;
+    out.scaleX = scaleX;
+    out.scaleY = scaleY;
   }
 
   private _refreshPixels(id: string, info: _MutableInfo): void {

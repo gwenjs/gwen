@@ -238,6 +238,35 @@ Hôte `screenService`. `devicePixelRatio` vaut `1` avant tout appel à `setConta
 |---|---|
 | `devicePixelRatio` | `1` avant `setContainerSize`, puis le dernier argument `dpr`. |
 | `setContainerSize(width, height, dpr?)` | Met à jour la taille du conteneur. `dpr` est optionnel. |
+| `toGamePoint?(clientX, clientY, out)` | Écrit dans `out` le point du jeu sous un point de la page. Optionnel : un `screenService` à vous peut s'en passer, appelez-le donc avec `?.`. |
+
+`toGamePoint` prend un point de la page, comme `event.clientX` et `event.clientY`. `out.x` et `out.y` sont en pixels CSS du jeu, ceux que `useScreen()` partage entre les viewports, depuis le coin en haut à gauche du jeu. `out.scaleX` et `out.scaleY` sont le ratio, en pixels du jeu par pixel de la page : `out.x = (clientX - left) * out.scaleX`, et `y` de même.
+
+- La boîte est le canvas du renderer de surface monté. Sans surface, c'est la boîte de padding de la racine du jeu : sans bordure ni barre de défilement.
+- Un côté de la boîte à moins de 1 px de celui du jeu, ou un côté de 0, a un ratio de 1.
+- Sans surface, une racine `body` sans hauteur écrite a un ratio de hauteur de 1.
+- Sans racine, avant le démarrage du moteur et après son arrêt, `out` reçoit le point tel que donné, avec un ratio de 1.
+- Un `rotate` CSS du jeu, ou d'un élément autour de lui, n'est pas pris en charge.
+
+```ts check
+import { definePlugin } from '@gwenjs/kit/plugin'
+
+export const PointerPlugin = definePlugin({ provides: [] }, () => ({
+  name: 'my-game:pointer',
+  requires: { services: ['screenService'] },
+  setup(engine) {
+    const screen = engine.inject('screenService')
+    // Un seul objet, écrit à chaque mouvement.
+    const out = { x: 0, y: 0, scaleX: 1, scaleY: 1 }
+    const onMove = (event: PointerEvent): void => {
+      screen.toGamePoint?.(event.clientX, event.clientY, out)
+      // out.x, out.y : le pointeur, en pixels du jeu
+    }
+    window.addEventListener('pointermove', onMove)
+    engine.hooks.hook('engine:stop', () => window.removeEventListener('pointermove', onMove))
+  },
+}))
+```
 
 ## `pictureOf(engine, ref)`
 

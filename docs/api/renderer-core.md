@@ -531,6 +531,35 @@ The `screenService` host. `devicePixelRatio` is `1` before any `setContainerSize
 |---|---|
 | `devicePixelRatio` | `1` before `setContainerSize`, then the last `dpr` argument. |
 | `setContainerSize(width, height, dpr?)` | Updates the container size. `dpr` is optional. |
+| `toGamePoint?(clientX, clientY, out)` | Writes in `out` the game point under a point of the page. Optional: a `screenService` of your own may leave it out, so call it with `?.`. |
+
+`toGamePoint` takes a point of the page, such as `event.clientX` and `event.clientY`. `out.x` and `out.y` are in the CSS pixels of the game, the ones `useScreen()` splits between viewports, from the top left corner of the game. `out.scaleX` and `out.scaleY` are the ratio, in game pixels per page pixel: `out.x = (clientX - left) * out.scaleX`, and `y` alike.
+
+- The box is the canvas of the mounted surface renderer. With no surface, it is the padding box of the root of the game: no border, no scroll bar.
+- A side of the box under 1 px from the side of the game, or a side of 0, has a ratio of 1.
+- With no surface, a `body` root with no written height has a height ratio of 1.
+- With no root, before the engine starts and after it stops, `out` gets the point as given, with a ratio of 1.
+- A CSS `rotate` of the game, or of an element around it, is not supported.
+
+```ts check
+import { definePlugin } from '@gwenjs/kit/plugin'
+
+export const PointerPlugin = definePlugin({ provides: [] }, () => ({
+  name: 'my-game:pointer',
+  requires: { services: ['screenService'] },
+  setup(engine) {
+    const screen = engine.inject('screenService')
+    // One object, written at each move.
+    const out = { x: 0, y: 0, scaleX: 1, scaleY: 1 }
+    const onMove = (event: PointerEvent): void => {
+      screen.toGamePoint?.(event.clientX, event.clientY, out)
+      // out.x, out.y: the pointer, in game pixels
+    }
+    window.addEventListener('pointermove', onMove)
+    engine.hooks.hook('engine:stop', () => window.removeEventListener('pointermove', onMove))
+  },
+}))
+```
 
 ## Save storage
 

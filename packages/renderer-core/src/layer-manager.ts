@@ -26,6 +26,12 @@ import { writeCameraViews } from "./write-camera-views.js";
 
 const cameraPasses = new WeakMap<object, () => void>();
 const heldSizes = new WeakMap<object, () => void>();
+const canvases = new WeakMap<object, Element>();
+
+/** The canvas of a mounted surface of `layers`, or `undefined` with none. */
+export function canvasOf(layers: object): Element | undefined {
+  return canvases.get(layers);
+}
 
 /** Runs `give` in the `engine:render` hook of `layers`, before the camera pass. */
 export function setHeldSize(layers: object, give: () => void): void {
@@ -43,6 +49,8 @@ interface RegisteredRenderer {
   collector: RendererStatsCollectorImpl;
   /** True only after `mount()` has run for this registration. */
   mounted: boolean;
+  /** The element of the layer of a surface, once placed. */
+  canvas?: Element;
 }
 
 /**
@@ -255,6 +263,7 @@ export class LayerManager {
     } finally {
       this._removeNodes(rendererName);
       this._renderers.delete(rendererName);
+      this._keepCanvas();
     }
   }
 
@@ -340,6 +349,7 @@ export class LayerManager {
       }
       if (this._lastSize !== undefined) service.resize(...this._lastSize);
       renderer.mounted = true;
+      this._keepCanvas();
     } catch (error) {
       this._reportMountFailure(service.name, error);
       try {
@@ -349,6 +359,16 @@ export class LayerManager {
           `Renderer "${service.name}" failed to unmount after a failed mount: ${describeFailure(unmountError)}`,
         );
       }
+    }
+  }
+
+  /** Keep for `canvasOf` the canvas of the first mounted surface: a read of it allocates nothing. */
+  private _keepCanvas(): void {
+    canvases.delete(this);
+    for (const { mounted, canvas } of this._renderers.values()) {
+      if (!mounted || canvas === undefined) continue;
+      canvases.set(this, canvas);
+      return;
     }
   }
 
@@ -382,6 +402,7 @@ export class LayerManager {
     layerDef: { order: number; coordinate?: "world" | "screen" },
   ): void {
     const el = renderer.service.getLayerElement(layerName);
+    if (renderer.service.kind === "surface") renderer.canvas = el;
     el.style.position = "absolute";
     el.style.inset = "0";
     el.style.zIndex = String(layerDef.order);
