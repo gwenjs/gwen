@@ -92,7 +92,36 @@ describe("onEnable and onDisable made in a state", () => {
       const id = pool.acquire();
       go();
       await pool.release(id);
-      expect(take()).toEqual(["off 2a", "off 1b"]);
+      const released = take();
+
+      // One machine changes state inside the `enter` of another, whose entries come after its own.
+      let leave = (): void => {};
+      const nested = await poolOf(rig, "ends-nested", () => {
+        const second = useStates("a", {
+          a: { enter: () => onDisable(note("off 2a")) },
+          b: { enter: () => onDisable(note("off 2b")) },
+        });
+        const first = useStates("a", {
+          a: {},
+          b: {
+            enter: () => {
+              onDisable(note("off 1b"));
+              second.go("b");
+              onDisable(note("off 1b again"));
+            },
+          },
+          c: {},
+        });
+        leave = () => {
+          first.go("b");
+          first.go("c");
+        };
+      });
+      const other = nested.acquire();
+      leave();
+      await nested.release(other);
+
+      expect([released, take()]).toEqual([["off 2a", "off 1b"], ["off 2b"]]);
     });
   });
 
