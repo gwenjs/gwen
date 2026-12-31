@@ -5,6 +5,7 @@ import { resolveConfig } from "./isolated-server.js";
 import { flatPlugins } from "./hmr-helpers.js";
 import { gwen } from "../src/index.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
+import { actorName } from "../src/transforms/actor-name.js";
 import { hmrAccept } from "../src/transforms/hmr-accept.js";
 import { runPipeline } from "./transform-pipeline/helpers.js";
 
@@ -112,6 +113,24 @@ describe("gwen:hmr-accept", () => {
       "/src/actors/a.ts",
     );
     expect(out).toContain('"src/actors/a.ts", ["Hero","Foe"]);');
+  });
+
+  it("reports default export names", async () => {
+    const root = "/Users/me/game";
+    const out = await runPipeline(
+      [
+        'import { defineActor, definePrefab } from "@gwenjs/core/actor";',
+        "const prefab = definePrefab([]);",
+        "export default defineActor(prefab, () => 0) satisfies object;",
+        "",
+      ].join("\n"),
+      // `hmrAccept` gets no root of its own here: the name reads the root of the pipeline.
+      { units: [actorName, hmrAccept()], id: `${root}/src/actors/a.ts`, root },
+    );
+    const code = out?.code ?? "";
+    const written = /defineActor\("(a-[a-z][0-9a-z]{3})"/.exec(code)?.[1];
+    expect(written).toBeDefined();
+    expect(code).toContain(`["${written}"]);`);
   });
 
   it("the unit skips the ids its owner excludes", async () => {
