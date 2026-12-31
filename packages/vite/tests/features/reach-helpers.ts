@@ -85,6 +85,24 @@ export interface GameOptions {
   readonly external?: string[];
 }
 
+/** Loads the module whose id ends with `late` once `first` is parsed: the scan reads `first` before. */
+export function readLast(late: string, first: string): Plugin {
+  let done = (): void => undefined;
+  const parsed = new Promise<void>((resolve) => (done = resolve));
+  return {
+    name: "test:read-last",
+    // Before the loaders of Vite, which answer for `?raw`.
+    enforce: "pre",
+    moduleParsed(info) {
+      if (info.id.endsWith(first)) done();
+    },
+    async load(id) {
+      if (id.endsWith(late)) await parsed;
+      return null;
+    },
+  };
+}
+
 /** The errors a failed build holds. Vite wraps plugin errors in an aggregate. */
 export function failuresOf(error: unknown): Failure[] {
   const list: unknown[] =

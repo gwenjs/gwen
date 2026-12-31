@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Plugin } from "vite";
 import type { FeatureUse, ModuleFeatureInput } from "../../src/features/names.js";
-import { buildGame, NAV, project, TIMEOUT } from "./reach-helpers.js";
+import { buildGame, NAV, project, readLast, TIMEOUT } from "./reach-helpers.js";
 import type { GameOptions, Outcome, Project } from "./reach-helpers.js";
 
 /** One rule of each kind: a written key and a doubt import are doubts by themselves. */
@@ -56,22 +56,6 @@ const virtual = (code: string): Plugin => ({
   load: (id) => (id === "\0lamp.js" ? code : null),
 });
 
-/** Loads the module whose id ends with `late` once `first` is parsed: the scan reads `first` before. */
-function readAfter(late: string, first: string): Plugin {
-  let done = (): void => undefined;
-  const parsed = new Promise<void>((resolve) => (done = resolve));
-  return {
-    name: "test:read-after",
-    moduleParsed(info) {
-      if (info.id.endsWith(first)) done();
-    },
-    async load(id) {
-      if (id.endsWith(late)) await parsed;
-      return null;
-    },
-  };
-}
-
 let game: Project;
 beforeEach(() => {
   game = project();
@@ -119,7 +103,7 @@ describe("gwen:features — the notes of a build", { timeout: TIMEOUT }, () => {
     const alone = await build();
     // Beside an installed package read before it.
     game.write("main.js", `export { lamp } from "tool-kit";\nexport { far } from "linked-kit";\n`);
-    const beside = await build({ plugins: [readAfter("linked/index.js", "tool-kit/index.js")] });
+    const beside = await build({ plugins: [readLast("linked/index.js", "tool-kit/index.js")] });
     expect([alone.notes, beside.notes]).toEqual([[linked], [linked]]);
   });
 
@@ -133,8 +117,8 @@ describe("gwen:features — the notes of a build", { timeout: TIMEOUT }, () => {
     game.pkg("tool-kit", { "index.js": UNREAD });
     game.write("game.ts", UNREAD.replace("lamp", "own"));
     game.write("main.js", `export { lamp } from "tool-kit";\nexport { own } from "./game.ts";\n`);
-    const packageFirst = await build({ plugins: [readAfter("game.ts", "tool-kit/index.js")] });
-    const gameFirst = await build({ plugins: [readAfter("tool-kit/index.js", "game.ts")] });
+    const packageFirst = await build({ plugins: [readLast("game.ts", "tool-kit/index.js")] });
+    const gameFirst = await build({ plugins: [readLast("tool-kit/index.js", "game.ts")] });
     const own = [note("game.ts:1", OPTION)];
     expect([packageFirst.notes, gameFirst.notes]).toEqual([own, own]);
     expect(listed(packageFirst.doubts)).toEqual([["beacon", "node_modules/tool-kit/index.js"]]);
@@ -223,7 +207,7 @@ describe("gwen:features — the notes of a build", { timeout: TIMEOUT }, () => {
     game.write("main.js", `export * from "./a.ts";\nexport * from "./b.ts";\n`);
     game.write("a.ts", KEYED);
     game.write("b.ts", lamp);
-    const files = (await build({ plugins: [readAfter("b.ts", "a.ts")] })).notes;
+    const files = (await build({ plugins: [readLast("b.ts", "a.ts")] })).notes;
     expect({ oneLine, above, files }).toEqual({
       oneLine: { key: [note("game.ts:1", OPTION)], imported: [note("game.ts:1", OPTION)] },
       above: { key: [note("game.ts:2", OPTION)], imported: [note("game.ts:2", OPTION)] },
@@ -254,16 +238,8 @@ describe("gwen:features — the notes of a build", { timeout: TIMEOUT }, () => {
     });
     game.write("game.ts", `${NAV}export const go = () => useScenes().push("A");\n`);
     game.write("own.ts", `${KEYED.replace("held", "own")}${UNREAD}`);
-    game.write(
-      "main.js",
-      [
-        `export { held, all } from "tool-kit";`,
-        `export * from "./game.ts";`,
-        `export * from "./own.ts";`,
-        `export { glow } from "virtual:lamp";`,
-        ``,
-      ].join("\n"),
-    );
+    const sources = ["tool-kit", "./game.ts", "./own.ts", "virtual:lamp"];
+    game.write("main.js", sources.map((source) => `export * from "${source}";\n`).join(""));
     const built = await build({
       debug: true,
       plugins: [virtual(UNREAD.replace("lamp", "glow"))],

@@ -7,7 +7,7 @@ import type { ModuleFeatureInput } from "../../src/features/names.js";
 import type { GwenDefiner } from "../../src/pipeline/types.js";
 import { gwenFeaturesPlugin } from "../../src/plugins/features.js";
 import { createServer } from "../isolated-server.js";
-import { buildGame, project, READER, TIMEOUT, type Project } from "./reach-helpers.js";
+import { buildGame, project, READER, readLast, TIMEOUT, type Project } from "./reach-helpers.js";
 
 /** Six lines the compiled text does not keep: every line under them moves. */
 const TYPES = `export interface Cave {\n  readonly depth: number;\n}\nexport type Depth = {\n  readonly value: number;\n};\n`;
@@ -249,6 +249,14 @@ describe("gwen:features — the place a message names", { timeout: TIMEOUT }, ()
       definers: [LEVEL],
     });
     expect(errors).toEqual(refused("game.ts:8 uses an overlay"));
+    // Its text, imported raw and read after it, has no definer: the line stays for the notes.
+    game.write("main.js", `import "./game.ts?foo=1";\nimport "./game.ts?raw";\n`);
+    game.write("game.ts", LEVELS.replace(`{ overlay: "modal" }`, "globalThis.options"));
+    const { notes } = await buildGame(game, {
+      definers: [LEVEL],
+      plugins: [readLast("?raw", "?foo=1")],
+    });
+    expect(notes).toEqual(Array(4).fill(expect.stringContaining("game.ts:8 may have ")));
   });
 
   it("dev refuses a definer call", async () => {
