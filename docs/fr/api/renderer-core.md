@@ -338,7 +338,8 @@ export function useBadge(parent: HTMLElement): void {
 Limites connues :
 
 - Un acteur sans composant n'est jamais lu comme dormant : un rechargement à chaud pendant qu'il attend dans son pool sous une scène modale le montre.
-- Un `pause()` fait sous une scène modale le laisse visible jusqu'à la fermeture de la modale.
+- Un `pause()` ou un `resume()` fait sous une scène modale est vu à la fermeture de la modale.
+- En développement, un acteur mis en pause avant l'ouverture de la scène modale, puis rechargé à chaud sous elle, est visible jusqu'à la fermeture de la modale, où la pause est de nouveau lue.
 - Appelée dans l'`enter` d'un état de `useStates()`, elle ne voit pas un `pause()` de l'acteur : l'apparence reste visible.
 
 ## `HUD_TEXT_STYLE`
