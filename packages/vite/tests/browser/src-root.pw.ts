@@ -8,13 +8,22 @@ import { dirname, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { build, createLogger, createServer, preview } from "vite";
 import { gwen } from "@gwenjs/vite";
-import { createGame, type Game, type Served } from "./provider-dev-support";
+import {
+  createGame,
+  expectOneColdLoad,
+  serveDev,
+  type Game,
+  type GamePackage,
+  type Served,
+} from "./provider-dev-support";
 
 declare global {
   /** What the files of the game wrote in the page. */
   var __src: string[] | undefined;
   var __stay: boolean | undefined;
   var __tag: (() => string | undefined) | undefined;
+  var __providerDevLinked: number | undefined;
+  var __providerDevShared: unknown;
 }
 
 const games: Game[] = [];
@@ -32,8 +41,8 @@ function write(root: string, files: Readonly<Record<string, string>>): void {
   }
 }
 
-const config = (root: string, keys: string): string =>
-  `export default { mainScene: "main", ${keys} vite: { root: ${JSON.stringify(join(root, "web"))} } };\n`;
+const config = (root: string, keys: string, main = "main"): string =>
+  `export default { mainScene: "${main}", ${keys} vite: { root: ${JSON.stringify(join(root, "web"))} } };\n`;
 
 const IMPORT = 'import { defineScene, onEnter } from "@gwenjs/core/scene";\n';
 const mark = (text: string): string => `(globalThis.__src ??= []).push("${text}")`;
@@ -57,6 +66,23 @@ function game(files: Readonly<Record<string, string>>, keys = ""): string {
   games.push(made);
   write(made.root, { "gwen.config.ts": config(made.root, keys) });
   return made.root;
+}
+
+/** The files of a plain dependency `name` of the game. */
+const dependency = (name: string): Record<string, string> => ({
+  [`node_modules/${name}/package.json`]: JSON.stringify({
+    name,
+    type: "module",
+    exports: "./index.js",
+  }),
+  [`node_modules/${name}/index.js`]: "export const value = 1;\n",
+});
+
+/** A dev server with no watcher, for a test that edits nothing. */
+async function cold(root: string): Promise<Served> {
+  const served = await serveDev(root);
+  servers.push(served);
+  return served;
 }
 
 function freePort(): Promise<number> {
@@ -212,4 +238,79 @@ test("css and src load", async ({ page }) => {
   await expectStarts(page, root, ["own", "scene"], async () => {
     await expect(page.locator("body")).toHaveCSS("color", "rgb(1, 2, 3)");
   });
+});
+
+test("cold scene and plugin", async ({ page }) => {
+  const [inScene, inPlugin] = ["fixture-provider-dev-lib-scene", "fixture-provider-dev-lib-plugin"];
+  const root = game({
+    ...dependency(inScene),
+    ...dependency(inPlugin),
+    "src/scenes/main.ts": `${IMPORT}import { value } from "${inScene}";
+export default defineScene("main", () => onEnter(() => value === 1 && ${mark("scene")}));
+`,
+    "src/plugins/hud.ts": `import { value } from "${inPlugin}";
+export default () => ({ name: "hud", setup() { value === 1 && ${mark("plugin")}; } });
+`,
+  });
+  await expectOneColdLoad(page, root, await cold(root), {
+    ids: [inScene, inPlugin],
+    read: () => globalThis.__src,
+    value: ["plugin", "scene"],
+  });
+});
+
+test("cold module packages", async ({ page }) => {
+  const packages: readonly GamePackage[] = [
+    { fixture: "linked", linked: true, built: true },
+    { fixture: "sharer" },
+  ];
+  const lib = "fixture-provider-dev-lib";
+  const made = createGame({
+    packages,
+    links: ["renderer-core"],
+    files: { ...dependency(lib), ...dependency(`${lib}-declared`), "web/.keep": "" },
+  });
+  games.push(made);
+  write(made.root, {
+    "gwen.config.ts": [
+      'import linked from "fixture-provider-dev-linked/module";',
+      'import sharer from "fixture-provider-dev-sharer/module";',
+      config(made.root, "modules: [linked, sharer],"),
+    ].join("\n"),
+  });
+  await expectOneColdLoad(page, made.root, await cold(made.root), {
+    ids: [lib],
+    read: () => [globalThis.__providerDevLinked, globalThis.__providerDevShared !== undefined],
+    value: [1, true],
+  });
+});
+
+test("config saved restarts", async ({ page }) => {
+  const root = game({ "src/scenes/extra.ts": scene("extra", "extra") });
+  const served = await dev(root);
+  await page.goto(served.url);
+  await expect.poll(() => wrote(page)).toEqual(["scene"]);
+  const restarts = () => served.terminal.filter((line) => line.includes("server restarted")).length;
+
+  for (const [count, main, written] of [
+    [1, "extra", "extra"],
+    [2, "main", "scene"],
+  ] as const) {
+    write(root, { "gwen.config.ts": config(root, "", main) });
+    await expect.poll(restarts).toBe(count);
+    await page.goto(served.url);
+    await expect.poll(() => wrote(page)).toEqual([written]);
+  }
+});
+
+test("new plugin runs", async ({ page }) => {
+  const root = game({});
+  const served = await dev(root);
+  await page.goto(served.url);
+  await expect.poll(() => wrote(page)).toEqual(["scene"]);
+  // The first scan of the watcher, over in seconds, would see the folder with no watch of it.
+  await page.waitForTimeout(3000);
+
+  write(root, { "src/plugins/late.ts": plugin("late") });
+  await expect.poll(() => wrote(page)).toEqual(["late", "scene"]);
 });
