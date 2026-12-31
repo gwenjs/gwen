@@ -58,11 +58,11 @@ const read = (file: string): string =>
 
 /** The lines of `vite/src/index.ts` that the custom module pages cite, with what each one holds. */
 const INDEX_CITES: ReadonlyMap<number, string> = new Map([
-  [282, "swap.take(() => (projectRoot = viteRoot = loading));"],
-  [472, 'match: (file) => path.resolve(file) === path.resolve(projectRoot, "gwen.config.ts"),'],
-  [473, "code: ViteErrorCodes.HMR_CONFIG_CHANGED,"],
-  [481, 'return underDir(path.resolve(projectRoot, dir ?? "src/modules"), file);'],
-  [483, "code: ViteErrorCodes.HMR_MODULE_CHANGED,"],
+  [286, "swap.take(() => (projectRoot = viteRoot = loading));"],
+  [476, 'match: (file) => path.resolve(file) === path.resolve(projectRoot, "gwen.config.ts"),'],
+  [477, "code: ViteErrorCodes.HMR_CONFIG_CHANGED,"],
+  [485, 'return underDir(path.resolve(projectRoot, dir ?? "src/modules"), file);'],
+  [487, "code: ViteErrorCodes.HMR_MODULE_CHANGED,"],
 ]);
 
 describe("contract entries in the docs", () => {
