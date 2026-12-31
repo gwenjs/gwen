@@ -31,10 +31,12 @@ function written(waiting: WaitingRow): Record<string, unknown> {
 /**
  * What `engine.getComponent(id, def)` will answer once the ops waiting now are applied.
  *
- * While a chunk loop is open the engine holds back `addComponent`, `removeComponent` and
- * `destroyEntity`, so `getComponent` and `hasComponent` still answer the rows as they were. This
- * counts what is held back: the values of a waiting add, with its defaults, and `undefined` for a
- * row that is or will be gone. With nothing waiting on the row it is `getComponent`.
+ * While a chunk loop is open the engine holds back `destroyEntity`, `removeComponent` and the add
+ * of a component the entity does not have, or whose removal is waiting. An add of a component the
+ * entity already has applies at once. `getComponent` and `hasComponent` do not see what waits. This
+ * counts it: the values of a waiting add, with its defaults, and `undefined` for a row that is or
+ * will be gone. With nothing waiting on the row it is `getComponent`. What the factory of a waiting
+ * actor will do is not counted.
  *
  * The result is a snapshot: writing in it changes nothing. Read it again after another write.
  *
@@ -42,6 +44,9 @@ function written(waiting: WaitingRow): Record<string, unknown> {
  * @param id - The entity to read.
  * @param def - The component to read.
  * @returns The row, or `undefined` when the entity is or will be without it.
+ * @throws GwenError `CORE:INVALID_ENTITY_ID` when `id` is not a bigint, also for a component the
+ *   engine never registered (`getComponent` answers `undefined` for that one).
+ * @throws GwenError `CORE:ENGINE_DISPOSED` once the engine has stopped.
  *
  * @example
  * ```ts
