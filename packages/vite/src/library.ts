@@ -43,6 +43,6 @@ const keepNames: Plugin = {
 export function gwenLibrary(): Plugin[] {
   // The units of `gwen()` with the optimizer on.
   const units = optimizerSetup(true).units.filter((unit) => unit.name !== UNPROVEN_UNIT);
-  const pipeline = createTransformPipeline({ units: [...units, keepUnread] });
+  const pipeline = createTransformPipeline({ units: [keepUnread, ...units] });
   return [keepNames, pipeline, libDevGuardPlugin()];
 }
