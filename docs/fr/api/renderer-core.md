@@ -635,6 +635,44 @@ lui-même. Elle ne lève jamais.
 Sa 7e valeur est le zoom dessiné, 1 pour une caméra perspective.
 L'appel suivant réutilise le tuple. Copiez ce que vous gardez.
 
+### `screenToRay()` {#screentoray}
+
+```ts check
+import { screenToRay as real } from '@gwenjs/renderer-core'
+import type { Vec3 } from '@gwenjs/math'
+
+declare function screenToRay(
+  x: number,
+  y: number,
+  viewportId?: string): { origin: Vec3; direction: Vec3 }
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+
+const same: Same<typeof screenToRay, typeof real> = true
+```
+
+Le rayon du monde sous un point du jeu, pour une caméra perspective ou orthographique. `x` et `y`
+sont des pixels CSS du jeu depuis son coin haut gauche, comme les donnent `@gwenjs/input` et
+`toGamePoint` : l'origine du viewport est soustraite pour vous.
+
+Avec `viewportId`, ce viewport répond, même pour un point hors de lui. Sans, c'est le viewport sous
+le point qui a une caméra active, celui dessiné au-dessus s'il y en a plusieurs. Un viewport
+contient ses bords gauche et haut, pas ses bords droit et bas. Quand aucun ne contient le point, la
+caméra active de plus haute priorité répond.
+
+`origin` est la place d'une caméra perspective, et un point du plan d'une caméra orthographique.
+`direction` est de longueur 1. Les deux suivent la pose avec laquelle la caméra est dessinée, telle
+que la donne `readCameraPose()`. En 3D, passez-les à
+`usePhysics3D().castRay(origin, direction, maxDist)`.
+
+Le y du monde monte à l'écran avec une caméra perspective et descend avec une orthographique : non
+tournée, un point de la moitié haute donne `direction.y > 0` en perspective, et un `origin.y` sous
+celui de la caméra en orthographique.
+
+Il lève `GwenContextError` hors d'un contexte moteur, et `UnavailableCameraError`
+(`RENDERER:UNAVAILABLE_CAMERA`) quand aucun viewport enregistré demandé n'a de caméra active.
+`CameraSystem` donne les caméras à la fin d'un pas : aucune n'est connue dans le premier.
+
 ### ManagedRendererService
 
 `RendererService` complet retourné par `defineRendererService`, avec une méthode `flush()` supplémentaire à appeler depuis le hook `onRender` du plugin.

@@ -31,6 +31,7 @@ export {
 export { writeCameraViews } from "./write-camera-views.js";
 export { writeViewportRect } from "./write-viewport-rect.js";
 export { readCameraPose, type CameraPose } from "./camera-history.js";
+export { screenToRay } from "./screen-to-ray.js";
 
 // Stats types and factory
 export type {
@@ -66,6 +67,7 @@ export {
   SurfaceInvalidError,
   LayerOrderConflictError,
   UnknownLayerError,
+  UnavailableCameraError,
 } from "./errors.js";
 
 // ── Camera and viewport types ────────────────────────────────────────────────
