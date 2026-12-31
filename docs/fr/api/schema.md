@@ -130,7 +130,7 @@ Valeurs : `CORE_RANGE`, `FRAMEWORK_RANGES`.
 
 Un module dit dans `constantCalls` qu'un appel de son paquet prend des données constantes. `GwenConstantCall` et `GwenConstantReport` sont des types, exportés par `@gwenjs/schema` et `@gwenjs/kit/module`.
 
-Rien n’appelle encore `check` : une valeur fausse dans un appel n'arrête pas le build.
+`@gwenjs/vite` exécute `check` à la construction du jeu : une valeur fausse dans un appel arrête le build. Voir [Appels à données constantes](../kit/constant-calls).
 
 ### GwenConstantCall
 
