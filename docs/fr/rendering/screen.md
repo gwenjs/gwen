@@ -227,10 +227,13 @@ frame. Un changement de ratio sans changement de taille (zoom du navigateur, fen
 suivi aussi, avec une requête `matchMedia` sur le ratio courant. `ScreenPlugin` n'envoie pas aux renderers une taille et
 un `dpr` égaux aux derniers.
 
-Quand l'élément d'un jeu change de taille, le jeu la prend à son image suivante : il a une image de retard et n'est
-jamais vide. Tant qu'aucune image n'est faite, par exemple avec une boucle menée seulement par `engine.advance()`, la
-dernière image reste, à son ancienne taille. Un `resize` de `window` atteint la racine du jeu dans la même image.
-Le callback de votre propre provider est appliqué tout de suite.
+Quand l'élément d'un jeu change de taille, un jeu qui a un canvas (un renderer de genre `surface` monté) la prend à
+son image suivante : il a une image de retard et n'est jamais vide. Tant qu'aucune image n'est faite, par exemple avec
+une boucle menée seulement par `engine.advance()`, la dernière image reste, à son ancienne taille. Un jeu sans canvas,
+par exemple dessiné avec des calques HTML seulement, n'attend pas : il prend la taille avant que le navigateur peigne,
+avec ou sans image. L'overlay des colliders est un canvas tant qu'il est affiché. Un jeu sans hôte de rendu attend
+aussi. Un `resize` de `window` atteint la racine du jeu dans la même image. Le callback de votre propre provider est
+appliqué tout de suite.
 
 ## Contexte async
 

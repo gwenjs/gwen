@@ -226,10 +226,12 @@ frame. A change of ratio with no change of size (browser zoom, a window moved to
 with a `matchMedia` query on the current ratio. `ScreenPlugin` does not send the renderers a size and a `dpr` equal
 to the last ones.
 
-When the element of a game changes its size, the game takes it at its next picture: it is one picture late, and
-never empty. While no picture is made, as with a loop that only `engine.advance()` runs, the last picture stays, at
-its old size. A `resize` of the window reaches the root of the game in the same picture. The callback of your own
-provider is applied at once.
+When the element of a game changes its size, a game with a canvas (a mounted renderer of kind `surface`) takes it at
+its next picture: it is one picture late, and never empty. While no picture is made, as with a loop that only
+`engine.advance()` runs, the last picture stays, at its old size. A game with no canvas, as one drawn with HTML layers
+only, does not wait: it takes the size before the browser paints, with or without a picture. The collider overlay is a
+canvas while it is shown. A game with no render host waits too. A `resize` of the window reaches the root of the game
+in the same picture. The callback of your own provider is applied at once.
 
 ## Async context
 
