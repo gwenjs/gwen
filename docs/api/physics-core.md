@@ -92,6 +92,8 @@ A count of 0 writes nothing. A count past the pool stops at the pool.
 
 `onContactEnd` runs once for each solid collider pair of the actor that ends: two pairs with one `other` give two calls. `other` can be dead. The end also comes after `remove()` or `enabled = false` on a collider of the actor, and for a body made by the service. The callback lives from one pool life to the next: a released or despawned actor hears nothing. Outside an actor factory it throws `CORE:OUTSIDE_ACTOR_CONTEXT`.
 
+Made in the `enter` of a `useStates()` state, an `onContact` or an `onContactEnd` ends with the state. A contact that begins in one state and ends in the next does not call the `onContactEnd` of the first: to hear it, subscribe in the factory.
+
 A sensor pair calls neither. A tilemap chunk has no entity: a contact with one calls neither. Order: `physics:collision`, then `onContact` and `onAnyContact` of one pair, then those of the next pair, then `onEnter` / `onExit`. A pair that ends calls `onContactEnd` at its turn. A callback that throws isolates the physics plugin, as in `onContact`.
 
 `contact` is **one object, reused for every contact**. Read it during the call, and copy what you keep. In a dev build, a later read throws `PHYSICS:CONTACT_EXPIRED`. A production build has no check. `otherGroup` alone is looked up at each read: after a `setGroup` in an earlier callback it gives the new group, after a removal `undefined`.
