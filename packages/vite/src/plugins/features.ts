@@ -255,8 +255,9 @@ export function gwenFeaturesPlugin(
         };
         const waits = [...open].some((flag) => code.includes(flag));
         const packaged = isPackage(id);
-        // With tree shaking off every statement stays: a package module counts whole.
-        const cut = packaged && this.environment.config.build.rolldownOptions.treeshake !== false;
+        // With tree shaking off, or blind to PURE marks, a package module counts whole.
+        const shake = this.environment.config.build.rolldownOptions.treeshake;
+        const cut = packaged && (typeof shake === "object" ? shake.annotations : shake) !== false;
         const sourced =
           code.includes("import") ||
           code.includes("require") ||
@@ -325,7 +326,7 @@ export function gwenFeaturesPlugin(
         await Promise.all(graph.linking);
         graph.finish((found) => resolveFeatures(plan, found));
         // A late module, and the edges of one that waited, show after the values are given.
-        graph.refuse();
+        graph.refuse(plan.fixed);
       }
       // One message per doubted feature: a note when the flag is on to stay safe, a warning when
       // the config or a module fixes it to `false`.

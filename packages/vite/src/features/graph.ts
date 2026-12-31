@@ -75,6 +75,8 @@ export class FeatureGraph {
   private readonly whole = new Set<string>();
   /** The uses the game reaches, once the scan is over. */
   reached: ReadonlyMap<FeatureUse, Asked | undefined> = new Map();
+  /** The uses read when the values were given. */
+  private read: ReadonlySet<FeatureUse> = new Set();
   private readonly expected = new Set<string>();
   /** Modules that were parsed, or wait in `transform`. */
   private readonly ready = new Set<string>();
@@ -208,13 +210,14 @@ export class FeatureGraph {
   }
 
   /**
-   * Reads again which uses the game reaches, once the build has read every module. Throws
-   * `VITE:FEATURE_OFF` for one of a left out feature: a module came after the scan.
+   * Reads again which uses the game reaches, at the end. Throws `VITE:FEATURE_OFF` for one of a
+   * left out feature: a late module. A doubt counts if the scan read it and `fixed` lacks it.
    */
-  refuse(): void {
+  refuse(fixed: ReadonlyMap<string, unknown>): void {
     this.reached = liveUses(this.uses, this.links, this.edges, this.whole);
     for (const use of this.reached.keys()) {
-      if (!use.doubt && this.values.get(use.feature) === false) throw this.leftOut(use);
+      const counts = !use.doubt || (this.read.has(use) && !fixed.has(use.feature));
+      if (counts && this.values.get(use.feature) === false) throw this.leftOut(use);
     }
   }
 
@@ -243,6 +246,7 @@ export class FeatureGraph {
     this.disarm();
     if (this.settled) return;
     this.reached = liveUses(this.uses, this.links, this.edges, this.whole);
+    this.read = new Set([...this.uses.values()].flat());
     try {
       this.values = resolve([...this.reached.keys()]);
     } catch (error) {
