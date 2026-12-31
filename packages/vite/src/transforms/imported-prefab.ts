@@ -1,7 +1,6 @@
 /**
- * The imports that hold a prefab: `defineActor(X, factory)` then surely gives no name. Files are
- * read only for a default export, or a wrapped call, that starts with an import. A change of the
- * imported file alone renames nothing until the module is transformed again.
+ * The imports that hold a prefab: `defineActor(X, factory)` then surely gives no name. Read only
+ * for a default export or a wrapped call. A change of the imported file alone renames nothing.
  */
 
 import { readFile } from "node:fs/promises";
@@ -13,6 +12,7 @@ import { followBarrels, type BarrelDeps } from "../pipeline/barrel.js";
 import { buildImportTable, type ImportBinding } from "../pipeline/import-table.js";
 import { isScriptModule, parseModule } from "../pipeline/parse.js";
 import { createModuleResolver, type ModuleResolver } from "../pipeline/resolve-callee.js";
+import { patternNames } from "./actor-name.js";
 import * as declared from "./named-declarator.js";
 import { unwrap } from "./unwrap.js";
 
@@ -44,7 +44,9 @@ function exportName(name: ModuleExportName): string {
 /** True when `export <declaration>` itself exports `name`. */
 function declares(declaration: ExportNamedDeclaration["declaration"], name: string): boolean {
   if (declaration?.type === "VariableDeclaration") {
-    return declaration.declarations.some(({ id }) => id.type === "Identifier" && id.name === name);
+    const names: string[] = [];
+    for (const { id } of declaration.declarations) patternNames(id, names);
+    return names.includes(name);
   }
   return declaration !== null && "id" in declaration && exportsAs(declaration.id, name);
 }
@@ -116,7 +118,6 @@ async function holdsPrefab(
       return (await from(statement.source.value, exportName(spec.local))) === true;
     }
   }
-  // A star never gives `default`.
   for (const statement of name === "default" ? [] : program.body) {
     if (statement.type !== "ExportAllDeclaration" || statement.exported !== null) continue;
     const found =

@@ -122,7 +122,7 @@ function lineIndent(code: string, at: number): string {
   return prefix;
 }
 
-function patternNames(pattern: BindingPattern, names: string[]): void {
+export function patternNames(pattern: BindingPattern, names: string[]): void {
   if (pattern.type === "Identifier") {
     names.push(pattern.name);
     return;
