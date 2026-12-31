@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { publishTarballs, withRegistry } from "./registry.mjs";
 import { cleanGitEnv, stampVersion } from "./version.mjs";
 const STAMP = /^1\.0\.0-integration\.(\d{14})\.g([0-9a-fA-F]{7})$/;
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const SECTIONS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 const RANGES = fileURLToPath(
   new URL("../../packages/schema/src/framework-ranges.generated.ts", import.meta.url),
@@ -74,17 +75,18 @@ function stampParts(version) {
   if (!match || !match[1] || !match[2]) return null;
   return { time: match[1], sha: match[2].toLowerCase() };
 }
-export function fixtureManifest({ earlier, later } = {}) {
+export function fixtureManifest({ earlier, later, root = ROOT } = {}) {
   const left = stampParts(earlier);
   const right = stampParts(later);
   if (!left || !right || (left.time === right.time && left.sha === right.sha))
     throw new Error("ONECOPY:NEEDS_TWO_STAMPS");
   const ordered = left.time < right.time || (left.time === right.time && left.sha < right.sha);
   if (!ordered) throw new Error("ONECOPY:STAMP_ORDER");
+  const { packageManager } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   return {
     name: "gwen-one-copy-fixture",
     private: true,
-    packageManager: "pnpm@10.33.0",
+    packageManager,
     dependencies: { "@gwenjs/vite": earlier, "@gwenjs/physics2d": later },
   };
 }

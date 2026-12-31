@@ -84,7 +84,9 @@ jobs:
           ref: ${{ inputs.ref }}
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
         with:
-          version: "10"
+          # The satellites call this workflow and it checks out their repository, which has no
+          # packageManager. Keep it equal to packageManager of gwen's package.json.
+          version: "10.33.0"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ inputs.node-version }}
