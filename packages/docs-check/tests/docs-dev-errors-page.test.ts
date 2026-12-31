@@ -83,4 +83,25 @@ describe("docs of the message on the page", () => {
       expect(words.filter((word) => line?.includes(word) !== true)).toEqual([]);
     }
   });
+
+  it("a name another file does not have yet", () => {
+    const rules = [
+      {
+        page: "docs/advanced/debug-mode.md",
+        rule: "**A name another file does not have yet:**",
+        words: ["[GWEN HMR] not applied", "old code", "with no other save"],
+      },
+      {
+        page: "docs/fr/advanced/debug-mode.md",
+        rule: "**Un nom qu'un autre fichier n'a pas encore :**",
+        words: ["[GWEN HMR] not applied", "ancien code", "sans autre sauvegarde"],
+      },
+    ];
+    for (const { page, rule, words } of rules) {
+      const line = section(page)
+        .split("\n")
+        .find((text) => text.includes(rule));
+      expect(words.filter((word) => line?.includes(word) !== true)).toEqual([]);
+    }
+  });
 });
