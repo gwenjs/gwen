@@ -20,7 +20,7 @@ export default defineGwenModule({
 
 ## Refuse a value
 
-`check` receives the value and a report. `report.raise(path, error)` stops at the value of `path`, such as `["blocks", 1, "h"]`, or `[]` for the whole argument. A missing field shows at its nearest parent.
+`check` receives the value and a report. `check` is synchronous: a promise stops the build. `report.raise(path, error)` stops at the value of `path`, such as `["blocks", 1, "h"]`, or `[]` for the whole argument. A missing field shows at its nearest parent.
 
 ```ts
 export function checkBlock(value: unknown, report: GwenConstantReport): void {

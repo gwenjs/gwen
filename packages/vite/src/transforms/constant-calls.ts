@@ -33,23 +33,37 @@ function isKitError(value: unknown): value is KitError {
   );
 }
 
-/** What `check` threw, at the path given to `raise`, or at the argument without `raise`. */
+function isThenable(value: unknown): boolean {
+  if (typeof value !== "function" && (typeof value !== "object" || value === null)) return false;
+  return "then" in value && typeof value.then === "function";
+}
+
+/**
+ * What `check` threw, at the path given to `raise`, or at the argument without `raise`. A promise
+ * that `check` returned is a failure too, whatever it gives.
+ */
 function failureOf(
   rule: GwenConstantCall,
   value: unknown,
 ): { readonly error: unknown; readonly path: ConstantPath } | undefined {
   let failure: { readonly error: unknown; readonly path: ConstantPath } | undefined;
+  let returned: unknown;
   try {
-    rule.check?.(value, {
+    returned = rule.check?.(value, {
       raise(path, error) {
         failure = { error, path };
         throw error;
       },
     });
   } catch (error) {
-    if (failure?.error !== error) failure = { error, path: [] };
+    // `throw undefined` without `raise` is a failure too.
+    if (failure === undefined || failure.error !== error) failure = { error, path: [] };
   }
-  return failure;
+  if (!isThenable(returned)) return failure;
+  // The build cannot wait. A refusal of the promise that no one takes would end the process.
+  void Promise.resolve(returned).catch(() => {});
+  const what = `${rule.name}: \`check\` returned a promise, it must be synchronous.`;
+  return { error: new Error(what), path: [] };
 }
 
 /** Reads the argument of one call for one rule, and stops the module when `check` refuses it. */
@@ -74,7 +88,9 @@ function checkCall(
   if (!isKitError(error)) throw error;
   const place = lineColumn(ctx.code, read.nodeAt(failure.path).start);
   // An error of this copy of the schema: the fields of the one of the kit, its message and stack.
-  throw Object.assign(new GwenError(error.code, ""), error, {
+  // The `cause` of an error is not enumerable: the copy of the fields leaves it.
+  const cause = "cause" in error ? error.cause : undefined;
+  throw Object.assign(new GwenError(error.code, "", { cause }), error, {
     message: error.message,
     stack: error.stack,
     loc: { file: ctx.id, line: place.line, column: place.column - 1 },

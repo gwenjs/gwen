@@ -29,6 +29,10 @@ export interface GwenConstantCall {
   from: string;
   /** Position of the argument that holds the data, from 0. */
   argument: number;
-  /** Checks the value of the argument. The build runs it, and the dev server. */
+  /**
+   * Checks the value of the argument. The build runs it, and the dev server.
+   *
+   * `check` is synchronous: a promise stops the build.
+   */
   check?(value: unknown, report: GwenConstantReport): void;
 }
