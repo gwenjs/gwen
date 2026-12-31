@@ -173,7 +173,9 @@ describe("reach of a package module", () => {
       moduleExports: [`${f}module.exports = 1;\nexport const a = 1;\n`],
       exportsName: [`${f}exports.a = 1;\nexport const a = 1;\n`],
       directEval: [`${f}export const a = (text) => eval(text);\n`],
-      exportEquals: [`${f}export = lost;\n`, "m.ts"],
+      // With an import, the module has ESM syntax too.
+      exportEquals: [`import y from "x";\n${f}export = lost;\n`, "m.ts"],
+      importEquals: [`import y from "x";\nimport r = require("z");\n${f}`, "m.ts"],
       jsx: [`${f}export const a = () => <p />;\n`, "m.jsx"],
     };
     const unread = Object.entries(modules)
@@ -186,6 +188,7 @@ describe("reach of a package module", () => {
       "exportsName",
       "directEval",
       "exportEquals",
+      "importEquals",
       "jsx",
     ]);
   });
