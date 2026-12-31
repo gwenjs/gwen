@@ -1,4 +1,9 @@
-import { type ComponentDefinition, type ComponentSchema, type InferComponent } from "../schema.js";
+import type {
+  ComponentDefinition,
+  ComponentSchema,
+  InferComponent,
+  SchemaLayout,
+} from "../schema.js";
 import { createEntityId, entityGeneration, entityIndex, type EntityId } from "../types/entity.js";
 import type { ComponentDef, EntityAccessor, LiveQuery } from "@gwenjs/schema";
 import { createChunkQuery, releaseChunkQuery, type Query } from "./chunk-query.js";
@@ -18,6 +23,7 @@ import { bindEntityTrace } from "./entity-trace.js";
 import type { GwenWasmError } from "../core/error-classes/wasm.js";
 import { componentRegistryFor } from "./engine-component-registry.js";
 import { componentStaging } from "./chunk-lanes.js";
+import type { StringPoolManager } from "../utils/string-pool.js";
 import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 import { stringPoolFor } from "./string-pool-for.js";
 import { unwrapEngine } from "./engine-local.js";
@@ -48,6 +54,18 @@ export interface EngineEntitiesDeps {
 }
 
 const entityStores = new WeakMap<object, EngineEntities>();
+
+/** What a waiting add will write: the layout, the values with their defaults, the string pool. */
+export interface WaitingRow {
+  layout: SchemaLayout<Record<string, unknown>>;
+  values: Record<string, unknown>;
+  strings: StringPoolManager;
+}
+
+/** The entity store of `engine`, or `undefined` for an engine that has none. */
+export function entityStoreOf(engine: object): EngineEntities | undefined {
+  return entityStores.get(unwrapEngine(engine));
+}
 
 /** Ends what owns the entity `id`, which destroys it. `undefined` when nothing owns it. */
 export type EntityOwner = (id: EntityId) => boolean | undefined;
@@ -337,6 +355,28 @@ export class EngineEntities {
       if (kind === OP_ADD) return true;
     }
     return this.deps.bridge.hasComponent(index, generation, typeId);
+  }
+
+  /**
+   * What the waiting ops make of the `def` row of `id`: `"stored"` when none touches it, what a
+   * waiting add will write, or `undefined` when the row is or will be gone.
+   */
+  rowAfterPendingOps(
+    id: EntityId,
+    def: ComponentDefinition<ComponentSchema>,
+  ): "stored" | WaitingRow | undefined {
+    const typeId = componentRegistryFor(this.deps.engine).get(def.name);
+    const index = entityIndex(id);
+    const generation = entityGeneration(id);
+    if (typeId === undefined || !this.mirror.isAlive(index, generation)) return undefined;
+    const latest = this.queue.latestComponentOp(index, generation, typeId);
+    if (latest < 0) return "stored";
+    const add = this.queue.addAt(latest);
+    if (add === undefined) return undefined;
+    // An add only waits for a row that is not stored, or that a waiting remove drops first.
+    const { layout, scratch } = this.rows.stored(add.def);
+    this.fillScratch(scratch, add.def, add.data);
+    return { layout, values: scratch, strings: stringPoolFor(this.deps.engine) };
   }
 
   /** See {@link isAliveAfterPendingOps}. */

@@ -46,6 +46,12 @@ export interface EntityOpApplier {
   ): void;
 }
 
+/** A queued add: the definition it was asked with and the fields given so far. */
+export interface QueuedAdd {
+  def: ComponentDefinition<ComponentSchema>;
+  data: Record<string, unknown>;
+}
+
 /** Copy the own enumerable fields of a component partial. */
 function copyOwnFields(data: Partial<Record<string, unknown>>): Record<string, unknown> {
   const copy: Record<string, unknown> = {};
@@ -108,6 +114,13 @@ export class EntityOpQueue {
 
   addDataAt(slot: number): Record<string, unknown> | null {
     return this.data[slot] ?? null;
+  }
+
+  /** The queued add at `slot`, or `undefined` when that op is not an add. */
+  addAt(slot: number): QueuedAdd | undefined {
+    const def = this.defs[slot];
+    const data = this.data[slot];
+    return def && data ? { def, data } : undefined;
   }
 
   bulkAt(slot: number): BulkSpawnOp | null {
