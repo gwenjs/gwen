@@ -1,11 +1,7 @@
 /**
- * `gwen:library-keep`: the last naming unit of `gwenLibrary()`.
- *
- * A default export and a wrapped call (`satisfies`, `as`, parentheses) get no `deps`, and some
- * get no name (`named-declarator.ts`). Once bundled, both are a plain `var X = define…()`, which
- * a second pass would name, give `deps`, or refuse. Each such call goes through an identity
- * function: no unit reads a define call there. The system and layout units read a `const` only:
- * a bundle keeps one inside a function.
+ * `gwen:library-keep`, last unit of `gwenLibrary()`. A default export and a wrapped call get no
+ * `deps`, some no name. Bundled, they are a plain declaration that a second pass would name, give
+ * `deps` or refuse. Behind an identity function, no unit reads them.
  */
 
 import type { CallExpression } from "oxc-parser";
@@ -17,11 +13,7 @@ import { unwrap } from "./transforms/unwrap.js";
 const KEPT = "__gwenKept";
 
 /** No side effect: a game still drops an unused one. */
-const KEPT_HELPER = `
-function ${KEPT}(value) {
-  return value;
-}
-`;
+const KEPT_HELPER = `\nfunction ${KEPT}(value) {\n  return value;\n}\n`;
 
 /** The callees a naming unit reads. */
 const READ: ReadonlySet<GwenCallee> = new Set<GwenCallee>([
