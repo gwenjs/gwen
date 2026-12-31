@@ -1,6 +1,7 @@
-import type { WasmRegionView, WasmRingBuffer } from "../wasm-module-handle";
+import type { WasmChannelOptions, WasmMemoryRegion, WasmModuleHandle } from "@gwenjs/schema";
 
 export type { GwenWasmModules } from "@gwenjs/schema";
+export type { WasmModuleHandle } from "@gwenjs/schema";
 
 /**
  * Options for loading a community WASM module via {@link GwenEngine.loadWasmModule}.
@@ -38,14 +39,14 @@ export interface WasmModuleOptions<Exports extends WebAssembly.Exports = WebAsse
   readonly maxBytes?: number | undefined;
   /**
    * Named memory regions to expose via `handle.region(name)`.
-   * Each region creates a {@link WasmRegionView} backed by WASM linear memory.
+   * Each region creates a `WasmRegionView` backed by WASM linear memory.
    */
-  readonly memory?: { regions: import("../wasm-module-handle.js").WasmMemoryRegion[] };
+  readonly memory?: { regions: WasmMemoryRegion[] };
   /**
    * Ring-buffer channels for TS↔WASM message passing.
-   * Each channel creates a {@link WasmRingBuffer} accessible via `handle.channel(name)`.
+   * Each channel creates a `WasmRingBuffer` accessible via `handle.channel(name)`.
    */
-  readonly channels?: import("../wasm-module-handle.js").WasmChannelOptions[];
+  readonly channels?: WasmChannelOptions[];
   /**
    * Name of a `memory.regions` entry that receives the per-frame transform copy.
    * Absent means no copy, and `transform_buffer_ptr()` returns 0.
@@ -58,58 +59,4 @@ export interface WasmModuleOptions<Exports extends WebAssembly.Exports = WebAsse
    * @param dt - Delta time in seconds since the last frame.
    */
   readonly step?: (handle: WasmModuleHandle<Exports>, dt: number) => void;
-}
-
-/**
- * A live, typed handle to a loaded WASM module.
- * Provides access to exports and, when present, the module's linear memory.
- *
- * @template Exports - Shape of the module's exported functions/memories.
- *
- * @example
- * ```typescript
- * // Declare 'myMod' once, by augmenting the interface that `@gwenjs/schema` exports:
- * declare module "@gwenjs/schema" {
- *   interface GwenWasmModules {
- *     myMod: WebAssembly.Exports & { update(): void }
- *   }
- * }
- *
- * const handle = engine.getWasmModule('myMod')
- * handle.exports.update()
- * if (handle.memory) {
- *   const view = new Float32Array(handle.memory.buffer)
- * }
- * ```
- */
-export interface WasmModuleHandle<Exports extends WebAssembly.Exports = WebAssembly.Exports> {
-  /** The unique name this module was registered under. */
-  readonly name: string;
-  /** Typed exports from the instantiated WASM module. */
-  readonly exports: Exports;
-  /**
-   * The module's linear memory export, if the WASM binary exports `"memory"`.
-   * `undefined` when the binary does not export memory.
-   *
-   * @remarks
-   * After `memory.grow()`, all `TypedArray` views backed by `memory.buffer` are
-   * detached. Always create a fresh view per access and never cache it across frames.
-   */
-  readonly memory: WebAssembly.Memory | undefined;
-  /**
-   * Returns a live typed view accessor for a named memory region.
-   * Throws if the region was not declared in `WasmModuleOptions.memory.regions`.
-   *
-   * @param regionName - The name declared in the module options.
-   * @returns A {@link WasmRegionView} backed by WASM linear memory.
-   */
-  region(regionName: string): WasmRegionView;
-  /**
-   * Returns the ring-buffer channel with the given name.
-   * Throws if the channel was not declared in `WasmModuleOptions.channels`.
-   *
-   * @param channelName - The name declared in the module options.
-   * @returns A {@link WasmRingBuffer} for TS↔WASM message passing.
-   */
-  channel(channelName: string): WasmRingBuffer;
 }

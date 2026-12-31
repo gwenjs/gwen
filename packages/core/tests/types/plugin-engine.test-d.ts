@@ -5,10 +5,30 @@ import type {
   GwenPluginEngine,
   GwenRuntimeHooks,
   PluginHookBus,
+  WasmChannelOptions as SchemaWasmChannelOptions,
+  WasmModuleHandle as SchemaWasmModuleHandle,
+  WasmRegionView as SchemaWasmRegionView,
+  WasmRingBuffer as SchemaWasmRingBuffer,
 } from "@gwenjs/schema";
 
-import type { EngineLocal, GwenEngine } from "../../src/index";
+import type {
+  EngineLocal,
+  GwenEngine,
+  WasmChannelOptions,
+  WasmModuleHandle,
+  WasmRegionView,
+  WasmRingBuffer,
+} from "../../src/index";
 import type { GwenEngineImpl } from "../../src/engine/gwen-engine";
+import type * as handleClasses from "../../src/engine/wasm-module-handle";
+
+// Core's public WASM names are schema's types, and its classes implement the two views.
+expectTypeOf<WasmModuleHandle>().toEqualTypeOf<SchemaWasmModuleHandle>();
+expectTypeOf<WasmChannelOptions>().toEqualTypeOf<SchemaWasmChannelOptions>();
+expectTypeOf<WasmRegionView>().toEqualTypeOf<SchemaWasmRegionView>();
+expectTypeOf<WasmRingBuffer>().toEqualTypeOf<SchemaWasmRingBuffer>();
+expectTypeOf<handleClasses.WasmRegionView>().toExtend<SchemaWasmRegionView>();
+expectTypeOf<handleClasses.WasmRingBuffer>().toExtend<SchemaWasmRingBuffer>();
 
 describe("core against the schema plugin contracts", () => {
   it("core EngineLocal is the schema type with get, peek and use", () => {
