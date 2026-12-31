@@ -373,6 +373,8 @@ interface Row {
   readonly listed: "a" | "b";
   readonly b: Kit;
   readonly installedA?: boolean;
+  /** The config saved at a step is one Node can read, whatever the first one was. */
+  readonly savedPlain?: boolean;
 }
 
 /** The files of a step: `b` at `version`, then the config saved with `n`. */
@@ -399,7 +401,9 @@ async function reloaded(
   const done = await run(root, {
     run: "dev",
     restart,
-    steps: steps.map(([version, b]) => step(row, version, config, b)),
+    steps: steps.map(([version, b]) =>
+      step(row, version, row.savedPlain ? { hard: false } : config, b),
+    ),
   });
   expect(done.error).toBeUndefined();
   return root;
@@ -417,7 +421,14 @@ it("reload rows", { timeout: TIMEOUT }, async () => {
     // Node read it: no reload reads it again, in the config or in the guard.
     { name: "brought plain", listed: "a", b: {} },
   ];
-  const cases = MODES.flatMap((restart) => rows.map((row) => ({ restart, row })));
+  const cases = [
+    ...MODES.flatMap((restart) => rows.map((row) => ({ restart, row }))),
+    // A config only jiti reads, saved as one Node reads: the guard must drop the kit jiti holds.
+    {
+      restart: "config-file" as const,
+      row: { ...PLAIN_B, name: "listed plain, config made plain", savedPlain: true },
+    },
+  ];
   const seen = await pooled(cases, async ({ restart, row }) => {
     const root = await reloaded(row, restart, [[2]]);
     return { case: `${restart} ${row.name}`, ...reloads(root)[0] };
