@@ -40,7 +40,7 @@ export interface PluginHookBus extends HookBusBase {
  * Engine members a plugin of this repository calls beyond {@link GwenEngineBase}.
  *
  * Each member keeps the signature of `GwenEngine` in `@gwenjs/core`. `start` and
- * `loadWasmModule` are not here: they stay on core's engine only.
+ * `getWasmModule` are not here: they stay on core's engine only.
  */
 export interface GwenPluginEngine extends GwenEngineBase {
   /** Hook bus. Narrows `GwenEngineBase.hooks` with `callHook`. */

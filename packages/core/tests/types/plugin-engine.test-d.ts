@@ -7,6 +7,7 @@ import type {
   PluginHookBus,
   WasmChannelOptions as SchemaWasmChannelOptions,
   WasmModuleHandle as SchemaWasmModuleHandle,
+  WasmModuleOptions as SchemaWasmModuleOptions,
   WasmRegionView as SchemaWasmRegionView,
   WasmRingBuffer as SchemaWasmRingBuffer,
 } from "@gwenjs/schema";
@@ -16,6 +17,7 @@ import type {
   GwenEngine,
   WasmChannelOptions,
   WasmModuleHandle,
+  WasmModuleOptions,
   WasmRegionView,
   WasmRingBuffer,
 } from "../../src/index";
@@ -23,6 +25,7 @@ import type { GwenEngineImpl } from "../../src/engine/gwen-engine";
 import type * as handleClasses from "../../src/engine/wasm-module-handle";
 
 // Core's public WASM names are schema's types, and its classes implement the two views.
+expectTypeOf<WasmModuleOptions>().toEqualTypeOf<SchemaWasmModuleOptions>();
 expectTypeOf<WasmModuleHandle>().toEqualTypeOf<SchemaWasmModuleHandle>();
 expectTypeOf<WasmChannelOptions>().toEqualTypeOf<SchemaWasmChannelOptions>();
 expectTypeOf<WasmRegionView>().toEqualTypeOf<SchemaWasmRegionView>();

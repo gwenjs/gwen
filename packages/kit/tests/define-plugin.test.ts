@@ -80,6 +80,9 @@ function plainEngine(): GwenEngine {
     run<T>(fn: () => T): T {
       return fn();
     },
+    loadWasmModule(): never {
+      throw new Error("loadWasmModule");
+    },
     disposables: {
       add() {},
       disposeAll() {},

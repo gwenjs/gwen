@@ -1070,6 +1070,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "WasmEntityId",
     "WasmMemoryRegion",
     "WasmModuleHandle",
+    "WasmModuleOptions",
     "WasmRegionView",
     "WasmRingBuffer",
     "WasmSurfaceHandle",

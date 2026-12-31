@@ -7,6 +7,7 @@ import type {
   EngineMemory,
   EntityAccessor,
   EntityId,
+  GwenEngineBase,
   GwenPlugin,
   GwenPluginEngine,
   GwenRuntimeHookName,
@@ -30,6 +31,16 @@ declare const id: EntityId;
 declare const Actor: Body;
 declare const local: EngineLocal<{ readonly n: number }>;
 declare const surface: WasmSurfaceHandle;
+
+// `start` and `wasm:bridge` are not on the contract. `loadWasmModule` is, from `GwenEngineBase`.
+expectTypeOf<"start">().not.toExtend<keyof GwenPluginEngine>();
+expectTypeOf<"wasm:bridge">().not.toExtend<GwenServiceKey>();
+expectTypeOf<"errors" | "memory">().toExtend<GwenServiceKey>();
+expectTypeOf(engine.inject("errors")).toEqualTypeOf<EngineErrorBus>();
+expectTypeOf(engine.inject("memory")).toEqualTypeOf<EngineMemory>();
+expectTypeOf<GwenPluginEngine["loadWasmModule"]>().toEqualTypeOf<
+  GwenEngineBase["loadWasmModule"]
+>();
 
 describe("plugin engine contract", () => {
   it("a plugin typed with schema only calls every engine member", async () => {
@@ -69,15 +80,6 @@ describe("plugin engine contract", () => {
         expectTypeOf(error.field).toEqualTypeOf<string>();
       }
     }
-  });
-
-  it("start, loadWasmModule and wasm:bridge are not on the contract", () => {
-    expectTypeOf<"start">().not.toExtend<keyof GwenPluginEngine>();
-    expectTypeOf<"loadWasmModule">().not.toExtend<keyof GwenPluginEngine>();
-    expectTypeOf<"wasm:bridge">().not.toExtend<GwenServiceKey>();
-    expectTypeOf<"errors" | "memory">().toExtend<GwenServiceKey>();
-    expectTypeOf(engine.inject("errors")).toEqualTypeOf<EngineErrorBus>();
-    expectTypeOf(engine.inject("memory")).toEqualTypeOf<EngineMemory>();
   });
 
   it("the hook bus carries callHook typed by the runtime hooks", () => {

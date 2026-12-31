@@ -908,13 +908,17 @@ interface PluginErrorContext {
 
 Les plugins peuvent charger un binaire `.wasm` et interagir avec lui via des vues mémoire typées et des ring buffers. Appelez `engine.loadWasmModule()` dans `setup()` :
 
-```typescript
+```ts check
 import { definePlugin } from '@gwenjs/kit/plugin'
+
+interface PhysicsExports extends WebAssembly.Exports {
+  step(dt: number): void
+}
 
 export const PhysicsPlugin = definePlugin(() => ({
   name: 'PhysicsPlugin',
   async setup(engine) {
-    const handle = await engine.loadWasmModule({
+    const handle = await engine.loadWasmModule<PhysicsExports>({
       name: 'my-physics',
       url: new URL('./my-physics.wasm', import.meta.url),
       memory: {
@@ -923,7 +927,13 @@ export const PhysicsPlugin = definePlugin(() => ({
         ],
       },
       channels: [
-        { name: 'commands', direction: 'ts→wasm', capacity: 256, itemByteSize: 16 },
+        {
+          name: 'commands',
+          direction: 'ts→wasm',
+          capacity: 256,
+          itemByteSize: 16,
+          byteOffset: 475136, // après la région : 65536 + 409600
+        },
       ],
       step: (handle, dt) => {
         handle.exports.step(dt)

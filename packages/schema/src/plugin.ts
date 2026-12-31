@@ -30,6 +30,7 @@ import type { GwenIntrospection } from "./introspection.js";
 import type { EngineErrorBus, EngineMemory } from "./engine-contracts.js";
 import type { GwenEngineTime } from "./engine-time.js";
 import type { GwenSceneNavigator } from "./scene-nav.js";
+import type { WasmModuleHandle, WasmModuleOptions } from "./wasm-module.js";
 
 /**
  * Services the engine itself registers. A plugin never declares them in
@@ -256,6 +257,22 @@ export interface GwenEngineBase {
    * inside `fn`.
    */
   run<T>(fn: () => T): T;
+
+  /**
+   * Load a WASM binary from exactly one of `url` (fetched), `bytes` or `module` (no fetch),
+   * instantiate it, then register it under `options.name`. A name that is already loaded
+   * returns the handle it has.
+   *
+   * @param options - Name, one of url / bytes / module, and optional memory, channels and step.
+   * @returns The handle, with `exports` typed as `Exports`.
+   * @throws {GwenError} `CORE:WASM_LOAD_ERROR` when the source count is not one, or when fetch,
+   *   compile or instantiate fails.
+   * @throws {GwenWasmAbiError} `CORE:WASM_MODULE_ABI_MISMATCH` when the module does not declare
+   *   the plugin ABI version of the engine.
+   */
+  loadWasmModule<Exports extends WebAssembly.Exports = WebAssembly.Exports>(
+    options: WasmModuleOptions<Exports>,
+  ): Promise<WasmModuleHandle<Exports>>;
 
   /**
    * Named LIFO registry of engine-level disposables.

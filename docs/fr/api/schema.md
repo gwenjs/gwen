@@ -99,13 +99,14 @@ Un plugin qui augmente `GwenEngineServices` reçoit `AUGMENT_TARGET` de `@gwenjs
 
 ### GwenEngineBase
 
-Méthodes du registre de services sur la surface moteur que reçoivent les plugins. Chaque clé est un `GwenServiceKey`. Le type de la valeur est `GwenProvides[K]`.
+Méthodes du registre de services et chargeur WASM sur la surface moteur que reçoivent les plugins. Chaque clé de service est un `GwenServiceKey`. Le type de la valeur est `GwenProvides[K]`. Voir [Plugins WASM](/fr/kit/custom-plugin#plugins-wasm) pour `loadWasmModule`.
 
 | Méthode | Signature |
 |---|---|
 | `provide` | `provide<K extends GwenServiceKey>(key: K, value: GwenProvides[K]): void` |
 | `inject` | `inject<K extends GwenServiceKey>(key: K): GwenProvides[K]` |
 | `tryInject` | `tryInject<K extends GwenServiceKey>(key: K): GwenProvides[K] \| undefined` |
+| `loadWasmModule` | `loadWasmModule<Exports extends WebAssembly.Exports = WebAssembly.Exports>(options: WasmModuleOptions<Exports>): Promise<WasmModuleHandle<Exports>>` |
 
 ## Erreurs
 
@@ -524,6 +525,6 @@ Un plugin nomme ses contrats du moteur et ses types de requête depuis `@gwenjs/
 | erreur | `CoreErrorCodes`, `GwenPluginNotFoundError`, `GwenConfigError` |
 | moteur des plugins | `GwenPluginEngine`, `PluginHookBus`, `EngineLocal` |
 | surface wasm | `WasmEntityId`, `WasmEngineBase`, `WasmSurfaceSpec`, `WasmSurfaceHandle` |
-| module wasm | `WasmModuleHandle`, `WasmChannelOptions`, `WasmRegionView`, `WasmRingBuffer` |
+| module wasm | `WasmModuleOptions`, `WasmModuleHandle`, `WasmChannelOptions`, `WasmRegionView`, `WasmRingBuffer` |
 | spawn de prefab | `PrefabDefinition`, `PrefabEntries`, `PrefabInit`, `PrefabSetter`, `SpawnArgs`, `SpawnPlace`, `SpawnParent` |
 

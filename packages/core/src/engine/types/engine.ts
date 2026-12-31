@@ -7,6 +7,7 @@ import type { ComponentType } from "../../types/entity";
 import type { ComponentDef, Query } from "@gwenjs/schema";
 import type {
   GwenPlugin,
+  GwenEngineBase,
   GwenPluginEngine,
   GwenEngineState,
   GwenErrorTarget,
@@ -17,7 +18,7 @@ import { DisposableRegistry } from "../../disposable";
 import type { EngineErrorBus } from "./error-bus";
 import type { EngineCapacity, EngineFrame, EngineStats } from "./frame";
 import type { PlacementBridge } from "./placement";
-import type { GwenWasmModules, WasmModuleHandle, WasmModuleOptions } from "./wasm-module";
+import type { GwenWasmModules, WasmModuleHandle } from "./wasm-module";
 
 /** State and placement of the engine instance. */
 export interface GwenEngineInstanceFacet {
@@ -104,11 +105,8 @@ export interface GwenEngineLifecycleFacet {
   advance(dt: number): Promise<void>;
 }
 
-/** Load and read side WASM modules. */
-export interface GwenEngineWasmModulesFacet {
-  loadWasmModule<Exports extends WebAssembly.Exports = WebAssembly.Exports>(
-    options: WasmModuleOptions<Exports>,
-  ): Promise<WasmModuleHandle<Exports>>;
+/** Load and read side WASM modules. `loadWasmModule` is the member of `GwenEngineBase`. */
+export interface GwenEngineWasmModulesFacet extends Pick<GwenEngineBase, "loadWasmModule"> {
   getWasmModule<K extends keyof GwenWasmModules>(name: K): WasmModuleHandle<GwenWasmModules[K]>;
 }
 

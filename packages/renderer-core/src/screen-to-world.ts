@@ -26,6 +26,7 @@ const rect = { x: 0, y: 0, width: 0, height: 0 };
  * @param viewportId - The viewport to read, even for a point outside it. Omitted: the viewport
  *   under the point that has an active camera, the one drawn on top if several, else the active
  *   camera of the highest priority.
+ * @returns The world point, on the plane of the camera.
  * @throws {GwenContextError} Outside an engine context.
  * @throws {UnavailableCameraError} No active camera on a registered viewport.
  * @throws {ScreenToWorldPerspectiveError} The camera is a perspective one: use
