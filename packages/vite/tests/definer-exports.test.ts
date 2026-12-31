@@ -119,13 +119,11 @@ describe("findWrongDefiners", () => {
       "src/assigned.ts": 'import "./other";\nexport = make;\n',
       "src/alias.ts": "export import kept = A.b;\n",
     });
-    const names = [
-      ...["c1", "l1", "v1", "d1", "d2", "d3", "d4", "d5", "d6", "f1", "K1", "E1"],
-      ...["renamed", "quoted name", "ns1", "whole", "default", "again", "byName", "deep"],
-      "starred",
-    ];
+    const names =
+      "c1 l1 v1 d1 d2 d3 d4 d5 d6 f1 K1 E1 renamed ns1 whole default again byName deep starred";
     const found = [
-      ...names.map((name) => definer(name)),
+      ...names.split(" ").map((name) => definer(name)),
+      definer("quoted name"),
       definer("default", "./src/value"),
       // A form not understood: nothing is said.
       definer("nope", "./src/assigned"),
@@ -207,9 +205,11 @@ describe("findWrongDefiners", () => {
       definer(name, "linked-kit"),
     );
     const types = [
-      ...["defineShape", "defineKind", "defineGhost", "defineMirage", "Space"],
-      ...["Local", "ambient", "Imported", "Inline", "OnlyType", "AlsoDeclared", "real", "hidden"],
-    ].map((name) => definer(name, "linked-kit"));
+      "defineShape defineKind defineGhost defineMirage Space Local",
+      "ambient Imported Inline OnlyType AlsoDeclared real hidden",
+    ]
+      .flatMap((line) => line.split(" "))
+      .map((name) => definer(name, "linked-kit"));
 
     const wrong = await findWrongDefiners([...functions, ...types], deps);
 
