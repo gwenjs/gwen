@@ -503,6 +503,39 @@ describe("useOwnerVisibility", () => {
     expect(seen).toEqual([true]);
   });
 
+  it("a late call in an actor: the error names the caller", async () => {
+    const useOwnerVisibility = visibility();
+    for (const paused of [false, true]) {
+      const seen = heard();
+      const Actor = actorOf("Late", seen);
+      const Level = defineScene("Level", () => {
+        const actors = useActor(Actor);
+        onEnter(() => void actors.spawn());
+      });
+      const { engine } = await open(Level);
+      const scope = seen.scope;
+      if (scope === null) throw new Error("the actor has no scope");
+      if (paused) scope.pause();
+
+      const late: boolean[] = [];
+      const call = () => useOwnerVisibility("useProbe", (shown) => late.push(shown));
+      let thrown: unknown;
+      try {
+        engine.run(() => scope.run(call));
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown, `paused: ${paused}`).toBeInstanceOf(GwenContextError);
+      expect(thrown, `paused: ${paused}`).toMatchObject({ composable: "useProbe" });
+
+      // Nothing is followed: a later change of state calls nothing
+      scope.resume();
+      scope.pause();
+      scope.resume();
+      expect(late, `paused: ${paused}`).toEqual([]);
+    }
+  });
+
   it("two actors apart, silent once ended", async () => {
     const one = heard();
     const two = heard();
