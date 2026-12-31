@@ -11,12 +11,15 @@ const HELPER = "__gwenDeps";
 
 /**
  * Appended to a module whose `deps` only the run knows. The author's expression is the argument:
- * it runs once, where it ran. A function is handed on for `defineActor` to refuse.
+ * it runs once, where it ran. A function is handed on for `defineActor` to refuse. The options
+ * are copied, so a getter is read once and the other keys stay. The copy holds no inherited `deps`.
  */
 export const DEPS_HELPER = `
 function ${HELPER}(options, found) {
   if (typeof options === "function") return options;
-  return { deps: [...new Set([...(options?.deps ?? []), ...found])] };
+  const copy = { ...options };
+  const deps = "deps" in copy ? copy.deps : options?.deps;
+  return { ...copy, deps: [...new Set([...(deps ?? []), ...found])] };
 }
 `;
 
