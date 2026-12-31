@@ -313,6 +313,51 @@ export function paint(context: CanvasRenderingContext2D, color: HexColor): void 
 }
 ```
 
+## `useOwnerVisibility(caller, show)`
+
+Dit à un renderer quand dessiner une apparence ou un texte à lui. La fonction appelle `show` avec la réponse « le propriétaire est visible », tout de suite puis à chaque changement, jamais deux fois la même réponse de suite. Le propriétaire est l'acteur, le système ou la scène dont la factory appelle. « Visible » ne dit rien du cadre de la caméra.
+
+Pas visible : tant que sa scène dort, tant que son acteur attend dans son pool, tant que le jeu le met en pause. Visible sous une scène modale. Un système d'une scène est en pause pendant que sa scène entre : `show` reçoit `true`, `false`, puis `true`.
+
+`caller` est la fonction que le jeu a appelée. Appelez `useOwnerVisibility` dans la factory. Sans scope courant, elle lève `CORE:OUTSIDE_CLEANUP_CONTEXT`, dont `composable` vaut `caller`, et `show` n'est pas appelée. Elle ne retire pas votre nœud : faites-le avec `onCleanup`.
+
+```ts check
+import { getCurrentScope } from '@gwenjs/kit'
+import { useOwnerVisibility } from '@gwenjs/renderer-core'
+
+export function useBadge(parent: HTMLElement): void {
+  const badge = document.createElement('div')
+  parent.append(badge)
+  getCurrentScope()?.onCleanup(() => badge.remove())
+  useOwnerVisibility('useBadge', (shown) => {
+    badge.style.display = shown ? '' : 'none'
+  })
+}
+```
+
+Limites connues :
+
+- Un acteur sans composant n'est jamais lu comme dormant : un rechargement à chaud pendant qu'il attend dans son pool sous une scène modale le montre.
+- Un `pause()` fait sous une scène modale le laisse visible jusqu'à la fermeture de la modale.
+
+## `HUD_TEXT_STYLE`
+
+La feuille de style d'un texte de `useHudText`, la même pour tous les renderers. L'élément du texte doit porter `data-gwen-hud`. Le sélecteur ne pèse rien : une seule règle simple du jeu l'emporte.
+
+```ts check
+import { HUD_TEXT_STYLE } from '@gwenjs/renderer-core'
+
+export function hudText(parent: HTMLElement, text: string): HTMLElement {
+  const sheet = document.createElement('style')
+  sheet.textContent = HUD_TEXT_STYLE
+  const node = document.createElement('div')
+  node.setAttribute('data-gwen-hud', '')
+  node.textContent = text
+  parent.append(sheet, node)
+  return node
+}
+```
+
 ## Interfaces
 
 ### RendererService

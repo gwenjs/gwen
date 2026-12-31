@@ -520,6 +520,51 @@ export function paint(context: CanvasRenderingContext2D, color: HexColor): void 
 }
 ```
 
+### `useOwnerVisibility(caller, show)`
+
+Tells a renderer when to draw a look or a text of its own. It calls `show` with whether the owner is visible, now and then at each change, never with the same answer twice in a row. The owner is the actor, the system or the scene whose factory calls. "Visible" says nothing of the frame of the camera.
+
+Not visible: while its scene sleeps, while its actor waits in its pool, while the game pauses it. Visible under a modal scene. A system of a scene is paused while its scene enters: `show` gets `true`, `false`, then `true`.
+
+`caller` is the function that the game called. Call `useOwnerVisibility` in the factory. With no current scope it throws `CORE:OUTSIDE_CLEANUP_CONTEXT`, whose `composable` is `caller`, and `show` is not called. It does not remove your node: do that with `onCleanup`.
+
+```ts check
+import { getCurrentScope } from '@gwenjs/kit'
+import { useOwnerVisibility } from '@gwenjs/renderer-core'
+
+export function useBadge(parent: HTMLElement): void {
+  const badge = document.createElement('div')
+  parent.append(badge)
+  getCurrentScope()?.onCleanup(() => badge.remove())
+  useOwnerVisibility('useBadge', (shown) => {
+    badge.style.display = shown ? '' : 'none'
+  })
+}
+```
+
+Known limits:
+
+- An actor with no component never reads as dormant: a hot reload while it waits in its pool under a modal scene shows it.
+- A `pause()` made under a modal scene leaves it shown until the modal closes.
+
+### `HUD_TEXT_STYLE`
+
+The style sheet of a text of `useHudText`, the same for every renderer. The element of the text must carry `data-gwen-hud`. The selector weighs nothing: one simple rule of the game wins.
+
+```ts check
+import { HUD_TEXT_STYLE } from '@gwenjs/renderer-core'
+
+export function hudText(parent: HTMLElement, text: string): HTMLElement {
+  const sheet = document.createElement('style')
+  sheet.textContent = HUD_TEXT_STYLE
+  const node = document.createElement('div')
+  node.setAttribute('data-gwen-hud', '')
+  node.textContent = text
+  parent.append(sheet, node)
+  return node
+}
+```
+
 ### `RenderHostPlugin(options?)`
 
 ```ts check
