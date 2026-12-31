@@ -10,7 +10,7 @@ declare global {
   interface Window {
     __open?(scene: string): Promise<unknown>;
     /** The code of each hero made. */
-    __heroes?: string[];
+    __savedHeroes?: string[];
     /** The names of the two actors of the files named `hero.ts`. */
     __actorNames?: string[];
   }
@@ -18,7 +18,7 @@ declare global {
 
 const A = "src/actors/a.ts";
 
-const made = (tag: string): string => `(globalThis.__heroes ??= []).push("${tag}")`;
+const made = (tag: string): string => `(globalThis.__savedHeroes ??= []).push("${tag}")`;
 
 /** The actor is the one export: the file accepts its own update. Its prefab is imported. */
 const actor = (tag: string, form: "default" | "satisfies", prefab = "../prefab"): string =>
@@ -133,7 +133,7 @@ export const menu = defineScene("menu", () => {});
   };
 }
 
-const heroes = (page: Page) => page.evaluate(() => window.__heroes);
+const heroes = (page: Page) => page.evaluate(() => window.__savedHeroes);
 const visit = (page: Page, scene: string) => page.evaluate((name) => window.__open?.(name), scene);
 
 /** The hero on screen is rebuilt by the save, in the one page. */

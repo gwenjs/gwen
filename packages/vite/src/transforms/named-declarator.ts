@@ -4,7 +4,7 @@
  *
  * A `defineActor` call under `satisfies`, `as` or another wrapper counts too, in a module-level
  * statement and when its arguments surely hold no name. Elsewhere one binding may make two actors,
- * and `(X, factory)` may be `(name, factory)`.
+ * and `(X, factory)` may be `(name, factory)`: an imported `X` is read (`imported-prefab.ts`).
  *
  * Such an actor takes its binding as its name, in release too: an engine refuses a second actor of
  * that name (`CORE:ACTOR_NAME_DUPLICATE`).
@@ -45,15 +45,17 @@ export function topLevelVariableDeclarations(program: Program): ReadonlySet<Vari
   return declarations;
 }
 
-function isPrefabCall(node: Node, ctx: TransformContext): boolean {
+type Callees = Pick<TransformContext, "resolveCallee">;
+
+export function isPrefabCall(node: Node, ctx: Callees): boolean {
   return node.type === "CallExpression" && ctx.resolveCallee(node) === "definePrefab";
 }
 
 /** A module `const` of `name` holds a `definePrefab()` call. */
-function isPrefabConst(
+export function isPrefabConst(
   name: string,
   topLevel: ReadonlySet<VariableDeclaration>,
-  ctx: TransformContext,
+  ctx: Callees,
 ): boolean {
   for (const declaration of topLevel) {
     if (declaration.kind !== "const") continue;
@@ -75,9 +77,31 @@ function surelyUnnamed(
   if (first === undefined) return true;
   if (first.type === "SpreadElement") return false;
   const value = unwrap(first);
-  if (value.type === "Identifier") return isPrefabConst(value.name, topLevel, ctx);
+  if (value.type === "Identifier") {
+    return ctx.importedPrefabs.has(value.name) || isPrefabConst(value.name, topLevel, ctx);
+  }
   if (value.type === "ArrowFunctionExpression" || value.type === "FunctionExpression") return true;
   return isPrefabCall(value, ctx);
+}
+
+/** The call `export default` holds, under any wrapper. */
+export function defaultCall(program: Program): CallExpression | null {
+  for (const statement of program.body) {
+    if (statement.type !== "ExportDefaultDeclaration") continue;
+    const value = unwrap(statement.declaration);
+    return value.type === "CallExpression" ? value : null;
+  }
+  return null;
+}
+
+/** `export default defineActor(…)`, wrapped or not, when the call surely gives no name. */
+export function unnamedDefaultActor(
+  program: Program,
+  ctx: TransformContext,
+): CallExpression | null {
+  const call = defaultCall(program);
+  if (call === null || ctx.resolveCallee(call) !== "defineActor") return null;
+  return surelyUnnamed(call, topLevelVariableDeclarations(program), ctx) ? call : null;
 }
 
 export function* namedDeclarators(
