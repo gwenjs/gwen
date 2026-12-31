@@ -44,7 +44,9 @@ function chunks(file: Buffer): { readonly header: Buffer; readonly rows: Buffer 
 /** What filter `filter` added to a byte, from the bytes left, above and above left of it. */
 function predicted(filter: number, a: number, b: number, c: number): number {
   if (filter < 4) return filter === 1 ? a : filter === 2 ? b : filter === 3 ? (a + b) >> 1 : 0;
-  const [pa, pb, pc] = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
+  const pa = Math.abs(b - c);
+  const pb = Math.abs(a - c);
+  const pc = Math.abs(a + b - 2 * c);
   return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
 }
 
@@ -65,12 +67,22 @@ export function readPng(bytes: Uint8Array): Picture | undefined {
     const filter = rows[start] ?? 5;
     if (filter > 4) return undefined;
     const row = new Uint8Array(rows.subarray(start + 1, start + 1 + stride));
-    for (let i = 0; i < stride; i++) {
-      const [a, b, c] = [row[i - bpp] ?? 0, above[i] ?? 0, above[i - bpp] ?? 0];
-      row[i] = (row[i] ?? 0) + predicted(filter, a, b, c);
+    // Filter 0 adds nothing. Plain indexed loops: a call or a tuple per byte is too slow.
+    if (filter > 0) {
+      for (let i = 0; i < stride; i++) {
+        const a = i < bpp ? 0 : (row[i - bpp] ?? 0);
+        const c = i < bpp ? 0 : (above[i - bpp] ?? 0);
+        row[i] = (row[i] ?? 0) + predicted(filter, a, above[i] ?? 0, c);
+      }
     }
-    for (let x = 0; x < width; x++) {
-      data.set(row.subarray(x * bpp, x * bpp + bpp), (y * width + x) * 4);
+    if (bpp === 4) data.set(row, y * stride);
+    else {
+      // The alpha of `data` is 255 already.
+      for (let i = 0, to = y * width * 4; i < stride; i += 3, to += 4) {
+        data[to] = row[i] ?? 0;
+        data[to + 1] = row[i + 1] ?? 0;
+        data[to + 2] = row[i + 2] ?? 0;
+      }
     }
     above = row;
   }
