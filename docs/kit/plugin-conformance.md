@@ -368,7 +368,7 @@ The test expects `[]` from `checkHud(page, { density })`, of `@gwenjs/plugin-con
 
 ## Clock suite {#clock}
 
-A package of animated pictures runs this suite, with the renderer of its choice. It checks on the pixels that a clip follows the game time, [`engine.timeScale`](/api/core). Make a test app like that of the drawing suite, in its own folder, with no `under.ts` and no `cover.ts`. Its config brings a module that implements `visual`. In `src/scenes/main.ts`, the content of the main scene is `clockPage(play)`: `clockPage` comes from `@gwenjs/plugin-conformance/clock-page`, and `play` is your sprite function.
+A package of animated pictures runs this suite, with the renderer of its choice. It checks on the pixels that a clip follows the game time, [`engine.timeScale`](/api/core). Make a test app like that of the drawing suite, in its own folder, with no `under.ts` and no `cover.ts`. Its config brings two modules, that of the renderer and that of the package of pictures: `modules: [renderer(), sprite()]`, where `renderer` implements `visual` and `sprite` is the default export of `@gwenjs/sprite/module`. In `src/scenes/main.ts`, the content of the main scene is `clockPage(play)`: `clockPage` comes from `@gwenjs/plugin-conformance/clock-page`, and `play` is your sprite function.
 
 The page calls `play(sheet, "run")` in the factory of an actor. The sheet has an `image` (a PNG data url, one plain colour a cell), `frame`, `columns`, `pixelated`, the width `w` and `clips.run`, with its `frames` and its `fps`. The page despawns the actor after its case: its picture must go with it.
 
@@ -379,6 +379,8 @@ For each case the page sets the speed, creates a new actor, counts game time, th
 - `speed-1`: at speed 1, the clip shows the cell of its game time, after it started again.
 - `speed-half`: at speed 0.5, the clip plays half as fast.
 - `speed-0`: at speed 0, the clip stays on its first cell.
+
+A renderer repository that runs this suite also installs the package of pictures and `@gwenjs/cli`, the way the [drawing suite](#drawing) installs the CLI. The job adds `--publish https://github.com/gwenjs/sprite`: `--publish` may be given more than once, so this one goes beside that of the CLI. It installs both with `--cmd "pnpm add -D @gwenjs/cli @gwenjs/sprite"`, in its throw-away copy of the repository. Never commit that change.
 
 ## Errors {#errors}
 
