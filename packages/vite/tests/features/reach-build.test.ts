@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Plugin } from "vite";
-import { buildGame, NAV, PRELOAD, project, TIMEOUT } from "./reach-helpers.js";
+import { buildGame, NAV, PRELOAD, project, READER, TIMEOUT } from "./reach-helpers.js";
 import type { GameOptions, Project } from "./reach-helpers.js";
 
 let game: Project;
@@ -122,6 +122,8 @@ describe("gwen:features reach — real builds", { timeout: TIMEOUT }, () => {
       topLevel: use("a", "top-kit"),
       commonJs: `${use("a", "lost-kit")}import { hold } from "common-kit";\nglobalThis.y = hold;\n`,
       pure: use("v", "pure-kit"),
+      // A module that reads a flag takes too: it is held before the bundler parses it.
+      reader: `${use("hold", "far-kit")}${READER}`,
     };
     const flags: Record<string, unknown> = {};
     const expected: Record<string, unknown> = {};
