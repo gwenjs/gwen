@@ -113,6 +113,17 @@ pub(super) fn crushed_from_the_side(
     })
 }
 
+/// How far along the way `moved` the centre of a character first meets a solid of `queries`, as a
+/// part of it: 0 when it starts inside one.
+pub(super) fn met_on_the_way(
+    queries: &QueryPipeline,
+    centre: Vector,
+    moved: Vector,
+) -> Option<f32> {
+    let path = rapier3d::parry::query::Ray::new(centre, moved);
+    queries.cast_ray(&path, 1.0, true).map(|(_, at)| at)
+}
+
 impl PhysicsWorld3D {
     /// Rapier pushes a character only for a move of zero or after a hit. So each kinematic body
     /// that comes at its side, and would be inside it after its next step, pushes it here.
@@ -169,8 +180,7 @@ impl PhysicsWorld3D {
             let moved = move_cast(cc, &rest, (shape, dt), (&at, way), &mut |c| hits.push(c));
             // The normal of a body that touches the character can be noise, and the cast then
             // slides through a thin wall: a push never takes their centre through a solid.
-            let path = rapier3d::parry::query::Ray::new(at.translation, moved);
-            if rest.cast_ray(&path, 1.0, true).is_some() {
+            if met_on_the_way(&rest, at.translation, moved).is_some() {
                 hits.truncate(before);
                 continue;
             }

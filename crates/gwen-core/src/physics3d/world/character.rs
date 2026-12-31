@@ -1,5 +1,5 @@
 use super::character_cast::NearCasts;
-use super::character_comers::{crushed_from_the_side, move_cast, none_comes};
+use super::character_comers::{crushed_from_the_side, met_on_the_way, move_cast, none_comes};
 use super::character_ground::{ground_under, length, step_ahead};
 use super::character_meets::Lookout;
 use super::*;
@@ -365,6 +365,24 @@ impl PhysicsWorld3D {
             let (moved, hits) = own_move(whole);
             (moved, hits, 0.0)
         });
+
+        // Under this length of a move, Rapier pushes the character out of what is inside them, one
+        // solid after the other in an order of its own. As the push of a walk, it never takes their
+        // centre through a static solid, but out of the one they start inside.
+        if desired.length() <= 1.0e-5 && translation != Vector::ZERO {
+            let fixed = |_, c: &Collider| {
+                let body = c.parent().and_then(|h| self.rigid_body_set.get(h));
+                body.is_none_or(RigidBody::is_fixed)
+            };
+            let solids = QueryPipeline {
+                filter: filter.predicate(&fixed),
+                ..all
+            };
+            let met = met_on_the_way(&solids, position.translation, translation);
+            if met.is_some_and(|at| at > 0.0) {
+                translation = Vector::ZERO;
+            }
+        }
 
         // A platform that fell leaves one frame of its fall under the hero: the snap closes it, if
         // it reaches that far. It comes after the own move, and leaves a move up alone. It leaves a
