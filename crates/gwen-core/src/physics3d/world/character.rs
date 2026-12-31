@@ -8,6 +8,9 @@ use rapier3d::parry::query::QueryDispatcher;
 
 /// Seconds for which the fall stays dropped after a climb rose.
 const CLIMB_GRACE: f32 = 0.1;
+/// In metres. A character that moves less than this in a frame, and is blocked at a step, goes up
+/// by what a walk of this length climbs.
+const CLIMB_LEG: f32 = 0.025;
 
 impl PhysicsWorld3D {
     // ── RFC-09D: Character Controller ─────────────────────────────────────────
@@ -326,8 +329,30 @@ impl PhysicsWorld3D {
         // The level move is kept only if it raised the character, or did a moment ago:
         // Rapier climbs a rounded edge in bursts. A character that only pushes falls.
         let footed = start.is_some() || grace > 0.0;
-        let climb = (footed && vy < 0.0 && step_ahead(&all, &cc, hull, &position, level))
-            .then(|| own_move([Some(level), None]))
+        let climb = (footed && vy <= 0.0 && step_ahead(&all, &cc, hull, &position, level))
+            .then(|| {
+                let (mut moved, hits) = own_move([Some(level), None]);
+                // Rapier steps a slow character up by a few millimetres, then lets it slide back
+                // down the edge. Blocked so, it goes up by what a longer leg climbs, then forward
+                // at its own speed.
+                let nudge = 2.0 * cc.normal_nudge_factor;
+                let slow = level.length() < CLIMB_LEG;
+                if slow && moved.y <= nudge && moved.dot(level) <= 0.9 * level.length_squared() {
+                    let (longer, _) = own_move([Some(level.normalize() * CLIMB_LEG), None]);
+                    let mut total = from.translation - position.translation;
+                    let rise = longer.y - total.y;
+                    if rise > nudge {
+                        // Both are cast: a wall beside the step still stops the character.
+                        for leg in [Vector::Y * rise, level] {
+                            let mut at = position;
+                            at.translation += total;
+                            total += move_cast(&bare, &queries, sweep, (&at, leg), &mut |_| {});
+                        }
+                        moved = total;
+                    }
+                }
+                (moved, hits)
+            })
             .map(|(moved, hits)| {
                 let spent = grace - dt;
                 // Above the skin nudge of a cast: a slow climb rises very little at each move.

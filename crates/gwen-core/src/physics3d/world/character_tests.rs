@@ -2003,12 +2003,15 @@ fn scripted(hz: f32, gravity: bool) -> Checked<u64> {
 
 #[test]
 fn static_and_dynamic_answer_to_the_bit() -> Checked {
-    // Recorded on the base, at each rate in each loop.
+    // At each rate in each loop. Taken again on 2026-12-31 (#2274): the casts of a capsule against
+    // a box floor are repaired. Before, the walk moved by 10 cm from a floor of 50 m to one of 49 m,
+    // and the recorded values held one draw of that error. Now it is the same to the bit on any
+    // floor, see the test below.
     const BASE: [u64; 4] = [
-        6_510_353_806_467_444_093,
-        15_114_064_614_212_543_758,
-        17_712_249_303_069_668_308,
-        873_518_095_622_065_025,
+        2_510_144_006_733_843_373,
+        17_270_944_823_595_083_875,
+        9_022_129_882_761_950_938,
+        3_713_329_826_473_760_816,
     ];
     let mut seen = [0; 4];
     let cases = RATES
