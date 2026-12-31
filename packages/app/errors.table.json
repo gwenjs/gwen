@@ -91,11 +91,11 @@
       "kind": "error",
       "en": {
         "cause": "No `gwen.config.ts` (or `.js` / `.mjs` / `.cjs`) was found, the file has no default export, or the file threw while loading.",
-        "fix": "Add the config file, add `export default defineConfig({...})`, or fix the syntax error named in the message. When the file threw, `cause` is that error."
+        "fix": "Add the config file, add `export default defineConfig({...})`, or fix the syntax error named in the message. When the file threw, the message holds that error and `cause` is it, unless Node could not read the file for another reason: `cause` is then the error of Node."
       },
       "fr": {
         "cause": "Aucun `gwen.config.ts` (ou `.js` / `.mjs` / `.cjs`) n'a été trouvé, le fichier n'a pas d'export par défaut, ou le fichier a levé une erreur au chargement.",
-        "fix": "Ajoutez le fichier de config, ajoutez `export default defineConfig({...})`, ou corrigez l'erreur de syntaxe nommée dans le message. Quand le fichier a levé, `cause` est cette erreur."
+        "fix": "Ajoutez le fichier de config, ajoutez `export default defineConfig({...})`, ou corrigez l'erreur de syntaxe nommée dans le message. Quand le fichier a levé, le message contient cette erreur et `cause` est cette erreur, sauf si Node n'a pas pu lire le fichier pour une autre raison : `cause` est alors l'erreur de Node."
       }
     },
     {
