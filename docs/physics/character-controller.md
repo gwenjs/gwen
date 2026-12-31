@@ -87,9 +87,9 @@ With either value of `slideOnSteepSlopes`, a hero that a door crushes against a 
 
 A 3D lift that comes down on a hero goes through it: the hero sinks into the floor, then ends on top of the lift. To stop the lift, put a sensor under it and stop it when the sensor tells of the hero. The sensor tells of the floor too: sort by entity, or use a group.
 
-A box floor holds a hero made of one box or of several from 1 to 500 m of half size, with or without `stepHeight` and `snapToGround`. A capsule can still sink into a flat box floor: seen from 4.5 m of half size, and from 1.5 m for a compound of one capsule. `snapToGround: 0` does not protect that compound: it sank from 2.25 m. With `snapToGround: 0`, a capsule alone did not sink up to 50 m, but it did at 200 m.
+A box floor holds a hero made of one box or capsule, or of several in one shape, from 1 to 500 m of half size, with or without `stepHeight` and `snapToGround`.
 
-On a floor that is a compound, a convex mesh or a heightfield, a hero can sink or fall through: a box from 5 m of half size, a capsule from 10 m. A convex hull hero can fall through a big box floor too (seen from 50 m). On a triangle floor, a hero can rest low: a few millimetres for a box, rarely 0.08 m (seen from 50 m), and up to 0.16 m for a capsule (seen at 200 m). On a floor tilted by 5 degrees, no box hero sank, but a capsule did, by up to 0.16 m. Not tried: a ball hero, a floor tilted by more than 5 degrees, and a convex hull hero on a floor other than a box.
+On a floor that is a compound, a convex mesh or a heightfield, a hero can sink or fall through: a box from 5 m of half size, a capsule from 10 m. A convex hull hero can fall through a big box floor too (seen from 50 m). On a triangle floor, a hero can rest low: a few millimetres for a box, rarely 0.08 m (seen from 50 m), and up to 0.16 m for a capsule (seen at 200 m). On a box floor tilted by 5 degrees, no box or capsule hero sank. Not tried: a ball hero, a floor tilted by more than 5 degrees, and a convex hull hero on a floor other than a box.
 
 ## In 2D
 
