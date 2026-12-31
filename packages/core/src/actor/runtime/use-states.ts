@@ -200,6 +200,9 @@ export function useStates<S extends string>(
     const hookable = new ScopedHookable(instance._scope);
     // Born under the actor, so that its scene owns it too.
     const scope = actorScope.run(() => new GwenScope(engine, actorScope.meta, null, hookable));
+    // Told, not registered: among the children of the actor, a state would change its `childCount`
+    // and the order of a despawn. `drop` alone disposes it.
+    scope.parent = actorScope;
     hookable.setIsolationForget(keepIsolation);
     const state = states[current];
     const mark = instance._release.length;

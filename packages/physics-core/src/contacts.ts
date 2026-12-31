@@ -185,15 +185,19 @@ export function onAnyContact(
 function ofActor<F>(rows: Rows<F>, entityId: EntityId, call: F): void {
   const added = { call, off: false };
   rows.set(entityId, [...(rows.get(entityId) ?? []), added]);
-  // Muted in the pool. Made in a state, both end with it: no callback of an ended state is held.
-  onDisable(() => {
-    added.off = true;
-  });
-  onEnable(() => {
-    added.off = false;
-  });
+  const scope = getCurrentScope();
+  // Muted in the pool. Not in the `enter` of a `useStates()` state, the one scope whose parent is
+  // an actor: that scope ends before the actor sleeps, and removes the subscription.
+  if (scope?.parent?.meta.type !== "actor") {
+    onDisable(() => {
+      added.off = true;
+    });
+    onEnable(() => {
+      added.off = false;
+    });
+  }
   // The scope of a `useStates()` state ends with it, the one of the factory with the actor.
-  getCurrentScope()?.onCleanup(() => {
+  scope?.onCleanup(() => {
     added.off = true;
     const kept = rows.get(entityId)?.filter((other) => other !== added);
     if (kept?.length) rows.set(entityId, kept);
