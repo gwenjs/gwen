@@ -1,6 +1,6 @@
 /**
  * The module graph of one build, as `gwen:features` sees it: the modules still to be read, the
- * uses found so far, and the modules that wait for the end of the scan.
+ * uses found so far and their links (`live.ts`), and the modules that wait for the end of the scan.
  *
  * The scan is over when every expected module is read or waits. That test is on the sets only.
  * Time has one use: a scan that makes no progress for `limit` fails (see {@link ScanTiming}).
@@ -10,8 +10,11 @@
 import { GwenError } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../errors.generated.js";
 import { devHint } from "../pipeline/dev-hint.js";
+import type { LinkedModule } from "./asks.js";
+import { liveUses, type ModuleText } from "./live.js";
 import { ImportsCache } from "./module-imports.js";
 import type { FeatureUse } from "./names.js";
+import type { Asked } from "./reach.js";
 
 type Resolve = (uses: readonly FeatureUse[]) => Map<string, boolean>;
 
@@ -61,6 +64,17 @@ export class FeatureGraph {
   /** The imports of the module texts parsed in this build. */
   readonly imports = new ImportsCache();
   private readonly uses = new Map<string, readonly FeatureUse[]>();
+  private readonly links = new Map<string, LinkedModule>();
+  /** The modules of this build to link once they are parsed: a resolver can wait for that. */
+  private readonly texts = new Map<string, ModuleText>();
+  /** The links being resolved: the scan is not over without them. */
+  readonly linking = new Set<Promise<void>>();
+  /** The imports the bundler has for each parsed module. */
+  private readonly edges = new Map<string, readonly string[]>();
+  /** The entries and the late modules: nothing of them is left out. */
+  private readonly whole = new Set<string>();
+  /** The uses the game reaches, once the scan is over. */
+  reached: ReadonlyMap<FeatureUse, Asked | undefined> = new Map();
   private readonly expected = new Set<string>();
   /** Modules that were parsed, or wait in `transform`. */
   private readonly ready = new Set<string>();
@@ -69,7 +83,7 @@ export class FeatureGraph {
   private wake: (() => void)[] = [];
   private aborted = false;
   private over = false;
-  private settled = false;
+  settled = false;
   /** Set when the idle limit failed the scan: every waiting module throws it. */
   private failure: GwenError | undefined;
   private lastProgress = 0;
@@ -83,7 +97,9 @@ export class FeatureGraph {
 
   /** A new build. `keep` (watch mode) keeps the uses of the last one: a cached module is not read again. */
   start(keep: boolean): void {
-    if (!keep) this.uses.clear();
+    if (!keep) for (const kept of [this.uses, this.links, this.edges, this.whole]) kept.clear();
+    this.reached = new Map();
+    this.linking.clear();
     this.imports.clear();
     this.expected.clear();
     this.ready.clear();
@@ -124,6 +140,7 @@ export class FeatureGraph {
 
   /** `id` will be parsed: an entry, known at `buildStart`. */
   expect(id: string): void {
+    this.whole.add(id);
     this.discovered([id]);
   }
 
@@ -138,9 +155,19 @@ export class FeatureGraph {
     return fresh;
   }
 
-  /** `id` was parsed and imports `imports` (resolved ids). */
-  parsed(id: string, imports: readonly string[]): string[] {
+  /** `id` was parsed and imports `imports` (resolved ids). `link` links the text `record` kept. */
+  parsed(
+    id: string,
+    imports: readonly string[],
+    entry = false,
+    link?: (text: ModuleText) => Promise<LinkedModule>,
+  ): string[] {
     this.ready.add(id);
+    this.edges.set(id, imports);
+    if (entry) this.whole.add(id);
+    const text = this.texts.get(id);
+    // Before `check`, which can end the scan.
+    if (text !== undefined && link !== undefined) this.await(id, link(text));
     this.progress();
     const fresh = this.discovered(imports);
     this.check();
@@ -155,17 +182,44 @@ export class FeatureGraph {
   }
 
   /**
-   * Keeps the uses of one module. Throws `VITE:FEATURE_OFF` when the scan is over and the module
-   * uses a feature it left out: the module came too late to turn the flag on.
+   * Keeps the uses of one module, with its links or the text to link later. Throws
+   * `VITE:FEATURE_OFF` when the scan is over and the game then reaches a feature it left out.
    */
-  record(id: string, uses: readonly FeatureUse[]): void {
+  record(id: string, uses: readonly FeatureUse[], link?: LinkedModule, text?: ModuleText): void {
     this.progress();
-    if (this.settled) {
-      const late = uses.find((use) => !use.doubt && this.values.get(use.feature) === false);
-      if (late !== undefined) throw this.leftOut(late);
-    }
     if (uses.length === 0) this.uses.delete(id);
     else this.uses.set(id, uses);
+    if (link === undefined) this.links.delete(id);
+    else this.links.set(id, link);
+    if (text === undefined) this.texts.delete(id);
+    else this.texts.set(id, text);
+    // The ones of the last build: `parsed` gives the new ones.
+    this.edges.delete(id);
+    if (!this.settled) return;
+    // Nothing says who imports a late module: nothing of it is left out.
+    this.whole.add(id);
+    this.refuse();
+  }
+
+  /** The scan is not over before the links of `id` are known. */
+  private await(id: string, found: Promise<LinkedModule>): void {
+    const epoch = this.epoch;
+    const done: Promise<void> = found.then((module) => {
+      if (epoch !== this.epoch) return;
+      this.links.set(id, module);
+      this.linking.delete(done);
+      this.progress();
+      this.check();
+    });
+    this.linking.add(done);
+  }
+
+  /** Reads again which uses the game reaches, once the values are given. */
+  refuse(): void {
+    this.reached = liveUses(this.uses, this.links, this.edges, this.whole);
+    for (const use of this.reached.keys()) {
+      if (!use.doubt && this.values.get(use.feature) === false) throw this.leftOut(use);
+    }
   }
 
   /**
@@ -188,12 +242,13 @@ export class FeatureGraph {
     return this.values;
   }
 
-  /** Computes the values from the uses found, once. */
+  /** Computes the values from the uses the game reaches, once. */
   finish(resolve: Resolve): void {
     this.disarm();
     if (this.settled) return;
+    this.reached = liveUses(this.uses, this.links, this.edges, this.whole);
     try {
-      this.values = resolve([...this.uses.values()].flat());
+      this.values = resolve([...this.reached.keys()]);
     } catch (error) {
       // Every module that waits throws this one error, not one each.
       if (error instanceof GwenError) this.failure = error;
@@ -202,21 +257,19 @@ export class FeatureGraph {
     this.settled = true;
   }
 
-  /** For each feature every use of which is a doubt: its first use. */
+  /** For each feature every reached use of which is a doubt: its first one. */
   doubts(): FeatureUse[] {
     const sure = new Set<string>();
     const first = new Map<string, FeatureUse>();
-    for (const uses of this.uses.values()) {
-      for (const use of uses) {
-        if (!use.doubt) sure.add(use.feature);
-        else if (!first.has(use.feature)) first.set(use.feature, use);
-      }
+    for (const use of this.reached.keys()) {
+      if (!use.doubt) sure.add(use.feature);
+      else if (!first.has(use.feature)) first.set(use.feature, use);
     }
     return [...first.values()].filter((use) => !sure.has(use.feature));
   }
 
   private check(): void {
-    if (this.over || this.expected.size === 0) return;
+    if (this.over || this.expected.size === 0 || this.linking.size > 0) return;
     for (const id of this.expected) if (!this.ready.has(id)) return;
     this.over = true;
     this.release();
