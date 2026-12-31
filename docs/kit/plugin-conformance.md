@@ -338,7 +338,14 @@ Each finding has the code `CONFORMANCE:DRAWING` and names a case: `size`, `ancho
 
 ## HUD suite {#hud}
 
-A renderer of [`#gwen/hud`](/api/visual) runs this suite. It reads screenshots of a real page, never its elements. Make a test app like that of the drawing suite, in its own folder, without `cover.ts` and `under.ts`. Its config brings the module that implements `hud`. In `src/scenes/main.ts`, the content of the main scene is `hudPage(hud)`: `hud` is `import * as hud from "#gwen/hud"`, and `hudPage` comes from `@gwenjs/plugin-conformance/hud-page`.
+A renderer of [`#gwen/hud`](/api/visual) runs this suite. It reads screenshots of a real page, never its elements. Make a test app like that of the drawing suite, in its own folder, without `under.ts`. Its config brings the module that implements `hud`. In `src/scenes/main.ts`, the content of the main scene is `hudPage(hud)`: `hud` is `import * as hud from "#gwen/hud"`, and `hudPage` comes from `@gwenjs/plugin-conformance/hud-page`. The page covers itself with the modal scene `hud-cover`:
+
+```ts
+// src/scenes/cover.ts
+import { defineScene } from "@gwenjs/core/scene";
+
+export const Cover = defineScene("hud-cover", () => {}, { overlay: "modal" });
+```
 
 The test expects `[]` from `checkHud(page, { density })`, of `@gwenjs/plugin-conformance/hud`, at density 1 and 2. The viewport is `DRAWING_VIEWPORT`, of the same entry, and `deviceScaleFactor` is the density. Each finding has the code `CONFORMANCE:DRAWING` and names a case. One with no case name says why the page was not read. A pixel is ink when a channel differs by more than 24 of 255 from the page with no text.
 
@@ -347,6 +354,13 @@ The test expects `[]` from `checkHud(page, { density })`, of `@gwenjs/plugin-con
 - `stack`: the texts of a corner are stacked, the first created on top; it does not move for the next one.
 - `empty`: a text that is `""`, or was never set, takes no place.
 - `set-again`: `set` replaces the text.
+- `owners`: a text asked in an actor, a system or a scene shows.
+- `leaves`: a text leaves with its owner, and takes no place.
+- `sleeps`: the text of a sleeping owner is not there and takes no place; the owner woken, it is there again.
+- `pool`: the text of an owner given back to its pool is not there; acquired again, it is there once.
+- `modal`: a modal scene over the page changes nothing.
+- `viewports`: two viewports, then only the second one, change nothing.
+- `click`: a click on a text reaches what is under it. This case reads no pixel: the page compares what is hit at that point with and without the text.
 
 ## Errors {#errors}
 
