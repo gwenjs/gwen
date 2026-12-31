@@ -432,6 +432,31 @@ test("an actor file with another export", async ({ page }) => {
   expect(await loads(page)).toBe(1);
 });
 
+test("closed, another export in the other file", async ({ page }) => {
+  // Such an actor file does not accept its own update: Vite names the level in its update.
+  const mixed = (hero: string): string => `${hero}export const HERO_HP = 10;\n`;
+  const app = await inLevel(page, { [HERO]: mixed(HERO_V1) });
+  const broken = level("v2", ["Villain"]);
+  await save(app, LEVEL, broken);
+  await expect(alerts(page)).toContainText(lacks("Villain"));
+  await alerts(page).click();
+
+  await settled(page);
+  let reads = 0;
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === `/${LEVEL}` && url.searchParams.has("t")) reads += 1;
+  });
+  await save(app, HERO, `${mixed(HERO_V1)}// saved\n`);
+  await expect.poll(() => reads).toBeGreaterThan(0);
+  await page.waitForTimeout(1_000);
+  await expect(alerts(page)).toHaveCount(0);
+
+  // The failed file itself: shown anew.
+  await save(app, LEVEL, `${broken}// again\n`);
+  await expect(alerts(page)).toContainText(lacks("Villain"));
+});
+
 test("a syntax error stays with Vite", async ({ page }) => {
   const app = await inLevel(page, {
     [OUTSIDE]: "export {};\n",

@@ -16,6 +16,8 @@ declare global {
 }
 
 const gates: Gate[] = [];
+/** The page listens to Vite's `beforeUpdate` once, for all the files of this suite. */
+const beforeUpdate: ((payload: unknown) => void)[] = [];
 const stops: (() => void)[] = [];
 /** The Vite base of these reads: the module is in the URL, the path of the file in its comment. */
 const BASE = "data:text/javascript,export const version = await globalThis.__heldRead();//";
@@ -47,7 +49,10 @@ function kept(name: string) {
   const handlers = new Map<string, (payload: unknown) => void>();
   const hot: HotLike = {
     accept() {},
-    on: (event, cb) => void handlers.set(event, cb),
+    on: (event, cb) => {
+      if (event === "vite:beforeUpdate") beforeUpdate.push(cb);
+      else handlers.set(event, cb);
+    },
     send: (event, data) => void sent.push([event, data]),
   };
   const applied: unknown[] = [];
@@ -55,13 +60,21 @@ function kept(name: string) {
     if (wasRead(file, next, swap)) applied.push(next.version);
   };
   stops.push(watchFileReads(hot, BASE));
+  // Forgotten at the end: a kept file is read again at each update of the next tests.
+  stops.push(() => void wasRead(file, {}, swap));
   wasRead(file, undefined, swap);
   const path = `/${file}`;
+  /** What the server and Vite send for a save of `saved`, in an update that names `named`. */
+  const send = (timestamp: number, named: string, saved: string): void => {
+    handlers.get("gwen:saved")?.({ timestamp, urls: [saved] });
+    const updates = [{ type: "js-update", path: named, acceptedPath: named, timestamp }];
+    for (const before of beforeUpdate) before({ updates });
+    handlers.get("vite:afterUpdate")?.({ updates });
+  };
   /** An update that names the file: it is read at `timestamp`. */
-  const update = (timestamp: number): void =>
-    handlers.get("vite:afterUpdate")?.({
-      updates: [{ type: "js-update", path, acceptedPath: path, timestamp }],
-    });
+  const update = (timestamp: number, saved = path): void => send(timestamp, path, saved);
+  /** A save of another file, which accepts its own update. */
+  const other = (timestamp: number, saved: string): void => send(timestamp, saved, saved);
   /** Wait for the read of `timestamp` to end, and for what follows it. */
   const ended = async (timestamp: number): Promise<void> => {
     const url = new URL(`${BASE.slice(0, -1)}${path}?t=${timestamp}`, "file:///").href;
@@ -69,7 +82,7 @@ function kept(name: string) {
     await new Promise((done) => setTimeout(done));
   };
   const reported = () => sent.filter(([event]) => event === "gwen:hmr-report");
-  return { swap, applied, update, ended, reported };
+  return { swap, applied, update, other, ended, reported };
 }
 
 const reading = (count: number) => vi.waitFor(() => expect(gates).toHaveLength(count));
@@ -79,6 +92,12 @@ const titles = () =>
   [...document.querySelectorAll("[role=alert] span")].map(
     (span) => span.textContent?.split("\n")[0],
   );
+
+/** A click on the message whose first line is `title`. */
+const closeMessage = (title: string): void => {
+  const spans = [...document.querySelectorAll<HTMLElement>("[role=alert] span")];
+  spans.find((span) => span.textContent?.split("\n")[0] === title)?.click();
+};
 
 describe("a file read again", () => {
   it("a read that ends after a newer save does not apply", async () => {
@@ -142,5 +161,32 @@ describe("a file read again", () => {
     const swapped = { status: "applied", kind: "actor", name: "used", count: 1 } as const;
     savedPageErrors(swapped, "src/actors/used.ts");
     expect(titles()).toContain("file src/stacked.mjs");
+  });
+
+  it.each([
+    ["a save of a file of its stack", "stack-save", "other"],
+    ["an update that names it after a save of another file", "importer", "update"],
+  ] as const)("a closed message stays closed at %s", async (_, name, how) => {
+    const file = kept(name);
+    const title = `file src/${name}.mjs`;
+    const saved = `/src/util/${name}-check.mjs`;
+    const thrown = (): Error => {
+      const error = new Error(`${name} boom`);
+      error.stack = `Error: ${name} boom\n    at http://localhost${saved}:1:1`;
+      return error;
+    };
+    file.update(1);
+    await reading(1);
+    gates[0]?.fail(thrown());
+    await file.ended(1);
+    expect(titles()).toContain(title);
+    closeMessage(title);
+
+    if (how === "other") file.other(2, saved);
+    else file.update(2, saved);
+    await reading(2);
+    gates[1]?.fail(thrown());
+    await file.ended(2);
+    expect(titles()).not.toContain(title);
   });
 });
