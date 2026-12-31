@@ -22,6 +22,23 @@ import type { ScreenSizeProvider } from "@gwenjs/schema";
 
 export type { ScreenSizeProvider };
 
+type SizeCallback = Parameters<ScreenSizeProvider["subscribe"]>[0];
+
+/**
+ * By callback of `subscribe`: asked once for what takes, in its place, the sizes a `ResizeObserver`
+ * reports. By callback, so a provider that hands it on to `BrowserSizeProvider` counts too.
+ */
+const observedBy = new WeakMap<SizeCallback, () => SizeCallback>();
+
+/**
+ * When an element provider subscribes `callback`, `take` is called: what it returns gets the sizes
+ * of the observer. A `resize` of the window and a change of density still reach `callback`.
+ * @internal
+ */
+export function holdObserved(callback: SizeCallback, take: () => SizeCallback): void {
+  observedBy.set(callback, take);
+}
+
 /**
  * A `ScreenSizeProvider` that never changes — always returns the same dimensions.
  * Use for Node.js game servers or any non-browser environment.
@@ -161,11 +178,14 @@ export function elementSizeProvider(target: HTMLElement, isRoot?: boolean): Scre
     },
     subscribe(callback) {
       if (typeof ResizeObserver === "undefined") return () => {};
-      const report = (): void => {
+      const tell = (to: SizeCallback): void => {
         const { width, height } = sizeOf(target, isRoot);
-        callback(width, height, readDpr());
+        to(width, height, readDpr());
       };
-      const ro = new ResizeObserver(report);
+      const report = (): void => tell(callback);
+      // The observer comes after the drawing of the frame, the two other events before it.
+      const observed = observedBy.get(callback)?.() ?? callback;
+      const ro = new ResizeObserver(() => tell(observed));
       ro.observe(target);
       if (isRoot) window.addEventListener("resize", report);
       // A query holds one ratio: at each change it is armed again on the new one.

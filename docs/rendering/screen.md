@@ -226,6 +226,11 @@ frame. A change of ratio with no change of size (browser zoom, a window moved to
 with a `matchMedia` query on the current ratio. `ScreenPlugin` does not send the renderers a size and a `dpr` equal
 to the last ones.
 
+When the element of a game changes its size, the game takes it at its next picture: it is one picture late, and
+never empty. A `resize` of the window reaches the root of the game in the same picture. While no picture is made,
+as with a loop that only `engine.advance()` runs, the last picture stays, at its old size. The callback of your own
+provider is applied at once.
+
 ## Async context
 
 `useScreen()` follows the same async-context rules as all GWEN composables.

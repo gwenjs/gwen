@@ -25,6 +25,12 @@ import type { RendererStats } from "./stats.js";
 import { writeCameraViews } from "./write-camera-views.js";
 
 const cameraPasses = new WeakMap<object, () => void>();
+const heldSizes = new WeakMap<object, () => void>();
+
+/** Runs `give` in the `engine:render` hook of `layers`, before the camera pass. */
+export function setHeldSize(layers: object, give: () => void): void {
+  heldSizes.set(layers, give);
+}
 
 /** Runs `pass` first in the `engine:render` hook of `layers`, until the returned call. */
 export function setCameraPass(layers: object, pass: () => void): () => void {
@@ -96,6 +102,7 @@ export class LayerManager {
     this._engine = engine;
     if (engine !== undefined) {
       this._unhookRender = asFullEngine(engine).hooks.hook("engine:render", () => {
+        heldSizes.get(this)?.(); // the camera pass and the surfaces have one size
         cameraPasses.get(this)?.(); // the surfaces and the later hooks see its cameras
         this._renderSurfaceViews();
       });
