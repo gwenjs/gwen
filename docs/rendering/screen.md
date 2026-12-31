@@ -227,8 +227,8 @@ with a `matchMedia` query on the current ratio. `ScreenPlugin` does not send the
 to the last ones.
 
 When the element of a game changes its size, the game takes it at its next picture: it is one picture late, and
-never empty. A `resize` of the window reaches the root of the game in the same picture. While no picture is made,
-as with a loop that only `engine.advance()` runs, the last picture stays, at its old size. The callback of your own
+never empty. While no picture is made, as with a loop that only `engine.advance()` runs, the last picture stays, at
+its old size. A `resize` of the window reaches the root of the game in the same picture. The callback of your own
 provider is applied at once.
 
 ## Async context
