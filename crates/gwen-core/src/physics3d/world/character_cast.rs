@@ -41,7 +41,7 @@ const TOUCH: Real = 0.001;
 /// In metres over `target_distance`: how far the contact at the place of a hit is looked for.
 const SLACK: Real = 0.01;
 /// In metres. A cast that lets a shape go this far past its contact is wrong. A smaller error is
-/// left: repaired, it shakes a character that hardly moves.
+/// left: repaired, it shakes a shape that hardly moves.
 const DEEP: Real = 0.001;
 
 /// Answers `cast_shapes` for a box `g1` against a shape `g2` with a box or a capsule in it that
