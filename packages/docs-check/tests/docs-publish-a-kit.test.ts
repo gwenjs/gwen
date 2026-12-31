@@ -58,4 +58,14 @@ describe("publish a kit docs", () => {
       expect(text(from), from).toContain(link);
     }
   });
+
+  it("both sidebars list the page right after Writing a kit", () => {
+    const config = text("docs/.vitepress/config.ts");
+    expect(config).toMatch(
+      /\{ text: 'Writing a Kit', link: '\/kit\/writing-a-kit' \},\s+\{ text: 'Publish a Kit', link: '\/kit\/publish-a-kit' \}/,
+    );
+    expect(config).toMatch(
+      /\{ text: 'Créer un kit', link: '\/fr\/kit\/writing-a-kit' \},\s+\{ text: 'Publier un kit', link: '\/fr\/kit\/publish-a-kit' \}/,
+    );
+  });
 });
