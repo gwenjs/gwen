@@ -12,6 +12,7 @@ import {
   onReset,
   useActor,
   useActorPool,
+  useStates,
 } from "#gwen/actor";
 import { defineComponent, Types, type GwenEngine } from "#gwen/core";
 import { defineScene, onEnter, useSystem } from "#gwen/scene";
@@ -196,6 +197,57 @@ async function sleepOfLevel(option?: Option) {
   const asleep = heardNow();
   await go.back();
   return { asleep, awake: heardNow() };
+}
+
+/**
+ * What a look hears at the wake of a kept level, then at a second sleep and wake. It is made
+ * - `reacting`: in the state an actor enters on the scope change of the wake, before its entity wakes
+ * - `entered`: in the state that the `onEnter` of the wake asks for
+ * - `born`: in the factory of an actor that the `onEnter` of the wake spawns
+ */
+async function heardAtWake(made: "reacting" | "entered" | "born", modal: boolean, option?: Option) {
+  const seen = heard();
+  const watch = watching(seen, option);
+  let greet = (): void => {};
+  const Actor = defineActor("Woken", body, () => {
+    if (made === "born") watch();
+    else {
+      const states = useStates("idle", { idle: {}, greet: { enter: watch } });
+      greet = () => states.go("greet");
+      getCurrentScope()?.onStateChange((_state, before) => {
+        if (made === "reacting" && before === "asleep") greet();
+      });
+    }
+    return {};
+  });
+  let spawned = false;
+  const Level = defineScene(
+    "Level",
+    () => {
+      const actors = useActor(Actor);
+      onEnter((_params, info) => {
+        // A `born` actor waits for the wake, the others are there before the sleep
+        if (!spawned && info.fresh === (made !== "born")) {
+          spawned = true;
+          actors.spawn();
+        }
+        if (made === "entered" && !info.fresh) greet();
+      });
+    },
+    { keepAlive: true },
+  );
+  const { go } = await open(
+    Level,
+    defineScene("Menu", () => {}),
+    pause(),
+  );
+  if (modal) await go.push("Pause");
+  await go.push("Menu");
+  await go.back();
+  const woken = seen.answers.splice(0);
+  await go.push("Menu");
+  await go.back();
+  return [woken, seen.answers];
 }
 
 /** Each scenario of a sleeping level, the answers of each step. */
@@ -511,5 +563,17 @@ describe("useOwnerVisibility", () => {
       pausedAsleep: [[true], [false], [], [], [true]],
       takenAsleep: [[true], [false], [], [], [], [true]],
     });
+  });
+
+  it("made during a wake, shown", async () => {
+    // `reacting` was hidden for good. `entered` and `born` were shown already.
+    for (const made of ["reacting", "entered", "born"] as const) {
+      for (const modal of [false, true]) {
+        const label = `${made}, modal: ${modal}`;
+        expect(await heardAtWake(made, modal), label).toEqual([[true], [false, true]]);
+        const kept = await heardAtWake(made, modal, { sleepHides: false });
+        expect(kept, `${label}, sleepHides: false`).toEqual([[true], []]);
+      }
+    }
   });
 });
