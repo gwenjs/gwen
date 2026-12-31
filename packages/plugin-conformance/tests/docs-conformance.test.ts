@@ -651,6 +651,34 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("both pages list the life cases", () => {
+    const listed = [
+      "`owners`",
+      "`leaves`",
+      "`sleeps`",
+      "`pool`",
+      "`modal`",
+      "`viewports`",
+      "`click`",
+      "// src/scenes/cover.ts",
+      'defineScene("hud-cover", () => {}, { overlay: "modal" })',
+    ];
+    const without: Record<string, readonly [string, string]> = {
+      [EN]: ["without `under.ts`.", "without `cover.ts`"],
+      [FR]: ["sans `under.ts`.", "sans `cover.ts`"],
+    };
+    for (const page of PAGES) {
+      const body = section(page, "hud").join("\n");
+      expect(
+        listed.filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+      const [said, unsaid] = without[page] ?? ["", ""];
+      expect(body, page).toContain(said);
+      expect(body, page).not.toContain(unsaid);
+    }
+  });
+
   it("both pages say how to run the recipe", () => {
     const written = "`.gwen/`, `dist/`, `tsconfig.json`";
     const stack = [

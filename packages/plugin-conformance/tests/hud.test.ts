@@ -9,6 +9,7 @@ import { expect, it, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import { startScenes } from "@gwenjs/core/testing";
 import { getCurrentScope } from "@gwenjs/kit";
+import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { defineScene } from "#gwen/scene";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
 import { STEPS } from "../src/hud/steps.js";
@@ -92,7 +93,11 @@ it("hud platforms", () => {
     .flatMap((file) => importSpecifiers(read(file)))
     .filter((each) => each.startsWith("node:") || builtinModules.includes(each));
   expect(nodeImports).toEqual([]);
-  for (const file of files) expect(read(file), file).not.toMatch(RENDERER_OR_ELEMENT);
+  for (const file of files) {
+    // What is under a point is asked of the document: it reads no element of the renderer.
+    const code = read(file).replaceAll("document.elementFromPoint", "");
+    expect(code, file).not.toMatch(RENDERER_OR_ELEMENT);
+  }
 });
 
 /** The `en` and `fr` lines of code `name` in the table that generates the errors pages. */
@@ -115,12 +120,26 @@ interface Game {
   readonly sets: readonly (readonly [text: string, frame: number])[];
   /** The text of each caller that is still there, in the order they were made. */
   readonly shown: () => string[];
+  /** The callers of the system and of the scene, by name: the scope that asked, and the text. */
+  readonly stayed: () => Record<string, readonly [scope: string | undefined, text: string]>;
+  /** The id and the region of each viewport of the engine. */
+  readonly views: () => unknown[];
+  /** The scenes entered, bottom first. */
+  readonly stack: () => readonly string[];
   /** The renderer throws for the next caller. */
   readonly refuse: () => void;
 }
 
+/** What the game has beside the page. */
+interface Has {
+  /** The plugin that gives `viewportManager`. */
+  readonly viewports?: boolean;
+  /** The factory of its modal scene "hud-cover". */
+  readonly cover?: () => void;
+}
+
 /** Runs `body` on `hudPage` in a real engine, over a renderer that records. */
-async function onHudPage(body: (game: Game) => Promise<void>): Promise<void> {
+async function onHudPage(body: (game: Game) => Promise<void>, has: Has = {}): Promise<void> {
   const { hudPage } = await src<typeof import("../src/hud-page.js")>("hud-page");
   if (!hudPage) throw new Error("hudPage");
   let frame = 0;
@@ -135,8 +154,19 @@ async function onHudPage(body: (game: Game) => Promise<void>): Promise<void> {
   vi.stubGlobal("__gwenHud", undefined);
   const callers = new Set<{ text: string }>();
   const sets: [string, number][] = [];
+  // The callers of the system and of the scene are there in every step: they are kept apart.
+  const stayed = new Map<string, { scope: string | undefined; text: string }>();
   let refused = false;
-  const useHudText = () => {
+  const useHudText = (name: string) => {
+    if (name === "in-system" || name === "in-scene") {
+      const caller = { scope: getCurrentScope()?.meta.type, text: "" };
+      stayed.set(name, caller);
+      return {
+        set(text: string): void {
+          caller.text = text;
+        },
+      };
+    }
     if (refused) {
       refused = false;
       throw new Error("no HUD");
@@ -153,8 +183,17 @@ async function onHudPage(body: (game: Game) => Promise<void>): Promise<void> {
   };
   const engine = await createEngine({ maxEntities: 64 });
   try {
+    if (has.viewports) await engine.use(RenderHostPlugin());
     const Main = defineScene("hud-main", hudPage({ useHudText }));
-    await startScenes(engine, (registry) => registry.register(Main), Main.sceneName);
+    const Cover = has.cover && defineScene("hud-cover", has.cover, { overlay: "modal" });
+    await startScenes(
+      engine,
+      (registry) => {
+        registry.register(Main);
+        if (Cover) registry.register(Cover);
+      },
+      Main.sceneName,
+    );
     const show = globalThis.__gwenHud;
     expect(show, "the page takes steps").toBeDefined();
     if (!show) throw new Error("__gwenHud");
@@ -162,6 +201,14 @@ async function onHudPage(body: (game: Game) => Promise<void>): Promise<void> {
       show,
       sets,
       shown: () => [...callers].map(({ text }) => text),
+      stayed: () =>
+        Object.fromEntries([...stayed].map(([name, { scope, text }]) => [name, [scope, text]])),
+      views: () =>
+        [...(engine.tryInject("viewportManager")?.getAll() ?? [])].map(([id, { region }]) => [
+          id,
+          region,
+        ]),
+      stack: () => engine.inject("scenes").stack,
       refuse: () => {
         refused = true;
       },
@@ -255,7 +302,9 @@ function png(pixels: readonly Pixel[] = [], width = WIDTH, height = HEIGHT): Buf
 
 interface Fake {
   /** `undefined`: the page runs no `hudPage`. */
-  readonly show?: ((step: string) => Promise<boolean>) | undefined;
+  readonly show?: ((step: string) => Promise<boolean | string>) | undefined;
+  /** What `__gwenHudUnder` answers while `step` is on the screen. */
+  readonly under?: (x: number, y: number, step: string) => Promise<boolean>;
   readonly width?: number;
   readonly height?: number;
   readonly density?: number;
@@ -268,6 +317,7 @@ const blank = png();
 function fake(options: Fake = {}) {
   const { width = WIDTH, height = HEIGHT, density = 1, shot = () => blank } = options;
   const show = "show" in options ? options.show : () => Promise.resolve(true);
+  const under = options.under ?? (() => Promise.resolve(true));
   let step = "";
   const waits: number[] = [];
   const evaluate = (script: string): Promise<unknown> =>
@@ -282,6 +332,7 @@ function fake(options: Fake = {}) {
             step = name;
             return show(name);
           }),
+        __gwenHudUnder: (x: number, y: number) => under(x, y, step),
         requestAnimationFrame: (next: () => void) => setImmediate(next),
         setTimeout: (next: () => void, ms: number) => {
           waits.push(ms);
@@ -298,6 +349,13 @@ const NO_INK = [
   'case "stack": no text in top-left',
   'case "empty": no text shown',
   'case "set-again": no text shown',
+  'case "owners": the text of an actor does not show',
+  'case "leaves": no text shown',
+  'case "sleeps": no text shown',
+  'case "pool": no text shown',
+  'case "modal": no text shown',
+  'case "viewports": no text shown',
+  'case "click": no text shown',
 ];
 
 /** The messages of `checkHud`: each finding is a drawing one, with a hint. */
@@ -446,3 +504,217 @@ it("checkHud error texts", () => {
   expect(imports).toHaveLength(2);
   for (const text of imports) expect(text).toContain("`@gwenjs/plugin-conformance/hud`");
 });
+
+/** A screenshot of each step of a page that shows the texts as the rules say, at `density`. */
+function good(density = 1, wrong: Readonly<Record<string, Uint8Array>> = {}) {
+  const shot = (...at: (readonly [x: number, y: number])[]): Buffer => {
+    const ink = at.map(([x, y]): Pixel => [x * density, y * density, 0]);
+    return png(ink, WIDTH * density, HEIGHT * density);
+  };
+  const one = [[10, 10] as const, [13, 13] as const];
+  const none = shot();
+  const left = shot(...one);
+  const two = shot(...one, [10, 30]);
+  const turned = shot(...one, [10, 30], [10, 32]);
+  const shots: Record<string, Uint8Array> = {
+    none,
+    right: shot([700, 10]),
+    "left-two": two,
+    "right-two": shot([700, 10], [700, 30]),
+    "same-name": two,
+    turned,
+    woken: turned,
+    reused: turned,
+    ...wrong,
+  };
+  /** A picture with a line more. */
+  const extra = shot(...one, [10, 50]);
+  return { none, extra, shot: (step: string): Uint8Array => shots[step] ?? left };
+}
+
+const SHOWS = 'case "owners": the text of';
+const LEAVES = 'case "leaves": the text of an owner that left is there, or takes a place';
+const ASLEEP = 'case "sleeps": a sleeping owner has its text, or takes a place';
+const WOKEN = 'case "sleeps": a woken owner does not have its text again';
+const RELEASED = 'case "pool": a released owner has its text, or takes a place';
+const REUSED = 'case "pool": an owner acquired again does not have its text once';
+const COVERED = 'case "modal": a text is not the same under a modal scene';
+const SPLIT = 'case "viewports": with two viewports the text is not the same';
+const GONE = 'case "viewports": when a viewport goes away the text is not the same';
+
+it(
+  "checkHud compares lives",
+  async () => {
+    const { none, extra, shot } = good();
+    expect(await messages(fake({ shot }))).toEqual([]);
+    const found = (step: string, wrong: Uint8Array) =>
+      messages(fake({ shot: good(1, { [step]: wrong }).shot }));
+    expect(await found("left", none)).toContain(`${SHOWS} an actor does not show`);
+    expect(await found("system", none)).toEqual([`${SHOWS} a system does not show`]);
+    expect(await found("scene", none)).toEqual([`${SHOWS} a scene does not show`]);
+    expect(await found("left-gone", extra)).toEqual([LEAVES]);
+    expect(await found("asleep", extra)).toEqual([ASLEEP]);
+    expect(await found("woken", extra)).toEqual([WOKEN]);
+    expect(await found("turned", extra)).toEqual([WOKEN, REUSED]);
+    expect(await found("released", extra)).toEqual([RELEASED]);
+    expect(await found("reused", extra)).toEqual([REUSED]);
+    expect(await found("covered", extra)).toEqual([COVERED]);
+    expect(await found("split", extra)).toEqual([SPLIT]);
+    expect(await found("split-gone", extra)).toEqual([GONE]);
+  },
+  SLOW_TEST_MS,
+);
+
+it(
+  "checkHud lives with no ink",
+  async () => {
+    const lives = /^case "(owners|leaves|sleeps|pool|modal|viewports|click)"/;
+    const asked: number[] = [];
+    const page = fake({
+      under: (x) => {
+        asked.push(x);
+        return Promise.resolve(true);
+      },
+    });
+    const found = (await messages(page)).filter((message) => lives.test(message));
+    expect(found).toEqual(NO_INK.filter((message) => lives.test(message)));
+    expect(found).toHaveLength(7);
+    // With no ink there is no point to ask about.
+    expect(asked).toEqual([]);
+  },
+  SLOW_TEST_MS,
+);
+
+it(
+  "checkHud asks what is under a text",
+  async () => {
+    // The centre of the ink of the step `left`, in CSS pixels.
+    for (const [density, centre] of [
+      [1, 12],
+      [2, 11.75],
+    ] as const) {
+      const taken: string[] = [];
+      const asked: unknown[] = [];
+      const { shot } = good(density);
+      const page = fake({
+        density,
+        shot: (step) => {
+          taken.push(step);
+          return shot(step);
+        },
+        under: (x, y, step) => {
+          asked.push([x, y, step, taken.at(-1)]);
+          return Promise.resolve(true);
+        },
+      });
+      expect(await messages(page, density)).toEqual([]);
+      expect(asked).toEqual([[centre, centre, "left", "left"]]);
+    }
+    const { shot } = good();
+    const other = fake({ shot, under: () => Promise.resolve(false) });
+    expect(await messages(other)).toEqual([
+      'case "click": a click on a text does not reach what is under it',
+    ]);
+    const mute = fake({ shot, under: () => new Promise<boolean>(() => {}) });
+    expect(await messages(mute)).toEqual([
+      'case "click": the page does not say what is under the text',
+    ]);
+    // One wait for each step, then one for the point.
+    expect(mute.waits).toEqual(Array(Object.keys(STEPS).length + 1).fill(5000));
+  },
+  SLOW_TEST_MS,
+);
+
+it(
+  "checkHud with no cover",
+  async () => {
+    const show = (step: string) => Promise.resolve(step === "covered" ? "no-cover" : true);
+    expect(await messages(fake({ show }))).toEqual(['the game has no scene "hud-cover"']);
+  },
+  SLOW_TEST_MS,
+);
+
+it(
+  "hud page gives the viewports back",
+  async () => {
+    const half = (x: number) => ({ x, y: 0, width: 0.5, height: 1 });
+    const full = [["main", { x: 0, y: 0, width: 1, height: 1 }]];
+    await onHudPage(
+      async ({ show, views }) => {
+        for (const _ of [1, 2]) {
+          expect(await show("split")).toBe(true);
+          expect(views()).toEqual([
+            ["main", half(0)],
+            ["hud-split", half(0.5)],
+          ]);
+          expect(await show("left")).toBe(true);
+          expect(views()).toEqual(full);
+          expect(await show("split-gone")).toBe(true);
+          expect(views()).toEqual([["hud-split", half(0.5)]]);
+          expect(await show("left")).toBe(true);
+          expect(views()).toEqual(full);
+        }
+      },
+      { viewports: true },
+    );
+    await onHudPage(async ({ show }) => {
+      await expect(show("split")).rejects.toThrow("viewportManager");
+      await expect(show("split-gone")).rejects.toThrow("viewportManager");
+      expect(await show("left")).toBe(true);
+    });
+  },
+  SLOW_TEST_MS,
+);
+
+it(
+  "hud page with no cover",
+  async () => {
+    await onHudPage(async ({ show }) => {
+      expect(await show("covered")).toBe("no-cover");
+      expect(await show("left")).toBe(true);
+    });
+    await onHudPage(
+      async ({ show, stack, shown }) => {
+        expect(await show("covered")).toBe(true);
+        expect(stack()).toEqual(["hud-main", "hud-cover"]);
+        expect(shown()).toEqual(["HHHH"]);
+        expect(await show("left")).toBe(true);
+        expect(stack()).toEqual(["hud-main"]);
+      },
+      { cover: () => {} },
+    );
+    // A cover that fails is not a cover that is not there.
+    await onHudPage(
+      async ({ show }) => {
+        await expect(show("covered")).rejects.toThrow("broken cover");
+      },
+      {
+        cover: () => {
+          throw new Error("broken cover");
+        },
+      },
+    );
+  },
+  SLOW_TEST_MS,
+);
+
+it(
+  "hud page system and scene",
+  () =>
+    onHudPage(async ({ show, stayed, shown }) => {
+      const texts = (system: string, scene: string) => ({
+        "in-system": ["system", system],
+        "in-scene": ["scene", scene],
+      });
+      expect(stayed()).toEqual(texts("", ""));
+      expect(await show("system")).toBe(true);
+      expect(stayed()).toEqual(texts("HHHH", ""));
+      expect(shown()).toEqual([]);
+      expect(await show("scene")).toBe(true);
+      expect(stayed()).toEqual(texts("", "HHHH"));
+      expect(await show("left")).toBe(true);
+      expect(stayed()).toEqual(texts("", ""));
+      expect(shown()).toEqual(["HHHH"]);
+    }),
+  SLOW_TEST_MS,
+);
