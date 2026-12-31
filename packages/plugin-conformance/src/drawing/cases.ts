@@ -47,8 +47,11 @@ export interface Actor {
   readonly at?: readonly [x: number, y: number];
   readonly turn?: number;
   readonly scale?: readonly [x: number, y: number];
-  /** "woke" sleeps, then wakes. "reused" is released, then acquired `again`. */
-  readonly state?: "sleep" | "woke" | "pool" | "modal-pool" | "reused";
+  /**
+   * "woke" sleeps, then wakes. "reused" is released, then acquired `again`. "under" is an actor of
+   * the scene under the page, which sleeps.
+   */
+  readonly state?: "sleep" | "woke" | "pool" | "modal-pool" | "reused" | "under";
   /** The second life: where the actor moves, and the new colour of its boxes. */
   readonly again?: { readonly at: readonly [x: number, y: number]; readonly color: HexColor };
 }
@@ -236,6 +239,13 @@ export const CASES: readonly Case[] = [
       { at: [-30, 0], state: "reused", again: { at: [10, 0], color: GREEN } }),
     actor([box(20, 20, BLUE)], { at: [50, 0] }),
   ] },
+  { name: "scene-sleep", band: ["modal-pool", -60], points: [[0, 0], [40, 0]], actors: [
+    actor([box(20, 20, RED)], { state: "under" }),
+    actor([box(20, 20, BLUE)], { at: [40, 0] }),
+  ] },
+  { ...one("picture-frame-repeat", [[-30, -10], [-10, -10], [10, 10], [30, 10]],
+    pic(SHEET, { frame: [20, 0, 20, 10], repeat: [40, 20], w: 80, h: 40 })),
+    band: ["half-order", 60] },
   late("picture-late-size", "order", -60, [[-22, -10], [22, 10]],
     { ...pic(SHEET, { w: 40 }), later: { w: 60 } }),
   late("picture-late-frame", "order", 60, [[-8, -12], [8, 12]],
@@ -304,7 +314,9 @@ export function shapesOf(index: number): readonly Shape[] {
   const [cx, cy] = centreOf(index);
   const shapes = (CASES[index]?.actors ?? []).flatMap((each) => {
     const { looks, turn = 0, scale: [sx, sy] = [1, 1], state, again } = each;
-    if (state === "sleep" || state === "pool" || state === "modal-pool") return [];
+    if (state === "sleep" || state === "pool" || state === "modal-pool" || state === "under") {
+      return [];
+    }
     const at = again?.at ?? each.at;
     const x = at ? cx + at[0] : DRAWING_VIEWPORT.width / 2;
     const y = at ? cy + at[1] : DRAWING_VIEWPORT.height / 2;

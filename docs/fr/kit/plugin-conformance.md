@@ -251,9 +251,9 @@ Les vérifications qui lisent `gwen.extends` signalent `EXTENSION_ENTRY`, `EXTEN
 
 ## Suite de dessin {#drawing}
 
-Un renderer de [`#gwen/visual`](/fr/api/visual) lance cette suite. Elle compare les pixels d'une vraie page à une référence canvas 2D dessinée par le même navigateur. Elle vérifie les boîtes et les images (`useImage`) : la page charge ses images avec `preloadImage` avant de se dire prête. Elle vérifie les miroirs, la teinte, la répétition, l'ancre, les images lissées et un `order` donné plus tard : `reorder` et `picture-reorder` appellent `set` avec un nouvel `order` sur un visuel qui était à l'écran.
+Un renderer de [`#gwen/visual`](/fr/api/visual) lance cette suite. Elle compare les pixels d'une vraie page à une référence canvas 2D dessinée par le même navigateur. Elle vérifie les boîtes et les images (`useImage`) : la page charge ses images avec `preloadImage` avant de se dire prête. Elle vérifie les miroirs, la teinte, la répétition, l'ancre, les images lissées et un `order` donné plus tard : `reorder` et `picture-reorder` appellent `set` avec un nouvel `order` sur un visuel qui était à l'écran. La taille, le cadre, l'opacité, la teinte et la couleur sont aussi donnés à un visuel déjà à l'écran. Un visuel dont la scène dort n'est pas dessiné.
 
-L'application de test est un dossier du dépôt du renderer, par exemple `tests/drawing/`, avec les cinq fichiers ci-dessous. Le dépôt liste `@gwenjs/plugin-conformance`, `@gwenjs/app` et `@playwright/test` dans `devDependencies`. En plus, `package.json` reçoit seulement le script de la suite, `"test:drawing": "playwright test -c tests/drawing"`. La CI ajoute la CLI (voir plus bas) : le lockfile ne change pas pour la CLI. La config apporte le module qui [implémente](/fr/kit/custom-module#contract-entries) `visual`.
+L'application de test est un dossier du dépôt du renderer, par exemple `tests/drawing/`, avec les six fichiers ci-dessous. Le dépôt liste `@gwenjs/plugin-conformance`, `@gwenjs/app` et `@playwright/test` dans `devDependencies`. En plus, `package.json` reçoit seulement le script de la suite, `"test:drawing": "playwright test -c tests/drawing"`. La CI ajoute la CLI (voir plus bas) : le lockfile ne change pas pour la CLI. La config apporte le module qui [implémente](/fr/kit/custom-module#contract-entries) `visual`.
 
 ```ts
 // gwen.config.ts
@@ -282,6 +282,17 @@ import { defineScene } from "@gwenjs/core/scene";
 
 export const Cover = defineScene("drawing-cover", () => {}, { overlay: "modal" });
 ```
+
+```ts
+// src/scenes/under.ts
+import { defineScene } from "@gwenjs/core/scene";
+import { drawingPage } from "@gwenjs/plugin-conformance/drawing-page";
+import * as visual from "#gwen/visual";
+
+export const Under = defineScene("drawing-under", drawingPage(visual), { keepAlive: true });
+```
+
+La page commence par `drawing-under`, qui dessine un visuel, puis pousse la scène principale par-dessus elle et s'endort. Sans cette scène, ou sans `keepAlive`, l'unique constat le dit.
 
 ```ts
 // playwright.config.ts
@@ -321,7 +332,7 @@ for (const density of [1, 2]) {
 - Vous devez retirer ce dossier d'une vérification des types de `tests/` lancée avant le build de `dist` : la config importe le renderer compilé.
 - Dans une CI avec la stack, `@gwenjs/cli` n'est pas dans `stack-tarballs`. Le job qui lance la suite la publie avec `--publish https://github.com/gwenjs/cli` de `scripts/stack/registry.mjs run`. Il l'ajoute ensuite juste avant la suite avec `--cmd "pnpm add -D @gwenjs/cli"`, dans sa copie jetable du dépôt. Ne commitez jamais ce changement : sinon, tout dépôt qui installe ce renderer depuis la stack devrait d'abord publier la CLI. `plugin-conformance.yml` n'a pas besoin de `publish`.
 
-Chaque constat a le code `CONFORMANCE:DRAWING` et nomme un cas : `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`, `picture-frame`, `picture-flip-x`, `picture-flip-y`, `no-transform`, `picture-tint`, `picture-opacity`, `picture-repeat`, `picture-anchor`, `picture-rotation`, `picture-scale`, `picture-pixelated`, `picture-smooth`, `picture-order`, `reorder`, `picture-reorder`, `tint-turned`, `size-none`, `size-side`, `size-repeat`, `size-set`, `pool-no-transform`, `modal-pool-no-transform`, `woke`, `reused`, `picture-late-size`, `picture-late-frame`, `picture-late-opacity`, `picture-late-tint`, `box-late-size`, `box-late-color`. Un constat sans nom de cas dit pourquoi rien n'a été comparé. Un canal d'un pixel peut différer de 24 sur 255, et plus à moins de 1 px CSS du bord d'une forme ronde ou tournée.
+Chaque constat a le code `CONFORMANCE:DRAWING` et nomme un cas : `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`, `picture-frame`, `picture-flip-x`, `picture-flip-y`, `no-transform`, `picture-tint`, `picture-opacity`, `picture-repeat`, `picture-anchor`, `picture-rotation`, `picture-scale`, `picture-pixelated`, `picture-smooth`, `picture-order`, `reorder`, `picture-reorder`, `tint-turned`, `size-none`, `size-side`, `size-repeat`, `size-set`, `pool-no-transform`, `modal-pool-no-transform`, `woke`, `reused`, `scene-sleep`, `picture-frame-repeat`, `picture-late-size`, `picture-late-frame`, `picture-late-opacity`, `picture-late-tint`, `box-late-size`, `box-late-color`. Un constat sans nom de cas dit pourquoi rien n'a été comparé. Un canal d'un pixel peut différer de 24 sur 255, et plus à moins de 1 px CSS du bord d'une forme ronde ou tournée.
 
 `picture-smooth` a sa propre règle, car chaque renderer mélange les texels à sa façon. Un pixel qui diffère de la référence passe quand chacun de ses canaux est entre les texels qui l'entourent, à 24 près. À mi-chemin de deux texels très différents, il doit aussi rester loin des deux : des pixels durs échouent donc. La mesure, sur une sonde : entre un renderer HTML et un renderer qui mélange en lumière linéaire, 540 pixels diffèrent de plus de 24, à la densité 1, jusqu'à 104 sur 255. Entre HTML et un canvas 2D, aucun pixel : 16 au plus. Sonde du 2026-12-28, son journal `probe-1.log`, hors de ce dépôt.
 

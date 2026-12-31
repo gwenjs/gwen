@@ -8,7 +8,7 @@ import {
   useActorPool,
   useTransform,
 } from "#gwen/actor";
-import { onEnter, useScenes } from "#gwen/scene";
+import { onEnter, useOwnerScene, useScenes } from "#gwen/scene";
 import { getCurrentScope } from "@gwenjs/kit";
 import type { HexColor, VisualEntry } from "@gwenjs/schema";
 import { CASES, DRAWING_VIEWPORT, centreOf, type Actor } from "./drawing/cases.js";
@@ -16,6 +16,10 @@ import { PICTURES } from "./drawing/pictures.js";
 
 /** The modal scene that covers the page. The game defines it, with `{ overlay: "modal" }`. */
 const COVER = "drawing-cover";
+/** The scene under the page, which sleeps. The game defines it, with `{ keepAlive: true }`. */
+const UNDER = "drawing-under";
+/** The calls of `drawingPage`: the page and the scene under it each make one. */
+let calls = 0;
 
 interface Placed {
   readonly actor: Actor;
@@ -27,7 +31,8 @@ const frames = (): Promise<void> =>
   new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 
 /**
- * The content of the main scene: it draws every case with `useBox` and `useImage`.
+ * The content of the main scene and of the scene "drawing-under": together they draw every case
+ * with `useBox` and `useImage`. Each tells by its name which part it plays.
  *
  * @param visual - What `#gwen/visual` exports.
  */
@@ -36,7 +41,8 @@ export function drawingPage({ useBox, useImage, preloadImage }: VisualEntry): ()
   let wake: (() => void) | undefined;
   // The `set` calls of the looks that were on the screen first.
   const later: (() => void)[] = [];
-  const Drawn = defineActor("drawing-case", ({ actor, centre }: Placed) => {
+  // Two definitions of one actor name are refused.
+  const Drawn = defineActor(`drawing-case-${++calls}`, ({ actor, centre }: Placed) => {
     const { at, turn = 0, scale = [1, 1], looks, state, again } = actor;
     const transform = at && useTransform();
     const place = ([x, y]: readonly [number, number]): void => {
@@ -79,12 +85,29 @@ export function drawingPage({ useBox, useImage, preloadImage }: VisualEntry): ()
 
   return () => {
     const drawn = useActor(Drawn);
-    const pool = useActorPool(Pooled);
     const scenes = useScenes();
-    onEnter(() => {
+    if (useOwnerScene() === UNDER) {
+      onEnter((_, { from }) => {
+        for (const each of placed) if (each.actor.state === "under") drawn.spawn(each);
+        // Its look is on the screen first. Then the page is pushed over it, and it sleeps.
+        if (from !== null) void frames().then(() => scenes.push(from));
+      });
+      return;
+    }
+    const pool = useActorPool(Pooled);
+    onEnter((_, { from }) => {
+      // The page first gives its place to the scene under it, which pushes it again.
+      if (!scenes.sleeping.includes(UNDER)) {
+        const missing = (): void => void Object.assign(globalThis, { __gwenDrawing: "under" });
+        // Back from that scene, and it does not sleep.
+        if (from === UNDER) missing();
+        else void frames().then(() => scenes.replace(UNDER).catch(missing));
+        return;
+      }
       const loaded = Promise.all(PICTURES.map((picture) => preloadImage(picture)));
       const pooled = placed.flatMap((each) => {
         const { state } = each.actor;
+        if (state === "under") return [];
         if (state === "pool" || state === "modal-pool" || state === "reused") {
           return [{ each, state, id: pool.acquire(each) }];
         }
