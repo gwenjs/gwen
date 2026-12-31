@@ -7,7 +7,8 @@
  * A renamed import is the exception: its short name counts only where it means the import. Where
  * the scan cannot decide that, the use counts, marked `doubt`.
  * The third argument of a `defineScene` call turns on the option flags it sets. One the scan
- * cannot read turns the four on, marked `doubt`.
+ * cannot read turns the four on, marked `doubt`. The options given to a function of a package
+ * that says where they are count too (`definer.ts`).
  * The scene navigator (the result of `useScenes()`, `sceneRuntimeOf()`, `inject("scenes")`,
  * `tryInject("scenes")` or `useService("scenes")`) is followed as a value: each one turns
  * `sceneNavigation` on, and `push` and `back` turn `sceneHistory` on. A navigator that leaves
@@ -21,6 +22,7 @@ import type { Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
 import { isScriptModule, lineColumn, parseModule, pathWithoutQuery } from "../pipeline/parse.js";
 import { declaredUses, ruleMayMatch } from "./declared.js";
+import { definerUses, type ModuleDefiners } from "./definer.js";
 import { importReferences, type ImportReference } from "./import-references.js";
 import type { DeclaredRule, FeatureUse } from "./names.js";
 import { mayPlace, placeUses } from "./place-3d.js";
@@ -517,6 +519,7 @@ export function scanProgram(
   file: string,
   rules: readonly DeclaredRule[] = [],
   reachAt?: ReachAt,
+  definers?: ModuleDefiners,
 ): FeatureUse[] {
   const importAt = importReferences(program);
   const facts = collect(program);
@@ -526,6 +529,7 @@ export function scanProgram(
   const place = rules.find((rule) => rule.place === true);
   const found = [
     ...scan.found,
+    ...(definers === undefined ? [] : definerUses(program, definers, facts, importAt)),
     ...declaredUses(program, rules, importAt),
     ...(place === undefined ? [] : placeUses(program, facts, place.feature)),
   ];
@@ -559,6 +563,7 @@ const ENGINE_PACKAGES: ReadonlySet<string> = new Set(["@gwenjs/core", "@gwenjs/k
  * refuses fails the build (`VITE:TRANSFORM_PARSE_FAILED`). `parse` gives the tree of `code`: a
  * caller that reads the tree too passes its own, so the text is parsed once. `reachAt` reads the
  * reach of a package module on that tree: it is called for the offsets of the uses only.
+ * `definers` is what the module has to do with the definers (`definersIn`). None: nothing.
  */
 export function featureUsesIn(
   code: string,
@@ -568,12 +573,13 @@ export function featureUsesIn(
   own: ReadonlySet<string> = new Set(),
   parse: (path: string) => Program = (path) => parseModule(path, code).program,
   reachAt?: ReachAt,
+  definers?: ModuleDefiners,
 ): FeatureUse[] {
   if ((owner !== undefined && ENGINE_PACKAGES.has(owner)) || !isScriptModule(id)) return [];
   const active = rules.filter(
     (rule) => ruleMayMatch(code, rule.rule) || (rule.place === true && mayPlace(code)),
   );
-  if (!mayUseFeatures(code) && active.length === 0) return [];
-  const uses = scanProgram(parse(id), code, pathWithoutQuery(id), active, reachAt);
+  if (!mayUseFeatures(code) && active.length === 0 && definers === undefined) return [];
+  const uses = scanProgram(parse(id), code, pathWithoutQuery(id), active, reachAt, definers);
   return own.size === 0 ? uses : uses.filter((use) => !own.has(use.feature));
 }

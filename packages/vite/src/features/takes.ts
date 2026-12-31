@@ -15,6 +15,10 @@ export interface Take {
   readonly name: string | null;
   /** When the take counts. `undefined`: always. */
   readonly reach: Reach | undefined;
+  /** The offset of the specifier, expression or statement that takes. */
+  readonly at: number;
+  /** The name an `import` declaration binds. */
+  readonly local?: string | undefined;
 }
 
 export interface Takes {
@@ -27,17 +31,18 @@ export interface Takes {
 export function takesOf(program: Program, reachAt: ReachAt | undefined): Takes {
   const takes: Take[] = [];
   const stars: string[] = [];
-  const take = (source: string, name: string | null, at: Node): void => {
-    takes.push({ source, name, reach: reachAt?.(at.start)?.reach });
+  const take = (source: string, name: string | null, at: Node, local?: string): void => {
+    takes.push({ source, name, reach: reachAt?.(at.start)?.reach, at: at.start, local });
   };
   walk(program, {
     enter(node) {
       if (node.type === "ImportDeclaration" && node.importKind !== "type") {
         const source = node.source.value;
         for (const spec of node.specifiers) {
-          if (spec.type === "ImportNamespaceSpecifier") take(source, null, spec);
-          else if (spec.type === "ImportDefaultSpecifier") take(source, "default", spec);
-          else if (spec.importKind !== "type") take(source, specName(spec.imported), spec);
+          const { name } = spec.local;
+          if (spec.type === "ImportNamespaceSpecifier") take(source, null, spec, name);
+          else if (spec.type === "ImportDefaultSpecifier") take(source, "default", spec, name);
+          else if (spec.importKind !== "type") take(source, specName(spec.imported), spec, name);
         }
       } else if (node.type === "ExportNamedDeclaration" && node.exportKind !== "type") {
         if (node.source === null) return;
