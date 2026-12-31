@@ -21,7 +21,7 @@ import {
 import { withDebug, type GwenDebugOption } from "./debug-option.js";
 import { entryModuleId, GWEN_ENTRY_ID, withEntryTag } from "./entry-tag.js";
 import { ViteErrorCodes } from "./errors.generated.js";
-import { atGameRoot, gameFolder, type GameRootApi } from "./game-root.js";
+import { atGameRoot, gameFolder, movedRootPlugin, type GameRootApi } from "./game-root.js";
 import {
   bindServerDisposal,
   listen,
@@ -587,6 +587,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
   return [
     mainPlugin,
+    movedRootPlugin(mainPlugin.api.gameRoot, () => _next?.rooted.config),
     resolvedAtSwap(featuresPlugin, swap),
     heldStart(atGameRoot(pipeline), swap),
     resolvedAtSwap(
@@ -599,13 +600,8 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     ),
     prebundlePlugin(
       () => _next?.app,
-      () => {
-        const config = _next?.rooted.config;
-        return {
-          pluginsDir: config && (config.localPluginsDir ?? "src/plugins"),
-          plugins: [...(config?.plugins ?? []), ...(config?.logger?.providers ?? [])],
-        };
-      },
+      () => _next?.rooted,
+      mainPlugin.api.gameRoot,
       swap,
     ),
     ...gwenReleasePlugins(),

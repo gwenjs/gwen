@@ -31,6 +31,8 @@ Ces fichiers sont injectés comme des instructions `import` statiques dans le mo
 
 Elle ne change pas le dossier du jeu, celui de `gwen.config.ts`. GWEN y lit `src/`, les plugins et modules locaux, `globalCss`, un `src` relatif de plugin et `dist/gwen-manifest.json`, et y écrit `.gwen`. Un jeu qui gardait ses scènes dans `web/src/scenes` les déplace dans `src/scenes`.
 
+Quand `vite.root` est un dossier du jeu, comme `web`, le serveur de dev surveille aussi `gwen.config.ts`, `src` et les dossiers des plugins et modules locaux. Un dossier de plugins ou de modules hors de `src` doit exister au démarrage du serveur. Le serveur de dev sert le dossier du jeu à côté du défaut de Vite. Un `server.fs.allow` que vous écrivez reste tel quel : ajoutez-y le dossier du jeu. Une racine de Vite hors du dossier du jeu n'est pas prise en charge.
+
 ## Plugins Vite
 
 Mettez un plugin Vite dans `vite.plugins`. Il s'exécute dans `gwen build` et dans `gwen dev`, comme s'il était écrit après `gwen()` dans un `vite.config.ts`. Un changement de `gwen.config.ts` redémarre le serveur de dev avec les nouveaux plugins.

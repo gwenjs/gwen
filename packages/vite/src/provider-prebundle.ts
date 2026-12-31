@@ -12,9 +12,11 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GwenApp } from "@gwenjs/app/resolve";
 import type { Plugin, Rolldown, UserConfig } from "vite";
+import { gameFolder, movedRoot } from "./game-root.js";
 import { NOW, type Swap } from "./load-state.js";
 import { ENGINE_ENTRIES } from "./pipeline/canonical.js";
 import { pathWithoutQuery } from "./pipeline/parse.js";
+import type { RootedPlugins } from "./plugin-src.js";
 import { optimizerExternals } from "./plugins/engine-entry.js";
 
 type DeclaredApp = Pick<
@@ -37,6 +39,17 @@ interface GameSources {
   /** The folder of the local plugins. */
   readonly pluginsDir: string | false | undefined;
   readonly plugins: readonly { readonly src: string }[];
+}
+
+/** What of a load names files the entry imports, each `src` as written. */
+function gameSources(rooted: RootedPlugins | undefined): GameSources {
+  const config = rooted?.config;
+  const rows = [...(config?.plugins ?? []), ...(config?.logger?.providers ?? [])];
+  return {
+    pluginsDir: config && (config.localPluginsDir ?? "src/plugins"),
+    // The crawl reads `./x` from the game, `/x` from the root of Vite.
+    plugins: rows.map((row) => rooted?.written.get(row.src) ?? row),
+  };
 }
 
 /** The name of the package of `specifier`. */
@@ -124,18 +137,23 @@ export function prebundleExternals(app: DeclaredApp | undefined, root: string): 
   return app === undefined ? entries : [...entries, ...modulePackages(app, root).linked];
 }
 
-/** Patterns, from `root`, of the files the entry imports: scenes, local plugins and path rows. */
-function gameEntries({ pluginsDir, plugins }: GameSources, root: string): string[] {
+/**
+ * Patterns, from `root`, the root of Vite, of the files the entry imports: the scenes, local
+ * plugins and path rows of the game in `game`.
+ */
+function gameEntries({ pluginsDir, plugins }: GameSources, game: string, root: string): string[] {
   const pattern = (file: string): string => relative(root, file).split(sep).join("/");
-  const entries = ["src/scenes/*.ts", "!src/scenes/_*"];
+  const scenes = pattern(resolve(game, "src/scenes"));
+  const entries = [`${scenes}/*.ts`, `!${scenes}/_*`];
   if (typeof pluginsDir === "string") {
-    const dir = pattern(resolve(root, pluginsDir));
+    const dir = pattern(resolve(game, pluginsDir));
     entries.push(`${dir}/*.{ts,tsx}`, `!${dir}/*.{test.ts,test.tsx,d.ts}`);
   }
   for (const { src } of plugins) {
     if (!src.startsWith(".") && !isAbsolute(src)) continue;
-    // `/src/x.ts` is read from the root, as the entry reads it; else a path is the file itself.
-    const file = [join(root, src), ...(isAbsolute(src) ? [src] : [])]
+    // `/src/x.ts` is read from the root of Vite, as the entry reads it, else a path is the file
+    // itself. `./src/x.ts` is read from the game.
+    const file = [join(src.startsWith(".") ? game : root, src), ...(isAbsolute(src) ? [src] : [])]
       .flatMap((base) => [base, join(base, "index")])
       .flatMap((base) => EXTENSIONS.map((extension) => `${base}${extension}`))
       .find((path) => statSync(path, { throwIfNoEntry: false })?.isFile());
@@ -186,9 +204,11 @@ function viteEntries(config: UserConfig): string[] {
  */
 export function prebundlePlugin(
   app: () => DeclaredApp | undefined,
-  sources: () => GameSources,
+  rooted: () => RootedPlugins | undefined,
+  folder: () => string,
   swap: Swap = NOW,
 ): Plugin {
+  /** The folder of the game: packages and `package.json` are looked up from it. */
   let root = "";
   let cache = "";
   let named: string[] = [];
@@ -205,31 +225,36 @@ export function prebundlePlugin(
       handler(config) {
         const declared = app();
         if (declared === undefined) return;
+        const sources = gameSources(rooted());
         const excluded = config.optimizeDeps?.exclude ?? [];
-        const gameRoot = resolve(config.root ?? process.cwd());
+        const written = resolve(config.root ?? process.cwd());
+        // The game opened through a link is not moved: the root as written, and its lists.
+        const moved = movedRoot(written, folder());
+        const viteRoot = moved ? gameFolder(written) : written;
+        const game = moved ? gameFolder(folder()) : written;
         const { bootstrapDeclarations: boot, pluginDeclarations: moduleRows } = declared;
-        const rows = [...sources().plugins, ...boot, ...moduleRows, ...linkRows(declared)];
+        const rows = [...sources.plugins, ...boot, ...moduleRows, ...linkRows(declared)];
         // A transform adds the import of an auto-import, so the crawl never reads it.
         const autoImported = declared.autoImports.map((row) => row.from);
         // `gwen()` lists the providers and linked packages of the modules: the config's are here.
-        const configured = packagesOf(sources().plugins.map((row) => row.src));
+        const configured = packagesOf(sources.plugins.map((row) => row.src));
         const next = packagesOf([...rows.map((row) => row.src), ...autoImported]);
         swap.take(() => (named = next));
         const providers = declared.frameworkProviderSources;
         imported = packagesOf(rows.map((row) => row.src)).filter((src) => !providers.has(src));
-        const { installed, linked } = modulePackages(declared, gameRoot, next);
+        const { installed, linked } = modulePackages(declared, game, next);
         // A pre-bundled chunk keeps `#gwen/<x>`: the module behind it must be in the first run.
         const engine = ENGINE_ENTRIES.map((entry) => entry.target).filter(
-          (target) => packageDir(target, gameRoot) !== undefined,
+          (target) => packageDir(target, game) !== undefined,
         );
         const include = [...installed, ...engine].filter(
           (src) => !excluded.some((name) => src === name || src.startsWith(`${name}/`)),
         );
-        const game = gameEntries({ ...sources(), plugins: rows }, gameRoot);
-        const entries = [...viteEntries(config), ...game];
-        const provided = providerIncludes(declared, gameRoot, configured);
+        const read = gameEntries({ ...sources, plugins: rows }, game, viteRoot);
+        const entries = [...viteEntries(config), ...read];
+        const provided = providerIncludes(declared, game, configured);
         const rolldownOptions = {
-          external: modulePackages(declared, gameRoot, configured).linked,
+          external: modulePackages(declared, game, configured).linked,
           plugins: [linkedCrawl(linked)],
         };
         return {
@@ -238,8 +263,9 @@ export function prebundlePlugin(
       },
     },
     configResolved(config) {
+      const game = folder();
       swap.take(() => {
-        root = config.root;
+        root = game;
         cache = `${config.cacheDir}/`;
       });
     },
