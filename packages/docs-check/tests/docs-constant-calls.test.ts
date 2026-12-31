@@ -74,6 +74,8 @@ describe("constant calls", () => {
     for (const [page, notice] of [
       ["docs/api/kit.md", EN_NOTICE],
       ["docs/fr/api/kit.md", FR_NOTICE],
+      ["docs/api/schema.md", EN_NOTICE],
+      ["docs/fr/api/schema.md", FR_NOTICE],
     ] as const) {
       expect(text(page), page).toContain("constantCalls");
       expect(text(page), page).not.toContain(notice);
