@@ -341,6 +341,43 @@ step or with no camera store, it is the state itself. It never throws.
 Its 7th value is the drawn zoom, 1 for a perspective camera.
 The next call reuses the tuple. Copy what you keep.
 
+### `screenToRay()` {#screentoray}
+
+```ts check
+import { screenToRay as real } from '@gwenjs/renderer-core'
+import type { Vec3 } from '@gwenjs/math'
+
+declare function screenToRay(
+  x: number,
+  y: number,
+  viewportId?: string): { origin: Vec3; direction: Vec3 }
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+
+const same: Same<typeof screenToRay, typeof real> = true
+```
+
+The ray of the world under a point of the game, for a perspective or an orthographic camera. `x`
+and `y` are CSS pixels of the game from its top left corner, as `@gwenjs/input` and `toGamePoint`
+give them: the origin of the viewport is subtracted for you.
+
+With `viewportId`, that viewport answers, even for a point outside it. Without it, the viewport
+under the point that has an active camera answers, the one drawn on top if several. A viewport
+holds its left and top sides, not its right and bottom ones. When none holds the point, the active
+camera of the highest priority answers.
+
+`origin` is the place of a perspective camera, and a point of the plane of an orthographic one.
+`direction` has length 1. Both follow the pose the camera is drawn with, as `readCameraPose()`
+gives it. In 3D, give them to `usePhysics3D().castRay(origin, direction, maxDist)`.
+
+World y goes up the screen with a perspective camera and down it with an orthographic one: not
+turned, a point of the top half gives `direction.y > 0` in perspective, and an `origin.y` under the
+camera's in orthographic.
+
+It throws `GwenContextError` outside an engine context, and `UnavailableCameraError`
+(`RENDERER:UNAVAILABLE_CAMERA`) when no registered viewport asked for has an active camera.
+`CameraSystem` gives the cameras at the end of a step, so none is known in the first one.
+
 ### `HTMLHandle`
 
 Returned by `useHTML()`. Manages a DOM subtree for one entity.

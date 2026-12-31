@@ -227,8 +227,10 @@ export class UnavailableCameraError extends GwenError {
  * @example
  * ```ts
  * // Instead of screenToWorld(), use screenToRay():
- * const { origin, direction } = screenToRay(px, py)
- * const hit = useRaycast({ origin, direction })
+ * const physics = usePhysics3D() // taken at setup
+ * // In a callback of your game, after the first step:
+ * const { origin, direction } = screenToRay(x, y)
+ * const hit = physics.castRay(origin, direction, 100)
  * ```
  *
  * @see {@link screenToRay} — returns `{ origin, direction }` for perspective cameras
@@ -243,7 +245,7 @@ export class ScreenToWorldPerspectiveError extends GwenError {
       `screenToWorld() cannot be used with "${projectionType}" projection — a screen pixel maps to a ray, not a unique world point.`,
       {
         hint: __GWEN_DEV__
-          ? "Use screenToRay() instead — it returns { origin, direction } for use with useRaycast()."
+          ? "Use screenToRay() instead — it returns { origin, direction } for usePhysics3D().castRay(origin, direction, maxDist)."
           : undefined,
       },
     );

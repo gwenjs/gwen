@@ -73,8 +73,11 @@ function writeOne(
   writeOrtho(cssW, cssH, pose, projection, slot.projectionMatrix);
 }
 
-/** Column-major world→view. Euler order is YXZ, matching `quatFromEuler`. */
-function writeViewMatrix(pose: CameraPose, out: Float32Array): void {
+/**
+ * @internal Column-major world→view. Euler order is YXZ, matching `quatFromEuler`. `screenToRay`
+ * reads the three writers in double precision: what it answers is what is drawn.
+ */
+export function writeViewMatrix(pose: CameraPose, out: Float32Array | Float64Array): void {
   const [px, py, pz, ex, ey, ez] = pose;
   const cx = Math.cos(ex);
   const sx = Math.sin(ex);
@@ -114,12 +117,13 @@ function writeViewMatrix(pose: CameraPose, out: Float32Array): void {
  * Column-major perspective. Same terms as `mat4Perspective` (depth range [-1, 1]). This writer and
  * the next take objects and whole numbers: where V8 does not inline them, a lone number that is not
  * whole is boxed on the way in, an allocation a view.
+ * @internal
  */
-function writePerspective(
+export function writePerspective(
   cssW: number,
   cssH: number,
   projection: Extract<CameraState["projection"], { type: "perspective" }>,
-  out: Float32Array,
+  out: Float32Array | Float64Array,
 ): void {
   const { fov, near, far } = projection;
   const aspect = cssH !== 0 ? cssW / cssH : 1;
@@ -132,13 +136,13 @@ function writePerspective(
   out[14] = 2 * far * near * nf;
 }
 
-/** Column-major orthographic. Frustum is `pixels / zoom`, centered, matching the bounds provider. World +y maps to screen down. */
-function writeOrtho(
+/** @internal Column-major orthographic. Frustum is `pixels / zoom`, centered, matching the bounds provider. World +y maps to screen down. */
+export function writeOrtho(
   cssW: number,
   cssH: number,
   pose: CameraPose,
   projection: Extract<CameraState["projection"], { type: "orthographic" }>,
-  out: Float32Array,
+  out: Float32Array | Float64Array,
 ): void {
   const { near, far } = projection;
   const zoom = pose[6];
