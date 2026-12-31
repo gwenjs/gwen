@@ -61,6 +61,12 @@ export function appliedLineOf(applied: Record<string, unknown>): string | null {
   });
 }
 
+/** The line of a `notApplied` payload the page sent, or null when the payload is not one. */
+export function notAppliedLineOf({ file, reason }: Record<string, unknown>): string | null {
+  if (typeof file !== "string" || typeof reason !== "string") return null;
+  return `[GWEN HMR] not applied ${file} — ${reason}`;
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }

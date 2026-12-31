@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, ViteDevServer } from "vite";
 import type { GwenTransformPipelineApi } from "../pipeline/transform-pipeline.js";
-import { appliedLineOf } from "../hmr/applied.js";
+import { appliedLineOf, notAppliedLineOf } from "../hmr/applied.js";
 import { followEarlySaves, noteRead } from "../hmr/early-save.js";
 import { bindPlaces } from "../hmr/places.js";
 import { bindServerDisposal } from "../hmr/server.js";
@@ -75,6 +75,11 @@ function reportText(
   const applied = payload.applied;
   if (isRecord(applied)) {
     const text = appliedLineOf(applied);
+    return text === null ? null : { level: "info", text };
+  }
+  const notApplied = payload.notApplied;
+  if (isRecord(notApplied)) {
+    const text = notAppliedLineOf(notApplied);
     return text === null ? null : { level: "info", text };
   }
   const code = payload.code;
