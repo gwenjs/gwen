@@ -336,6 +336,18 @@ Each finding has the code `CONFORMANCE:DRAWING` and names a case: `size`, `ancho
 
 `picture-smooth` has its own rule, as renderers mix texels their own way. A pixel that differs from the reference passes when each of its channels is between the texels around it, within 24. Midway between two texels far apart it must also be away from both, so hard pixels fail. The measure, in a probe: between an HTML renderer and one that mixes in linear light, 540 pixels differ by more than 24, at density 1, by up to 104 of 255. Between HTML and a canvas 2D, no pixel does: 16 at most. Probe of 2026-12-28, its log `probe-1.log`, not in this repository.
 
+## HUD suite {#hud}
+
+A renderer of [`#gwen/hud`](/api/visual) runs this suite. It reads screenshots of a real page, never its elements. Make a test app like that of the drawing suite, in its own folder, without `cover.ts` and `under.ts`. Its config brings the module that implements `hud`. In `src/scenes/main.ts`, the content of the main scene is `hudPage(hud)`: `hud` is `import * as hud from "#gwen/hud"`, and `hudPage` comes from `@gwenjs/plugin-conformance/hud-page`.
+
+The test expects `[]` from `checkHud(page, { density })`, of `@gwenjs/plugin-conformance/hud`, at density 1 and 2. The viewport is `DRAWING_VIEWPORT`, of the same entry, and `deviceScaleFactor` is the density. Each finding has the code `CONFORMANCE:DRAWING` and names a case. One with no case name says why the page was not read. A pixel is ink when a channel differs by more than 24 of 255 from the page with no text.
+
+- `corner`: a text is in its corner, in that half and in the top half of the screen.
+- `same-name`: two callers of one name have one text each.
+- `stack`: the texts of a corner are stacked, the first created on top; it does not move for the next one.
+- `empty`: a text that is `""`, or was never set, takes no place.
+- `set-again`: `set` replaces the text.
+
 ## Errors {#errors}
 
 Every finding has a code with the prefix `CONFORMANCE`. Each code has a cause and a fix in the [errors reference](/api/errors). This table maps each check to its codes.
@@ -359,7 +371,7 @@ Every finding has a code with the prefix `CONFORMANCE`. Each code has a cause an
 | `kit-names` | [`CONFORMANCE:KIT_NAME`](/api/errors#conformance-kit-name) |
 | `manifest`, `RD1` | [`CONFORMANCE:MANIFEST`](/api/errors#conformance-manifest), [`CONFORMANCE:EXTENSION_OFFICIAL`](/api/errors#conformance-extension-official), [`CONFORMANCE:BASE_NOT_EXTENSIBLE`](/api/errors#conformance-base-not-extensible) |
 | `lockfile` | [`CONFORMANCE:LOCKFILE_DRIFT`](/api/errors#conformance-lockfile-drift) |
-| `checkDrawing` | [`CONFORMANCE:DRAWING`](/api/errors#conformance-drawing) |
+| `checkDrawing`, `checkHud` | [`CONFORMANCE:DRAWING`](/api/errors#conformance-drawing) |
 | `lockfile` (no lockfile, a `lockfileVersion` other than 9.0, a ref that does not resolve), a bad `profile` from a JS caller, a bad runtime spec | [`CONFORMANCE:INVALID_SPEC`](/api/errors#conformance-invalid-spec) |
 | `R1` | [`CONFORMANCE:RUNTIME_SHAPE`](/api/errors#conformance-runtime-shape) |
 | `R2`, `R10`, `RX6` | [`CONFORMANCE:RUNTIME_REQUIRES`](/api/errors#conformance-runtime-requires) |
