@@ -698,6 +698,36 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("both pages bring the renderer and the pictures to the clock app", () => {
+    const listed = ["`modules: [renderer(), sprite()]`", "`@gwenjs/sprite/module`"];
+    for (const page of PAGES) {
+      const body = section(page, "clock").join("\n");
+      expect(
+        listed.filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+  });
+
+  it("both pages install the pictures of the clock suite from the stack", () => {
+    const listed = [
+      "`--publish https://github.com/gwenjs/sprite`",
+      '`--cmd "pnpm add -D @gwenjs/cli @gwenjs/sprite"`',
+      "](#drawing)",
+    ];
+    const never: Record<string, string> = {
+      [EN]: "Never commit",
+      [FR]: "Ne commitez jamais",
+    };
+    for (const page of PAGES) {
+      const body = section(page, "clock").join("\n");
+      expect(
+        [...listed, never[page] ?? ""].filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+  });
+
   it("both pages list the life cases", () => {
     const listed = [
       "`owners`",
