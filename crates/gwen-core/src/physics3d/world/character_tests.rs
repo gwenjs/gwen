@@ -443,13 +443,16 @@ fn a_slow_capsule_climbs_a_step_at_480_hz() -> Checked {
                 let mut world = floored();
                 solid(&mut world, ledge(dir, (1.0, 40.0), (0.0, step)));
                 hero(&mut world, 0.6 * dir, REST)?;
-                let mut top = REST;
+                let (mut y, mut drop) = (REST, 0.0_f32);
                 for _ in 0..(3.0 * HZ) as usize {
                     world.character_controller_move(0, 0.1 * dir, vy, 0.0, 1.0 / HZ)?;
                     world.step(1.0 / HZ)?;
-                    top = top.max(pos(&world, 0).y);
+                    let now = pos(&world, 0).y;
+                    (y, drop) = (now, drop.max(y - now));
                 }
-                holds(top > REST + step - 0.03, (dir, step, vy, top));
+                // Up at the end, and never a fall on the way: no shake.
+                let held = y > REST + step - 0.03 && drop <= 0.002;
+                holds(held, (dir, step, vy, y, drop));
             }
         }
     }
@@ -468,7 +471,7 @@ fn a_slow_capsule_climbs_a_step_along_a_wall_without_going_into_it() -> Checked 
             solid(&mut world, wall);
             hero(&mut world, 0.6 * dir, REST)?;
             let (mut top, mut side) = (REST, 0.0_f32);
-            for _ in 0..(3.0 * HZ) as usize {
+            for _ in 0..(6.0 * HZ) as usize {
                 // Into the wall first, then into the step along it.
                 world.character_controller_move(0, 0.1 * dir, -0.5, 0.3, 1.0 / HZ)?;
                 world.step(1.0 / HZ)?;
@@ -477,6 +480,117 @@ fn a_slow_capsule_climbs_a_step_along_a_wall_without_going_into_it() -> Checked 
             }
             let held = top > REST + step - 0.03 && side <= 0.5;
             holds(held, (dir, step, top, side));
+        }
+    }
+    Ok(())
+}
+
+fn box_hero() -> ColliderBuilder {
+    ColliderBuilder::cuboid(0.3, 0.8, 0.3)
+}
+
+/// Walks entity 0 along `x` by `length` metres at each of `frames` frames of `1 / hz`. Returns its
+/// height at the end, and the largest rise and the largest drop in one frame.
+fn heights(
+    world: &mut PhysicsWorld3D,
+    (length, vy): (f32, f32),
+    (hz, frames): (f32, usize),
+) -> Checked<(f32, f32, f32)> {
+    let (mut y, mut rise, mut drop) = (pos(world, 0).y, 0.0_f32, 0.0_f32);
+    for _ in 0..frames {
+        world.character_controller_move(0, length * hz, vy, 0.0, 1.0 / hz)?;
+        world.step(1.0 / hz)?;
+        let now = pos(world, 0).y;
+        (rise, drop, y) = (rise.max(now - y), drop.max(y - now), now);
+    }
+    Ok((y, rise, drop))
+}
+
+#[test]
+fn a_slow_hero_does_not_shake_on_a_slope() -> Checked {
+    let rates = [
+        (60.0, 0.02),
+        (144.0, 0.05),
+        (240.0, 0.1),
+        (480.0, 0.3),
+        (480.0, 0.1),
+    ];
+    for (round, shape) in [(true, capsule()), (false, box_hero())] {
+        for (hz, speed) in rates {
+            for (dir, degrees) in DIRS.into_iter().flat_map(|d| [(d, 27.0), (d, 44.0)]) {
+                let mut world = floored();
+                slope(&mut world, dir, degrees);
+                let at = (2.0 * dir, on_slope(2.0, degrees));
+                hero_with(&mut world, at, (0.5, 0.2), vec![shape.clone()])?;
+                let walk = (speed * dir / hz, -3.0);
+                let (_, rise, drop) = heights(&mut world, walk, (hz, hz as usize))?;
+                let still = rise <= 0.002 && drop <= 0.002;
+                holds(still, (round, hz, speed, dir, degrees, rise, drop));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_hero_with_almost_no_speed_does_not_jump_up_a_step() -> Checked {
+    // No move, then just under and just over the length Rapier casts, 1e-5 m.
+    for length in [0.0, 0.9e-5, 1.1e-5] {
+        for (round, shape) in [(true, capsule()), (false, box_hero())] {
+            for (dir, vy) in DIRS.into_iter().flat_map(|d| [(d, 0.0), (d, -3.0)]) {
+                let mut world = floored();
+                solid(&mut world, ledge(dir, (1.0, 40.0), (0.0, 0.45)));
+                // It touches the step.
+                hero_with(
+                    &mut world,
+                    (0.68 * dir, REST),
+                    (0.5, 0.2),
+                    vec![shape.clone()],
+                )?;
+                let (y, rise, drop) = heights(&mut world, (length * dir, vy), (DT.recip(), 240))?;
+                // A box pushed at a step jitters by 8 mm. A jump up this step is 4 cm or more.
+                let still = rise <= 0.01 && drop <= 0.01 && (y - REST).abs() <= 0.002;
+                holds(still, (length, round, dir, vy, y, rise, drop));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_hero_halfway_up_a_step_comes_down_under_the_shortest_move() -> Checked {
+    const HZ: f32 = 480.0;
+    for dir in DIRS {
+        // No move and a move too short to cast let it down. A longer one goes on climbing.
+        for (length, climbs) in [(0.0, false), (0.9e-5, false), (1.1e-5, true)] {
+            let mut world = floored();
+            solid(&mut world, ledge(dir, (1.0, 40.0), (0.0, 0.2)));
+            hero(&mut world, 0.6 * dir, REST)?;
+            let (halfway, _, _) = heights(&mut world, (0.1 * dir / HZ, -3.0), (HZ, 768))?;
+            holds(halfway > REST + 0.05, (dir, halfway));
+            let (y, _, drop) = heights(&mut world, (length * dir, -3.0), (HZ, 960))?;
+            let held = y >= halfway && drop <= 0.002;
+            let down = y <= REST + 0.01;
+            holds(
+                if climbs { held } else { down },
+                (dir, length, halfway, y, drop),
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_slow_box_hero_does_not_fall_from_the_edge_of_a_step() -> Checked {
+    const HZ: f32 = 480.0;
+    for dir in DIRS {
+        for speed in [0.1, 0.3] {
+            let mut world = floored();
+            solid(&mut world, ledge(dir, (1.0, 40.0), (0.0, 0.1)));
+            hero_with(&mut world, (0.6 * dir, REST), (0.5, 0.2), vec![box_hero()])?;
+            let (_, _, drop) = heights(&mut world, (speed * dir / HZ, -3.0), (HZ, 1920))?;
+            // A box jitters by 9 mm at such an edge. Lifted onto it, it fell by 5 to 9 cm.
+            holds(drop <= 0.02, (dir, speed, drop));
         }
     }
     Ok(())
