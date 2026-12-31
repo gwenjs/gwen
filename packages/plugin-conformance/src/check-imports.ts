@@ -53,6 +53,7 @@ const CONFORMANCE_TEST_ENTRIES: ReadonlySet<string> = new Set([
   `${CONFORMANCE_PACKAGE}/drawing-page`,
   `${CONFORMANCE_PACKAGE}/hud`,
   `${CONFORMANCE_PACKAGE}/hud-page`,
+  `${CONFORMANCE_PACKAGE}/clock-page`,
 ]);
 const FILE_URL = /^file:/i;
 /** A `node:` builtin or any other URL scheme (`https:`, `data:`): not a package. */
