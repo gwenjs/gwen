@@ -144,6 +144,8 @@ Object.assign(globalThis, { game: OneMover });
       expect(code).toContain('defineActor("Wrapped",');
       expect(code).toContain('defineActor("Cast",');
       expect(code).toContain("definePrefab([])");
+      expect(code).toContain("const Hall = ");
+      expect(code).toContain("const Nook = ");
       await expect(readAgain(join(AGAIN, "dist/index.js"), code)).resolves.toBe(code);
     }
   });
