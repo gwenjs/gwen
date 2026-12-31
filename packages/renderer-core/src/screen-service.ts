@@ -104,14 +104,13 @@ function ratioOf(game: number, side: number): number {
 
 /**
  * Whether the height of `root` is one its page wrote: only a `body` can have none. The question
- * writes its style for a moment, so the scroll of the window and of `body` is put back.
+ * writes its style for a moment, so the scroll of the window is put back: where `body` clips its
+ * content, the page is shorter for that moment.
  */
 function hasHeight(root: HTMLElement): boolean {
   if (root !== root.ownerDocument.body) return true;
   const { scrollX, scrollY } = window;
-  const { scrollTop } = root;
   const writes = writesHeight(root);
-  if (root.scrollTop !== scrollTop) root.scrollTop = scrollTop;
   scrollBack(scrollX, scrollY);
   return writes;
 }
