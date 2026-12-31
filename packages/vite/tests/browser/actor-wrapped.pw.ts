@@ -10,7 +10,7 @@ declare global {
   interface Window {
     __open?(scene: string): Promise<unknown>;
     /** The code of each hero made. */
-    __heroes?: string[];
+    __wrappedHeroes?: string[];
   }
 }
 
@@ -20,7 +20,7 @@ const A = "src/actors/a.ts";
 const actor = (tag: string, wrapper: string): string =>
   `import { defineActor, definePrefab } from "@gwenjs/core/actor";
 const prefab = definePrefab([]);
-export const Hero = defineActor(prefab, () => void (globalThis.__heroes ??= []).push("${tag}")) ${wrapper} object;
+export const Hero = defineActor(prefab, () => void (globalThis.__wrappedHeroes ??= []).push("${tag}")) ${wrapper} object;
 `;
 
 const SPAWN = `import { defineScene, onEnter } from "@gwenjs/core/scene";
@@ -107,7 +107,7 @@ export const menu = defineScene("menu", () => {});
   };
 }
 
-const heroes = (page: Page) => page.evaluate(() => window.__heroes);
+const heroes = (page: Page) => page.evaluate(() => window.__wrappedHeroes);
 const visit = (page: Page, scene: string) => page.evaluate((name) => window.__open?.(name), scene);
 
 /** The hero on screen is rebuilt by the save, in the one page. */
