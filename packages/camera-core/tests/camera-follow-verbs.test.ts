@@ -564,7 +564,7 @@ describe("setCameraFollow — a stopped engine", () => {
   });
 
   it("setCameraFollow on a stopped engine with an XR camera throws the error core already throws", async () => {
-    // `engine.getComponent` throws first (packages/camera-core/src/engine-verbs.ts:153), so the XR branch is never reached.
+    // `getComponentAfterPendingOps` throws first in `setCameraFollow`, so the XR branch is never reached.
     const { engine } = await makeScene();
     const target = cameraOnly(engine);
     const camera = addCamera(engine, { projectionType: 2 });
@@ -577,7 +577,7 @@ describe("setCameraFollow — a stopped engine", () => {
   });
 
   it("clearCameraFollow on a stopped engine throws the error core already throws", async () => {
-    // `engine.hasComponent` throws first (packages/camera-core/src/engine-verbs.ts:183): `removeComponent` is never reached.
+    // `getComponentAfterPendingOps` throws first in `clearCameraFollow`: `removeComponent` is never reached.
     const { engine, flat } = await makeScene();
     const camera = addCamera(engine);
     setFollow(engine, camera, flat.spawn(100));
