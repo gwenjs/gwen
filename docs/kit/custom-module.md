@@ -483,6 +483,10 @@ export default defineConfig({
 })
 ```
 
+## A Linked Kit in TypeScript
+
+A linked kit can write in `.ts`, in its entry and in what it `import()`s: an import with no extension, `./x.js` for `x.ts`, an enum, a namespace, a parameter property. When the game does not list the kit, write `import`, never `require`, and import a type with `import type`. Set `"type": "module"` in the `package.json` of the game and of the kit, else Node prints `MODULE_TYPELESS_PACKAGE_JSON`. In `validate` and `features`, catch the promise of an `import()`, or load in `setup`. A kit that another one brings is read again only after a restart of `gwen dev`.
+
 ## Bring other modules
 
 `modules(options)` lists the modules yours brings, by slot name. It only returns data: it must not change anything.

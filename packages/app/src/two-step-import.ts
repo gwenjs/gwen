@@ -5,6 +5,7 @@
  * Node reads it first, and jiti after any error of Node. Node alone cannot read an import with no
  * extension, `./x.js` written for `x.ts`, or an enum. jiti alone would give a linked `.ts` kit two
  * copies: it hands an ESM `.js` file to Node, which then reads the kit that file brings.
+ * The hook of `node-fallback.ts` reads those three for Node.
  *
  * A reload reads again what jiti read outside `node_modules`, and what imports it. Node keeps what
  * it read for the life of the process: no reload reads that again.
@@ -18,6 +19,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createJiti } from "jiti";
+import { nodeFallback, type Read } from "./node-fallback";
 
 /**
  * A module of one line: its `import()` is the one of Node, even where a tool transforms this file
@@ -30,6 +32,9 @@ const NODE_IMPORT = "data:text/javascript,export default (url) => import(url)";
  * `require` is made for, and the CommonJS build of this package has no `import.meta.url`.
  */
 const cache = createRequire(process.execPath).cache;
+
+/** The files of each config that Node read with the hook, with the time each had. */
+const hooked = new Map<string, Read["files"]>();
 
 /** What our reads by jiti added to that cache, each with the time of its file at that read. */
 const ours = new Map<string, number | undefined>();
@@ -96,6 +101,7 @@ export async function importUserFile(
   config?: { readonly fresh: boolean },
 ): Promise<unknown> {
   const path = resolve(file);
+  const reads = nodeFallback();
   const byJiti = async (node?: { readonly error: unknown }): Promise<unknown> => {
     try {
       return await readByJiti(path, config !== undefined);
@@ -114,9 +120,17 @@ export async function importUserFile(
   // A restart of Vite can run a new `gwen()`, which asks for no `fresh`: a changed file is still
   // read again, whoever reads the config now.
   if (config !== undefined && changedOnDisk()) forget();
+  // Once such a file changes, jiti reads the config for good: its time stays another than this one.
+  const held = config && hooked.get(path);
+  if (held && [...held].some(([each, time]) => timeOf(each) !== time)) return byJiti();
+  const read: Read = { files: new Map(), spoke: false };
+  if (config) reads.add(read);
   try {
     return await readByNode(path);
   } catch (error) {
-    return byJiti({ error });
+    return await byJiti({ error });
+  } finally {
+    reads.delete(read);
+    if (read.spoke) hooked.set(path, read.files);
   }
 }
