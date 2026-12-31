@@ -2377,3 +2377,64 @@ fn only_a_body_inside_from_the_side_that_moves_in_or_out_takes_the_step() -> Che
     holds(below, ("from below", pos(&room.world, 0)));
     Ok(())
 }
+
+/// A still hero that a door squeezes against a thin wall is never pushed through it, whichever of
+/// the two enters the world first.
+#[test]
+fn a_door_never_pushes_a_still_hero_through_a_thin_wall() -> Checked {
+    let cases = RATES.into_iter().flat_map(|hz| {
+        [0.05, 0.1].into_iter().flat_map(move |half| {
+            [0.0, 0.02, 0.05, 0.1].into_iter().flat_map(move |gap| {
+                [0.5, 1.0, 2.0, 4.0].into_iter().flat_map(move |speed| {
+                    let starts = OFFSETS.into_iter();
+                    starts.flat_map(move |k| {
+                        [false, true].map(|first| (hz, half, gap, speed, k, first))
+                    })
+                })
+            })
+        })
+    });
+    let mut through = Vec::new();
+    for case @ (hz, half, gap, speed, offset, door_first) in cases {
+        // The face of the wall that looks at the hero.
+        let face = -0.3 - gap;
+        let back = Wall {
+            half: (half, 10.0),
+            ..wall(3, FIXED, face - half)
+        };
+        let door = wall(9, KINEMATIC, 0.3 + offset + THIN);
+        let walls = if door_first {
+            [door, back]
+        } else {
+            [back, door]
+        };
+        let mut room = Room::new(hz, false, &walls)?;
+        room.door = Vector::X * -speed;
+        let mut behind = false;
+        while room.face() > face {
+            // Past the middle of the wall.
+            behind |= room.frame((0.0, 0.0))?.x < face - half;
+        }
+        if behind {
+            through.push(case);
+        }
+    }
+    holds(through.is_empty(), (through.len(), through.first()));
+    Ok(())
+}
+
+/// A hero whose centre starts inside a static wall is pushed out of it, though the way out crosses
+/// its face.
+#[test]
+fn a_still_hero_that_starts_inside_a_static_wall_is_pushed_out() -> Checked {
+    for dir in DIRS {
+        let mut world = floored();
+        // Its face is 0.05 m past the centre of the hero.
+        solid(&mut world, block(-0.45 * dir, 1.0, 0.5, 1.0));
+        hero(&mut world, 0.0, REST)?;
+        run(&mut world, 0.0, 0.0, 1)?;
+        let seen = pos(&world, 0);
+        holds((seen.x * dir - 0.37).abs() < 0.001, seen);
+    }
+    Ok(())
+}
