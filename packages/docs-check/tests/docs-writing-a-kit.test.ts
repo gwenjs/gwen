@@ -135,10 +135,10 @@ describe("writing a kit docs", () => {
     }
     const config = text("docs/.vitepress/config.ts");
     expect(config).toMatch(
-      /\{ text: 'Writing a Kit', link: '\/kit\/writing-a-kit' \},\s+\{ text: 'Composing Plugins'/,
+      /\{ text: 'Writing a Kit', link: '\/kit\/writing-a-kit' \},\s+\{ text: 'Publish a Kit', link: '\/kit\/publish-a-kit' \},\s+\{ text: 'Composing Plugins'/,
     );
     expect(config).toMatch(
-      /\{ text: 'Créer un kit', link: '\/fr\/kit\/writing-a-kit' \},\s+\{ text: 'Composer des plugins'/,
+      /\{ text: 'Créer un kit', link: '\/fr\/kit\/writing-a-kit' \},\s+\{ text: 'Publier un kit', link: '\/fr\/kit\/publish-a-kit' \},\s+\{ text: 'Composer des plugins'/,
     );
     expect(text("docs/kit/overview.md").split("## Next Steps")[1]).toContain(
       "](/kit/writing-a-kit)",
