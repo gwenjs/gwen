@@ -58,8 +58,9 @@ function script(shapes: readonly Shape[]): string {
   const reply = async () => {
     const page = globalThis.__gwenDrawing === true;
     const loading = globalThis.__gwenDrawing === "pictures";
+    const under = globalThis.__gwenDrawing === "under";
     const density = devicePixelRatio;
-    const state = { page, loading, width: innerWidth, height: innerHeight, density };
+    const state = { page, loading, under, width: innerWidth, height: innerHeight, density };
     // A page that is not ready is not compared: nothing to draw.
     if (!page) return done({ ...state, reference: "" });
     const shapes = ${JSON.stringify(shapes)};
@@ -112,7 +113,8 @@ function script(shapes: readonly Shape[]): string {
     done({ ...state, reference: canvas.toDataURL() });
   };
   const wait = () => {
-    if (globalThis.__gwenDrawing !== true && !late) return requestAnimationFrame(wait);
+    const settled = globalThis.__gwenDrawing === true || globalThis.__gwenDrawing === "under";
+    if (!settled && !late) return requestAnimationFrame(wait);
     requestAnimationFrame(() => requestAnimationFrame(reply));
   };
   wait();
@@ -123,6 +125,8 @@ interface State {
   readonly page: boolean;
   /** The page still waits for its pictures. */
   readonly loading?: boolean;
+  /** The page found no scene asleep under it. */
+  readonly under?: boolean;
   readonly width: number;
   readonly height: number;
   readonly density: number;
@@ -146,6 +150,12 @@ function unfit(state: State, density: number): ConformanceFinding | undefined {
     return finding(
       "the pictures of the page did not load",
       "preloadImage must resolve. When it rejects, its error is in the console of the page.",
+    );
+  }
+  if (state.under) {
+    return finding(
+      'the game has no kept scene "drawing-under"',
+      'Add src/scenes/under.ts: export const Under = defineScene("drawing-under", drawingPage(visual), { keepAlive: true });',
     );
   }
   if (!state.page) {

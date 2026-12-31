@@ -251,9 +251,9 @@ The checks that read `gwen.extends` report `EXTENSION_ENTRY`, `EXTENSION_PEER`, 
 
 ## Drawing suite {#drawing}
 
-A renderer of [`#gwen/visual`](/api/visual) runs this suite. It compares the pixels of a real page with a canvas 2D reference drawn by the same browser. It checks boxes and pictures (`useImage`): the page loads its pictures with `preloadImage` before it says it is ready. It checks flips, tint, repeat, anchor, smooth pictures and an `order` set later: `reorder` and `picture-reorder` call `set` with a new `order` on a look that was on the screen.
+A renderer of [`#gwen/visual`](/api/visual) runs this suite. It compares the pixels of a real page with a canvas 2D reference drawn by the same browser. It checks boxes and pictures (`useImage`): the page loads its pictures with `preloadImage` before it says it is ready. It checks flips, tint, repeat, anchor, smooth pictures and an `order` set later: `reorder` and `picture-reorder` call `set` with a new `order` on a look that was on the screen. Size, frame, opacity, tint and colour are also set on a look already on the screen. A look whose scene sleeps is not drawn.
 
-The test app is a folder of the renderer repository, for example `tests/drawing/`, with the five files below. The repository lists `@gwenjs/plugin-conformance`, `@gwenjs/app` and `@playwright/test` in `devDependencies`. Besides them, `package.json` only gets the script of the suite, `"test:drawing": "playwright test -c tests/drawing"`. The CI adds the CLI (see below): the lockfile does not change for the CLI. The config brings the module that [implements](/kit/custom-module#contract-entries) `visual`.
+The test app is a folder of the renderer repository, for example `tests/drawing/`, with the six files below. The repository lists `@gwenjs/plugin-conformance`, `@gwenjs/app` and `@playwright/test` in `devDependencies`. Besides them, `package.json` only gets the script of the suite, `"test:drawing": "playwright test -c tests/drawing"`. The CI adds the CLI (see below): the lockfile does not change for the CLI. The config brings the module that [implements](/kit/custom-module#contract-entries) `visual`.
 
 ```ts
 // gwen.config.ts
@@ -282,6 +282,17 @@ import { defineScene } from "@gwenjs/core/scene";
 
 export const Cover = defineScene("drawing-cover", () => {}, { overlay: "modal" });
 ```
+
+```ts
+// src/scenes/under.ts
+import { defineScene } from "@gwenjs/core/scene";
+import { drawingPage } from "@gwenjs/plugin-conformance/drawing-page";
+import * as visual from "#gwen/visual";
+
+export const Under = defineScene("drawing-under", drawingPage(visual), { keepAlive: true });
+```
+
+The page starts by `drawing-under`, which draws a look, then pushes the main scene over itself and sleeps. Without this scene, or without `keepAlive`, the one finding says so.
 
 ```ts
 // playwright.config.ts
@@ -321,7 +332,7 @@ for (const density of [1, 2]) {
 - You must leave this folder out of a type check of `tests/` that runs before `dist` is built: the config imports the built renderer.
 - In a CI with the stack, `@gwenjs/cli` is not in `stack-tarballs`. The job that runs the suite publishes it with `--publish https://github.com/gwenjs/cli` of `scripts/stack/registry.mjs run`. It then adds it just before the suite with `--cmd "pnpm add -D @gwenjs/cli"`, in its throw-away copy of the repository. Never commit that change: else every repository that installs this renderer from the stack would have to publish the CLI first. `plugin-conformance.yml` needs no `publish`.
 
-Each finding has the code `CONFORMANCE:DRAWING` and names a case: `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`, `picture-frame`, `picture-flip-x`, `picture-flip-y`, `no-transform`, `picture-tint`, `picture-opacity`, `picture-repeat`, `picture-anchor`, `picture-rotation`, `picture-scale`, `picture-pixelated`, `picture-smooth`, `picture-order`, `reorder`, `picture-reorder`, `tint-turned`, `size-none`, `size-side`, `size-repeat`, `size-set`, `pool-no-transform`, `modal-pool-no-transform`, `woke`, `reused`, `picture-late-size`, `picture-late-frame`, `picture-late-opacity`, `picture-late-tint`, `box-late-size`, `box-late-color`. A finding with no case name says why nothing was compared. A channel of a pixel may differ by 24 of 255, and more within 1 CSS px of the edge of a round or turned shape.
+Each finding has the code `CONFORMANCE:DRAWING` and names a case: `size`, `anchor`, `anchor-outside`, `order`, `opacity`, `visible`, `round`, `rotation`, `scale`, `sleep`, `pool`, `modal-pool`, `equal-order`, `half-order`, `picture-frame`, `picture-flip-x`, `picture-flip-y`, `no-transform`, `picture-tint`, `picture-opacity`, `picture-repeat`, `picture-anchor`, `picture-rotation`, `picture-scale`, `picture-pixelated`, `picture-smooth`, `picture-order`, `reorder`, `picture-reorder`, `tint-turned`, `size-none`, `size-side`, `size-repeat`, `size-set`, `pool-no-transform`, `modal-pool-no-transform`, `woke`, `reused`, `scene-sleep`, `picture-frame-repeat`, `picture-late-size`, `picture-late-frame`, `picture-late-opacity`, `picture-late-tint`, `box-late-size`, `box-late-color`. A finding with no case name says why nothing was compared. A channel of a pixel may differ by 24 of 255, and more within 1 CSS px of the edge of a round or turned shape.
 
 `picture-smooth` has its own rule, as renderers mix texels their own way. A pixel that differs from the reference passes when each of its channels is between the texels around it, within 24. Midway between two texels far apart it must also be away from both, so hard pixels fail. The measure, in a probe: between an HTML renderer and one that mixes in linear light, 540 pixels differ by more than 24, at density 1, by up to 104 of 255. Between HTML and a canvas 2D, no pixel does: 16 at most. Probe of 2026-12-28, its log `probe-1.log`, not in this repository.
 
