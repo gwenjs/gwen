@@ -563,7 +563,7 @@ describe("addCameraShake and clearCameraShake", () => {
     expect(shakeOf(engine, camera)?.trauma).toBeCloseTo(0.7375, 5);
   });
 
-  it("two addCameraShake calls in one open chunk loop on a camera with no CameraShake: the second replaces the first", async () => {
+  it("two addCameraShake calls in one open chunk loop add up", async () => {
     const engine = await makeEngine();
     const camera = addCamera(engine);
     const query = engine.run(() => useQuery([Camera]));
@@ -574,9 +574,9 @@ describe("addCameraShake and clearCameraShake", () => {
     }
     const stored = shakeOf(engine, camera);
 
-    expect(stored?.trauma).toBeCloseTo(0.4, 5);
-    expect(stored?.decay).toBeCloseTo(1, 5);
-    expect(stored?.maxX).toBeCloseTo(20, 5);
+    expect(stored?.trauma).toBeCloseTo(0.7, 5);
+    expect(stored?.decay).toBeCloseTo(0.0001, 5);
+    expect(stored?.maxX).toBeCloseTo(40, 5);
   });
 
   it("a number maxOffset sets both axes", async () => {
