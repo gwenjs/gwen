@@ -33,6 +33,7 @@ const HMR_VALUES = [
   "hotReplaceZone",
 ];
 const HMR_TYPES = ["GwenHotKind", "GwenHotReloadReason", "GwenHotReport"];
+const BUILT_IMPORTS = ["asyncContext", "asyncEach", "executeAsync"];
 
 function readJson(file: string): unknown {
   return JSON.parse(readFileSync(file, "utf8"));
@@ -68,6 +69,20 @@ async function load(specifier: string): Promise<Record<string, unknown> | null> 
   } catch {
     return null;
   }
+}
+
+/** The leading doc comment of `bootstrap.ts`, on one line. */
+function bootstrapHeader(): string {
+  const source = readFileSync(`${coreDir}src/bootstrap.ts`, "utf8");
+  const header = /^\/\*\*[\s\S]*?\*\//.exec(source)?.[0] ?? "";
+  return header.replace(/\n\s*\*\s?/g, " ");
+}
+
+/** The hand-written text of the `./bootstrap` README section, without the generated block. */
+function bootstrapReadmeProse(): string {
+  const readme = readFileSync(`${coreDir}README.md`, "utf8");
+  const section = readme.split("\n### `./bootstrap`\n")[1]?.split("\n### ")[0] ?? "";
+  return section.replace(/<!-- readme-exports:start[\s\S]*?<!-- readme-exports:end -->/g, "");
 }
 
 function sortedKeys(moduleValue: Record<string, unknown> | null): string[] | null {
@@ -154,5 +169,23 @@ describe("named core entries", () => {
 
   it("the router module specifier does not load", async () => {
     expect(await load("@gwenjs/core/router/module")).toBeNull();
+  });
+
+  it("bootstrap header names the built imports that keep their shape", () => {
+    const header = bootstrapHeader();
+    expect({
+      names: BUILT_IMPORTS.filter((name) => header.includes(name)),
+      rule: header.includes("keep their shape until the next major: a new shape takes a new name"),
+      list: header.includes("packages/vite/src/pipeline/built-imports.ts"),
+      audience: header.includes("Framework packages and generated code only."),
+    }).toEqual({ names: BUILT_IMPORTS, rule: true, list: true, audience: true });
+  });
+
+  it("bootstrap README names them outside the generated block", () => {
+    const prose = bootstrapReadmeProse();
+    expect({
+      names: BUILT_IMPORTS.filter((name) => prose.includes(name)),
+      audience: prose.includes("framework packages and generated code only"),
+    }).toEqual({ names: BUILT_IMPORTS, audience: true });
   });
 });
