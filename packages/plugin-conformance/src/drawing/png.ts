@@ -67,7 +67,7 @@ export function readPng(bytes: Uint8Array): Picture | undefined {
     const filter = rows[start] ?? 5;
     if (filter > 4) return undefined;
     const row = new Uint8Array(rows.subarray(start + 1, start + 1 + stride));
-    // Filter 0 adds nothing. Plain indexed loops: a call or a tuple per byte is too slow.
+    // Filter 0 adds nothing. Plain loops: a tuple per byte or a `set` per pixel is too slow.
     if (filter > 0) {
       for (let i = 0; i < stride; i++) {
         const a = i < bpp ? 0 : (row[i - bpp] ?? 0);
