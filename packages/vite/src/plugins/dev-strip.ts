@@ -310,7 +310,7 @@ function isInstalledGwenModule(id: string): boolean {
 }
 
 /**
- * Defines `__GWEN_DEV__` from `devFromResolvedConfig` (build: the Vite mode; serve: `import.meta.env.DEV`), folds the lib-build
+ * Defines `__GWEN_DEV__` from `devFromResolvedConfig` (build: the Vite mode; serve: `true`), folds the lib-build
  * guard to that literal, and prints the strip report for production app builds.
  */
 export function gwenDevStripPlugin(): Plugin {
@@ -324,7 +324,7 @@ export function gwenDevStripPlugin(): Plugin {
     configResolved(config) {
       dev = devFromResolvedConfig(config);
       const literal = JSON.stringify(dev);
-      // Vite computes env.DEV after the config hook. The resolved `define` bag is writable at runtime.
+      // The flag needs the resolved command and mode. The resolved `define` bag is writable at runtime.
       const host = config as DefineHost; // boundary: Vite types the resolved `define` with a loose value type and the environments as read-only config, and this plugin writes __GWEN_DEV__ into both at runtime
       const define = (host.define ??= {});
       define.__GWEN_DEV__ = literal;
