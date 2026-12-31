@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { Plugin, ViteDevServer } from "vite";
 import type { GwenTransformPipelineApi } from "../pipeline/transform-pipeline.js";
 import { appliedLineOf } from "../hmr/applied.js";
+import { followEarlySaves, noteRead } from "../hmr/early-save.js";
 import { bindPlaces } from "../hmr/places.js";
 import { bindServerDisposal } from "../hmr/server.js";
 import { watchWasm } from "../hmr/wasm.js";
@@ -132,8 +133,14 @@ export function gwenHmrPlugin(
       if (id === "virtual:gwen/hmr") return runtimeFile();
       return id === FIRST_ID ? `\0${FIRST_ID}` : undefined;
     },
-    load(id) {
-      return id === `\0${FIRST_ID}` ? firstModule(base) : undefined;
+    load: {
+      order: "pre",
+      handler(id) {
+        if (id === `\0${FIRST_ID}`) return firstModule(base);
+        // Before Vite reads the file: it notes the save time of what will be served (#2309).
+        noteRead(this.environment, id);
+        return undefined;
+      },
     },
     async configureServer(server) {
       bindReport(server);
@@ -144,6 +151,7 @@ export function gwenHmrPlugin(
       let stop: (() => void) | undefined;
       let closed = false;
       bindServerDisposal(server, (disposer) => {
+        disposer.add(followEarlySaves(server));
         disposer.add(() => {
           closed = true;
           stop?.();
