@@ -368,7 +368,7 @@ Le test attend `[]` de `checkHud(page, { density })`, de `@gwenjs/plugin-conform
 
 ## Suite d'horloge {#clock}
 
-Un paquet d'images animées lance cette suite, avec le renderer de son choix. Elle vérifie sur les pixels qu'un clip suit le temps de jeu, [`engine.timeScale`](/fr/api/core). Faites une application de test comme celle de la suite de dessin, dans son propre dossier, sans `under.ts` ni `cover.ts`. Sa config apporte un module qui implémente `visual`. Dans `src/scenes/main.ts`, le contenu de la scène principale est `clockPage(play)` : `clockPage` vient de `@gwenjs/plugin-conformance/clock-page`, et `play` est votre fonction de sprite.
+Un paquet d'images animées lance cette suite, avec le renderer de son choix. Elle vérifie sur les pixels qu'un clip suit le temps de jeu, [`engine.timeScale`](/fr/api/core). Faites une application de test comme celle de la suite de dessin, dans son propre dossier, sans `under.ts` ni `cover.ts`. Sa config apporte deux modules, celui du renderer et celui du paquet d'images : `modules: [renderer(), sprite()]`, où `renderer` implémente `visual` et `sprite` est l'export par défaut de `@gwenjs/sprite/module`. Dans `src/scenes/main.ts`, le contenu de la scène principale est `clockPage(play)` : `clockPage` vient de `@gwenjs/plugin-conformance/clock-page`, et `play` est votre fonction de sprite.
 
 La page appelle `play(sheet, "run")` dans la fabrique d'un acteur. La planche a une `image` (une url de données PNG, une couleur unie par case), `frame`, `columns`, `pixelated`, la largeur `w` et `clips.run`, avec ses `frames` et ses `fps`. La page retire l'acteur après son cas : son image doit partir avec lui.
 
@@ -379,6 +379,8 @@ Pour chaque cas, la page règle la vitesse, crée un nouvel acteur, compte le te
 - `speed-1` : à la vitesse 1, le clip montre la case de son temps de jeu, après avoir recommencé.
 - `speed-half` : à la vitesse 0.5, le clip va deux fois moins vite.
 - `speed-0` : à la vitesse 0, le clip reste sur sa première case.
+
+Un dépôt de renderer qui lance cette suite installe aussi le paquet d'images et `@gwenjs/cli`, comme la [suite de dessin](#drawing) installe la CLI. Le job ajoute `--publish https://github.com/gwenjs/sprite` : `--publish` peut être donné plusieurs fois, celui-ci s'ajoute donc à celui de la CLI. Il installe les deux avec `--cmd "pnpm add -D @gwenjs/cli @gwenjs/sprite"`, dans sa copie jetable du dépôt. Ne commitez jamais ce changement.
 
 ## Erreurs {#errors}
 
