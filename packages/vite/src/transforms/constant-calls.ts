@@ -6,6 +6,7 @@
 
 import type { CallExpression } from "oxc-parser";
 import { GwenError, type GwenConstantCall } from "@gwenjs/schema";
+import { ViteErrorCodes } from "../errors.generated.js";
 import { unwrapped } from "../features/scene-options.js";
 import { walk } from "../oxc/index.js";
 import { collectTerminalSources, type NamedUnit } from "../pipeline/barrel.js";
@@ -63,7 +64,8 @@ function failureOf(
   // The build cannot wait. A refusal of the promise that no one takes would end the process.
   void Promise.resolve(returned).catch(() => {});
   const what = `${rule.name}: \`check\` returned a promise, it must be synchronous.`;
-  return { error: new Error(what), path: [] };
+  const error = new GwenError(ViteErrorCodes.TRANSFORM_UNIT_FAILED, what, { composable: "gwen" });
+  return { error, path: [] };
 }
 
 /** Reads the argument of one call for one rule, and stops the module when `check` refuses it. */
@@ -84,7 +86,7 @@ function checkCall(
   const failure = failureOf(rule, read.value);
   if (failure === undefined) return;
   const { error } = failure;
-  // Not an error of a kit: the pipeline wraps it, as for any unit.
+  // Without the shape of a GWEN error: the pipeline wraps it, as for any unit.
   if (!isKitError(error)) throw error;
   const place = lineColumn(ctx.code, read.nodeAt(failure.path).start);
   // An error of this copy of the schema: the fields of the one of the kit, its message and stack.
