@@ -18,7 +18,8 @@ process.env["JITI_ALIAS"] = JSON.stringify(
       .map(({ find, replacement }) => [find.source.slice(1, -1).replaceAll("\\", ""), replacement]),
   ),
 );
-globalThis.__GWEN_DEV__ = true;
+// The `define` of the Vitest project that runs the test.
+globalThis.__GWEN_DEV__ = process.env["GWEN_DEV"] === "true";
 
 const isSource = (url) => /\/packages\/[^/]+\/src\//.test(url ?? "");
 
