@@ -34,6 +34,8 @@ const CONFIG = 'import kit from "block-kit/module";\nexport default { modules: [
 const IMPORT = 'import { block } from "block-kit";\n';
 const FLAT = "block({ w: 4, h: 0 });\n";
 const REASON = "A block has `h: 0`.";
+const FAILED = "VITE:TRANSFORM_UNIT_FAILED";
+const PROMISE_LINE = "blocks:block: `check` returned a promise, it must be synchronous.";
 /** A package with a `block` of its own, and no `./module`. */
 const OTHER_KIT = {
   "node_modules/other-kit/package.json": '{ "name": "other-kit", "type": "module" }\n',
@@ -112,6 +114,10 @@ async function built(root: string, files: readonly string[], options: GwenPlugin
   }
 }
 
+function causeOf(error: unknown): unknown {
+  return typeof error === "object" && error !== null && "cause" in error ? error.cause : undefined;
+}
+
 /** A dev server of the game, and what it answers for one file. */
 async function served(root: string, options: GwenPluginOptions = {}) {
   const { logger, lines, errors } = recording();
@@ -133,7 +139,7 @@ async function served(root: string, options: GwenPluginOptions = {}) {
   const ask = async (file: string) => {
     try {
       const result = await server.environments.client.transformRequest(`/${file}`);
-      return { code: result?.code ?? "", message: "", place: undefined };
+      return { code: result?.code ?? "", message: "", place: undefined, shown: undefined };
     } catch (error) {
       // A refusal of the plugin container is a plain object, not an `Error`.
       if (typeof error !== "object" || error === null || !("message" in error)) throw error;
@@ -142,7 +148,9 @@ async function served(root: string, options: GwenPluginOptions = {}) {
         typeof loc === "object" && loc !== null && "line" in loc && "column" in loc
           ? { line: loc.line, column: loc.column }
           : undefined;
-      return { code: "", message: stripVTControlCharacters(String(error.message)), place };
+      const message = stripVTControlCharacters(String(error.message));
+      // The error of the pipeline, under the one of Vite.
+      return { code: "", message, place, shown: causeOf(error) };
     }
   };
   return { server, ask, lines, errors, names: (): readonly string[] => api?.names ?? [] };
@@ -153,6 +161,43 @@ function placeOf(source: string, needle: string, add = 0): { line: number; colum
   const offset = source.indexOf(needle) + add;
   const before = source.slice(0, offset).split("\n");
   return { line: before.length, column: before.at(-1)?.length ?? 0 };
+}
+
+/** A game with one file for each name: a block whose `check` returns what the name says. */
+function openReturning(names: readonly string[]): string {
+  const file = (name: string) => `${IMPORT}block({ w: 4, h: 1, returns: "${name}" });\n`;
+  return openGame(Object.fromEntries(names.map((name) => [`src/${name}.ts`, file(name)])));
+}
+
+/** For each file, the error under the one of the pipeline, or "passes". */
+async function stopsOf(root: string, names: readonly string[]): Promise<Record<string, string>> {
+  const { ask } = await served(root);
+  const stops: Record<string, string> = {};
+  for (const name of names) {
+    const { message, shown } = await ask(`src/${name}.ts`);
+    const cause = causeOf(shown);
+    if (message === "") stops[name] = "passes";
+    else if (message.includes(FAILED) && cause instanceof Error) {
+      stops[name] = `${cause.name}: ${cause.message}`;
+    } else stops[name] = message;
+  }
+  return stops;
+}
+
+/** What no one handled while `work` ran. Node tells it before the next macrotask. */
+async function unhandledOf(work: () => Promise<void>): Promise<unknown[]> {
+  const left: unknown[] = [];
+  const keep = (reason: unknown): void => {
+    left.push(reason);
+  };
+  process.on("unhandledRejection", keep);
+  try {
+    await work();
+    await new Promise((resolve) => setImmediate(resolve));
+    return left;
+  } finally {
+    process.off("unhandledRejection", keep);
+  }
 }
 
 function fixtureSource(file: string): string {
@@ -349,6 +394,72 @@ describe("constant calls in the build", { timeout: TIMEOUT }, () => {
     expect(own.place).toEqual(placeOf(gwenError, "{ fail"));
     expect(plain.message).toContain("VITE:TRANSFORM_UNIT_FAILED");
     expect(plain.message).toContain(UNIT);
+  });
+
+  it("an async check that refuses stops the build", async () => {
+    const names = ["awaited", "raised", "thrown"];
+    const root = openReturning(names);
+    let stops: Record<string, string> = {};
+    let failure = "";
+
+    const unhandled = await unhandledOf(async () => {
+      stops = await stopsOf(root, names);
+      ({ failure } = await built(root, ["awaited"]));
+    });
+
+    expect(stops).toEqual(
+      Object.fromEntries(names.map((name) => [name, `Error: ${PROMISE_LINE}`])),
+    );
+    expect(failure).toContain(FAILED);
+    expect(failure).toContain(`Error: ${PROMISE_LINE}`);
+    expect(unhandled).toEqual([]);
+  });
+
+  it("an async check that accepts stops the build", async () => {
+    const thenables = ["promise", "object", "function", "refusing", "throwing"];
+    const values = ["false", "null", "thenField"];
+    const root = openReturning([...thenables, ...values]);
+    let stops: Record<string, string> = {};
+    let failure = "";
+
+    const unhandled = await unhandledOf(async () => {
+      stops = await stopsOf(root, [...thenables, ...values]);
+      ({ failure } = await built(root, ["promise"]));
+    });
+
+    expect(stops).toEqual({
+      ...Object.fromEntries(thenables.map((name) => [name, `Error: ${PROMISE_LINE}`])),
+      ...Object.fromEntries(values.map((name) => [name, "passes"])),
+    });
+    expect(failure).toContain(FAILED);
+    expect(failure).toContain(`Error: ${PROMISE_LINE}`);
+    expect(unhandled).toEqual([]);
+  });
+
+  it("a thrown undefined stops the module", async () => {
+    const root = openGame({ "src/nothing.ts": `${IMPORT}block({ fail: "undefined" });\n` });
+    const { ask } = await served(root);
+
+    const { message } = await ask("src/nothing.ts");
+
+    expect(message).toContain(FAILED);
+    expect(message).toContain(UNIT);
+  });
+
+  it("the cause of a kit error is kept", async () => {
+    const root = openGame({
+      "src/caused.ts": `${IMPORT}block({ fail: "caused" });\n`,
+      "src/bare.ts": `${IMPORT}block({ fail: "gwen" });\n`,
+    });
+    const { ask } = await served(root);
+
+    const caused = (await ask("src/caused.ts")).shown;
+    const bare = (await ask("src/bare.ts")).shown;
+
+    const cause = causeOf(caused);
+    expect(cause instanceof Error ? cause.message : cause).toBe("the root cause");
+    expect(bare).toBeInstanceOf(Error);
+    expect(bare).not.toHaveProperty("cause");
   });
 
   it("another schema copy keeps its place", async () => {

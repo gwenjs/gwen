@@ -101,4 +101,42 @@ describe("constant calls", () => {
       expect(page, file).not.toMatch(/packages\/[\w-]+\/src\/[\w./-]+:\d/);
     }
   });
+
+  it("the guide says check is synchronous", () => {
+    for (const [prefix, sentence, table, firstCall] of [
+      [
+        "",
+        "`check` is synchronous: a promise stops the build",
+        "| In the call | Read |",
+        "`raise` stops at its first call",
+      ],
+      [
+        "fr/",
+        "`check` est synchrone : une promesse arrête la construction",
+        "| Dans l’appel | Lu |",
+        "`raise` s’arrête à son premier appel",
+      ],
+    ] as const) {
+      const file = `docs/${prefix}kit/constant-calls.md`;
+      const page = text(file);
+      expect(page, file).toContain(sentence);
+      expect(page, file).toContain(table);
+      expect(page, file).toContain(firstCall);
+    }
+    const types = text(TYPES).replace(/\n\s*\*/g, "");
+    expect(types, TYPES).toContain("`check` is synchronous: a promise stops the build");
+  });
+
+  it("the pipeline pages list the constant calls unit", () => {
+    for (const prefix of ["", "fr/"]) {
+      const file = `docs/${prefix}advanced/build-pipeline.md`;
+      const lines = text(file).split("\n");
+      const guard = lines.findIndex((line) => line.startsWith("| `gwen:variant-guard` |"));
+      const row = lines[guard + 1] ?? "";
+      expect(guard, file).toBeGreaterThan(-1);
+      expect(row.startsWith("| `gwen:constant-calls` | `gwen()`"), `${file}: ${row}`).toBe(true);
+      expect(row, file).toContain(`](/${prefix}kit/constant-calls)`);
+      expect(row, file).not.toMatch(/\.ts:\d/);
+    }
+  });
 });
