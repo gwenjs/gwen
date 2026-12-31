@@ -177,11 +177,11 @@ const setups = (root: string, name: string): string[] =>
     .filter((line) => line.startsWith(`SETUP ${name} `))
     .map((line) => line.slice(line.indexOf("{")));
 
-/** The values `run` gives for `items`, four at a time. */
+/** The values `run` gives for `items`, two at a time. */
 async function pooled<T, R>(items: readonly T[], each: (item: T) => Promise<R>): Promise<R[]> {
   const done: R[] = [];
-  for (let at = 0; at < items.length; at += 4) {
-    done.push(...(await Promise.all(items.slice(at, at + 4).map(each))));
+  for (let at = 0; at < items.length; at += 2) {
+    done.push(...(await Promise.all(items.slice(at, at + 2).map(each))));
   }
   return done;
 }
@@ -212,7 +212,8 @@ it("hard kits", { timeout: TIMEOUT }, async () => {
   expect(asked.filter((id) => !/^(@gwenjs\/|node:|\.)/.test(id))).toEqual([]);
 });
 
-it("run once", { timeout: TIMEOUT }, async () => {
+// The readers do not read `__GWEN_DEV__` and each test starts Node processes: from here, `dev` only
+it.runIf(__GWEN_DEV__)("run once", { timeout: TIMEOUT }, async () => {
   const root = game(
     {
       p: { js: true, installed: true },
@@ -227,7 +228,7 @@ it("run once", { timeout: TIMEOUT }, async () => {
   expect({ error: built.error, counts }).toEqual({ error: undefined, counts: [1, 1, 1, 1] });
 });
 
-it("scene throw", { timeout: TIMEOUT }, async () => {
+it.runIf(__GWEN_DEV__)("scene throw", { timeout: TIMEOUT }, async () => {
   for (const js of [false, true]) {
     const root = game({ b: { js, top: BLOW } }, { scene: ["b"] });
     const { error } = await run(root, { run: "build" });
@@ -241,7 +242,7 @@ it("scene throw", { timeout: TIMEOUT }, async () => {
   }
 });
 
-it("matrix", { timeout: TIMEOUT }, async () => {
+it.runIf(__GWEN_DEV__)("matrix", { timeout: TIMEOUT }, async () => {
   const rows = [["b"], ["a"], ["a", "b"]].flatMap((listed) =>
     [false, true].flatMap((bHard) => [false, true].map((hard) => ({ listed, bHard, hard }))),
   );
@@ -261,7 +262,7 @@ it("matrix", { timeout: TIMEOUT }, async () => {
   expect(seen).toHaveLength(11);
 });
 
-it("config throw", { timeout: TIMEOUT }, async () => {
+it.runIf(__GWEN_DEV__)("config throw", { timeout: TIMEOUT }, async () => {
   const failed = async (kits: Record<string, Kit>, listed: string[], config?: ConfigShape) => {
     const root = game(kits, { listed, ...(config && { config }) });
     const loaded = await run(root, { run: "load", loads: [{}] });
@@ -293,7 +294,7 @@ it("config throw", { timeout: TIMEOUT }, async () => {
   expect(own.error?.message).not.toContain("Thrown by");
 });
 
-it("named only", { timeout: TIMEOUT }, async () => {
+it.runIf(__GWEN_DEV__)("named only", { timeout: TIMEOUT }, async () => {
   const source = 'import { L } from "./lab";\nvoid L;\nexport const meta = { name: "b" };\n';
   const root = game({ b: { source } }, { scene: ["b"] });
   const built = await run(root, { run: "build" });
@@ -301,7 +302,7 @@ it("named only", { timeout: TIMEOUT }, async () => {
   expect(built.code).toContain(mark("b"));
 });
 
-it("unreadable throw", { timeout: TIMEOUT }, async () => {
+it.runIf(__GWEN_DEV__)("unreadable throw", { timeout: TIMEOUT }, async () => {
   const kits = { b: { hard: "noext" as const, top: BLOW } };
   const config = game(kits, { listed: ["b"] });
   const loaded = await run(config, { run: "load", loads: [{}] });
@@ -321,7 +322,7 @@ it("unreadable throw", { timeout: TIMEOUT }, async () => {
   );
 });
 
-it("missing file", { timeout: TIMEOUT }, async () => {
+it.runIf(__GWEN_DEV__)("missing file", { timeout: TIMEOUT }, async () => {
   const config = game({}, { config: { top: 'import "./nope";' } });
   const loaded = await run(config, { run: "load", loads: [{}] });
   const entry = game({ b: { entry: "gone.js" } }, { scene: ["b"] });
@@ -334,7 +335,7 @@ it("missing file", { timeout: TIMEOUT }, async () => {
   }
 });
 
-it("double runs", { timeout: TIMEOUT }, async () => {
+it.runIf(__GWEN_DEV__)("double runs", { timeout: TIMEOUT }, async () => {
   const twice = game(
     { a: { js: true, brings: "b" }, b: {} },
     { listed: ["a", "b"], scene: ["b"], config: { hard: true } },
@@ -421,7 +422,7 @@ const MODES = ["fresh", "config-file"] as const;
 const HARD_B: Row = { name: "listed hard", listed: "b", b: { hard: "enum" } };
 const PLAIN_B: Row = { name: "listed plain", listed: "b", b: {} };
 
-it("reload rows", { timeout: TIMEOUT }, async () => {
+it.runIf(__GWEN_DEV__)("reload rows", { timeout: TIMEOUT }, async () => {
   const rows: Row[] = [
     PLAIN_B,
     HARD_B,
@@ -450,7 +451,7 @@ it("reload rows", { timeout: TIMEOUT }, async () => {
   );
 });
 
-it("reload installed", { timeout: TIMEOUT }, async () => {
+it.runIf(__GWEN_DEV__)("reload installed", { timeout: TIMEOUT }, async () => {
   const row: Row = { name: "installed", listed: "a", b: { hard: "noext" }, installedA: true };
   for (const restart of MODES) {
     const root = await reloaded(row, restart, [[2]]);
@@ -458,7 +459,7 @@ it("reload installed", { timeout: TIMEOUT }, async () => {
   }
 });
 
-it("reload twice", { timeout: TIMEOUT }, async () => {
+it.runIf(__GWEN_DEV__)("reload twice", { timeout: TIMEOUT }, async () => {
   for (const restart of MODES) {
     const root = await reloaded(HARD_B, restart, [[2], [3]]);
     expect(reloads(root)).toEqual([
@@ -468,7 +469,7 @@ it("reload twice", { timeout: TIMEOUT }, async () => {
   }
 });
 
-it("reload after throw", { timeout: TIMEOUT }, async () => {
+it.runIf(__GWEN_DEV__)("reload after throw", { timeout: TIMEOUT }, async () => {
   for (const restart of MODES) {
     for (const row of [HARD_B, PLAIN_B]) {
       const root = await reloaded(row, restart, [[2, { ...row.b, top: BLOW }], [3]]);
@@ -477,7 +478,7 @@ it("reload after throw", { timeout: TIMEOUT }, async () => {
   }
 });
 
-it("reload commonjs", { timeout: TIMEOUT }, async () => {
+it.runIf(__GWEN_DEV__)("reload commonjs", { timeout: TIMEOUT }, async () => {
   // An `import` of `dep` would leave it in the loader of Node, which runs a file once whatever
   // jiti removes. A `require` after an enum, which stops Node, leaves it to jiti alone.
   const row: Row = { name: "cjs", listed: "b", b: { hard: "enum", top: 'require("dep");' } };
