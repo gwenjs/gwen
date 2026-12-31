@@ -34,7 +34,9 @@ const SETUP_THROW = `modules: [(await import(${JSON.stringify(KIT_MODULE_URL)}))
 async function afterRefused(old: string, bad: string, cause: string) {
   const root = game(old);
   // `ssr` runs `buildStart` when it is first asked, after the refusal.
-  const dev = await start(root, undefined, { watch: null, perEnvironmentStartEndDuringDev: true });
+  // `root` names the game: the refused configs have a Vite plugin of their own.
+  const options = { watch: null, perEnvironmentStartEndDuringDev: true };
+  const dev = await start(root, { root }, options);
   if (dev.server === undefined) return dev.error;
   writeConfig(root, bad);
   await dev.server.restart();

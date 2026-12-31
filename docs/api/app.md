@@ -65,6 +65,7 @@ export default defineConfig({
 | `logger.providers` | `PluginDeclaration[]` | console provider | Declarations `{ src, export?, options? }` of the engine log providers. `createEngine` receives the instances they build. `[]` delivers nothing. |
 | `logger.minLevel` | `'debug' \| 'info' \| 'warn' \| 'error'` | `debug` when `engine.debug` is true and this is omitted, otherwise `warn` | Minimum level delivered to the providers. When set, it wins over `engine.debug`. |
 | `globalCss` | `string[]` | `[]` | CSS files injected into every page, relative to project root (e.g. `'./src/styles/global.css'`). |
+| `optimizer` | `boolean \| { debug?: boolean }` | `true` | What the build hoists. `false` hoists no `useQuery` array and no chunk column. `{ debug: true }` also logs each skipped loop. The `optimizer` option of `gwen()` wins whole over it. See [The optimizer](/advanced/vite-config#optimizer). |
 | `viewports` | `Record<string, ViewportRegion>` | — | Static viewport declarations (normalized 0–1 screen regions). If absent, a fullscreen `'main'` viewport is created automatically. |
 | `hooks` | `Partial<GwenBuildHooks>` | — | Build-time hook subscriptions. |
 | `plugins` | `PluginDeclaration[]` | — | Runtime plugins to register directly, without a module wrapper, as declarations `{ src, export?, options? }`. An instance or a function fails `APP:CONFIG_INVALID`. |

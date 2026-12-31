@@ -64,7 +64,7 @@ export default defineConfig({
 | `layout.disableNameInjection` | `boolean` | `false` | When true, the `gwen:layout-name` unit is not registered. |
 | `prefab.disableNameInjection` | `boolean` | `false` | When true, the `gwen:prefab-name` unit is not registered. An unnamed prefab is then `anonymous` in error messages. |
 | `tween` | `GwenTweenOptions` | — | Options forwarded to the tween transform. |
-| `optimizer` | `boolean \| GwenOptimizerUserOptions` | `true` | Registers `gwen:hoist-chunk-columns` unless `optimizer: false`. See below. |
+| `optimizer` | `boolean \| GwenOptimizerUserOptions` | `true` | Hoists query arrays and chunk columns unless `optimizer: false`. See below. |
 
 `gwen({ debug })` replaces `engine.debug` of the loaded `gwen.config.ts`. `logger.minLevel` follows (`debug` when `true`, `warn` when `false`) unless the config set another level. Omitted, the config decides (`GwenPluginOptions.debug`).
 
@@ -92,7 +92,7 @@ In dev, GWEN sets `import.meta.hot.prune` in a file that calls `defineActor`, un
 
 ### The `optimizer` option
 
-The optimizer is on by default. It registers `gwen:hoist-chunk-columns` after the built-in units (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/pipeline/registry.ts:27`). The unit reads each `chunk.get(Def)` of a chunk row loop once, before the loop. See [Hoisting column lookups](/advanced/build-pipeline#hoisting-column-lookups). `optimizer: false` leaves the pipeline unchanged. `true` and an object keep it on. The option accepts `boolean` or `{ debug?: boolean }`. `gwen()` accepts the same option (`GwenPluginOptions.optimizer`).
+The optimizer is on by default. It keeps `gwen:query-hoist` among the built-in units, and registers `gwen:hoist-chunk-columns` after them (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/pipeline/registry.ts:27`). The unit reads each `chunk.get(Def)` of a chunk row loop once, before the loop. See [Hoisting column lookups](/advanced/build-pipeline#hoisting-column-lookups). `optimizer: false` removes those two units and no other. `true` and an object keep it on. The option accepts `boolean` or `{ debug?: boolean }`. `gwen()` accepts the same option (`GwenPluginOptions.optimizer`): given, it wins whole over the [`optimizer` key](/advanced/vite-config#optimizer) of `gwen.config.ts`. `gwenVitePlugin()` does not read that file.
 
 With `{ debug: true }` the unit logs one line for each chunk row loop it inspects and leaves alone, through the Vite logger, in `vite dev` and in `vite build`. The output does not change. `true` and `{ debug: false }` log no skip line. With any of them, a dev build warns [`VITE:CHUNK_LOOP_NOT_HOISTED`](/api/errors#vite-chunk-loop-not-hoisted) once per loop for a row loop left as written that keeps a `chunk.get(Def)` on each row. Every other loop is silent.
 

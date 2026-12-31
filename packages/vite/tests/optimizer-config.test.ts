@@ -18,10 +18,11 @@ import {
 
 afterEach(release);
 
-const withoutDirective = (code: string): string =>
+/** Without its comment lines: the directive itself, and the folder of each module. */
+const uncommented = (code: string): string =>
   code
     .split("\n")
-    .filter((line) => line.trim() !== DIRECTIVE)
+    .filter((line) => !line.trim().startsWith("//"))
     .join("\n");
 
 /** The dev entry of the game, or why there is none. */
@@ -41,7 +42,7 @@ describe("optimizer in gwen.config.ts", { timeout: 120_000 }, () => {
     expect(control.hoisted).toEqual(BOTH);
     expect(off.hoisted).toEqual([]);
     expect(directive.hoisted).toEqual([]);
-    expect(withoutDirective(directive.code)).toBe(off.code);
+    expect(uncommented(directive.code)).toBe(uncommented(off.code));
   });
 
   it("dev on false hoists nothing", async () => {

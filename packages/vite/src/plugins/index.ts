@@ -11,12 +11,7 @@ import { gwenReleaseGluePlugin } from "./release-glue.js";
 import { gwenEngineEntryPlugin } from "./engine-entry.js";
 import { gwenWasmModulesDtsPlugin } from "./wasm-modules-dts.js";
 import { gwenHmrPlugin } from "./hmr.js";
-import {
-  BUILT_IN_UNITS,
-  OPTIMIZER_UNITS,
-  optimizerDebug,
-  optimizerEnabled,
-} from "../pipeline/registry.js";
+import { BUILT_IN_UNITS, optimizerSetup } from "../pipeline/registry.js";
 import { createTransformPipeline } from "../pipeline/transform-pipeline.js";
 import type { GwenViteOptions } from "../types.js";
 import type { Plugin, PluginOption } from "vite";
@@ -68,7 +63,7 @@ function enabledUnits(options: GwenViteOptions): typeof BUILT_IN_UNITS {
  * - `gwen:virtual` — injects `virtual:gwen/env` constants
  * - `gwen:actor` — actor auto-discovery and the actors virtual module
  * - `gwen:layout` — layout virtual module
- * - `gwen:transform-pipeline` — AST units: system and actor names, layout and prefab names, actor dependency lists, async-context await wrapping, query hoisting, and column hoisting with `optimizer`
+ * - `gwen:transform-pipeline` — AST units: system and actor names, layout and prefab names, actor dependency lists, async-context await wrapping, and query and column hoisting unless `optimizer: false`
  * - `gwen:hmr` — serves `virtual:gwen/hmr` and registers the accept unit on serve
  * - `gwen:tween` — easing tree-shake analysis via `virtual:gwen/used-easings`
  * - `gwen:hooks` — generates `hooks.d.ts` from `src/hooks.ts`
@@ -91,12 +86,8 @@ function enabledUnits(options: GwenViteOptions): typeof BUILT_IN_UNITS {
  */
 export function gwenVitePlugin(options: GwenViteOptions = {}): PluginOption {
   const pipeline = createTransformPipeline({
-    units: [
-      ...enabledUnits(options),
-      ...(optimizerEnabled(options.optimizer) ? OPTIMIZER_UNITS : []),
-    ],
+    ...optimizerSetup(options.optimizer, enabledUnits(options)),
     autoImports: options.autoImports ?? [],
-    debug: optimizerDebug(options.optimizer),
   });
   return [
     pipeline,

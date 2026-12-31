@@ -125,6 +125,21 @@ export interface GwenUserConfig {
   features?: GwenFeaturesConfig;
 
   /**
+   * The optimizer of the build and of the dev server, on unless `false`. `false` hoists nothing:
+   * no `useQuery` array and no chunk column. `{ debug: true }` keeps it on and logs each chunk row
+   * loop it leaves alone. The `optimizer` option of `gwen()` wins whole over this key. Read by the
+   * build only: the browser does not get it.
+   *
+   * @default true
+   *
+   * @example
+   * ```ts
+   * optimizer: { debug: true }
+   * ```
+   */
+  optimizer?: boolean | { debug?: boolean };
+
+  /**
    * The module behind a contract entry `#gwen/<entry>`, by its `meta.name`. Needed when two modules
    * implement one entry and a file or a package imports it: without it that import fails
    * `APP:CONFIG_INVALID`. Read by the build only: the browser does not get it.

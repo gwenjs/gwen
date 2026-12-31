@@ -32,3 +32,17 @@ export function optimizerEnabled(option: boolean | GwenOptimizerUserOptions | un
 export function optimizerDebug(option: boolean | GwenOptimizerUserOptions | undefined): boolean {
   return typeof option === "object" && option.debug === true;
 }
+
+/**
+ * The units and the skip log of one `optimizer` value. `false` removes the two units that hoist,
+ * `gwen:query-hoist` and `gwen:hoist-chunk-columns`, and keeps every other one in its place.
+ */
+export function optimizerSetup(
+  option: boolean | GwenOptimizerUserOptions | undefined,
+  builtIns: readonly GwenSourceTransform[] = BUILT_IN_UNITS,
+): { units: GwenSourceTransform[]; debug: boolean } {
+  const units = optimizerEnabled(option)
+    ? [...builtIns, ...OPTIMIZER_UNITS]
+    : builtIns.filter((unit) => unit !== queryHoist);
+  return { units, debug: optimizerDebug(option) };
+}

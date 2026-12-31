@@ -10,7 +10,11 @@ import { fileURLToPath } from "node:url";
 import type { GwenSourceTransform as KitSourceTransform } from "@gwenjs/schema";
 import { createLogger, type Logger, type Plugin, type PluginOption } from "vite";
 import { afterEach, expect, it, vi } from "vitest";
-import type { GwenTransformPipelineApi } from "../../src/pipeline/transform-pipeline.js";
+import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
+import {
+  createTransformPipeline,
+  type GwenTransformPipelineApi,
+} from "../../src/pipeline/transform-pipeline.js";
 import type { GwenSourceTransform } from "../../src/pipeline/types.js";
 import { gwenVitePlugin } from "../../src/plugins/index.js";
 import {
@@ -89,6 +93,11 @@ const plugin = (optimizer = true) => findPipeline(gwenVitePlugin({ optimizer }))
 
 async function run(source: string, optimizer = true): Promise<Outcome> {
   return (await open(plugin(optimizer)))(source);
+}
+
+/** `source` through the built-in units alone: the code the unit must leave as is. */
+async function builtInsOnly(source: string): Promise<Outcome> {
+  return (await open(createTransformPipeline({ units: BUILT_IN_UNITS })))(source);
 }
 
 const HIT = "chunk.get(P).x[i]";
@@ -171,7 +180,7 @@ it("warns", async () => {
     expect(on.warnings, statement).toEqual([
       { at: 9, why: `line 10, "${quoted}" ${reason}.`, fix },
     ]);
-    expect(on.code, statement).toBe((await run(source, false)).code);
+    expect(on.code, statement).toBe((await builtInsOnly(source)).code);
   }
 });
 
@@ -350,7 +359,7 @@ it("P1 chunk loops", async () => {
     const on = await run(source);
     const why = `line 8, "${quoted}" is not a plain "for (const chunk of q)" loop.`;
     expect(on.warnings, outer).toEqual([{ at: 9, why, fix }]);
-    expect(on.code, outer).toBe((await run(source, false)).code);
+    expect(on.code, outer).toBe((await builtInsOnly(source)).code);
   }
   const named = sys("for (let i = 0; i < part.count; i++) part.get(P).x[i] = 1;", {
     query: "const all = useQuery([P]);",
@@ -385,7 +394,7 @@ it("P2 queries", async () => {
       `declare "${name}" directly in the system or actor function as useQuery([A, B]), ` +
       `with plain names, ${OPT_OUT}`;
     expect(on.warnings, quoted).toEqual([{ at: 9, why, fix }]);
-    expect(on.code, quoted).toBe((await run(source, false)).code);
+    expect(on.code, quoted).toBe((await builtInsOnly(source)).code);
   }
 });
 
@@ -410,7 +419,7 @@ it("P4 row loops", async () => {
   for (const { source, at, why } of cases) {
     const on = await run(source);
     expect(on.warnings, source).toEqual([{ at, why, fix }]);
-    expect(on.code, source).toBe((await run(source, false)).code);
+    expect(on.code, source).toBe((await builtInsOnly(source)).code);
   }
   // Beside a direct `for`: that one is still hoisted, and the debug lines name it alone.
   const mixed = sys(`${loop(`${HIT} = 1;`)}

@@ -22,6 +22,31 @@ export default defineConfig({
 
 These files are injected as static `import` statements in the virtual entry module, so Vite processes them through its normal CSS pipeline (including PostCSS, CSS Modules, etc.).
 
+## The optimizer {#optimizer}
+
+The `optimizer` key of `gwen.config.ts` says what the build and the dev server hoist. It is on by default.
+
+```ts check
+// gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+
+export default defineConfig({
+  optimizer: false,
+})
+```
+
+| Value | What `vite build` and `vite dev` do |
+|---|---|
+| not set, `true`, `{}` | Hoist the array of `useQuery([A, B])` to a module constant (`_gwen_q`). Read each `chunk.get(Def)` of a chunk row loop once, before the loop (`_gwen_c`). |
+| `{ debug: true }` | The same, and log each chunk row loop left as written. See [Skipped loops](/advanced/build-pipeline#skipped-loops). |
+| `false` | Hoist nothing: the code of the game holds no `_gwen_q` and no `_gwen_c`. |
+
+With `optimizer: false`, `// @gwen-no-optimize` has nothing left to keep as written. It still silences the [`VITE:HOT_PATH_LOOKUP`](/api/errors#vite-hot-path-lookup) warning. The other units of the [build pipeline](/advanced/build-pipeline), such as the names and the async context, run with every value.
+
+The option `gwen({ optimizer })` of a `vite.config.ts` wins over this key, whole: the two are never merged. With no option, the key applies. With neither, the optimizer is on.
+
+A saved change acts after the restart of the dev server. The browser does not get the key. A wrong value fails `APP:CONFIG_INVALID`.
+
 ## The Vite root {#vite-root}
 
 `vite.root` names the folder of the page. A relative value is read from the current folder, as Vite reads it. It changes:

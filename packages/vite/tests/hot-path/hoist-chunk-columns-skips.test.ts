@@ -7,7 +7,7 @@
  * the line of the loop. The directories of `tests/fixtures/hoist-chunk-columns-silent/` hold no
  * loop that fails a precondition (the unit inspects no loop, or the loop passes every
  * precondition and has no `chunk.get(Def)` to hoist), so they log nothing. In both, the code
- * equals the code of `optimizer: false`: the unit adds no edit.
+ * equals the code of the built-in units alone: the unit adds no edit.
  * The tests go through the real `gwenVitePlugin` pipeline and its resolved config logger.
  */
 
@@ -16,6 +16,8 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Logger, Plugin, PluginOption } from "vite";
 import { expect, it } from "vitest";
+import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
+import { createTransformPipeline } from "../../src/pipeline/transform-pipeline.js";
 import { gwenVitePlugin } from "../../src/plugins/index.js";
 import type { GwenOptimizerUserOptions } from "../../src/types.js";
 import {
@@ -127,14 +129,20 @@ function recordingLogger(lines: string[]): Logger {
   };
 }
 
-/** `source` through the pipeline of `gwenVitePlugin({ optimizer })`; no edit leaves it as is. */
+/**
+ * `source` through the pipeline of `gwenVitePlugin({ optimizer })`, or through the built-in units
+ * alone for `false`; no edit leaves it as is.
+ */
 async function through(
   id: string,
   source: string,
   optimizer: boolean | GwenOptimizerUserOptions,
 ): Promise<Outcome> {
   const lines: string[] = [];
-  const pipeline = findPipeline(gwenVitePlugin({ optimizer }));
+  const pipeline =
+    optimizer === false
+      ? createTransformPipeline({ units: BUILT_IN_UNITS })
+      : findPipeline(gwenVitePlugin({ optimizer }));
   if (pipeline === undefined) throw new Error("the factory built no gwen:transform-pipeline");
   await preparePipeline(
     pipeline,

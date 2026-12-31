@@ -46,12 +46,7 @@ import {
   type EntryProfile,
 } from "./entry-gen.js";
 import { resolveMainScene, scanScenes, type SceneInfo } from "./scanners/index.js";
-import {
-  BUILT_IN_UNITS,
-  OPTIMIZER_UNITS,
-  optimizerDebug,
-  optimizerEnabled,
-} from "./pipeline/registry.js";
+import { optimizerSetup } from "./pipeline/registry.js";
 import { createTransformPipeline } from "./pipeline/transform-pipeline.js";
 import { entryIds } from "./plugins/engine-entry.js";
 import { prebundleExternals, prebundlePlugin, providerIncludes } from "./provider-prebundle.js";
@@ -69,9 +64,14 @@ export interface GwenPluginOptions extends GwenDebugOption, RootOption {
   manifestPath?: string;
 
   /**
-   * Same type as `GwenViteOptions.optimizer`. On unless `optimizer: false`: it registers
-   * `gwen:hoist-chunk-columns` after the built-in units. `{ debug: true }` also logs each skipped
-   * loop.
+   * Same type as `GwenViteOptions.optimizer`. Given, it wins whole over `optimizer` of
+   * `gwen.config.ts`: the two are never merged. Not given, the config decides, and a saved
+   * config acts after the restart of the dev server.
+   * Neither: on.
+   *
+   * On, `gwen:query-hoist` runs among the built-in units and `gwen:hoist-chunk-columns` after
+   * them. `false` removes both and keeps every other unit. `{ debug: true }` keeps it on and
+   * also logs each skipped loop.
    *
    * @default true
    */
@@ -185,12 +185,10 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   let _generation = 0;
   const localPluginsScan: LocalPluginsDirOption = {};
   const _sharedAutoImports: AutoImport[] = [];
+  // The option alone until a load reads `gwen.config.ts`.
   const pipeline = createTransformPipeline({
-    units: optimizerEnabled(options.optimizer)
-      ? [...BUILT_IN_UNITS, ...OPTIMIZER_UNITS]
-      : BUILT_IN_UNITS,
+    ...optimizerSetup(options.optimizer),
     autoImports: _sharedAutoImports,
-    debug: optimizerDebug(options.optimizer),
   });
 
   function loadManifest(): string {
@@ -222,6 +220,8 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     const fresh = _generation > 0;
     _generation += 1;
     const gwenConfig = withDebug(await resolveGwenConfig(root, { fresh }), options.debug);
+    // The option of `gwen()` wins whole over the key of `gwen.config.ts`, as `debug` does.
+    const optimizer = options.optimizer ?? gwenConfig.optimizer;
     const app = new GwenApp();
     wireConfigHooks(app, gwenConfig.hooks);
 
@@ -253,8 +253,8 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       _app = app;
       _sceneState = undefined;
       localPluginsScan.dir = gwenConfig.localPluginsDir ?? "src/plugins";
-      _sharedAutoImports.length = 0;
-      _sharedAutoImports.push(...app.autoImports);
+      _sharedAutoImports.splice(0, _sharedAutoImports.length, ...app.autoImports);
+      pipeline.reconfigure(optimizerSetup(optimizer));
     });
   }
 
