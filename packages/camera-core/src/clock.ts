@@ -12,6 +12,7 @@
  * nothing.
  */
 
+import { getComponentAfterPendingOps } from "#gwen/core";
 import { featureDisabled, getCurrentScope } from "@gwenjs/kit";
 import type { EntityId, GwenPluginEngine } from "@gwenjs/schema";
 import { Camera } from "./components.js";
@@ -84,7 +85,7 @@ export function setCameraClock(
   cameraId: EntityId,
   clock: CameraClock,
 ): void {
-  if (!engine.hasComponent(cameraId, Camera)) {
+  if (getComponentAfterPendingOps(engine, cameraId, Camera) === undefined) {
     throw new CameraNotACameraError(cameraId, "setCameraClock");
   }
   assertCameraClock(clock, "setCameraClock");

@@ -41,7 +41,9 @@ function inLoop<T>(engine: GwenEngine, body: () => T): T {
 /** An orthographic camera at the origin, bound to `viewport`. */
 function newCamera(engine: GwenEngine, viewport: string, priority = 0): EntityId {
   const id = engine.createEntity();
-  engine.addComponent(id, Camera, { active: 1, priority, zoom: 1, near: 0.1, far: 1000 });
+  const at = { x: 0, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0 };
+  const lens = { projectionType: 0, zoom: 1, fov: 0, near: 0.1, far: 1000 };
+  engine.addComponent(id, Camera, { active: 1, priority, ...at, ...lens });
   setCameraViewport(engine, id, viewport);
   return id;
 }
@@ -153,7 +155,8 @@ describe("camera verbs in an open chunk loop", () => {
     const bare = engine.createEntity();
     engine.addComponent(bare, CameraShake, { trauma: 0.25, decay: 1, maxX: 1, maxY: 1 });
     engine.addComponent(bare, CameraPath, { index: 0, progress: 0 });
-    const path = { waypoints: [{ x: 1, y: 2, z: 0 }], duration: 1 };
+    const waypoints = [{ position: { x: 1, y: 2, z: 0 }, duration: 1 }];
+    const path = { waypoints, opts: {}, elapsed: 0 };
     setCameraPath(engine, bare, path);
     const codes = inLoop(engine, () => {
       engine.destroyEntity(doomed);
@@ -195,7 +198,7 @@ describe("camera verbs in an open chunk loop", () => {
     });
     await engine.use(Hero._plugin);
     inLoop(engine, () => {
-      Hero._plugin.spawn(undefined);
+      Hero._plugin.spawn();
     });
     expect(code).toBe("accepted");
     for (let frame = 0; frame < 4; frame += 1) await engine.advance(DT);

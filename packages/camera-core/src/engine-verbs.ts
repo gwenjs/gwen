@@ -2,9 +2,11 @@
  * Public per-engine camera verbs.
  * The viewport and path verbs read or write the stores from `getCameraStores`; `CameraSystem` and
  * `useCamera` use those same stores. The two shake verbs write the `CameraShake` component and the
- * three follow verbs write the `FollowTarget` component.
+ * three follow verbs write the `FollowTarget` component. The shake verbs and the follow writers
+ * count what an open chunk loop holds back (`getComponentAfterPendingOps`).
  */
 
+import { getComponentAfterPendingOps } from "#gwen/core";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import {
   createEntityId,
@@ -108,10 +110,8 @@ export function clearCameraPath(engine: GwenPluginEngine, cameraId: EntityId): v
  * In dev, a `clock` that is not `"sim"` or `"real"` throws `CAMERA:INVALID_CLOCK`, and `"real"` in
  * a build without the real clock throws `CAMERA:FEATURE_DISABLED`. Both come after
  * `CameraNotACameraError` and before any write; a production build never throws for `clock`.
- * Inside an open chunk loop core defers only the first add of a component
- * (`packages/core/src/engine/engine-entities.ts:380`). A camera with no `CameraShake` gets it when
- * the loop closes, so a second call there replaces the trauma and the options of the first. A
- * camera that has one is written at once (`:385`), so a second call adds to it.
+ * Inside an open chunk loop, a camera made there is accepted and a camera removed there is
+ * refused. Two calls add up, as out of a loop.
  */
 export function addCameraShake(
   engine: GwenPluginEngine,
@@ -120,7 +120,7 @@ export function addCameraShake(
   opts?: ShakeOpts,
 ): void {
   const fields = parseShakeOptions(intensity, opts);
-  const camera = engine.getComponent(cameraId, Camera);
+  const camera = getComponentAfterPendingOps(engine, cameraId, Camera);
   if (camera === undefined) throw new CameraNotACameraError(cameraId, "addCameraShake");
   // Dev always checks the value; the real clock itself exists only behind its flag (the read is
   // spelled out so a build with the flag off drops the calls).
@@ -131,7 +131,7 @@ export function addCameraShake(
       : true;
   if (realClock) assertCameraClock(opts?.clock, "addCameraShake");
   const stored =
-    engine.getComponent(cameraId, CameraShake) ??
+    getComponentAfterPendingOps(engine, cameraId, CameraShake) ??
     (camera.projectionType === 0 ? SHAKE_DEFAULTS.orthographic : SHAKE_DEFAULTS.perspective);
   engine.addComponent(cameraId, CameraShake, {
     ...stored,
@@ -147,10 +147,10 @@ export function addCameraShake(
  * `cameraId` is not a live camera.
  */
 export function clearCameraShake(engine: GwenPluginEngine, cameraId: EntityId): void {
-  if (!engine.hasComponent(cameraId, Camera)) {
+  if (getComponentAfterPendingOps(engine, cameraId, Camera) === undefined) {
     throw new CameraNotACameraError(cameraId, "clearCameraShake");
   }
-  if (engine.hasComponent(cameraId, CameraShake)) {
+  if (getComponentAfterPendingOps(engine, cameraId, CameraShake) !== undefined) {
     engine.addComponent(cameraId, CameraShake, { trauma: 0 });
   }
 }
@@ -202,7 +202,7 @@ export function setCameraFollow(
   opts?: FollowOpts,
 ): void {
   const fields = parseFollowOptions(opts);
-  const camera = engine.getComponent(cameraId, Camera);
+  const camera = getComponentAfterPendingOps(engine, cameraId, Camera);
   if (camera === undefined) throw new CameraNotACameraError(cameraId, "setCameraFollow");
   if (camera.projectionType === 2) {
     if (!engine.isAlive(targetId)) throw new CameraFollowTargetDeadError(cameraId, targetId);
@@ -239,7 +239,7 @@ export function setCameraFollow(
  * left as it is. Throws `CameraNotACameraError` when `cameraId` is not a live camera.
  */
 export function clearCameraFollow(engine: GwenPluginEngine, cameraId: EntityId): void {
-  if (!engine.hasComponent(cameraId, Camera)) {
+  if (getComponentAfterPendingOps(engine, cameraId, Camera) === undefined) {
     throw new CameraNotACameraError(cameraId, "clearCameraFollow");
   }
   engine.removeComponent(cameraId, FollowTarget);
