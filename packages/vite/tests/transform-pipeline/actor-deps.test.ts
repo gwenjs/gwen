@@ -129,8 +129,10 @@ it("author deps skip an unlistable name", async () => {
     'export const B = defineActor("B", () => {});',
   ];
   const tail = [
-    "export const Twin = defineActor(() => { useActor(Next); useActor(A); }, { deps: [B] }),",
-    '  Next = defineActor("Next", () => {});',
+    "export const Twin = defineActor(() => { useActor(Next); useActor(Own); useActor(Head); useActor(A); }, { deps: [B] }),",
+    '  Next = defineActor("Next", () => {}),',
+    "  { Own } = { Own: A },",
+    "  [Head] = [A];",
     'export const Later = defineActor("Later", () => {});',
   ];
   const source = module(
@@ -157,7 +159,7 @@ it("author deps skip an unlistable name", async () => {
     'export const Pals = defineActor("Pals", (() => { useActor(Pal); })),',
     '  Pal = defineActor("Pal", () => {});',
     "Pals._plugin._deps = [Pal._plugin];",
-    'export const Twin = defineActor("Twin", () => { useActor(Next); useActor(A); }, { deps: [B, A] }),',
+    'export const Twin = defineActor("Twin", () => { useActor(Next); useActor(Own); useActor(Head); useActor(A); }, { deps: [B, A] }),',
     ...tail.slice(1),
   );
 
