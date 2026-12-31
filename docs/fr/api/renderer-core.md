@@ -341,6 +341,7 @@ Limites connues :
 
 - Un acteur sans composant n'est jamais lu comme dormant : un rechargement à chaud pendant qu'il attend dans son pool sous une scène modale le montre.
 - Un `pause()` ou un `resume()` fait sous une scène modale est vu à la fermeture de la modale.
+- En développement, un acteur que le jeu reprend avec `resume()` pendant qu'il attend dans son pool devient visible à un rechargement à chaud sans scène modale, jusqu'à sa prochaine libération.
 - Avec `sleepHides: false`, un `pause()` ou un `resume()` fait pendant que la scène dort est vu au réveil. Un acteur qu'une autre scène prend alors dans le pool, et qui se met en pause dans son `onReset`, reste donc visible jusqu'au réveil.
 - Avec `sleepHides: false`, un système d'une scène reçoit quand même `false` puis `true` au réveil : sa scène le met en pause pendant qu'elle entre.
 - En développement, un acteur mis en pause avant l'ouverture de la scène modale, puis rechargé à chaud sous elle, est visible jusqu'à la fermeture de la modale, où la pause est de nouveau lue.
