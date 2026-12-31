@@ -210,6 +210,12 @@ const NAMES = [
   "modal-pool-no-transform",
   "woke",
   "reused",
+  "picture-late-size",
+  "picture-late-frame",
+  "picture-late-opacity",
+  "picture-late-tint",
+  "box-late-size",
+  "box-late-color",
 ];
 
 it("case list", async () => {
@@ -880,6 +886,106 @@ it(
         [1, 1],
         [2, 2],
         [2, 2],
+      ]);
+    } finally {
+      await engine.stop();
+      vi.unstubAllGlobals();
+    }
+  },
+  SLOW_TEST_MS,
+);
+
+it("late set case list", async () => {
+  const module = await cases();
+  const all = present(module.CASES, "CASES");
+  const shapesOf = present(module.shapesOf, "shapesOf");
+  const late = all.slice(-6);
+  const looks = (each: (typeof late)[number]) => each.actors.flatMap((actor) => actor.looks);
+  // The name, the side of the band, and what `set` gets once the look was on the screen.
+  expect(
+    late.map((each) => [
+      each.name,
+      each.band && Math.abs(each.band[1]),
+      looks(each).map((look) => look.later),
+    ]),
+  ).toEqual([
+    ["picture-late-size", 60, [{ w: 60 }]],
+    ["picture-late-frame", 60, [{ frame: [0, 0, 20, 20] }]],
+    ["picture-late-opacity", 60, [{ opacity: 0.5 }]],
+    ["picture-late-tint", 60, [{ tint: "#8080ff" }]],
+    ["box-late-size", 60, [{ w: 60, h: 30 }]],
+    ["box-late-color", 60, [{ color: GREEN }]],
+  ]);
+  // The two size cases give `w` and never `h`.
+  const sides = late.slice(0, 2).flatMap(looks);
+  expect(sides.map(({ image, set }) => [typeof image?.w, image?.h, set])).toEqual([
+    ["number", undefined, undefined],
+    ["number", undefined, undefined],
+  ]);
+  const shown = late.map(({ name }) => {
+    const [shape] = shapesOf(NAMES.indexOf(name));
+    const paint = shape?.color ?? shape?.picture.tint;
+    return [name, shape?.w, shape?.h, shape?.alpha, paint, shape?.picture?.frame];
+  });
+  const whole = [0, 0, 40, 20];
+  expect(shown).toEqual([
+    ["picture-late-size", 60, 30, 1, undefined, whole],
+    ["picture-late-frame", 32, 32, 1, undefined, [0, 0, 20, 20]],
+    ["picture-late-opacity", 60, 30, 0.5, undefined, whole],
+    ["picture-late-tint", 60, 30, 1, [128, 128, 255], whole],
+    ["box-late-size", 60, 30, 1, RED, undefined],
+    ["box-late-color", 60, 30, 1, GREEN, undefined],
+  ]);
+});
+
+it(
+  "the drawing page sets each late change once the pictures loaded",
+  async () => {
+    const { drawingPage } = await src<typeof import("../src/drawing-page.js")>("drawing-page");
+    const page = present(drawingPage, "drawingPage");
+    const sets: object[] = [];
+    const look = () => ({ set: (change: object) => void sets.push(change) });
+    // The pictures load when the test says.
+    const loads: (() => void)[] = [];
+    const preloadImage = () => new Promise<void>((done) => loads.push(done));
+    const engine = await createEngine({ maxEntities: 256 });
+    // A display frame of the page is a frame of the engine.
+    vi.stubGlobal("requestAnimationFrame", (next: () => void) => {
+      setImmediate(() => void engine.advance(1 / 60).then(next));
+    });
+    vi.stubGlobal("__gwenDrawing", undefined);
+    const state = (page: object) => "__gwenDrawing" in page && page.__gwenDrawing;
+    const reaches = (wanted: unknown) =>
+      vi.waitFor(() => expect(state(globalThis)).toBe(wanted), { timeout: 10_000 });
+    const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+    try {
+      const Main = defineScene(
+        "drawing-late-main",
+        page({ useBox: look, useImage: look, preloadImage }),
+      );
+      const Cover = defineScene("drawing-cover", () => {}, { overlay: "modal" });
+      const manifest = (registry: SceneManifestRegistry) => {
+        for (const scene of [Main, Cover]) registry.register(scene);
+      };
+      await startScenes(engine, manifest, Main.sceneName);
+      await reaches("pictures");
+      expect(loads.length).toBe(2);
+      const before = sets.length;
+      // One picture is still loading: no late change yet.
+      loads[0]?.();
+      for (let i = 0; i < 10; i++) await frame();
+      expect(sets.slice(before)).toEqual([]);
+      loads[1]?.();
+      await reaches(true);
+      expect(sets.slice(before)).toEqual([
+        { order: 3 },
+        { order: 3 },
+        { w: 60 },
+        { frame: [0, 0, 20, 20] },
+        { opacity: 0.5 },
+        { tint: "#8080ff" },
+        { w: 60, h: 30 },
+        { color: GREEN },
       ]);
     } finally {
       await engine.stop();

@@ -9,6 +9,15 @@ import type { AssetRef, BoxLook, ImageLook } from "@gwenjs/schema";
 
 const fault = new URLSearchParams(location.search).get("fault");
 
+/** What `set` loses once the look was drawn: one planted fault for each. */
+const LATE: Readonly<Record<string, readonly string[]>> = {
+  "box-late-size": ["w", "h"],
+  "box-late-color": ["color"],
+  "picture-late-frame": ["frame"],
+  "picture-late-opacity": ["opacity"],
+  "picture-late-tint": ["tint"],
+};
+
 interface Drawn {
   rank(): number;
   created: number;
@@ -62,6 +71,8 @@ function use<L extends BoxLook | ImageLook>(
   // Once true, they stay true. `plain`: released while no modal scene covered the actor.
   let [slept, gone, plain] = [false, false, false];
   let copy: HTMLDivElement | undefined;
+  // True once the look was drawn, a picture with its file loaded.
+  let onScreen = false;
   const drawn: Drawn = {
     rank,
     created: ++created,
@@ -84,6 +95,7 @@ function use<L extends BoxLook | ImageLook>(
       const awake = !hidden && !dormant && !(slept && fault === "wake");
       const { anchor, opacity = 1, visible = true } = current;
       const [w, h, style] = paint(current);
+      onScreen ||= w > 0;
       // The first draw of a picture is the one with its file loaded.
       if (fault === "sorted-drawn" && w > 0) frozen ??= live();
       const [ax, ay] = (is("anchor") ? undefined : anchor) ?? [0.5, 0.5];
@@ -122,7 +134,10 @@ function use<L extends BoxLook | ImageLook>(
       const kept = is("size") ? { w: current.w, h: current.h } : {};
       // "set-order" is the fault of every look, "picture-set-order" of the pictures only.
       const deaf = fault === "set-order" || is("set-order") ? { order: current.order } : {};
-      current = { ...current, ...change, ...kept, ...deaf };
+      const prefix = picture ? "picture-" : "box-";
+      const lost = onScreen && fault?.startsWith(prefix) ? LATE[fault] : undefined;
+      const heard = Object.entries(change).filter(([key]) => !lost?.includes(key));
+      current = { ...current, ...Object.fromEntries(heard), ...kept, ...deaf };
       if (fault === "equal-order") drawn.created = ++created;
     },
   };
@@ -156,11 +171,11 @@ function sized({ image, w, h, frame: given, repeat }: ImageLook) {
 }
 
 /** Draws the texels of `look`: the style of the element enlarges them. */
-function develop(look: ImageLook, first: ImageLook): Painted {
+function develop(look: ImageLook, first: ImageLook, drawn: Painted | undefined): Painted {
   const { file, part, ...now } = sized(look);
   // "size-set": a side never given is computed once.
   const once = fault === "size-set" ? sized(first) : now;
-  const [w, h] = [look.w ?? once.w, look.h ?? once.h];
+  const [w, h] = [look.w ?? drawn?.[0] ?? once.w, look.h ?? drawn?.[1] ?? once.h];
   const [x, y, fw, fh] = part;
   const { flipX = false, flipY = false, tint, pixelated = false, repeat } = look;
   const [cw, ch] = (fault === "picture-repeat" ? undefined : repeat) ?? [w, h];
@@ -193,8 +208,13 @@ function develop(look: ImageLook, first: ImageLook): Painted {
 export function useImage(look: ImageLook) {
   // Developed again only when a `set` changed the look, or when the file was not there yet.
   let last: readonly [ImageLook, Painted] | undefined;
+  // "picture-late-size": a side never given stays that of the first draw.
+  let drawn: Painted | undefined;
   return use(look, document.createElement("div"), (current) => {
-    if (last?.[0] !== current || last[1][0] === 0) last = [current, develop(current, look)];
+    if (last?.[0] !== current || last[1][0] === 0) {
+      last = [current, develop(current, look, fault === "picture-late-size" ? drawn : undefined)];
+    }
+    if (last[1][0] > 0) drawn ??= last[1];
     return last[1];
   });
 }
