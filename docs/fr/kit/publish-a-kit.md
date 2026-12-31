@@ -36,11 +36,8 @@ Les types peuvent nommer `@gwenjs/schema` quand votre source ne le fait pas : ce
 
 ## Le manifeste {#manifest}
 
-- `peerDependencies` : chaque paquet GWEN que le kit importe. Le jeu les apporte.
-- `devDependencies` : les outils de la construction, chaque `@gwenjs/*` en version exacte.
-- `files` : ce que contient l'archive.
-- `sideEffects: false` : un bundler peut écarter ce qui n'est pas importé.
-- `exports` : chaque entrée, avec ses `types` et son `import`.
+- `peerDependencies` : chaque paquet GWEN que le kit importe, et que le jeu apporte. `devDependencies` : les outils de la construction, chaque `@gwenjs/*` en version exacte.
+- `files` : ce que contient l'archive. `sideEffects: false` : un bundler peut écarter ce qui n'est pas importé. `exports` : chaque entrée, avec ses `types` et son `import`.
 
 <<< @/../packages/integration/tests/fixtures/publish-kit/kit/package.json
 

@@ -15,9 +15,6 @@ const server = await createServer({
   server: { middlewareMode: true, ws: false, watch: null },
 });
 const runner = createServerModuleRunner(server.environments.ssr);
-try {
-  await runner.import("/src/check.ts");
-} finally {
-  await runner.close();
-  await server.close();
-}
+await runner.import("/src/check.ts");
+await runner.close();
+await server.close();

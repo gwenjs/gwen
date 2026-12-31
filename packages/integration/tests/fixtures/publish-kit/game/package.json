@@ -9,7 +9,6 @@
     "@gwenjs/schema": "^1.0.0-alpha.0",
     "@gwenjs/vite": "^0.2.0",
     "@publish-kit/drops": "^1.0.0",
-    "typescript": "^6.0.2",
     "vite": "^8.0.0"
   }
 }
