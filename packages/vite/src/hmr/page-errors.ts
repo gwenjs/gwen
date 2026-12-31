@@ -121,7 +121,8 @@ function showError(hot: HotLike, owner: Owner, error: unknown, options: Options 
   }
   // The same thrown value again, from `bootstrap()` or a rejected promise, is already shown.
   const known = [...shown.values()].some((each) => each.error === error && !each.stale);
-  if (!byPackage && error !== undefined && known) return;
+  // Each file that was not applied is named, also when two of them throw the same value.
+  if (!byPackage && owner.kind !== "file" && error !== undefined && known) return;
   last?.element.remove();
   const element = document.createElement("div");
   element.setAttribute("role", "alert");
@@ -274,14 +275,14 @@ export function firstLoadFailed(hot: HotLike, error: unknown): void {
   showError(hot, { kind: "game", name: "first load" }, error);
 }
 
-/** The file of `path` threw when a save read it again. Nothing once the engine stopped. */
-export function showFileError(hot: HotLike, path: string, error: unknown): void {
-  if (!stopped) showError(hot, { kind: "file", name: "load" }, error, { key: `file:${path}` });
+/** A save of `file` could not be read, for `message`. Nothing once the engine stopped. */
+export function showFileError(hot: HotLike, file: string, error: unknown, message: string): void {
+  if (!stopped) showError(hot, { kind: "file", name: file }, error, { message });
 }
 
-export function dropFileError(path: string): void {
-  shown.get(`file:${path}`)?.element.remove();
-  shown.delete(`file:${path}`);
+export function dropFileError(file: string): void {
+  shown.get(`file:${file}`)?.element.remove();
+  shown.delete(`file:${file}`);
 }
 
 /**
@@ -302,6 +303,8 @@ export function savedPageErrors(report: Applied, file: string): Applied {
   // What a package emitted again during the swap is of the new code.
   drop(
     ({ kept, byPackage, old, owner, files }) =>
+      // A file stays named until it is applied: `dropFileError` removes it.
+      owner.kind !== "file" &&
       !kept &&
       (!byPackage || old) &&
       (swapped(owner) || (ran && files.some((path) => path.endsWith(`/${file}`)))),
