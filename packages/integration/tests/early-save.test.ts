@@ -467,7 +467,8 @@ describe("a file saved before the watcher holds it is told once", { timeout: 30_
   });
 
   it("e refused", async () => {
-    const root = game([CONTROL]);
+    const after = "src/after.ts";
+    const root = game([CONTROL, after]);
     holdSource(root);
     const server = await serve(root);
     await read(server, CONTROL);
@@ -483,11 +484,14 @@ describe("a file saved before the watcher holds it is told once", { timeout: 30_
     );
     await server.restart();
     expect(logs).toContain("server restart failed");
+    // Read after the refusal: the kept server still follows what it reads.
+    await read(server, after);
     const told = events(server);
 
     write(root, CONTROL, version("v2"));
+    write(root, after, version("v2"));
 
-    await toldOnce(told, `change ${CONTROL}`);
+    await toldOnce(told, `change ${CONTROL}`, `change ${after}`);
   });
 
   it("e loaded", async () => {
