@@ -349,6 +349,10 @@ const NO_INK = [
   'case "stack": no text in top-left',
   'case "empty": no text shown',
   'case "set-again": no text shown',
+  'case "escaped": no text shown',
+  'case "spaces": no text shown',
+  'case "newline": no text shown',
+  'case "no-wrap": no text shown',
   'case "owners": the text of an actor does not show',
   'case "leaves": no text shown',
   'case "sleeps": no text shown',
@@ -525,6 +529,10 @@ function good(density = 1, wrong: Readonly<Record<string, Uint8Array>> = {}) {
     turned,
     woken: turned,
     reused: turned,
+    // The written texts: wider than twice `x`, wider than `a b`, a line under `H`.
+    tags: shot(...one, [18, 13]),
+    spaces: shot(...one, [14, 13]),
+    lines: shot(...one, [10, 16]),
     ...wrong,
   };
   /** A picture with a line more. */
@@ -561,6 +569,52 @@ it(
     expect(await found("covered", extra)).toEqual([COVERED]);
     expect(await found("split", extra)).toEqual([SPLIT]);
     expect(await found("split-gone", extra)).toEqual([GONE]);
+  },
+  SLOW_TEST_MS,
+);
+
+const ESCAPED = 'case "escaped": <b>x</b> is not shown as written';
+const SPACES = 'case "spaces": the spaces are not kept';
+const NEWLINE = 'case "newline": \\n does not make a line';
+const WRAPS = 'case "no-wrap": a long text wraps';
+
+it(
+  "checkHud compares written texts",
+  async () => {
+    const { none, extra, shot } = good();
+    expect(await messages(fake({ shot }))).toEqual([]);
+    const found = (wrong: Readonly<Record<string, Uint8Array>>) =>
+      messages(fake({ shot: good(1, wrong).shot }));
+    // The ink of `left`, 4 wide and 4 high from 10 to 13, and one pixel more.
+    const and = (x: number, y: number): Uint8Array =>
+      png([
+        [10, 10, 0],
+        [13, 13, 0],
+        [x, y, 0],
+      ]);
+    const left = shot("left");
+    // Twice as wide as `x` is not enough: one pixel more is, as in the page that passes.
+    expect(await found({ tags: and(17, 13) })).toEqual([ESCAPED]);
+    // As wide as `a b`.
+    expect(await found({ spaces: left })).toEqual([SPACES]);
+    // Half the height of `H` lower is not a line: one pixel more is.
+    expect(await found({ lines: and(10, 15) })).toEqual([NEWLINE]);
+    expect(await found({ words: and(10, 15) })).toEqual([]);
+    expect(await found({ words: and(10, 16) })).toEqual([WRAPS]);
+    // One step of the two with no ink.
+    for (const [name, steps] of [
+      ["escaped", ["letter", "tags"]],
+      ["spaces", ["space", "spaces"]],
+      ["newline", ["line", "lines"]],
+      ["no-wrap", ["word", "words"]],
+    ] as const) {
+      for (const step of steps) {
+        expect(await found({ [step]: none })).toEqual([`case "${name}": no text shown`]);
+      }
+    }
+    const all = { "set-again": extra, tags: left, spaces: left, lines: left, words: and(10, 16) };
+    const again = 'case "set-again": set again does not give the last text alone';
+    expect(await found(all)).toEqual([again, ESCAPED, SPACES, NEWLINE, WRAPS]);
   },
   SLOW_TEST_MS,
 );
