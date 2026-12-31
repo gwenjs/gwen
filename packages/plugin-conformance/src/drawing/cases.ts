@@ -25,10 +25,21 @@ type PictureStyle = Partial<Omit<ImageLook, "image">>;
  * A box or a picture. `set` is what its `set` gets, once every look of the actor exists, and
  * `later` what it gets once the look was on the screen.
  */
-export type Look = { readonly later?: { readonly order: number } } & (
-  | { readonly box: BoxLook; readonly set?: Partial<BoxLook>; readonly image?: never }
-  | { readonly image: PictureLook; readonly set?: PictureStyle; readonly box?: never }
-);
+export type Look = BoxEntry | PictureEntry;
+
+interface BoxEntry {
+  readonly box: BoxLook;
+  readonly set?: Partial<BoxLook>;
+  readonly later?: Partial<BoxLook>;
+  readonly image?: never;
+}
+
+interface PictureEntry {
+  readonly image: PictureLook;
+  readonly set?: PictureStyle;
+  readonly later?: PictureStyle;
+  readonly box?: never;
+}
 
 export interface Actor {
   readonly looks: readonly Look[];
@@ -57,8 +68,8 @@ const box = (
   color: HexColor,
   more?: Partial<BoxLook>,
   set?: Partial<BoxLook>,
-): Look => ({ box: { w, h, color, ...more }, ...(set && { set }) });
-const pic = (image: Sheet, more?: PictureStyle, set?: PictureStyle): Look => ({
+): BoxEntry => ({ box: { w, h, color, ...more }, ...(set && { set }) });
+const pic = (image: Sheet, more?: PictureStyle, set?: PictureStyle): PictureEntry => ({
   image: { image, pixelated: true, ...more },
   ...(set && { set }),
 });
@@ -80,6 +91,11 @@ const one = (name: string, points: Case["points"], ...looks: Look[]): Case => ({
   name,
   actors: [actor(looks)],
   points,
+});
+/** One look in a band of the cell of `of`: it changes by its `later`. */
+const late = (name: string, of: string, y: number, points: Case["points"], look: Look): Case => ({
+  ...one(name, points, look),
+  band: [of, y],
 });
 
 /**
@@ -220,6 +236,18 @@ export const CASES: readonly Case[] = [
       { at: [-30, 0], state: "reused", again: { at: [10, 0], color: GREEN } }),
     actor([box(20, 20, BLUE)], { at: [50, 0] }),
   ] },
+  late("picture-late-size", "order", -60, [[-22, -10], [22, 10]],
+    { ...pic(SHEET, { w: 40 }), later: { w: 60 } }),
+  late("picture-late-frame", "order", 60, [[-8, -12], [8, 12]],
+    { ...pic(SHEET, { w: 32 }), later: { frame: [0, 0, 20, 20] } }),
+  late("picture-late-opacity", "opacity", -60, [[-22, -10], [22, 10]],
+    { ...pic(SHEET, { w: 60, h: 30 }), later: { opacity: 0.5 } }),
+  late("picture-late-tint", "opacity", 60, [[-22, -10], [22, 10]],
+    { ...pic(SHEET, { w: 60, h: 30 }), later: { tint: BLUISH } }),
+  late("box-late-size", "visible", -60, [[0, 0], [25, 12]],
+    { ...box(40, 20, RED), later: { w: 60, h: 30 } }),
+  late("box-late-color", "visible", 60, [[0, 0], [25, 12]],
+    { ...box(60, 30, RED), later: { color: GREEN } }),
 ];
 
 /** The centre of the cell or of the band of case `index`, in CSS pixels of the screen. */
