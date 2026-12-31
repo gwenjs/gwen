@@ -33,7 +33,12 @@ describe("optimizer key docs", () => {
       const section = read(`docs/${lang}advanced/vite-config.md`)
         .split(/^## /m)
         .find((part) => part.split("\n")[0]?.includes("{#optimizer}"));
-      for (const word of ["gwen.config.ts", "optimizer: false", "chunk.get(Def)", "gwen({ optimizer })"]) {
+      for (const word of [
+        "gwen.config.ts",
+        "optimizer: false",
+        "chunk.get(Def)",
+        "gwen({ optimizer })",
+      ]) {
         expect(section ?? "", `${lang}vite-config ${word}`).toContain(word);
       }
       const row = read(`docs/${lang}api/app.md`)
