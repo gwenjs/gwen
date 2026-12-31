@@ -612,6 +612,44 @@ fn a_capsule_inside_a_box_is_not_stopped_along_its_face() -> Result<(), Unsuppor
 }
 
 #[test]
+fn a_capsule_cast_stops_at_once_on_what_it_already_touches() -> Result<(), Unsupported> {
+    let hero = SharedShape::capsule_y(0.5, 0.3);
+    let exact = |bits: [u32; 3]| Vector::from_array(bits.map(f32::from_bits));
+    // Two casts of a walk, to the bit: the capsule starts at its skin, 2 cm, from the box and
+    // comes at it. Parry answers the first one 7 mm late, and misses the second one.
+    let falls = (
+        Vector::new(0.820_000_05, 0.350_023_72, 0.82),
+        exact([0, 1_066_779_081, 2_986_344_448]),
+        Vector::new(0.0, -1.0, 0.0),
+        0.2,
+    );
+    let slides = (
+        Vector::new(0.820_625_07, 0.251_069_34, 0.820_624_95),
+        exact([3_122_911_232, 1_065_948_924, 3_122_910_528]),
+        exact([1_055_538_401, 3_208_852_155, 1_055_538_401]),
+        0.002_732_266_2,
+    );
+    for (half, from, velocity, far) in [falls, slides] {
+        let options = ShapeCastOptions {
+            target_distance: 0.02,
+            stop_at_penetration: false,
+            max_time_of_impact: far,
+            compute_impact_geometry_on_penetration: true,
+        };
+        let found = NearCasts.chain(DefaultQueryDispatcher).cast_shapes(
+            &Pose::from_translation(from),
+            velocity,
+            &Cuboid::new(half),
+            hero.as_ref(),
+            options,
+        )?;
+        let stops = found.is_some_and(|hit| hit.time_of_impact <= 0.000_1);
+        assert_eq!(u8::from(stops), 1, "from {from}: {found:?}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_hit_on_a_part_is_given_in_the_frame_of_the_compound() -> Result<(), Unsupported> {
     let slab = Cuboid::new(Vector::new(50.0, 0.5, 50.0));
     let part = SharedShape::cuboid(0.5, 0.2, 0.2);

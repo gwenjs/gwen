@@ -443,18 +443,110 @@ fn a_slow_capsule_climbs_a_step_at_480_hz() -> Checked {
                 let mut world = floored();
                 solid(&mut world, ledge(dir, (1.0, 40.0), (0.0, step)));
                 hero(&mut world, 0.6 * dir, REST)?;
-                let (mut y, mut drop) = (REST, 0.0_f32);
-                for _ in 0..(3.0 * HZ) as usize {
+                let (mut x, mut y, mut drop, mut back) = (0.6, REST, 0.0_f32, 0.0_f32);
+                // Long enough to get well past the edge, at x = 1.
+                for _ in 0..(8.0 * HZ) as usize {
                     world.character_controller_move(0, 0.1 * dir, vy, 0.0, 1.0 / HZ)?;
                     world.step(1.0 / HZ)?;
-                    let now = pos(&world, 0).y;
-                    (y, drop) = (now, drop.max(y - now));
+                    let now = pos(&world, 0);
+                    (y, drop) = (now.y, drop.max(y - now.y));
+                    (x, back) = (now.x * dir, back.max(x - now.x * dir));
                 }
-                // Up at the end, and never a fall on the way: no shake.
-                let held = y > REST + step - 0.03 && drop <= 0.002;
-                holds(held, (dir, step, vy, y, drop));
+                // On the step at the end, never a fall on the way, and never back.
+                let held = x > 1.3 && y >= REST + step - 0.001 && drop <= 0.002 && back <= 0.001;
+                holds(held, (dir, step, vy, x, y, drop, back));
             }
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_box_hero_along_a_wall_climbs_a_step_without_a_leap() -> Checked {
+    // At each rate and fall speed, from `x`: the step, the largest rise in one frame and where the
+    // walk ends, as measured on the base.
+    let walks = [
+        (240.0, -0.5, 0.45, 0.66, 0.1, 0.6),
+        (240.0, 0.0, 0.45, 0.66, 0.1, 3.0),
+        (144.0, 0.0, 0.3, 0.4, 0.1, 3.0),
+    ];
+    for (hz, vy, step, from, leap, reaches) in walks {
+        let mut world = floored();
+        solid(&mut world, ledge(1.0, (1.0, 40.0), (0.0, step)));
+        let wall = ColliderBuilder::cuboid(5.0, 2.0, 0.5);
+        solid(&mut world, wall.translation(Vector::new(0.0, 2.0, 0.83)));
+        hero_with(&mut world, (from, REST), (0.5, 0.2), vec![box_hero()])?;
+        let (mut y, mut rise) = (REST, 0.0_f32);
+        for _ in 0..(8.0 * hz) as usize {
+            world.character_controller_move(0, 0.5, vy, 0.3, 1.0 / hz)?;
+            world.step(1.0 / hz)?;
+            let now = pos(&world, 0).y;
+            (rise, y) = (rise.max(now - y), now);
+        }
+        let x = pos(&world, 0).x;
+        holds(rise <= leap && x >= reaches, (hz, vy, step, rise, x, y));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_hero_climbs_a_low_step_under_a_low_ceiling() -> Checked {
+    for dir in DIRS {
+        for hz in [60.0, 144.0, 480.0] {
+            for speed in [0.3, 0.5] {
+                let mut world = floored();
+                solid(&mut world, ledge(dir, (1.0, 40.0), (0.0, 0.1)));
+                // 4 cm over the head of a hero on the step.
+                solid(&mut world, ledge(dir, (-5.0, 5.0), (1.76, 2.76)));
+                hero(&mut world, 0.6 * dir, REST)?;
+                for _ in 0..(6.0 * hz) as usize {
+                    world.character_controller_move(0, speed * dir, -0.5, 0.0, 1.0 / hz)?;
+                    world.step(1.0 / hz)?;
+                }
+                let at = pos(&world, 0);
+                let up = at.x * dir > 1.3 && at.y >= REST + 0.099;
+                holds(up, (dir, hz, speed, at));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_hero_climbs_a_high_step_at_30_hz_from_any_start() -> Checked {
+    const HZ: f32 = 30.0;
+    for dir in DIRS {
+        for (step, vy) in [(0.4, -3.0), (0.45, 0.0)] {
+            for from in [0.0, 0.2, 0.4, 0.55, 0.66] {
+                let mut world = floored();
+                solid(&mut world, ledge(dir, (1.0, 40.0), (0.0, step)));
+                hero(&mut world, from * dir, REST)?;
+                for _ in 0..(6.0 * HZ) as usize {
+                    world.character_controller_move(0, dir, vy, 0.0, 1.0 / HZ)?;
+                    world.step(1.0 / HZ)?;
+                }
+                let at = pos(&world, 0);
+                let up = at.x * dir > 1.3 && at.y >= REST + step - 0.001;
+                holds(up, (dir, step, vy, from, at));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_slow_hero_walks_up_a_slope_as_fast_at_480_hz() -> Checked {
+    const HZ: f32 = 480.0;
+    for dir in DIRS {
+        let mut world = floored();
+        slope(&mut world, dir, 10.0);
+        hero(&mut world, 2.5 * dir, on_slope(2.5, 10.0))?;
+        heights(&mut world, (0.0, -0.5), (HZ, 48))?;
+        let from = pos(&world, 0).x;
+        let (_, _, drop) = heights(&mut world, (0.3 * dir / HZ, -0.5), (HZ, 960))?;
+        // 60 cm of walk, less what the slope takes of a move along the floor.
+        let walked = (pos(&world, 0).x - from) * dir;
+        holds(walked >= 0.55 && drop <= 0.002, (dir, walked, drop));
     }
     Ok(())
 }
