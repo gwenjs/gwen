@@ -107,6 +107,8 @@ export const Barred = defineActor(Own, () => 0) satisfies object;
       configFile: false,
       logLevel: "silent",
       resolve: { alias },
+      // Discovery would read `vendor` in the background, also after the folder is removed.
+      optimizeDeps: { noDiscovery: true },
       plugins: [
         {
           name: "test:virtual-prefab",
