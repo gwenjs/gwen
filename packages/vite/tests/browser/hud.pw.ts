@@ -155,6 +155,29 @@ test("planted life faults", async ({ browser }) => {
   }
 });
 
+test("planted written text faults", async ({ browser }) => {
+  test.slow();
+  // Each fault has the name of its case.
+  for (const fault of ["escaped", "spaces", "newline", "no-wrap"]) {
+    const findings = await check(browser, { fault });
+    expect.soft(failed(findings), fault).toEqual([fault]);
+    for (const finding of findings) {
+      expect.soft(finding.code).toBe("CONFORMANCE:DRAWING");
+      expect.soft(finding.hint).not.toBe("");
+    }
+  }
+});
+
+test("written text cases on a page with no ink", async ({ browser }) => {
+  const messages = (await check(browser, { fault: "blank" })).map(({ message }) => message);
+  expect(messages.filter((each) => /"(escaped|spaces|newline|no-wrap)"/.test(each))).toEqual([
+    'case "escaped": no text shown',
+    'case "spaces": no text shown',
+    'case "newline": no text shown',
+    'case "no-wrap": no text shown',
+  ]);
+});
+
 test("hud page with no ink", async ({ browser }) => {
   expect(failed(await check(browser, { fault: "blank" }))).toEqual([
     "corner",
@@ -162,6 +185,10 @@ test("hud page with no ink", async ({ browser }) => {
     "stack",
     "empty",
     "set-again",
+    "escaped",
+    "spaces",
+    "newline",
+    "no-wrap",
     "owners",
     "leaves",
     "sleeps",

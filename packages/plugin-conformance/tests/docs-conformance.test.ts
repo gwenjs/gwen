@@ -679,6 +679,17 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("both pages list the written text cases", () => {
+    const listed = ["escaped", "spaces", "newline", "no-wrap"];
+    for (const page of PAGES) {
+      const lines = section(page, "hud");
+      expect(
+        listed.filter((name) => !lines.some((line) => line.startsWith(`- \`${name}\``))),
+        page,
+      ).toEqual([]);
+    }
+  });
+
   it("both pages say how to run the recipe", () => {
     const written = "`.gwen/`, `dist/`, `tsconfig.json`";
     const stack = [
