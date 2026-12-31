@@ -5,7 +5,13 @@
 import { isEntityDormant, useEngine } from "@gwenjs/core";
 import { useEntityId, useTransform } from "@gwenjs/core/actor";
 import { getCurrentScope } from "@gwenjs/kit";
-import type { AssetRef, BoxLook, ImageLook } from "@gwenjs/schema";
+import {
+  CoreErrorCodes,
+  GwenError,
+  type AssetRef,
+  type BoxLook,
+  type ImageLook,
+} from "@gwenjs/schema";
 
 const fault = new URLSearchParams(location.search).get("fault");
 
@@ -147,7 +153,8 @@ function use<L extends BoxLook | ImageLook>(
 
 /** "throws" and "picture-throws": the renderer fails on a box, or on a picture. */
 function failOn(name: string): void {
-  if (fault === name) throw new Error("renderer broke");
+  if (fault !== name) return;
+  throw new GwenError(CoreErrorCodes.PLUGIN_SETUP_ERROR, "The renderer broke.");
 }
 
 export function useBox(look: BoxLook) {
