@@ -94,7 +94,10 @@ export function afterPendingEntityOps(engine: EngineParts6, run: () => void): vo
   store.afterPendingOps(run);
 }
 
-/** Like `engine.isAlive`, but it counts the creates and destroys an open chunk loop holds back. */
+/**
+ * Like `engine.isAlive`, but it counts the creates and destroys an open chunk loop holds back.
+ * For the actor runtime. The public one, in `pending-component.ts`, refuses a stopped engine.
+ */
 export function isAliveAfterPendingOps(engine: EngineParts6, id: EntityId): boolean {
   return entityStores.get(unwrapEngine(engine))?.aliveAfterPendingOps(id) ?? engine.isAlive(id);
 }

@@ -37,6 +37,7 @@
       "defineHooks",
       "emit",
       "getComponentAfterPendingOps",
+      "isAliveAfterPendingOps",
       "isEntityDormant",
       "onCleanup",
       "reportRejectedHook",

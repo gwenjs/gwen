@@ -90,6 +90,7 @@ const SURFACE: Record<EntryName, Classification> = {
       "createEngineLocal",
       "isEntityDormant",
       "getComponentAfterPendingOps",
+      "isAliveAfterPendingOps",
     ],
     allowlist: {
       emit: "fires a user hook; the one verb-named composable on the root",
