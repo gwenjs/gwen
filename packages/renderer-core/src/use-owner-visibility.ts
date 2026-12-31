@@ -22,10 +22,11 @@ import { getCurrentScope, GwenContextError, GwenContextErrorCodes } from "@gwenj
  *
  * Known limits: an actor with no component never reads as dormant, so a hot reload in its pool
  * under a modal scene shows it; a `pause()` or a `resume()` made under a modal scene is seen when
- * the modal closes. With `sleepHides: false`, one made while the scene sleeps is seen at the wake:
- * an actor that another scene takes from the pool then, and that pauses in its `onReset`, shows
- * until the wake. A system of a scene gets `false` then `true` at the wake: its scene pauses it
- * while it enters.
+ * the modal closes. In dev, an actor that the game resumes while it waits in its pool is shown by a
+ * hot reload with no modal scene, until its next release. With `sleepHides: false`, a pause or a
+ * resume made while the scene sleeps is seen at the wake: an actor that another scene takes from
+ * the pool then, and that pauses in its `onReset`, shows until the wake. A system of a scene gets
+ * `false` then `true` at the wake: its scene pauses it while it enters.
  *
  * @param caller The function that the game called: the error names it.
  * @param options `sleepHides` is `true` by default.
@@ -42,10 +43,13 @@ export function useOwnerVisibility(
   }
   const isActor = scope.meta.type === "actor";
   let paused = scope.state === "dormant";
-  // True at the start for a hot reload of a pooled actor. A sleeping scene makes its entities
-  // dormant too: such an actor is not in a pool.
+  // True at the start for a hot reload of a pooled actor: its scope is paused, or covered by a modal.
+  // A dormant entity says nothing under an `asleep` scope, nor under an `active` one: a look made
+  // while the scene wakes finds its entity not woken yet.
   let pooled =
-    isActor && scope.state !== "asleep" && isEntityDormant(useEngine(caller), useEntityId(caller));
+    (scope.state === "dormant" || scope.state === "covered") &&
+    isActor &&
+    isEntityDormant(useEngine(caller), useEntityId(caller));
   const sleepHides = options?.sleepHides ?? true;
   let told: boolean | undefined;
   const tell = (): void => {
