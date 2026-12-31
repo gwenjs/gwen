@@ -59,16 +59,33 @@ function root(width: number, height: number): HTMLElement {
   return element;
 }
 
+/** A plugin that notes in `read` the width of `main`, in hooks it registers in its setup. */
+const sizeReader = (read: string[]) =>
+  definePlugin({ provides: [] }, () => ({
+    name: "test:size-reader",
+    setup(engine: GwenPluginEngine) {
+      const { pixels } = engine.inject("screenService").getOrCreateInfo("main");
+      engine.hooks.hook("engine:tick", () => void read.push(`tick ${pixels.width}`));
+      engine.hooks.hook("engine:render", () => void read.push(`render ${pixels.width}`));
+    },
+  }))();
+
 /**
  * A started game on `container`, driven by `advance()`. `log` holds `resize WxH@dpr` and
  * `renderViews` of its renderer. `provider` is the `screenSizeProvider` service of the game.
+ * `reader` is installed after `ScreenPlugin`.
  */
-async function game(container: HTMLElement, provider?: ScreenSizeProvider) {
+async function game(
+  container: HTMLElement,
+  provider?: ScreenSizeProvider,
+  reader?: ReturnType<typeof sizeReader>,
+) {
   const log: string[] = [];
   const engine = await createEngine({ maxEntities: 32, physicsHz: 60 });
   engines.push(engine);
   await engine.use(renderHost({ container }));
   await engine.use(ScreenPlugin());
+  if (reader !== undefined) await engine.use(reader);
   if (provider !== undefined) engine.provide("screenSizeProvider", provider);
   const drawn: SurfaceRendererService = {
     ...surface("probe", 0, recorder()),
@@ -199,6 +216,30 @@ describe("ScreenPlugin, a size the observer reports", () => {
     expect(info.pixels.width).toBe(800);
     await picture(bare);
     expect(info.pixels.width).toBe(640);
+  });
+
+  it("a tick hook of a plugin reads the held size", async () => {
+    const container = root(400, 300);
+    const read: string[] = [];
+    const a = await game(container, undefined, sizeReader(read));
+
+    observed(container, 500, 300);
+    await a.engine.advance(1 / 60);
+    expect(read).toEqual(["tick 500", "render 500"]);
+
+    // With no render host, a render hook of a plugin has it too in a picture with no step.
+    const html = document.documentElement;
+    sizeOf(html, 800, 600);
+    const bareRead: string[] = [];
+    const bare = await createEngine({ maxEntities: 32, physicsHz: 60 });
+    engines.push(bare);
+    await bare.use(viewportsOnly());
+    await bare.use(ScreenPlugin());
+    await bare.use(sizeReader(bareRead));
+    await bare.startExternal();
+    observed(html, 640, 600);
+    await picture(bare);
+    expect(bareRead).toEqual(["render 640"]);
   });
 
   it("a size held at stop reaches nothing", async () => {
