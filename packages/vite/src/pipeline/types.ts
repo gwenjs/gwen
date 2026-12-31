@@ -64,12 +64,21 @@ export const DEFINER_CALLEES = {
 } as const satisfies Record<string, GwenCallee>;
 
 /** A package's function that makes what one of GWEN makes. `from` is compared letter for letter. */
-export interface GwenDefiner {
+export type GwenDefiner = {
   readonly call: string;
   readonly from: string;
-  readonly makes: keyof typeof DEFINER_CALLEES;
   readonly takesName?: true;
-}
+} & (
+  | {
+      readonly makes: "scene";
+      /** The position, from 0, of the argument that holds the options of the scene. */
+      readonly optionsAt?: number;
+    }
+  | {
+      readonly makes: Exclude<keyof typeof DEFINER_CALLEES, "scene">;
+      readonly optionsAt?: never;
+    }
+);
 
 /** The definers a pipeline or a scanner reads. None by default. */
 export interface DefinerList {

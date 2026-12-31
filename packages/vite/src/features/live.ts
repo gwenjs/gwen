@@ -18,7 +18,7 @@ const NOTHING: LinkedModule = {
   targets: new Map(),
 };
 
-const every = (source: string): Take => ({ source, name: null, reach: undefined });
+const every = (source: string): Take => ({ source, name: null, reach: undefined, at: 0 });
 
 /** What the text of one module asks of its sources, before the bundler resolves them. */
 export interface ModuleText {

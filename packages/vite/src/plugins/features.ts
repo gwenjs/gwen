@@ -7,6 +7,7 @@
  *   A use the scan cannot read does not fail: the build warns and leaves the code out.
  * - Dev server: only the values the option fixes are defined. An absent flag reads as on.
  *   A pre-bundled chunk is package code, never the game: no use is read there.
+ * - A definer with `optionsAt` (`features/definer.ts`): its calls are read, in both.
  * - Build: every module of the graph is read, `node_modules` included. A use turns its flag on, in
  *   an installed package only when the game reaches it (`live.ts`).
  *   The modules that read a flag wait for the end of the scan, then get the value: the flag
@@ -16,6 +17,8 @@ import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import type { Program } from "oxc-parser";
 import type { Plugin, Rolldown } from "vite";
+import { definersIn, sceneDefiners } from "../features/definer.js";
+import type { ModuleDefiners, SceneDefiner } from "../features/definer.js";
 import { definesOf, leftOutWarning, planFeatures, resolveFeatures } from "../features/flags.js";
 import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
 import { FeatureGraph } from "../features/graph.js";
@@ -26,7 +29,8 @@ import type { ScanTiming } from "../features/graph.js";
 import { reaches, reachOf, type Asked } from "../features/reach.js";
 import { featureUsesIn } from "../features/scan.js";
 import { takesOf } from "../features/takes.js";
-import { parseModule, pathWithoutQuery, scriptPath } from "../pipeline/parse.js";
+import { isScriptModule, parseModule, pathWithoutQuery, scriptPath } from "../pipeline/parse.js";
+import type { GwenDefiner } from "../pipeline/types.js";
 import { flagEdits } from "../features/replace.js";
 import { watchImports, watchLoad } from "./scan-stop.js";
 
@@ -63,12 +67,15 @@ function shownPath(root: string, id: string): string {
  * @param timing - The idle limit of the scan and the clock it reads. Not an option of `gwen()`:
  *   only a test gives one. A scan that makes no progress for the limit fails the build with
  *   `VITE:FEATURE_SCAN_TIMEOUT`.
+ * @param definers - The functions of packages that make what one of GWEN makes, read when the
+ *   config is resolved. One with `optionsAt` has the options of its scene read at its calls.
  */
 export function gwenFeaturesPlugin(
   features: () => FeaturesOption | undefined = () => undefined,
   timing?: ScanTiming,
   modules: () => readonly ModuleFeatureInput[] | undefined = () => undefined,
   folder?: () => string,
+  definers: () => readonly GwenDefiner[] | undefined = () => undefined,
 ): Plugin<GwenFeaturesApi> {
   let build = false;
   let root = process.cwd();
@@ -83,6 +90,10 @@ export function gwenFeaturesPlugin(
   /** Flags with no value before the scan. Empty in dev. */
   let open: ReadonlySet<string> = new Set();
   const packageOf = createPackageLookup();
+  /** The definers that say where their options are. */
+  let optioned: readonly SceneDefiner[] = [];
+  /** By id, what each module of the build has to do with them, for `sourceAt`. */
+  const defined = new Map<string, ModuleDefiners | undefined>();
   /** The cache of the dependency optimizer, with `/`: its chunks are package code. */
   let cacheDir = "";
   /** The module is a chunk of the dependency optimizer. */
@@ -126,6 +137,7 @@ export function gwenFeaturesPlugin(
         ownedBy(id),
         () => program,
         isPackage(id) ? reachOf(program, source) : undefined,
+        defined.get(id),
       ).find((one) => one.doubt && one.feature === use.feature && reaches(one.reach, asked));
       return found === undefined ? use.file : `${use.file}:${found.line}`;
     } catch {
@@ -157,6 +169,7 @@ export function gwenFeaturesPlugin(
 
     configResolved(config) {
       cacheDir = `${config.cacheDir.split("\\").join("/")}/`;
+      optioned = sceneDefiners(definers() ?? []);
     },
 
     // Before the plugins of the project, which may have a file transformed here.
@@ -237,7 +250,16 @@ export function gwenFeaturesPlugin(
           if (own.guarded) {
             const rules = rulesFor(id, own.plan);
             const owned = ownedBy(id, own.plan);
-            const uses = featureUsesIn(code, shownPath(root, id), rules, ownerOf(id), owned);
+            let tree: Program | undefined;
+            const parse = (): Program => (tree ??= parseModule(scriptPath(id), code).program);
+            const named =
+              isScriptModule(id) && optioned.some((definer) => code.includes(definer.call));
+            const found = named
+              ? await definersIn(this, optioned, id, takesOf(parse(), undefined), true)
+              : undefined;
+            const file = shownPath(root, id);
+            const at = [parse, undefined, found] as const;
+            const uses = featureUsesIn(code, file, rules, ownerOf(id), owned, ...at);
             resolveFeatures(own.plan, uses);
           }
           return null;
@@ -274,6 +296,12 @@ export function gwenFeaturesPlugin(
         try {
           const tree = cut || waits || sourced ? treeOf() : undefined;
           const reach = cut && tree !== undefined ? reachOf(tree, code) : undefined;
+          const takes = tree && takesOf(tree, reach);
+          const found =
+            takes && optioned.length > 0
+              ? await definersIn(this, optioned, id, takes, false)
+              : undefined;
+          defined.set(id, found);
           const uses = featureUsesIn(
             code,
             shownPath(root, id),
@@ -282,13 +310,15 @@ export function gwenFeaturesPlugin(
             ownedBy(id),
             parse,
             reach,
+            found,
           );
-          const text = tree && {
-            reach,
-            takes: takesOf(tree, reach),
-            imports: graph.imports.read(id, code, () => tree),
-            cut,
-          };
+          const text = tree &&
+            takes && {
+              reach,
+              takes,
+              imports: graph.imports.read(id, code, () => tree),
+              cut,
+            };
           // A module that waits is not parsed yet: the scan needs its links now.
           const link = text && waits ? await linkOf(this, id, text) : undefined;
           loads = link?.loads ?? [];

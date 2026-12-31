@@ -1,5 +1,6 @@
 /**
- * What a `defineScene` call turns on, read from its third argument.
+ * What a `defineScene` call turns on, read from its third argument, and a call of a definer from
+ * the argument at its `optionsAt`.
  * An argument the scan cannot read turns every option flag on, marked `doubt`.
  */
 import type { Node } from "oxc-parser";
@@ -65,7 +66,8 @@ function isLiteral(node: Node, expected: boolean | null): boolean {
   return value.type === "Literal" && value.value === expected;
 }
 
-function doubts(node: Node, what: string): Found[] {
+/** The four options, on as a doubt, at the start of `node`. */
+export function doubts(node: { readonly start: number }, what: string): Found[] {
   return SCENE_OPTION_FEATURES.map((feature) => ({ feature, at: node.start, what, doubt: true }));
 }
 
@@ -90,26 +92,29 @@ const OPTION_WHAT: Readonly<Record<string, string>> = {
   preload: "a scene `preload`",
 };
 
-/** The flags the options (third argument) of one `defineScene` call turn on. */
-export function sceneOptionUses(call: Node): Found[] {
+/**
+ * The flags the options of one call turn on: the third argument of `defineScene`, or the one at
+ * `at` of a definer the notes name `callee`.
+ */
+export function sceneOptionUses(call: Node, at = 2, callee = "defineScene"): Found[] {
   if (call.type !== "CallExpression") return [];
-  const head = call.arguments.slice(0, 3);
+  const head = call.arguments.slice(0, at + 1);
   const spread = head.find((argument) => argument.type === "SpreadElement");
-  if (spread !== undefined) return doubts(spread, "`defineScene` arguments from a spread");
-  const third = head[2];
-  if (third === undefined) return [];
-  const options = unwrapped(third);
+  if (spread !== undefined) return doubts(spread, `\`${callee}\` arguments from a spread`);
+  const argument = head[at];
+  if (argument === undefined) return [];
+  const options = unwrapped(argument);
   if (isUndefined(options) || isLiteral(options, null)) return [];
   if (options.type !== "ObjectExpression") {
-    return doubts(options, "`defineScene` options that are not an object literal");
+    return doubts(options, `\`${callee}\` options that are not an object literal`);
   }
   const found: Found[] = [];
   for (const property of options.properties) {
     if (property.type === "SpreadElement") {
-      return doubts(property, "`defineScene` options from a spread");
+      return doubts(property, `\`${callee}\` options from a spread`);
     }
     const name = keyName(property);
-    if (name === null) return doubts(property, "a `defineScene` option with a computed key");
+    if (name === null) return doubts(property, `a \`${callee}\` option with a computed key`);
     const feature = OPTION_FEATURE[name];
     const what = OPTION_WHAT[name];
     if (feature === undefined || what === undefined) continue;
