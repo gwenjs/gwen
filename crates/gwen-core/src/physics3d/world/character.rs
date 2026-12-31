@@ -1,6 +1,7 @@
 use super::character_cast::NearCasts;
 use super::character_comers::{crushed_from_the_side, move_cast, none_comes};
 use super::character_ground::{ground_under, length, step_ahead};
+use super::character_hull::Hull;
 use super::character_meets::Lookout;
 use super::*;
 use rapier3d::control::CharacterCollision;
@@ -8,6 +9,17 @@ use rapier3d::parry::query::QueryDispatcher;
 
 /// Seconds for which the fall stays dropped after a climb rose.
 const CLIMB_GRACE: f32 = 0.1;
+
+/// A character controller, with what its moves keep.
+pub(super) struct Character {
+    controller: KinematicCharacterController,
+    /// Its moves push the dynamic bodies they hit.
+    pushes: bool,
+    /// The climb grace left, in seconds.
+    grace: f32,
+    /// Its moves list what they meet.
+    listening: bool,
+}
 
 impl PhysicsWorld3D {
     // ── RFC-09D: Character Controller ─────────────────────────────────────────
@@ -81,8 +93,13 @@ impl PhysicsWorld3D {
             },
             ..KinematicCharacterController::default()
         };
-        self.cc_controllers
-            .insert(entity_index, (cc, apply_impulses_to_dynamic, 0.0, false));
+        let character = Character {
+            controller: cc,
+            pushes: apply_impulses_to_dynamic,
+            grace: 0.0,
+            listening: false,
+        };
+        self.cc_controllers.insert(entity_index, character);
         self.cc_slot_indices.insert(entity_index, slot);
         Ok(slot)
     }
@@ -93,9 +110,9 @@ impl PhysicsWorld3D {
     /// # Errors
     /// [`Physics3DError::CharacterControllerNotFound`] when the entity has no controller.
     pub fn character_listen(&mut self, entity_index: u32, on: bool) -> Result<(), Physics3DError> {
-        let controller = self.cc_controllers.get_mut(&entity_index);
+        let character = self.cc_controllers.get_mut(&entity_index);
         let missing = Physics3DError::CharacterControllerNotFound { slot: entity_index };
-        controller.ok_or(missing)?.3 = on;
+        character.ok_or(missing)?.listening = on;
         Ok(())
     }
 
@@ -159,9 +176,11 @@ impl PhysicsWorld3D {
     ///
     /// [`step`] fills the broad phase. A move before the first step sees no colliders.
     ///
-    /// The shape and the collision groups are those of the first collider of the body that is not a
-    /// sensor. Sensors never stop the character. A character on a kinematic body also moves by the
-    /// motion that body had at the last step. A kinematic body that does not come at the character,
+    /// The shape, its place and turn on the body, and the collision groups are those of the first
+    /// collider of the body that is solid and not turned off. The body keeps its own pose and takes
+    /// the translation found. Sensors never stop the character.
+    ///
+    /// A character on a kinematic body also moves by the motion that body had at the last step. A kinematic body that does not come at the character,
     /// still, moving away or sliding along its face, stops it as a static one does and does not drag
     /// it, unless another one near it comes at it. A kinematic body that comes at the side of the
     /// character pushes it, standing or walking, and a static wall stops the push.
@@ -193,7 +212,12 @@ impl PhysicsWorld3D {
         let base = slot as usize * CC_STATE_STRIDE;
 
         let handle = self.require_body(entity_index)?;
-        let Some(&(cc, apply_impulses, grace, listening)) = self.cc_controllers.get(&entity_index)
+        let Some(&Character {
+            controller: cc,
+            pushes: apply_impulses,
+            grace,
+            listening,
+        }) = self.cc_controllers.get(&entity_index)
         else {
             return Err(Physics3DError::CharacterControllerNotFound { slot: entity_index });
         };
@@ -206,12 +230,14 @@ impl PhysicsWorld3D {
             self.write_cc_no_hit(base);
             return Ok(());
         };
-        let position = *body.position();
-        // The shape and the groups come from the first solid collider of the body.
-        let solid = body.colliders().iter().copied();
-        let Some(collider) = solid
-            .filter_map(|h| self.collider_set.get(h))
-            .find(|c| !c.is_sensor())
+        let root = *body.position();
+        let hull = Hull::first(&self.collider_set, body.colliders());
+        let Some(Hull {
+            shape,
+            local,
+            own,
+            groups,
+        }) = hull
         else {
             debug_warn!(
                 "character_controller_move: entity {} has no solid collider",
@@ -220,15 +246,14 @@ impl PhysicsWorld3D {
             self.write_cc_no_hit(base);
             return Ok(());
         };
-        // The mutable query pipeline borrows the collider set, so the shape is cloned (Arc).
-        let shape = collider.shared_shape().clone();
-        let own = collider.user_data as u32;
+        // The pose of the shape, not of the body: every look and every cast is made from it.
+        let position = root * local;
 
         // Only what is solid for the character: not its own body, no sensor, and its groups.
         let filter = QueryFilter::default()
             .exclude_rigid_body(handle)
             .exclude_sensors()
-            .groups(collider.collision_groups());
+            .groups(groups);
         // How far Rapier looks for `grounded`: the skin and 0.05 more.
         let reach = length(cc.offset) + 0.05;
 
@@ -440,9 +465,11 @@ impl PhysicsWorld3D {
             self.write_cc_no_hit(base);
             return Ok(());
         };
-        body_mut.set_next_kinematic_position(end);
-        if let Some(controller) = self.cc_controllers.get_mut(&entity_index) {
-            controller.2 = left;
+        let mut next = root;
+        next.translation += translation;
+        body_mut.set_next_kinematic_position(next);
+        if let Some(character) = self.cc_controllers.get_mut(&entity_index) {
+            character.grace = left;
         }
 
         match ground {

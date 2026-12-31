@@ -52,6 +52,7 @@ mod character;
 mod character_cast;
 mod character_comers;
 mod character_ground;
+mod character_hull;
 mod character_meets;
 mod collider_setters;
 mod collider_shape;
@@ -66,6 +67,7 @@ mod shapes;
 mod step;
 mod validate;
 
+use character::Character;
 use character_meets::MeetList;
 use collider_setters::active_collision_types;
 use shapes::{bvh_builder, compound_part, convex_builder, heightfield_builder, trimesh_builder};
@@ -237,14 +239,12 @@ pub struct PhysicsWorld3D {
     next_joint_id: u32,
     /// Mapping from stable joint ID (u32) to Rapier ImpulseJointHandle.
     joint_handles: FxHashMap<u32, ImpulseJointHandle>,
-    /// Mapping from ECS entity index → [`KinematicCharacterController`] instance
-    /// paired with the `apply_impulses_to_dynamic` flag, the climb grace left, in seconds, and
-    /// whether its moves list what they meet.
+    /// Mapping from ECS entity index → its [`Character`].
     ///
     /// Populated by [`add_character_controller`] and cleared by
     /// [`remove_character_controller`]. One controller per entity is supported;
     /// inserting a second controller for the same entity replaces the first.
-    cc_controllers: FxHashMap<u32, (KinematicCharacterController, bool, f32, bool)>,
+    cc_controllers: FxHashMap<u32, Character>,
     /// Compact slot index for each CC entity (entity_index → 0..MAX_CC_ENTITIES).
     cc_slot_indices: FxHashMap<u32, u32>,
     /// Counter for assigning compact CC slot indices.

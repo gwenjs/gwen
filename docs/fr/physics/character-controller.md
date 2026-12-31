@@ -41,6 +41,26 @@ export const HeroActor = defineActor(definePrefab([{ def: Position, defaults: { 
 
 `move(velocity, dt)` déplace le corps de `velocity * dt`, arrêté et dévié par ce qu'il touche. Le corps y est après le pas physique suivant. La gravité et le saut sont à votre charge. Appelez-le une fois par frame.
 
+### Le collider du héros
+
+Le premier collider solide et actif compte, à son décalage et avec sa rotation. Un capteur et un collider désactivé ne comptent pas. Sans aucun qui compte, `move()` laisse le héros où il est et `grounded` vaut `false`.
+
+L'origine de l'acteur reste là où vous la mettez. Pour une origine aux pieds, montez le collider de la moitié de sa hauteur. Cette capsule fait 1.6 m, montez-la donc de 0.8 m. Le héros repose alors avec son origine à un `skinWidth` au-dessus du sol.
+
+```ts check
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { onUpdate } from "@gwenjs/core/system";
+import { useCapsuleCollider, useCharacterController } from "@gwenjs/physics3d";
+
+export const FeetHeroActor = defineActor(definePrefab([]), () => {
+  const hero = useCharacterController();
+  useCapsuleCollider({ radius: 0.3, height: 1, offsetY: 0.8 });
+  const velocity = { x: 3, y: -5, z: 0 };
+
+  onUpdate((dt) => hero.move(velocity, dt));
+});
+```
+
 ## Options
 
 Ce sont les options 3D. Toutes sont facultatives. Les longueurs sont en mètres.
