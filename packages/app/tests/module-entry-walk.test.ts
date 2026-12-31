@@ -79,10 +79,11 @@ describe("resolveModuleEntry looks where an import from root does", () => {
     const deep = writeFileIn(path.join(pkg, "src", "deep"), "x.js", "");
     const other = game(pkg, "other");
     const unexported = manifest(path.join(pkg, "unexported"), { name });
+    const nulled = manifest(path.join(repo, "apps", "nulled"), { name, exports: null });
     const vendored = writeFileIn(path.join(pkg, "node_modules", "loose"), "x.js", "");
 
-    const roots = [pkg, deep, other, unexported, vendored];
-    const found = [self, self, installed, installed, installed];
+    const roots = [pkg, deep, other, unexported, nulled, vendored];
+    const found = [self, self, installed, installed, installed, installed];
     expect(roots.map((root) => given(root, name))).toEqual(found);
     expect(roots.map((root) => node(root, name))).toEqual(found);
 

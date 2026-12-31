@@ -19,7 +19,9 @@ import { foldersUp, packageFolder, realFolder } from "./package-walk";
  * The package is the one an import from `root` finds, from the real path of
  * `root`: the package of `root` itself when its nearest `package.json` has that
  * `name` and `exports`, else the first `node_modules/<name>` up with a
- * `package.json`. That first one decides: no copy above it is read.
+ * `package.json`. That first one decides: no copy above it is read. A
+ * `node_modules/<name>` folder with no `package.json` is passed over, as
+ * `require` does, though an `import` may stop there.
  *
  * The real path matters when `node_modules/<name>` is a symlink (pnpm): a loader
  * that keeps symlinks would resolve the module's own deps from the game.
