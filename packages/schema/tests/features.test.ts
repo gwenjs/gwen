@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -156,6 +157,45 @@ describe("schema features", () => {
       expect(found?.message, withoutResult.stdout).toContain("audioTimeScale");
     },
     TSC_TIMEOUT_MS * 2,
+  );
+
+  it(
+    "topLevel typechecks on the option rule only",
+    () => {
+      const head = `from: "@demo/viewer"`;
+      const forms = {
+        option: `call: "useViewer", ${head}, option: "clock"`,
+        imported: `import: "useViewer", ${head}`,
+        compared: `call: "useViewer", ${head}, argument: 0, value: "real"`,
+        service: `service: "viewer"`,
+      };
+      const source = [`import type { GwenFeatureRule } from "@gwenjs/schema";`];
+      for (const [name, keys] of Object.entries(forms)) {
+        source.push(`export const ${name}: GwenFeatureRule = { ${keys} };`);
+        source.push(`export const ${name}Top: GwenFeatureRule = { ${keys}, topLevel: true };`);
+      }
+      const runDir = mkdtempSync(join(tmpdir(), "gwen-top-level-types-"));
+      try {
+        writeFileSync(join(runDir, "index.ts"), `${source.join("\n")}\n`);
+        writeFileSync(
+          join(runDir, "tsconfig.json"),
+          JSON.stringify({
+            extends: join(fixtureRoot, "with", "tsconfig.json"),
+            include: ["index.ts"],
+          }),
+        );
+        const result = runTsc(runDir);
+        const refused = parseDiagnostics(result.stdout).map((one) => one.line);
+        expect(refused, result.stdout).toEqual(
+          ["importedTop", "comparedTop", "serviceTop"].map((name) =>
+            lineOf(runDir, `const ${name}:`),
+          ),
+        );
+      } finally {
+        rmSync(runDir, { recursive: true, force: true });
+      }
+    },
+    TSC_TIMEOUT_MS,
   );
 
   it("public-api.snap.json lists the feature exports", () => {
