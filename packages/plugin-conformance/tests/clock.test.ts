@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
+import { deflateSync } from "node:zlib";
 import ts from "typescript";
 import { expect, it, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
@@ -344,4 +346,263 @@ it("clock error texts", () => {
   for (const text of texts ?? []) {
     expect(text).toContain("`@gwenjs/plugin-conformance/clock-page`");
   }
+});
+
+it("clock check exported", async () => {
+  const manifest: unknown = JSON.parse(read("package.json"));
+  const snapshot: unknown = JSON.parse(read("public-api.snap.json"));
+  expect(manifest).toHaveProperty(["exports", "./clock"], {
+    types: "./dist/clock.d.ts",
+    import: "./dist/clock.js",
+  });
+  expect(read("vite.config.ts")).toContain("src/clock.ts");
+  expect(read("README.md")).toContain("`@gwenjs/plugin-conformance/clock`");
+  expect(read("README.md")).toContain("### `./clock`");
+  expect(snapshot).toHaveProperty(["./clock", "values"], ["DRAWING_VIEWPORT", "checkClock"]);
+  expect(snapshot).toHaveProperty(["./clock", "types"], ["CheckClockOptions", "ClockTarget"]);
+  const clock = await src<typeof import("../src/clock.js")>("clock");
+  const drawing = await src<typeof import("../src/drawing.js")>("drawing");
+  expect(clock.checkClock).toBeTypeOf("function");
+  // One viewport and one PNG reader for the suites.
+  expect(clock.DRAWING_VIEWPORT).toBe(drawing.DRAWING_VIEWPORT);
+});
+
+const [WIDTH, HEIGHT] = [800, 1120];
+
+function chunk(type: string, data: Uint8Array): Buffer {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(data.length);
+  head.write(type, 4, "latin1");
+  return Buffer.concat([head, data, Buffer.alloc(4)]);
+}
+
+type Rgb = readonly [r: number, g: number, b: number];
+/** `count` pixels of `colour`, row by row, in a box `width` pixels wide at (x, y). */
+type Patch = readonly [x: number, y: number, width: number, count: number, colour: Rgb];
+
+/** A PNG of `background`, with its patches. */
+function png(background: Rgb, patches: readonly Patch[], density = 1): Buffer {
+  const [width, height] = [WIDTH * density, HEIGHT * density];
+  const stride = width * 4 + 1;
+  const row = Buffer.alloc(stride);
+  for (let x = 0; x < width; x++) row.set([...background, 255], 1 + x * 4);
+  const raw = Buffer.alloc(height * stride);
+  for (let y = 0; y < height; y++) raw.set(row, y * stride);
+  for (const [left, top, across, count, colour] of patches) {
+    for (let i = 0; i < count; i++) {
+      const [x, y] = [left + (i % across), top + Math.floor(i / across)];
+      raw.set(colour, y * stride + 1 + x * 4);
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr.set([8, 6], 8);
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const chunks = [chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw, { level: 1 }))];
+  return Buffer.concat([signature, ...chunks, chunk("IEND", Buffer.alloc(0))]);
+}
+
+/** What the page answers to each name: the game time it ran. */
+const ANSWERS: Readonly<Record<string, number>> = {
+  none: 0,
+  "speed-1": 1.8333333333333333,
+  "speed-half": 0.8333333333333334,
+  "speed-0": 0,
+};
+
+interface Fake {
+  /** `undefined`: the page runs no `clockPage`. */
+  readonly show?: ((name: string) => Promise<unknown>) | undefined;
+  readonly width?: number;
+  readonly height?: number;
+  readonly density?: number;
+  readonly shot?: (name: string) => Uint8Array;
+}
+
+const WHITE: Rgb = [255, 255, 255];
+
+/** A page that runs the script of `checkClock`, its timers fired at once. */
+function fake(options: Fake = {}) {
+  const { width = WIDTH, height = HEIGHT, density = 1 } = options;
+  const blank = png(WHITE, []);
+  const shot = options.shot ?? (() => blank);
+  const show = "show" in options ? options.show : (name: string) => Promise.resolve(ANSWERS[name]);
+  let asked = "";
+  const names: string[] = [];
+  const evaluate = (script: string): Promise<unknown> =>
+    Promise.resolve(
+      runInNewContext(script, {
+        innerWidth: width,
+        innerHeight: height,
+        devicePixelRatio: density,
+        __gwenClock:
+          show &&
+          ((name: string) => {
+            names.push((asked = name));
+            return show(name);
+          }),
+        requestAnimationFrame: (next: () => void) => setImmediate(next),
+        setTimeout: (next: () => void) => setImmediate(next),
+      }),
+    );
+  return { names, evaluate, screenshot: () => Promise.resolve(shot(asked)) };
+}
+
+/** The messages of `checkClock`: each finding is a drawing one, with a hint. */
+async function messages(page: ReturnType<typeof fake>, density = 1): Promise<string[]> {
+  const { checkClock } = await src<typeof import("../src/clock.js")>("clock");
+  expect(checkClock, "checkClock is exported").toBeDefined();
+  if (!checkClock) throw new Error("checkClock");
+  const findings = await checkClock(page, { density });
+  for (const finding of findings) {
+    expect(finding.code).toBe("CONFORMANCE:DRAWING");
+    expect(finding.hint).toMatch(/\.$/);
+  }
+  return findings.map((finding) => finding.message);
+}
+
+it(
+  "clock cell read by colour",
+  async () => {
+    const sheet = await sheetOfPage();
+    /** The number and the colour of the cell the page must show for `name`. */
+    const right = (name: string): number => cellAt(sheet, ANSWERS[name] ?? 0) ?? -1;
+    const paint = (cell: number): Rgb => {
+      const [r, g, b] = cellColour(sheet, cell).colour;
+      return [r, g, b];
+    };
+    const [one, half, zero] = [right("speed-1"), right("speed-half"), right("speed-0")];
+    for (const density of [1, 2]) {
+      const side = (sheet.w ?? 0) * density;
+      const quarter = (side * side) / 4;
+      /** A page with `patches` for case `speed-1`, and the right cell for the two others. */
+      const page = (
+        patches: readonly Patch[],
+        background = WHITE,
+        under: readonly Patch[] = [],
+      ) => {
+        const full = (name: string): Patch => [300, 600, side, side * side, paint(right(name))];
+        const shots: Record<string, Buffer> = {
+          none: png(background, under, density),
+          "speed-1": png(background, [...under, ...patches], density),
+          "speed-half": png(background, [...under, full("speed-half")], density),
+          "speed-0": png(background, [...under, full("speed-0")], density),
+        };
+        return fake({ density, shot: (name) => shots[name] ?? png(background, under, density) });
+      };
+      const found = (...args: Parameters<typeof page>) => messages(page(...args), density);
+      // Anywhere on the screen, from a quarter of the pixels of the sprite.
+      const least: Patch = [10, 20, side / 2, quarter, paint(one)];
+      const good = page([least]);
+      expect(await messages(good, density)).toEqual([]);
+      expect(good.names).toEqual(["none", "speed-1", "speed-half", "speed-0"]);
+      const none = [`case "speed-1": no cell is seen, expected cell ${one}`];
+      expect(await found([])).toEqual(none);
+      expect(await found([[10, 20, side / 2, quarter - 1, paint(one)]])).toEqual(none);
+      expect(await found([[10, 20, side / 2, quarter, paint(half)]])).toEqual([
+        `case "speed-1": cell ${half} is seen, expected cell ${one}`,
+      ]);
+      const two = [Math.min(one, half), Math.max(one, half)].join(" and ");
+      expect(await found([least, [500, 20, side / 2, quarter, paint(half)]])).toEqual([
+        `case "speed-1": cells ${two} are seen, expected cell ${one}`,
+      ]);
+      // A channel may differ by 24.
+      const off = (by: number): Rgb => {
+        const [r, g, b] = paint(one).map((channel) =>
+          channel > 128 ? channel - by : channel + by,
+        );
+        return [r ?? 0, g ?? 0, b ?? 0];
+      };
+      expect(await found([[10, 20, side / 2, quarter, off(24)]])).toEqual([]);
+      expect(await found([[10, 20, side / 2, quarter, off(25)]])).toEqual(none);
+      // What was on the page before any case is not the sprite: black, or a cell colour.
+      expect(await found([least], [0, 0, 0])).toEqual([]);
+      expect(await found([], [0, 0, 0])).toEqual(none);
+      expect(await found([], paint(half), [])).toContain(none[0]);
+      const marked: readonly Patch[] = [[500, 20, side, side * side, paint(half)]];
+      expect(await found([least], WHITE, marked)).toEqual([]);
+      expect(await found([], WHITE, marked)).toEqual(none);
+    }
+    // A cell that is wrong in each case gives one finding for each.
+    const empty = fake({ shot: () => png(WHITE, []) });
+    expect(await messages(empty)).toEqual([
+      `case "speed-1": no cell is seen, expected cell ${one}`,
+      `case "speed-half": no cell is seen, expected cell ${half}`,
+      `case "speed-0": no cell is seen, expected cell ${zero}`,
+    ]);
+  },
+  SLOW_TEST_MS,
+);
+
+it(
+  "clock page that cannot be read",
+  async () => {
+    for (const density of [0, 1.5, 3]) {
+      expect(await messages(fake({ density }), density)).toEqual([
+        `density ${density} is not 1 or 2`,
+      ]);
+    }
+    const mute = { ...fake(), evaluate: () => Promise.resolve(null) };
+    expect(await messages(mute)).toEqual(["the page gave no state"]);
+    expect(await messages(fake({ show: undefined }))).toEqual(["the page does not run clockPage"]);
+    const unknown = (name: string) =>
+      fake({ show: (asked) => Promise.resolve(asked === name ? false : ANSWERS[asked]) });
+    expect(await messages(unknown("none"))).toEqual(['the page does not know the case "none"']);
+    expect(await messages(unknown("speed-half"))).toEqual([
+      'the page does not know the case "speed-half"',
+    ]);
+    const stuck = fake({
+      show: (name) => (name === "speed-1" ? new Promise(() => {}) : Promise.resolve(0)),
+    });
+    expect(await messages(stuck)).toEqual(['the case "speed-1" never ends']);
+    expect(await messages(fake({ density: 2 }))).toEqual(["the page is at density 2, not 1"]);
+    expect(await messages(fake({ width: 400, height: 300 }))).toEqual(["the page is 400x300"]);
+    expect(await messages(fake({ shot: () => Buffer.from("not a PNG") }))).toEqual([
+      "the screenshot is not a PNG that can be read",
+    ]);
+    const small = fake({ shot: () => png(WHITE, [], 2) });
+    expect(await messages(small)).toEqual(["the screenshot is 1600x2240"]);
+  },
+  SLOW_TEST_MS,
+);
+
+it(
+  "clock check entry imported",
+  async () => {
+    const fixture = await openFixture();
+    await editManifest(fixture.root, (manifest) => {
+      manifest.devDependencies = { "@gwenjs/plugin-conformance": "*" };
+    });
+    const lines = [
+      'import { checkClock } from "@gwenjs/plugin-conformance/clock";',
+      "export { checkClock };",
+      "",
+    ].join("\n");
+    await writeSource(fixture.root, "src/a.ts", lines);
+    await writeDeep(fixture.root, "tests/clock.test.ts", lines);
+    const report = await checkPluginPackage({ root: fixture.root, profile: "plugin" });
+    const imports = report.findings
+      .filter((finding) => finding.code.startsWith("CONFORMANCE:IMPORT_"))
+      .map((finding) => `${finding.code} ${finding.file}:${finding.line}`);
+    // The entry is for tests: `src` may not import it.
+    expect(imports).toEqual(["CONFORMANCE:IMPORT_FOREIGN_PLUGIN src/a.ts:1"]);
+  },
+  SLOW_TEST_MS,
+);
+
+/** The `en` and `fr` lines of code `name` in the table that generates the errors pages. */
+const texts = (name: string): string[] =>
+  read("errors.table.json").split(`"name": "${name}",`)[1]?.split("\n").slice(1, 3) ?? [];
+
+it("clock check error texts", () => {
+  const drawing = texts("DRAWING");
+  expect(drawing).toHaveLength(2);
+  for (const text of drawing) {
+    expect(text).toContain("`checkClock`");
+    expect(text).toContain("`@gwenjs/plugin-conformance/clock`");
+  }
+  const imports = texts("IMPORT_FOREIGN_PLUGIN");
+  expect(imports).toHaveLength(2);
+  for (const text of imports) expect(text).toContain("`@gwenjs/plugin-conformance/clock`");
 });

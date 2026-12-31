@@ -651,6 +651,48 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("both pages give the clock recipe", () => {
+    const recipe = [
+      "`@gwenjs/plugin-conformance/clock-page`",
+      "`clockPage(play)`",
+      "main scene",
+      "`@gwenjs/plugin-conformance/clock`",
+      "`checkClock(page, { density })`",
+      "`DRAWING_VIEWPORT`",
+      "1 and 2",
+      "`CONFORMANCE:DRAWING`",
+      "- `speed-1`",
+      "- `speed-half`",
+      "- `speed-0`",
+      // The limit: only a clip in game time has one answer.
+      "a slow CI gets the same answer for a clip that follows the game time",
+      "wall clock",
+      "until the screenshot",
+      "by chance be back on the first cell",
+    ];
+    const french: Record<string, string> = {
+      "main scene": "scène principale",
+      "1 and 2": "1 et 2",
+      "a slow CI gets the same answer for a clip that follows the game time":
+        "une CI lente obtient la même réponse pour un clip qui suit le temps de jeu",
+      "wall clock": "horloge murale",
+      "until the screenshot": "jusqu'à la capture",
+      "by chance be back on the first cell": "par hasard être revenu à la première case",
+    };
+    for (const page of PAGES) {
+      const body = section(page, "clock").join("\n");
+      expect(
+        recipe
+          .map((phrase) => (page === FR ? (french[phrase] ?? phrase) : phrase))
+          .filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+      const headings = ids(page);
+      expect(headings[headings.indexOf("hud") + 1], page).toBe("clock");
+      expect(section(page, "errors").join("\n"), page).toContain("`checkHud`, `checkClock`");
+    }
+  });
+
   it("both pages list the life cases", () => {
     const listed = [
       "`owners`",
