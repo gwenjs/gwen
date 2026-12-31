@@ -2,7 +2,7 @@
  * A game whose `vite.root` is `web` runs its `src` (#2337): built, and on the dev server, with
  * Vite given what `gwen dev` and `gwen build` give it. A cold dev server can load the page twice.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as listenOn } from "node:net";
 import { dirname, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -11,6 +11,7 @@ import { gwen } from "@gwenjs/vite";
 import {
   createGame,
   expectOneColdLoad,
+  linkWorkspace,
   serveDev,
   type Game,
   type GamePackage,
@@ -182,6 +183,81 @@ test("src wins", async ({ page }) => {
     "web/src/plugins/hud.ts": plugin("plugin of web"),
   });
   await expectStarts(page, root, ["plugin", "scene"]);
+});
+
+/** An actor, a local module and its plugin, a layout and a hook file in `src`, marked `of`. */
+function writeKinds(src: string, of: string, hooks: string): void {
+  write(src, {
+    "actors/hero.ts": `import { defineActor, definePrefab } from "@gwenjs/core/actor";
+export const Hero = defineActor(definePrefab([]), () => ({}));
+${mark(`actor of ${of}`)};
+`,
+    "layouts/level.ts": `import { defineLayout } from "@gwenjs/core/actor";
+export const Level = defineLayout(() => ({}));
+${mark(`layout of ${of}`)};
+`,
+    "modules/score.ts": `export default {
+  meta: { name: "score" },
+  mark: "module listed of ${of}",
+  setup(_, kit) { kit.addPlugin({ src: ${JSON.stringify(join(src, "own/score.ts"))} }); },
+};
+`,
+    "own/score.ts": plugin(`module plugin of ${of}`),
+    "hooks.ts": `import { defineHooks } from "@gwenjs/core";
+export const ${hooks} = defineHooks({});
+`,
+  });
+}
+
+test("src kinds win", async ({ page }) => {
+  const root = game({
+    "src/plugins/found.ts": `import { actors } from "virtual:gwen/actors";
+import { layouts } from "virtual:gwen/layouts";
+import { modules } from "virtual:gwen/local-modules";
+export default () => ({
+  name: "found",
+  async setup() {
+    for (const load of [...actors, ...Object.values(layouts)]) await load();
+    for (const each of modules) (globalThis.__src ??= []).push(each.mark);
+  },
+});
+`,
+  });
+  writeKinds(join(root, "src"), "src", "SrcHooks");
+  writeKinds(join(root, "web/src"), "web", "WebHooks");
+  // `gwen()` has none of the three virtual modules: the game adds their plugins.
+  linkWorkspace(root, ["vite"]);
+  write(root, {
+    "gwen.config.ts": `import { gwenVitePlugin } from "@gwenjs/vite";
+const found = ["gwen:actor", "gwen:layout", "gwen:local-modules"];
+const plugins = gwenVitePlugin({ actors: {}, layout: {} }).filter((each) => found.includes(each.name));
+export default { mainScene: "main", vite: { root: ${JSON.stringify(join(root, "web"))}, plugins } };
+`,
+  });
+  const types = join(root, ".gwen/types/hooks.d.ts");
+
+  const expectSrcKinds = async (url: string): Promise<void> => {
+    await page.goto(url);
+    await expect
+      .poll(() => wrote(page), { message: url })
+      .toEqual([
+        "module plugin of src",
+        "actor of src",
+        "layout of src",
+        "module listed of src",
+        "scene",
+      ]);
+    const hooks = existsSync(types) ? readFileSync(types, "utf8") : "";
+    expect(hooks, url).toContain("typeof SrcHooks");
+    expect(hooks, url).not.toContain("WebHooks");
+    expect(existsSync(join(root, "web/.gwen")), url).toBe(false);
+  };
+
+  const made = await built(root);
+  expect(made.failure).toBe("");
+  await expectSrcKinds(made.url);
+  rmSync(types);
+  await expectSrcKinds((await dev(root)).url);
 });
 
 test("actor hot", async ({ page }) => {
