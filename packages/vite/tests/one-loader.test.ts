@@ -303,10 +303,17 @@ it.runIf(__GWEN_DEV__)("named only", { timeout: TIMEOUT }, async () => {
 });
 
 it.runIf(__GWEN_DEV__)("unreadable throw", { timeout: TIMEOUT }, async () => {
-  const kits = { b: { hard: "noext" as const, top: BLOW } };
-  const config = game(kits, { listed: ["b"] });
-  const loaded = await run(config, { run: "load", loads: [{}] });
-  const scene = await run(game(kits, { scene: ["b"] }), { run: "build" });
+  // Node refuses `dep/lib`, a package with no `exports`, and jiti runs the file until it throws.
+  const kits = { b: { top: `import "dep/lib";\n${BLOW}` } };
+  const depending = (options: Game): string => {
+    const root = game(kits, options);
+    const dep = join(root, "../pkg/b/node_modules/dep");
+    write(join(dep, "package.json"), '{ "name": "dep", "version": "1.0.0" }');
+    write(join(dep, "lib.js"), "");
+    return root;
+  };
+  const loaded = await run(depending({ listed: ["b"] }), { run: "load", loads: [{}] });
+  const scene = await run(depending({ scene: ["b"] }), { run: "build" });
   // A build of Vite wraps the error of the package.
   for (const error of [loaded.loads?.[0]?.error, scene.error?.cause]) {
     expect(error?.message).toContain("kit blew");
@@ -335,29 +342,32 @@ it.runIf(__GWEN_DEV__)("missing file", { timeout: TIMEOUT }, async () => {
   }
 });
 
-it.runIf(__GWEN_DEV__)("double runs", { timeout: TIMEOUT }, async () => {
-  const twice = game(
+it.runIf(__GWEN_DEV__)("hard config once", { timeout: TIMEOUT }, async () => {
+  const root = game(
     { a: { js: true, brings: "b" }, b: {} },
     { listed: ["a", "b"], scene: ["b"], config: { hard: true } },
   );
-  const required = game({ b: { top: 'require("node:path");' } }, { listed: ["b"], scene: ["b"] });
-  for (const [root, options] of [
-    [twice, '{"n":5,"m":1}'],
-    [required, '{"n":5,"m":0}'],
-  ] as const) {
-    const built = await run(root, { run: "build" });
-    expect(built.error).toBeUndefined();
-    expect({ evals: evals(root, "b"), setups: setups(root, "b") }).toEqual({
-      evals: 2,
-      setups: [options],
-    });
-    expect(built.code?.split(mark("b"))).toHaveLength(2);
-    await run(root, { run: "dev" });
-    expect({ evals: evals(root, "b"), setups: setups(root, "b") }).toEqual({
-      evals: 2,
-      setups: [options],
-    });
-  }
+  const built = await run(root, { run: "build" });
+  expect({ error: built.error, evals: evals(root, "b") }).toEqual({ error: undefined, evals: 1 });
+  expect(setups(root, "b")).toEqual(['{"n":5,"m":1}']);
+  await run(root, { run: "dev" });
+  expect(evals(root, "b")).toBe(1);
+});
+
+it.runIf(__GWEN_DEV__)("double runs", { timeout: TIMEOUT }, async () => {
+  const root = game({ b: { top: 'require("node:path");' } }, { listed: ["b"], scene: ["b"] });
+  const built = await run(root, { run: "build" });
+  expect(built.error).toBeUndefined();
+  expect({ evals: evals(root, "b"), setups: setups(root, "b") }).toEqual({
+    evals: 2,
+    setups: ['{"n":5,"m":0}'],
+  });
+  expect(built.code?.split(mark("b"))).toHaveLength(2);
+  await run(root, { run: "dev" });
+  expect({ evals: evals(root, "b"), setups: setups(root, "b") }).toEqual({
+    evals: 2,
+    setups: ['{"n":5,"m":0}'],
+  });
   const thrown = game({ b: { top: BLOW } }, { scene: ["b"] });
   await run(thrown, { run: "build" });
   expect(evals(thrown, "b")).toBe(2);
@@ -426,7 +436,6 @@ it.runIf(__GWEN_DEV__)("reload rows", { timeout: TIMEOUT }, async () => {
   const rows: Row[] = [
     PLAIN_B,
     HARD_B,
-    { name: "brought hard", listed: "a", b: { hard: "noext" } },
     // Node read it: no reload reads it again, in the config or in the guard.
     { name: "brought plain", listed: "a", b: {} },
   ];
@@ -451,12 +460,38 @@ it.runIf(__GWEN_DEV__)("reload rows", { timeout: TIMEOUT }, async () => {
   );
 });
 
-it.runIf(__GWEN_DEV__)("reload installed", { timeout: TIMEOUT }, async () => {
-  const row: Row = { name: "installed", listed: "a", b: { hard: "noext" }, installedA: true };
-  for (const restart of MODES) {
-    const root = await reloaded(row, restart, [[2]]);
-    expect(reloads(root)[0]).toMatchObject({ config: "2", entry: "2" });
-  }
+const BROUGHT: Row = { name: "brought hard", listed: "a", b: { hard: "noext" } };
+
+it.runIf(__GWEN_DEV__)("reload brought once", { timeout: TIMEOUT }, async () => {
+  // Node brings `b` and keeps it: a reload reads the config again, not `b`.
+  const cases = MODES.flatMap((restart) =>
+    [false, true].map((installedA) => ({ restart, installedA })),
+  );
+  const seen = await pooled(cases, async ({ restart, installedA }) => {
+    const root = await reloaded({ ...BROUGHT, installedA }, restart, [[2]]);
+    return reloads(root)[0];
+  });
+  expect(seen).toEqual(cases.map(() => ({ config: "1", entry: "1", n: '{"n":6,"m":1}' })));
+});
+
+it.runIf(__GWEN_DEV__)("reload unchanged restart", { timeout: TIMEOUT }, async () => {
+  // A restart with nothing saved keeps what the one before read.
+  const seen = await pooled([HARD_B, BROUGHT], async (row) => {
+    const config = { hard: true };
+    const kits: Record<string, Kit> = { b: row.b };
+    if (row.listed === "a") kits["a"] = { js: true, brings: "b" };
+    const root = game(kits, { listed: [row.listed], scene: ["b"], config: { ...config, n: 5 } });
+    const steps = [step(row, 2, config), {}];
+    const done = await run(root, { run: "dev", restart: "config-file", steps });
+    expect(done.error).toBeUndefined();
+    return reloads(root);
+  });
+  const listed = { config: "2", entry: "2", n: '{"n":6,"m":0}' };
+  const brought = { config: "1", entry: "1", n: '{"n":6,"m":1}' };
+  expect(seen).toEqual([
+    [listed, listed],
+    [brought, brought],
+  ]);
 });
 
 it.runIf(__GWEN_DEV__)("reload twice", { timeout: TIMEOUT }, async () => {

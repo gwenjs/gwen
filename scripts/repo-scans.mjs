@@ -15,6 +15,8 @@ export const SCANS = [
   ["packages/app/tests/default-modules-docs.test.ts", "docs/api/app.md", "docs/fr/api/app.md", "packages/physics2d/src/**", "packages/physics3d/src/**"],
   ["packages/app/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/app/tests/kit-type.test.ts", "packages/kit/package.json", "packages/plugin-conformance/package.json"],
+  ["packages/app/tests/node-fallback-docs.test.ts", "docs/kit/custom-module.md", "docs/fr/kit/custom-module.md"],
+  ["packages/app/tests/node-fallback.test.ts", "packages/vite/tests/fixtures/one-loader/register.mjs"],
   ["packages/app/tests/screen-rate-docs.test.ts", "docs/api/app.md", "docs/fr/api/app.md", "docs/essentials/engine.md", "docs/fr/essentials/engine.md"],
   ["packages/camera-core/tests/bundle-externals.test.ts", "packages/*/src/**"],
   ["packages/camera-core/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],

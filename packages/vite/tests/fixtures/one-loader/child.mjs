@@ -3,8 +3,9 @@
  * child.mjs <job>`. The last line it prints is the result, as JSON.
  */
 
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { build, createServer } from "vite";
 import { gwen } from "@gwenjs/vite";
 import { loadRawGwenConfig } from "@gwenjs/app/resolve";
@@ -33,12 +34,18 @@ async function settle(run) {
   }
 }
 
+/** The Vite plugin of the game, when it has one (`probe.mjs`). */
+async function probes() {
+  const file = join(root, "probe.mjs");
+  return existsSync(file) ? [(await import(pathToFileURL(file).href)).default] : [];
+}
+
 async function built() {
   const result = await build({
     root,
     configFile: false,
     logLevel: "silent",
-    plugins: [gwen()],
+    plugins: [gwen(), ...(await probes())],
     build: { write: false, minify: false, rolldownOptions: { external } },
   });
   const outputs = [result].flat().flatMap((each) => each.output);
