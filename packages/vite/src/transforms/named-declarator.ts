@@ -5,6 +5,9 @@
  * A `defineActor` call under `satisfies`, `as` or another wrapper counts too, in a module-level
  * statement and when its arguments surely hold no name. Elsewhere one binding may make two actors,
  * and `(X, factory)` may be `(name, factory)`.
+ *
+ * Such an actor takes its binding as its name, in release too: an engine refuses a second actor of
+ * that name (`CORE:ACTOR_NAME_DUPLICATE`).
  */
 
 import type {
