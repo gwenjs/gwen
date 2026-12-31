@@ -15,6 +15,15 @@ import {
   type ModuleFeatureInput,
 } from "./names.js";
 
+/**
+ * Writes the place a message names for a use: `file:line` of the line the author wrote, or the file
+ * alone. `use.line` is a line of the text the scan read, the compiled one: no message writes it.
+ */
+export type PlaceOf = (use: FeatureUse) => string;
+
+/** The writer of a caller that has no source to read. */
+export const fileAlone: PlaceOf = (use) => use.file;
+
 /** `features` of the config: feature name to `true`, `false` or absent. */
 export type FeaturesOption = Readonly<Record<string, boolean | undefined>>;
 
@@ -32,7 +41,8 @@ export interface FeaturePlan {
 
 /** Why a feature is on, and whether a use proves it (a doubt does not). */
 interface Cause {
-  readonly text: string;
+  /** Read only to write a message: the place of a use costs a read of its source. */
+  readonly text: () => string;
   readonly sure: boolean;
 }
 
@@ -192,27 +202,29 @@ export function planFeatures(
  * Throws `VITE:FEATURE_OFF` for a use of a feature the config sets to `false`, and for a feature
  * that needs a `false` one. A use the scan only doubts does not fail: `gwen:features` warns at the
  * end of the build (see {@link leftOutWarning}).
+ * `place` writes where a use is in a message, and is called only when one is written.
  */
 export function resolveFeatures(
   plan: FeaturePlan,
   uses: readonly FeatureUse[] | undefined,
+  place: PlaceOf = fileAlone,
 ): Map<string, boolean> {
   const on = new Map<string, Cause>();
   for (const [name, value] of plan.fixed) {
-    if (value.on) on.set(name, { text: value.why, sure: true });
+    if (value.on) on.set(name, { text: () => value.why, sure: true });
   }
   for (const use of uses ?? []) {
     const fixed = plan.fixed.get(use.feature);
     if (fixed?.on === false) {
       if (use.doubt) continue;
       throw featureOff(
-        `${use.file}:${use.line} uses ${use.what}, but ${fixed.why}.`,
+        `${place(use)} uses ${use.what}, but ${fixed.why}.`,
         wayOut(fixed, use.feature, "remove this use"),
       );
     }
     const known = on.get(use.feature);
     if (known === undefined || (!known.sure && !use.doubt)) {
-      on.set(use.feature, { text: `${use.file}:${use.line} uses ${use.what}`, sure: !use.doubt });
+      on.set(use.feature, { text: () => `${place(use)} uses ${use.what}`, sure: !use.doubt });
     }
   }
   // `with`: a feature follows the ones it serves. Loop until nothing changes.
@@ -224,7 +236,7 @@ export function resolveFeatures(
       if (own?.on === false) {
         const cause = sure === undefined ? undefined : on.get(sure);
         if (sure !== undefined && cause !== undefined) {
-          throw sourceOn(own, sure, cause.text, entry);
+          throw sourceOn(own, sure, cause.text(), entry);
         }
         continue;
       }

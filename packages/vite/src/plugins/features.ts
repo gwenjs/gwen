@@ -12,6 +12,8 @@
  *   an installed package only when the game reaches it (`live.ts`).
  *   The modules that read a flag wait for the end of the scan, then get the value: the flag
  *   follows what is bundled, not what is under `src/`. A module that fails lets them go.
+ * - A message names the line the author wrote: the scan reads the compiled text, so the source is
+ *   read again, only to write one.
  */
 import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
@@ -20,7 +22,7 @@ import type { Plugin, Rolldown } from "vite";
 import { definersIn, sceneDefiners } from "../features/definer.js";
 import type { ModuleDefiners, SceneDefiner } from "../features/definer.js";
 import { definesOf, leftOutWarning, planFeatures, resolveFeatures } from "../features/flags.js";
-import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
+import type { FeaturePlan, FeaturesOption, PlaceOf } from "../features/flags.js";
 import { FeatureGraph } from "../features/graph.js";
 import { linkOf } from "../features/live.js";
 import type { DeclaredRule, FeatureUse, ModuleFeatureInput } from "../features/names.js";
@@ -92,7 +94,7 @@ export function gwenFeaturesPlugin(
   const packageOf = createPackageLookup();
   /** The definers that say where their options are. */
   let optioned: readonly SceneDefiner[] = [];
-  /** By id, what each module of the build has to do with them, for `sourceAt`. */
+  /** By id, what each module has to do with them, for `sourceAt`. Dev: of a refused module. */
   const defined = new Map<string, ModuleDefiners | undefined>();
   /** The cache of the dependency optimizer, with `/`: its chunks are package code. */
   let cacheDir = "";
@@ -121,15 +123,17 @@ export function gwenFeaturesPlugin(
   };
   const isPackage = (id: string): boolean => isPackageModule(id, root, packageOf);
   /**
-   * `file:line` of the first reached doubt of the feature in the source of the module: `use.line` is
-   * a line of the compiled text. The file alone when the source cannot be read or shows none.
+   * The `file:line` of a use in the source of its module: `use.line` is a line of the compiled text.
+   * It is the first use of the source with the same feature, `what` and doubt, and, when the use has
+   * a reach, one `asked` reaches. The file alone when the source cannot be read or shows none.
    */
   const sourceAt = (use: FeatureUse, asked: Asked | undefined): string => {
     const id = resolve(root, use.file);
     try {
       const source = readFileSync(id, "utf8");
       const { program } = parseModule(use.file, source);
-      const reach = isPackage(id) ? reachOf(program, source) : undefined;
+      // Dev asks for no reach: there, a use in a function of a package has none to be matched with.
+      const reach = use.reach === undefined ? undefined : reachOf(program, source);
       // The takes of the source: their offsets in the compiled text give other lines.
       const kit = defined.get(id);
       const found = featureUsesIn(
@@ -141,12 +145,40 @@ export function gwenFeaturesPlugin(
         () => program,
         reach,
         kit && { ...kit, takes: takesOf(program, reach) },
-      ).find((one) => one.doubt && one.feature === use.feature && reaches(one.reach, asked));
+      ).find(
+        (one) =>
+          one.feature === use.feature &&
+          one.what === use.what &&
+          one.doubt === use.doubt &&
+          reaches(one.reach, asked),
+      );
       return found === undefined ? use.file : `${use.file}:${found.line}`;
     } catch {
       // A virtual module has no file, and a source the parser refuses has no line.
       return use.file;
     }
+  };
+  /** The place writer of a build: the reach of a use is known once its graph has read it. */
+  const placeIn =
+    (graph: FeatureGraph): PlaceOf =>
+    (use) =>
+      sourceAt(use, graph.reached.get(use));
+  /**
+   * Dev: the definers of a module as its source writes them, the server having rewritten the
+   * imports of the text the scan read. A source that cannot be read or parsed has none.
+   */
+  const definersOfSource = async (
+    context: Rolldown.PluginContext,
+    id: string,
+  ): Promise<ModuleDefiners | undefined> => {
+    const path = pathWithoutQuery(id);
+    let takes;
+    try {
+      takes = takesOf(parseModule(path, readFileSync(path, "utf8")).program, undefined);
+    } catch {
+      return undefined;
+    }
+    return definersIn(context, optioned, id, takes, true);
   };
   const graphs = new Map<string, FeatureGraph>();
   /** By environment, the entries not watched yet: no parsed module imports them. */
@@ -263,7 +295,14 @@ export function gwenFeaturesPlugin(
             const file = shownPath(root, id);
             const at = [parse, undefined, found] as const;
             const uses = featureUsesIn(code, file, rules, ownerOf(id), owned, ...at);
-            resolveFeatures(own.plan, uses);
+            try {
+              resolveFeatures(own.plan, uses);
+            } catch {
+              // The module is refused: only now is its source read, to write the message.
+              const written = found && (await definersOfSource(this, id));
+              defined.set(pathWithoutQuery(id), written);
+              resolveFeatures(own.plan, uses, (use) => sourceAt(use, undefined));
+            }
           }
           return null;
         }
@@ -327,7 +366,7 @@ export function gwenFeaturesPlugin(
           loads = link?.loads ?? [];
           graph.record(id, uses, link?.module, link ? undefined : text);
           // A use of a false feature in the game fails here. In a package, the end of the scan says.
-          if (guarded && !packaged) resolveFeatures(plan, uses);
+          if (guarded && !packaged) resolveFeatures(plan, uses, placeIn(graph));
         } catch (error) {
           // The modules that wait for the scan must not keep the failed build open.
           graph.abort();
@@ -344,7 +383,9 @@ export function gwenFeaturesPlugin(
         for (const resolved of loads) {
           if (graph.discovered([resolved.id]).length > 0) watchLoad(this, graph, resolved, current);
         }
-        const values = await graph.settle(id, (found) => resolveFeatures(plan, found));
+        const values = await graph.settle(id, (found) =>
+          resolveFeatures(plan, found, placeIn(graph)),
+        );
         if (values === undefined) return null;
         return flagEdits(id, code, definesOf(plan, values), parse) ?? null;
       },
@@ -357,19 +398,19 @@ export function gwenFeaturesPlugin(
       if (error !== undefined) graph.abort();
       else {
         await Promise.all(graph.linking);
-        graph.finish((found) => resolveFeatures(plan, found));
+        graph.finish((found) => resolveFeatures(plan, found, placeIn(graph)));
         // A late module, and the edges of one that waited, show after the values are given.
-        graph.refuse(plan.fixed);
+        graph.refuse(plan.fixed, placeIn(graph));
       }
       // One message per doubted feature: a note when the flag is on to stay safe, a warning when
       // the config or a module fixes it to `false`.
       for (const use of graph.doubts()) {
         if (graph.values.get(use.feature) === true) {
           this.info(
-            `[gwen:features] "${use.feature}" is in the build to stay safe: ${use.file}:${use.line} has ${use.what}. Set features.${use.feature} in gwen.config.ts to decide.`,
+            `[gwen:features] "${use.feature}" is in the build to stay safe: ${placeIn(graph)(use)} has ${use.what}. Set features.${use.feature} in gwen.config.ts to decide.`,
           );
         } else if (error === undefined) {
-          const warning = leftOutWarning(plan, use, sourceAt(use, graph.reached.get(use)));
+          const warning = leftOutWarning(plan, use, placeIn(graph)(use));
           if (warning !== undefined) this.warn(warning);
         }
       }

@@ -60,7 +60,7 @@ export interface FeatureUse {
   /** What the use looks like, for a build note. */
   readonly what: string;
   readonly file: string;
-  /** 1-based. */
+  /** 1-based, in the text the scan read: the compiled one in the plugin. Messages do not write it. */
   readonly line: number;
   /** True when the scan cannot prove the use and turns the flag on to stay safe. */
   readonly doubt: boolean;
