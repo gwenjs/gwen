@@ -8,7 +8,9 @@ use super::*;
 pub(super) const R: f32 = 0.32;
 /// The slope limit of every hero of the matrix, as [`control`] sets it.
 const LIMIT_SIN: f32 = 0.719_339_8;
-/// The depth of a ledge over which it must be climbed: `R (1 - sin slopeLimit)`.
+/// The depth of a ledge over which it must be climbed: `R (1 - sin slopeLimit)`, 9 cm. It comes
+/// from a calculation. Observed on the base, which needs more: a round hero climbs from 12 to 19 cm
+/// deep at 4 m/s, 16 to 25 cm at 3 m/s, and from 20 to 32 cm, or never, at 1 m/s.
 pub(super) const LEDGE: f32 = R * (1.0 - LIMIT_SIN);
 
 type Turn = [f32; 4];
