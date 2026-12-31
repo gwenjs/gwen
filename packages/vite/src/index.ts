@@ -629,3 +629,4 @@ export type { GwenViteOptions, ActorPluginOptions } from "./types.js";
 
 export { ViteErrorCodes } from "./errors.generated.js";
 export { engineEntryAliases } from "./engine-entry-aliases.js";
+export { gwenLibrary } from "./library.js";

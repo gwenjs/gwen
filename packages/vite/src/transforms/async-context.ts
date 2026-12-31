@@ -14,10 +14,9 @@ import type {
   Node,
   Program,
   VariableDeclaration,
-  VariableDeclarator,
 } from "oxc-parser";
 import { walk, type WalkerThisContextEnter } from "../oxc/index.js";
-import { ASYNC_CONTEXT, ASYNC_EACH } from "../pipeline/built-imports.js";
+import { ASYNC_CONTEXT, ASYNC_EACH, BUILT_IMPORTS } from "../pipeline/built-imports.js";
 import { sceneSelf } from "./scene-self.js";
 import type { GwenSourceTransform, TransformContext, TransformEdit } from "../pipeline/types.js";
 
@@ -32,6 +31,8 @@ const RESUME = "__resume();";
 const LEAVE = '{ [Symbol.asyncDispose ?? Symbol.for("Symbol.asyncDispose")]: __leave }';
 const HELPER_IMPORT = `import { ${ASYNC_CONTEXT.name} as __asyncContext } from "${ASYNC_CONTEXT.module}";\n`;
 const EACH_IMPORT = `import { ${ASYNC_EACH.name} as __each } from "${ASYNC_EACH.module}";\n`;
+/** The helpers a written handler calls, today or in an older build. `asyncEach` wraps one loop. */
+const OPENERS = BUILT_IMPORTS.filter(({ name }) => name !== ASYNC_EACH.name);
 
 function isAsyncCallee(call: CallExpression, ctx: TransformContext): boolean {
   const bound = ctx.resolveCallee(call);
@@ -64,13 +65,45 @@ function isClass(node: Node): boolean {
   return node.type === "ClassDeclaration" || node.type === "ClassExpression";
 }
 
-function isNamed(node: Node, name: string): boolean {
-  return node.type === "Identifier" && node.name === name;
+/**
+ * The local names of the helpers a written handler calls. A build of a package drops the alias
+ * this transform gives them, so they are read from the import.
+ */
+function openers(program: Program): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const statement of program.body) {
+    if (statement.type !== "ImportDeclaration") continue;
+    for (const spec of statement.specifiers) {
+      if (spec.type !== "ImportSpecifier" || spec.imported.type !== "Identifier") continue;
+      const { name } = spec.imported;
+      const opens = OPENERS.some(
+        (helper) => helper.name === name && helper.module === statement.source.value,
+      );
+      if (opens) names.add(spec.local.name);
+    }
+  }
+  return names;
 }
 
-/** Whether `node` is a call of the helper `name`: this transform already wrote there. */
-function isCallOf(node: Node, name: string): boolean {
-  return node.type === "CallExpression" && isNamed(node.callee, name);
+/**
+ * Whether this transform, or an older build of it, already wrote `handler`: the handler itself
+ * calls one of `helpers`. A second pass leaves all of it, the `await` a lowered `await using`
+ * added included.
+ */
+function isWritten(
+  handler: ArrowFunctionExpression | Function,
+  helpers: ReadonlySet<string>,
+): boolean {
+  let found = false;
+  walk(handler, {
+    enter(this: WalkerThisContextEnter, node) {
+      if (node.type === "CallExpression" && node.callee.type === "Identifier") {
+        found ||= helpers.has(node.callee.name);
+      }
+      if (found || (node !== handler && isFunctionOrClass(node))) this.skip();
+    },
+  });
+  return found;
 }
 
 /** Whether an `await` of the handler itself is under `node`: it cannot move in a thunk. */
@@ -123,20 +156,8 @@ function pushBinding(
   edits.push({ kind: "insert", at: body.end, text: `${CLOSE} }` });
 }
 
-/**
- * The resource this transform writes: its presence says it already wrote there. A resource of the
- * user may be named the same way, so the `__leave` it holds is what tells.
- */
-function isLeave({ id, init }: VariableDeclarator): boolean {
-  if (id.type !== "Identifier" || !id.name.startsWith("__end")) return false;
-  if (init?.type !== "ObjectExpression") return false;
-  return init.properties.some((held) => held.type === "Property" && isNamed(held.value, "__leave"));
-}
-
-/** An `await using` this transform has not written in yet. */
 function isUsing(node: Node | null): node is VariableDeclaration {
-  if (node?.type !== "VariableDeclaration" || node.kind !== "await using") return false;
-  return !node.declarations.some(isLeave);
+  return node?.type === "VariableDeclaration" && node.kind === "await using";
 }
 
 type Loop = ForOfStatement | ForStatement;
@@ -179,8 +200,7 @@ function loopOf(node: Node): Loop | undefined {
   if (node.type === "LabeledStatement") return loopOf(node.body);
   if (node.type === "ForStatement") return isUsing(node.init) ? node : undefined;
   if (node.type !== "ForOfStatement") return undefined;
-  if (node.await) return isCallOf(node.right, "__each") ? undefined : node;
-  return isUsing(node.left) ? node : undefined;
+  return node.await || isUsing(node.left) ? node : undefined;
 }
 
 /** `loops` counts the `for await`, which need `__each`. `awaits` counts all the rest. */
@@ -226,7 +246,6 @@ function collect(
       if (isUsingBlock(node)) edits.push({ kind: "insert", at: node.start + 1, text: " try {" });
       if (node.type !== "AwaitExpression") return;
       awaitDepth += 1;
-      if (isCallOf(node.argument, "__wait")) return;
       pushAwait(edits, node);
       awaits += 1;
     },
@@ -284,6 +303,7 @@ export const asyncContext: GwenSourceTransform = {
   run(program, ctx) {
     const edits: TransformEdit[] = [];
     const isSelfEnter = sceneSelf(program, ctx);
+    const helpers = openers(program);
     let awaits = 0;
     let loops = 0;
     walk(program, {
@@ -292,7 +312,7 @@ export const asyncContext: GwenSourceTransform = {
         const typed = node.arguments.some(isAsyncHandler) && isSelfEnter(node);
         if (!typed && !isAsyncCallee(node, ctx)) return;
         for (const argument of node.arguments) {
-          if (!isAsyncHandler(argument)) continue;
+          if (!isAsyncHandler(argument) || isWritten(argument, helpers)) continue;
           const found = instrument(argument, edits, typed);
           awaits += found.awaits;
           loops += found.loops;

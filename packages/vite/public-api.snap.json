@@ -1,6 +1,13 @@
 {
   ".": {
-    "values": ["ViteErrorCodes", "default", "engineEntryAliases", "gwen", "gwenVitePlugin"],
+    "values": [
+      "ViteErrorCodes",
+      "default",
+      "engineEntryAliases",
+      "gwen",
+      "gwenLibrary",
+      "gwenVitePlugin"
+    ],
     "types": [
       "ActorPluginOptions",
       "CoreVariant",

@@ -26,7 +26,9 @@ function ${HELPER}(options, found) {
 /** The options this unit already wrote: a second pass leaves them. */
 export function isJoined(options: Node): boolean {
   if (options.type !== "CallExpression" || options.callee.type !== "Identifier") return false;
-  return options.callee.name === HELPER;
+  const { name } = options.callee;
+  // A bundler renames the second helper of a chunk to `__gwenDeps$1`.
+  return name === HELPER || name.startsWith(`${HELPER}$`);
 }
 
 function isDepsKey(property: ObjectExpression["properties"][number]): boolean {
