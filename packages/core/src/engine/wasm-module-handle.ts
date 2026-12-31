@@ -6,31 +6,16 @@
 
  */
 
-import type { WasmMemoryRegion } from "@gwenjs/schema";
+import type {
+  WasmChannelOptions,
+  WasmMemoryRegion,
+  WasmRegionView as WasmRegionViewContract,
+  WasmRingBuffer as WasmRingBufferContract,
+} from "@gwenjs/schema";
 
 // ─── Memory region types ─────────────────────────────────────────────────────
 
-export type { WasmMemoryRegion };
-
-/**
- * Configuration for a ring-buffer channel between TypeScript and WASM.
- */
-export interface WasmChannelOptions {
-  /** Stable name used to access the channel: `handle.channel('commands')`. */
-  name: string;
-  /** Data flow direction. */
-  direction: "ts→wasm" | "wasm→ts";
-  /** Maximum number of items in the ring buffer. */
-  capacity: number;
-  /** Size of one item in bytes. Must be a multiple of 4. */
-  itemByteSize: number;
-  /**
-   * Optional explicit byte offset override. When omitted, the engine
-   * auto-detects the offset by calling `gwen_{name}_ring_ptr()` on the
-   * module exports. Falls back to 65536 if neither is available.
-   */
-  byteOffset?: number;
-}
+export type { WasmChannelOptions, WasmMemoryRegion };
 
 /**
  * Named memory regions and optional ring-buffer channels for a WASM module.
@@ -54,7 +39,7 @@ export interface WasmMemoryOptions {
  * agents.f32[0] = 1.0   // always live — never stale after memory.grow()
  * ```
  */
-export class WasmRegionView {
+export class WasmRegionView implements WasmRegionViewContract {
   constructor(
     private readonly _memory: WebAssembly.Memory,
     private readonly _def: WasmMemoryRegion,
@@ -149,7 +134,7 @@ export class WasmRegionView {
  * }
  * ```
  */
-export class WasmRingBuffer {
+export class WasmRingBuffer implements WasmRingBufferContract {
   private readonly _memory: WebAssembly.Memory;
   private readonly _byteOffset: number;
   private readonly _capacity: number;

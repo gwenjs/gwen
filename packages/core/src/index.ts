@@ -96,8 +96,8 @@ export type {
   GwenPluginNotFoundErrorOptions,
 } from "./core/error-classes/plugin";
 export type { WasmMemoryRegion } from "@gwenjs/schema";
-export type { WasmMemoryOptions, WasmChannelOptions } from "./engine/wasm-module-handle";
-export type { WasmRegionView, WasmRingBuffer } from "./engine/wasm-module-handle";
+export type { WasmChannelOptions, WasmRegionView, WasmRingBuffer } from "@gwenjs/schema";
+export type { WasmMemoryOptions } from "./engine/wasm-module-handle";
 
 export { createLogger, GwenLogger, consoleLogProvider } from "./logger/index";
 export type { CreateLoggerOptions, IGwenLogger } from "./logger/index";

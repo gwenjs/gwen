@@ -253,9 +253,13 @@
       "VisualStyle",
       "VitePlugin",
       "ViteUserConfig",
+      "WasmChannelOptions",
       "WasmEngineBase",
       "WasmEntityId",
       "WasmMemoryRegion",
+      "WasmModuleHandle",
+      "WasmRegionView",
+      "WasmRingBuffer",
       "WasmSurfaceHandle",
       "WasmSurfaceSpec",
       "WorldTransform"
