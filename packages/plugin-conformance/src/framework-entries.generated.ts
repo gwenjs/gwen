@@ -166,6 +166,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "defineComponent",
     "defineHooks",
     "emit",
+    "getComponentAfterPendingOps",
     "isEntityDormant",
     "onCleanup",
     "reportRejectedHook",
