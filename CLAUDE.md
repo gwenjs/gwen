@@ -273,8 +273,8 @@ that need it. Inside a scene it also installs the pool and destroys it on scene 
 
 `defineGwenModule` is the build-time equivalent of `definePlugin`. Modules run in Node.js
 (not the browser) and extend the framework itself: adding plugins,
-registering auto-imports, and extending the Vite config. They are declared by package name in
-`gwen.config.ts → modules`.
+registering auto-imports, and extending the Vite config. `gwen.config.ts → modules` takes the
+modules as values, imported from `<package>/module`.
 
 ---
 

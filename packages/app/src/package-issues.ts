@@ -8,6 +8,7 @@ import { satisfies, validRange } from "semver";
 import { isRecord } from "./kit-validators";
 import { FRAMEWORK_PACKAGES } from "./package-framework";
 import { choseCopy, type GameFolder } from "./package-overrides";
+import { foldersUp, packageFolder, realFolder } from "./package-walk";
 
 /** One peer of one kit that the game misses or gets wrong. */
 export interface PackageIssue {
@@ -60,20 +61,9 @@ function readManifest(dir: string): Record<string, unknown> | undefined {
   }
 }
 
-/** `from` and every folder above it, nearest first. */
-function foldersUp(from: string): string[] {
-  const parent = path.dirname(from);
-  return parent === from ? [from] : [from, ...foldersUp(parent)];
-}
-
 function isWorkspaceRoot(dir: string): boolean {
   if (existsSync(path.join(dir, "pnpm-workspace.yaml"))) return true;
   return readManifest(dir)?.["workspaces"] !== undefined;
-}
-
-/** The real path of `root`, or its absolute path when it does not exist. */
-function gameFolder(root: string): string {
-  return existsSync(root) ? realpathSync(root) : path.resolve(root);
 }
 
 /**
@@ -82,7 +72,7 @@ function gameFolder(root: string): string {
  * not check that the workspace lists the game.
  */
 export function gameFolders(root: string): string[] {
-  const folders = foldersUp(gameFolder(root));
+  const folders = foldersUp(realFolder(root));
   const top = folders.findIndex(isWorkspaceRoot);
   return folders.slice(0, top === -1 ? 1 : top + 1);
 }
@@ -112,13 +102,10 @@ export function readListedPackages(root: string): ReadonlyMap<string, string> {
 
 /** `name` as Node finds it from `from`: in the first `node_modules` up that holds it. */
 function findPackage(from: string, name: string): Found | undefined {
-  for (const folder of foldersUp(from)) {
-    const dir = path.join(folder, "node_modules", name);
-    if (!existsSync(path.join(dir, "package.json"))) continue;
-    const manifest = readManifest(dir);
-    return manifest && { dir: realpathSync(dir), manifest };
-  }
-  return undefined;
+  const dir = packageFolder(from, name);
+  if (dir === undefined) return undefined;
+  const manifest = readManifest(dir);
+  return manifest && { dir: realpathSync(dir), manifest };
 }
 
 function isPlugin(name: string, copies: readonly (Found | undefined)[]): boolean {
@@ -213,7 +200,7 @@ export function readPackageIssues(root: string, kits?: readonly string[]): Packa
 
 /** `readPackageIssues` for the modules of a graph, where a module may bring another one. */
 export function readIssues(root: string, by: Bringers, kits?: readonly string[]): PackageIssue[] {
-  const game = gameFolder(root);
+  const game = realFolder(root);
   const listed = readListedPackages(game);
   const folders = gameFolders(game).map((dir) => ({ dir, manifest: readManifest(dir) }));
   return (kits ?? [...listed.keys()]).flatMap((name) => {
@@ -242,7 +229,7 @@ export function readSlotIssue(
   askedBy: string,
   name: string,
 ): SlotPackage | undefined {
-  const game = gameFolder(root);
+  const game = realFolder(root);
   const kit = findKit(game, askedBy, by);
   const add = kit ? askedBy : name;
   const peer = readIssues(root, by, [askedBy]).find((each) => each.package === name);

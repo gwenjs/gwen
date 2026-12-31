@@ -9,14 +9,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { resolveModuleEntry } from "../src/module-entry";
-import {
-  install,
-  manifest,
-  modules,
-  removeFolders,
-  tempFolder,
-  writeFileIn,
-} from "./package-fixture";
+import { manifest, modules, removeFolders, tempFolder, writeFileIn } from "./package-fixture";
 
 afterEach(removeFolders);
 

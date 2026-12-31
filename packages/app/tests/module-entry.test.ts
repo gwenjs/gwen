@@ -2,7 +2,7 @@
  * @file Default loader and `@gwenjs/app/resolve` entry for `<pkg>/module`.
  *
  * Real packages live under a temp `node_modules`. The directory is removed
- * in `finally`. `loadModule` loads a package by name, as it did for a name in `modules`.
+ * in `finally`.
  */
 
 import { spawnSync } from "node:child_process";
@@ -11,8 +11,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { GwenError } from "@gwenjs/schema";
-import { loadModule } from "../src/module-import";
 import { resolveModuleEntry } from "../src/module-entry";
 import * as resolveEntry from "../src/resolve";
 
@@ -50,7 +48,7 @@ describe("@gwenjs/app/resolve entry", () => {
 });
 
 describe("GwenApp default module loader", () => {
-  it('loads a package from its ./module entry, not from "."', async () => {
+  it('loads a package from its ./module entry, not from "."', () => {
     const root = mkdtempSync(join(tmpdir(), "gwen-app-entry-"));
     try {
       installPackage(
@@ -62,14 +60,15 @@ describe("GwenApp default module loader", () => {
           "mod.js": moduleSource("from-module"),
         },
       );
-      const loaded = await loadModule("mod-split", undefined, undefined, root);
-      expect(loaded.meta.name).toBe("from-module");
+      expect(resolveModuleEntry(root, "mod-split")).toBe(
+        join(realpathSync(root), "node_modules", "mod-split", "mod.js"),
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
   });
 
-  it("rejects with the module-entry code and the package name when the package has no ./module export", async () => {
+  it("rejects with the module-entry code and the package name when the package has no ./module export", () => {
     const root = mkdtempSync(join(tmpdir(), "gwen-app-entry-"));
     const name = "mod-dot-only";
     try {
@@ -79,31 +78,10 @@ describe("GwenApp default module loader", () => {
         { exports: { ".": "./index.js" } },
         { "index.js": moduleSource("dot-only") },
       );
-      const pending = loadModule(name, undefined, undefined, root);
-      await expect(pending).rejects.toMatchObject({ code: "APP:MODULE_ENTRY_MISSING" });
-      await expect(pending).rejects.toThrow(name);
-      await expect(pending).rejects.toThrow("./module");
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("a malformed package.json loads with the load code and no install hint", async () => {
-    const root = mkdtempSync(join(tmpdir(), "gwen-app-entry-"));
-    const name = "mod-bad-json";
-    try {
-      const dir = join(root, "node_modules", name);
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, "package.json"), "{");
-      const caught: unknown = await loadModule(name, undefined, undefined, root).catch(
-        (error: unknown) => error,
-      );
-      expect(caught).toBeInstanceOf(GwenError);
-      if (!(caught instanceof GwenError)) return;
-      expect(caught.code).toBe("APP:MODULE_LOAD_FAILED");
-      expect(caught.message).toContain("JSON");
-      expect(caught.hint).toBeUndefined();
-      expect(caught.message.includes("gwen add")).toBe(false);
+      const resolve = () => resolveModuleEntry(root, name);
+      expect(resolve).toThrow(expect.objectContaining({ code: "APP:MODULE_ENTRY_MISSING" }));
+      expect(resolve).toThrow(name);
+      expect(resolve).toThrow("./module");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
