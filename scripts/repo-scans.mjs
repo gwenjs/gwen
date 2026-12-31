@@ -35,6 +35,7 @@ export const SCANS = [
   ["packages/core/tests/entries/no-internal-importer.test.ts", "packages/*/tests/**", "packages/*/bench/**"],
   ["packages/core/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
   ["packages/core/tests/errors-truth.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
+  ["packages/core/tests/errors/outer-name.test.ts", "docs/kit/custom-plugin.md", "docs/fr/kit/custom-plugin.md"],
   ["packages/core/tests/hmr/old-scene-path-removed.test.ts", "packages/vite/src/**"],
   ["packages/core/tests/hooks/declared-hooks-fired.test.ts", "packages/{camera-core,renderer-core}/src/**"],
   ["packages/core/tests/hooks/report-rejected-hook-public.test.ts", "docs/kit/custom-plugin.md", "docs/fr/kit/custom-plugin.md", "packages/plugin-conformance/src/**"],
