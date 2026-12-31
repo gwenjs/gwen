@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { preview, type InlineConfig } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
 import { gwen } from "../src/index.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
@@ -132,6 +133,95 @@ describe("dev flag follows Vite DEV", () => {
         if (previous === undefined) delete process.env.NODE_ENV;
         else process.env.NODE_ENV = previous;
       }
+    },
+    120_000,
+  );
+});
+
+interface Flags {
+  flag: boolean;
+  viteDev: boolean;
+  gwenDev: boolean;
+}
+
+/** The flags a real dev server gives the probe module. `config` is added to the server's own. */
+async function servedFlags(config: InlineConfig = {}): Promise<Flags> {
+  const server = await createServer({
+    configFile: false,
+    root: fixture(),
+    logLevel: "silent",
+    appType: "custom",
+    plugins: [gwenVitePlugin()],
+    server: { middlewareMode: true, hmr: false },
+    ...config,
+  });
+  try {
+    const mod = await server.ssrLoadModule("/src/probe.ts");
+    return mod["readFlags"]();
+  } finally {
+    await server.close();
+  }
+}
+
+/** Runs `body` with `NODE_ENV` set to `value`, or unset, and puts the old value back. */
+async function withNodeEnv(value: string | undefined, body: () => Promise<void>): Promise<void> {
+  const previous = process.env.NODE_ENV;
+  try {
+    if (value === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = value;
+    await body();
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+}
+
+describe("a dev server does not read NODE_ENV for the flag", () => {
+  // `viteDev` is Vite's own `import.meta.env.DEV`: it still follows NODE_ENV.
+  const served = { flag: true, viteDev: false, gwenDev: true };
+
+  it.runIf(__GWEN_DEV__)(
+    "a dev server with NODE_ENV=production sets the flag to true in both modes",
+    async () => {
+      await withNodeEnv("production", async () => {
+        expect(await servedFlags(), "default mode").toEqual(served);
+        expect(await servedFlags({ mode: "production" }), "mode production").toEqual(served);
+      });
+    },
+    120_000,
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "the config of gwen dev with NODE_ENV=production sets the flag to true",
+    async () => {
+      await withNodeEnv("production", async () => {
+        const flags = await servedFlags({
+          mode: "development",
+          define: { __GWEN_DEV__: "true" },
+        });
+        expect(flags).toEqual(served);
+      });
+    },
+    120_000,
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "a dev server started after a preview of the same process sets the flag to true",
+    async () => {
+      await withNodeEnv(undefined, async () => {
+        const previewed = await preview({
+          configFile: false,
+          root: fixture(),
+          logLevel: "silent",
+          plugins: [gwenVitePlugin()],
+          // Vite looks up `localhost` from `server.host` for a preview too.
+          server: { host: "127.0.0.1" },
+          preview: { host: "127.0.0.1", port: 0 },
+        });
+        await previewed.close();
+        expect(process.env.NODE_ENV, "a preview leaves NODE_ENV").toBe("production");
+        expect(await servedFlags()).toEqual(served);
+      });
     },
     120_000,
   );
