@@ -10,7 +10,7 @@ import {
 } from "#gwen/actor";
 import { onEnter, useOwnerScene, useScenes } from "#gwen/scene";
 import { getCurrentScope } from "@gwenjs/kit";
-import type { HexColor, VisualEntry } from "@gwenjs/schema";
+import { CoreErrorCodes, type HexColor, type VisualEntry } from "@gwenjs/schema";
 import { CASES, DRAWING_VIEWPORT, centreOf, type Actor } from "./drawing/cases.js";
 import { PICTURES } from "./drawing/pictures.js";
 
@@ -35,7 +35,7 @@ const isUnknownScene = (error: unknown): boolean =>
   typeof error === "object" &&
   error !== null &&
   "code" in error &&
-  error.code === "CORE:SCENE_UNKNOWN";
+  error.code === CoreErrorCodes.SCENE_UNKNOWN;
 
 /**
  * The content of the main scene and of the scene "drawing-under": together they draw every case
