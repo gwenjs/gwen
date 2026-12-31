@@ -32,6 +32,7 @@ const DECLARED_IN_SCHEMA: ReadonlySet<string> = new Set([
   "EngineFrame",
   "GwenWasmModules",
   "WasmModuleHandle",
+  "WasmModuleOptions",
 ]);
 
 const EXPORT_FROM = /export\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']([^"']+)["']/g;

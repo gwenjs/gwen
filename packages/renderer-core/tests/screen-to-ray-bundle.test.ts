@@ -45,6 +45,7 @@ async function bundleOf(entry: string): Promise<string> {
 it("bundled only when imported", async () => {
   expect((await bundleOf("src/ray.ts")).includes(RAY)).toBe(true);
   expect((await bundleOf("src/other.ts")).includes(RAY)).toBe(false);
+  expect((await bundleOf("src/ray.ts")).includes(WORLD)).toBe(false);
 });
 
 it("screenToWorld is bundled only when imported", async () => {
