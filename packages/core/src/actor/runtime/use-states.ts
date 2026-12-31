@@ -1,5 +1,6 @@
 /** @file `useStates()`: the state machine of one actor. */
 
+import { uncheckedAt } from "@gwenjs/kit";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context.js";
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { GwenScope } from "../../context/scope.js";
@@ -8,12 +9,14 @@ import { _actorCtx, _actorScopes, _poolOf } from "./actor-context";
 import { hasEnded } from "./end-actor";
 import { _inState, runInActor } from "./run-in-actor";
 import type { ActorContext } from "./define-actor";
+import type { VoidFn } from "./types";
 
 /** One state of {@link useStates}: what runs while it is the current one. */
 export interface State {
   /**
-   * The state is entered. What it makes with `useTimer`, `onUpdate`, `useHook` and `onCleanup` ends
-   * at `exit`. A `useSequence` made here is reset at `exit`, and its `play()` then does nothing.
+   * The state is entered. What it makes with `useTimer`, `onUpdate`, `useHook`, `onCleanup`,
+   * `onEnable` and `onDisable` ends at `exit`. A release still calls the `onDisable` of the live
+   * state. A `useSequence` made here is reset at `exit`, and its `play()` then does nothing.
    */
   enter?(): void;
   /** Once per update, with the delta time in seconds, while the state is the current one. */
@@ -36,6 +39,53 @@ export interface States<S extends string> {
 
 /** A state scope shares the id of its actor: dropping it must not lift the isolation of the actor. */
 function keepIsolation(): void {}
+
+/** The callbacks claimed from an `enter`: no other `useStates()` claims one again. */
+const claimed = /* @__PURE__ */ new WeakSet<VoidFn>();
+/** The `enter`s and their callbacks now running. A loop may be on a list, so none may shrink. */
+let pinned = 0;
+/** Stands for the callback of an ended state until its list can shrink. */
+function ended(): void {}
+
+/**
+ * Add to `made` what an `enter` put on `list` from `from` on. Each one stays at its place, so a loop
+ * on the list still reaches it, and pins the lists while it runs.
+ */
+function claim(list: VoidFn[], from: number, made: VoidFn[] | null): VoidFn[] | null {
+  for (let i = from; i < list.length; i++) {
+    const fn = uncheckedAt(list, i);
+    if (fn === ended || claimed.has(fn)) continue;
+    const call = (): void => {
+      pinned += 1;
+      try {
+        fn();
+      } finally {
+        pinned -= 1;
+      }
+    };
+    claimed.add(call);
+    list[i] = call;
+    (made ??= []).push(call);
+  }
+  return made;
+}
+
+/** Put {@link ended} where `list` holds one of `made`: no index moves. */
+function silence(list: VoidFn[], made: readonly VoidFn[]): void {
+  for (let i = 0; i < list.length; i++) {
+    if (made.includes(uncheckedAt(list, i))) list[i] = ended;
+  }
+}
+
+/** Remove each {@link ended} from `list`. */
+function compact(list: VoidFn[]): void {
+  let kept = 0;
+  for (let i = 0; i < list.length; i++) {
+    const fn = uncheckedAt(list, i);
+    if (fn !== ended) list[kept++] = fn;
+  }
+  list.length = kept;
+}
 
 /**
  * A state machine for the actor whose factory is running.
@@ -74,6 +124,10 @@ export function useStates<S extends string>(
   let entering: GwenScope | null = null;
   /** An `enter` or an `exit` is running. */
   let busy = false;
+  /** The `onEnable` and `onDisable` that the entered state made. */
+  let made: VoidFn[] | null = null;
+  /** An {@link ended} of this machine may still be on a list. */
+  let stale = false;
 
   /** Run `fn` as this actor, on its engine, with `scope` current. */
   function run(scope: GwenScope, fn: () => void): void {
@@ -108,6 +162,21 @@ export function useStates<S extends string>(
     }
   }
 
+  /** Silence what the `enter` of the ended state made, and remove it once no list is pinned. */
+  function forget(): void {
+    if (made !== null) {
+      silence(instance._enable, made);
+      silence(instance._disable, made);
+      made = null;
+      stale = true;
+    }
+    if (stale && pinned === 0) {
+      stale = false;
+      compact(instance._enable);
+      compact(instance._disable);
+    }
+  }
+
   /** Enter `current`, in a scope of its own under the scope of the actor. */
   function enter(): void {
     const hookable = new ScopedHookable(instance._scope);
@@ -116,11 +185,17 @@ export function useStates<S extends string>(
     hookable.setIsolationForget(keepIsolation);
     const state = states[current];
     const mark = instance._release.length;
+    const enables = instance._enable.length;
+    const disables = instance._disable.length;
     entered = entering = scope;
+    pinned += 1;
     try {
       run(scope, () => state.enter?.());
     } finally {
+      pinned -= 1;
       entering = null;
+      made = claim(instance._enable, enables, made);
+      made = claim(instance._disable, disables, made);
       // The timers and sequences made here end with the state, not with the life.
       for (const cancel of instance._release.splice(mark)) scope.onCleanup(cancel);
       // The life ended inside `enter`.
@@ -138,6 +213,7 @@ export function useStates<S extends string>(
     }
     // An `exit` that ended the life enters nothing.
     if (!over) {
+      forget();
       current = to;
       try {
         enter();
@@ -176,6 +252,8 @@ export function useStates<S extends string>(
   instance._enable.push(enter);
   instance._disable.push(end);
   instance._destroy.push(end);
+  // After the `onDisable` loop of a release or of a failed reuse, which still calls the live ones.
+  instance._release.push(forget);
   // First, so that a `go` of any `onReset` reaches the new life.
   instance._reset.unshift(() => {
     over = false;

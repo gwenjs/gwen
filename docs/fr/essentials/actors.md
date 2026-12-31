@@ -788,6 +788,8 @@ export const EnemyActor = defineActor(definePrefab([]), () => {
 
 - Seul l'état courant est mis à jour.
 - Ce que `enter` crée (un `useTimer`, par exemple) s'arrête à `exit`.
+- Un `onEnable` ou un `onDisable` créé dans `enter` finit avec son état. Un retour dans le pool appelle encore le `onDisable` de l'état courant.
+- Un `onReset`, `onStart` ou `onDestroy` créé dans `enter` ne finit pas avec l'état : créez-le dans la factory.
 - Un `useSequence` est différent : créez-le dans la factory, `play()` dans `enter`, `reset()` dans `exit`.
 - Un `go` appelé dans `enter` ou `exit` attend la mise à jour suivante.
 - Un `go` vers l'état courant ne fait rien.
@@ -828,6 +830,21 @@ export const BulletActor = defineActor(BulletPrefab, () => {
   onDestroy(()     => { /* pool complètement détruit */ })
 })
 ```
+
+Une pause n'est pas un retour dans le pool : `scope.pause()` et `scope.resume()` n'appellent ni `onEnable` ni `onDisable`. Prenez `onEnable` et `onDisable` pour ce qui suit le pool, et le `onStateChange` du scope de l'acteur pour ce qui doit aussi s'arrêter pendant une pause.
+
+```ts check
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
+import { getCurrentScope } from '@gwenjs/kit'
+
+export const DroneActor = defineActor(definePrefab([]), () => {
+  getCurrentScope()?.onStateChange((state) => {
+    console.log(state === 'active' ? 'lancer le bourdonnement' : 'couper le bourdonnement')
+  })
+})
+```
+
+`onStateChange` entend aussi un retour dans le pool, un acquire, et une scène couverte ou endormie. Libérer un acteur en pause ne lui dit rien : son état ne change pas.
 
 Voir [Pools d'acteurs](/fr/advanced/actor-pool) pour le guide complet.
 

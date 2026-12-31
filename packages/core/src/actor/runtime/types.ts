@@ -122,15 +122,15 @@ export interface ActorInstance<PublicAPI> {
   /** Callbacks registered via `onDestroy()` — fired once immediately before despawn. */
   _destroy: VoidFn[];
   /**
-   * Callbacks registered via `onEnable()` — fired when the actor's scope is resumed
-   * (pool re-acquire or explicit enable). Not called on initial spawn.
+   * Callbacks registered via `onEnable()` — fired on pool re-acquire. Not called on initial
+   * spawn, nor by `scope.resume()`. A `useStates()` state removes its own when it ends.
    * A throw on pool re-acquire puts the slot back dormant.
    * @internal
    */
   _enable: VoidFn[];
   /**
-   * Callbacks registered via `onDisable()` — fired when the actor's scope is paused
-   * (pool release or explicit disable), and when a pool re-acquire throws.
+   * Callbacks registered via `onDisable()` — fired on pool release, and when a pool re-acquire
+   * throws. Not called by `scope.pause()`. A `useStates()` state removes its own when it ends.
    * A release flushed by `pool.release()` runs each one in its own `try`.
    * @internal
    */

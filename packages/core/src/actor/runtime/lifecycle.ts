@@ -118,16 +118,17 @@ export function onReset<Props = unknown>(fn: (props: Props) => void): void {
 }
 
 /**
- * Registers a callback fired when this actor's scope is resumed — either
- * because the actor was re-acquired from a pool via `pool.acquire()` or
- * because `scope.resume()` was called explicitly.
+ * Registers a callback fired when a pool takes this actor again with
+ * `pool.acquire()`. Not fired at the first spawn, nor by `scope.resume()`: for
+ * a pause, listen with `onStateChange` on `getCurrentScope()` of `@gwenjs/kit`.
  *
  * Use this to reset visual or audio state when a pooled actor becomes active
  * again. Called after `onReset` when re-acquiring from a pool. If it throws,
  * `acquire()` runs `onDisable` then `onRelease`, puts the slot back dormant and
  * rethrows the error.
  *
- * Must be called synchronously inside a `defineActor()` factory function.
+ * Must be called synchronously inside a `defineActor()` factory function, or in
+ * the `enter` of a `useStates()` state: it then ends with that state.
  *
  * @param fn - Callback invoked when the actor is enabled.
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside an active actor factory.
@@ -141,16 +142,18 @@ export function onEnable(fn: VoidFn): void {
 }
 
 /**
- * Registers a callback fired when this actor's scope is paused — either
- * because the actor was returned to a pool via `pool.release()` or because
- * `scope.pause()` was called explicitly.
+ * Registers a callback fired when this actor goes back to its pool with
+ * `pool.release()`. Not fired by `despawn()`, nor by `scope.pause()`: for a
+ * pause, listen with `onStateChange` on `getCurrentScope()` of `@gwenjs/kit`.
  *
  * Use this to clean up or hide visual state when a pooled actor becomes
  * dormant. Called before `onRelease` when releasing to a pool, and when a reuse
  * fails because an `onReset` or `onEnable` callback threw. One that throws during
  * a release flushed by `pool.release()` stops neither the other callbacks nor that release.
  *
- * Must be called synchronously inside a `defineActor()` factory function.
+ * Must be called synchronously inside a `defineActor()` factory function, or in
+ * the `enter` of a `useStates()` state: it then ends with that state, and a
+ * release still calls the one of the live state.
  *
  * @param fn - Callback invoked when the actor is disabled.
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside an active actor factory.

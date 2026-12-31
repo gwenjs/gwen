@@ -784,6 +784,8 @@ export const EnemyActor = defineActor(definePrefab([]), () => {
 
 - Only the current state updates.
 - What `enter` makes (a `useTimer`, for example) ends at `exit`.
+- An `onEnable` or `onDisable` made in `enter` ends with its state. A release still calls the `onDisable` of the live state.
+- An `onReset`, `onStart` or `onDestroy` made in `enter` does not end with the state: make it in the factory.
 - A `useSequence` is different: make it in the factory, `play()` it in `enter`, `reset()` it in `exit`.
 - A `go` made in `enter` or `exit` waits for the next update.
 - A `go` to the current state does nothing.
@@ -824,6 +826,21 @@ export const BulletActor = defineActor(BulletPrefab, () => {
   onDestroy(()     => { /* pool destroyed entirely */ })
 })
 ```
+
+A pause is not a release: `scope.pause()` and `scope.resume()` call neither `onEnable` nor `onDisable`. Use `onEnable` and `onDisable` for what follows the pool, and the `onStateChange` of the actor scope for what must also stop during a pause.
+
+```ts check
+import { defineActor, definePrefab } from '@gwenjs/core/actor'
+import { getCurrentScope } from '@gwenjs/kit'
+
+export const DroneActor = defineActor(definePrefab([]), () => {
+  getCurrentScope()?.onStateChange((state) => {
+    console.log(state === 'active' ? 'start the hum' : 'stop the hum')
+  })
+})
+```
+
+`onStateChange` also hears a release, an acquire, and a covered or sleeping scene. Releasing a paused actor tells it nothing: its state does not change.
 
 See [Actor Pools](/advanced/actor-pool) for the full guide.
 

@@ -1421,6 +1421,8 @@ const check: <S extends string>(
 - `current` is the name of the state. It is read-only.
 - `go(state)` leaves the current state and enters `state`. An unknown name is a type error.
 
+An `onEnable` or `onDisable` made in `enter` ends with its state. An `onReset`, `onStart` or `onDestroy` made there does not.
+
 See [Several behaviours](/essentials/actors#several-behaviours) for the rules and an example.
 
 **Throws:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` outside an active `defineActor()` factory, so also in `enter` and `exit`.
