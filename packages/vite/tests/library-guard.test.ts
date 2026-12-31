@@ -68,6 +68,11 @@ describe("the dev flag in a kit", () => {
     expect({ line: found.line, column: found.column }).toEqual(place(written));
   });
 
+  it("the package exports it", async () => {
+    const entry: Readonly<Record<string, unknown>> = await import("../src/index.js");
+    expect(typeof entry["gwenLibrary"]).toBe("function");
+  });
+
   it("the doc warns against game plugins", () => {
     const file = fileURLToPath(new URL("../src/library.ts", import.meta.url));
     const text = existsSync(file) ? readFileSync(file, "utf8") : "";
