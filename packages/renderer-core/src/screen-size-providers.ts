@@ -32,7 +32,8 @@ const observedBy = new WeakMap<SizeCallback, () => SizeCallback>();
 
 /**
  * When an element provider subscribes `callback`, `take` is called: what it returns gets the sizes
- * of the observer. A `resize` of the window and a change of density still reach `callback`.
+ * of the observer, to hold while a canvas is mounted. A `resize` of the window and a change of
+ * density still reach `callback`.
  * @internal
  */
 export function holdObserved(callback: SizeCallback, take: () => SizeCallback): void {

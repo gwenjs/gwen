@@ -33,7 +33,7 @@ import { elementSizeProvider, holdObserved, StaticSizeProvider } from "./screen-
 import type { ScreenSizeProvider } from "./screen-size-providers.js";
 import { ScreenErrorCodes } from "./screen-errors.js";
 import { ScreenServiceImpl } from "./screen-service.js";
-import { LayerManager, setHeldSize } from "./layer-manager.js";
+import { canvasOf, LayerManager, setHeldSize } from "./layer-manager.js";
 import { indexedDbStorage } from "./indexed-db-storage.js";
 import { SAVE_STORAGE } from "./save-feature.js";
 
@@ -110,7 +110,7 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
     // The last size and dpr sent to the renderers: the same three are not sent again.
     let sent: string | undefined;
     // The size a `ResizeObserver` reported. A canvas that takes it loses its picture, so it waits
-    // for the next one, which draws it.
+    // for the next one, which draws it. With a render host and no canvas, it does not wait.
     let held: { width: number; height: number; dpr: number | undefined } | undefined;
     // True once an element provider takes part: its `getSize()` is then ahead of the renderers.
     let ofElement = false;
@@ -142,13 +142,16 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
       const { width, height, dpr } = provider.getSize();
       applySize(width, height, dpr);
 
+      const layers = engine.tryInject("layerManager");
       holdObserved(applySize, () => {
         ofElement = true;
         return (width, height, dpr) => {
-          held = { width, height, dpr };
+          // Asked at each report: a surface mounts and unmounts while the game runs.
+          if (layers instanceof LayerManager && canvasOf(layers) === undefined) {
+            applySize(width, height, dpr);
+          } else held = { width, height, dpr };
         };
       });
-      const layers = engine.tryInject("layerManager");
       if (layers instanceof LayerManager) {
         setHeldSize(layers, giveHeld);
         service.layers = layers;
