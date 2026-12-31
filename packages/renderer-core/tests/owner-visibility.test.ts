@@ -41,12 +41,14 @@ interface Heard {
 
 const heard = (): Heard => ({ answers: [], scope: null });
 
+type Option = { readonly sleepHides: boolean };
+
 /** A call of `useOwnerVisibility`, to make in a factory. It records in `into`. */
-function watching(into: Heard): () => void {
+function watching(into: Heard, option?: Option): () => void {
   const useOwnerVisibility = visibility();
   return () => {
     into.scope = getCurrentScope();
-    useOwnerVisibility("useProbe", (shown) => into.answers.push(shown));
+    useOwnerVisibility("useProbe", (shown) => into.answers.push(shown), option);
   };
 }
 
@@ -73,8 +75,8 @@ async function open(
 const pause = () => defineScene("Pause", () => {}, { overlay: "modal" });
 
 /** An actor `name` whose factory watches into `into`, then runs `more`. */
-const actorOf = (name: string, into: Heard, more: () => void = () => {}) => {
-  const watch = watching(into);
+const actorOf = (name: string, into: Heard, more: () => void = () => {}, option?: Option) => {
+  const watch = watching(into, option);
   return defineActor(name, body, () => {
     watch();
     more();
@@ -84,22 +86,30 @@ const actorOf = (name: string, into: Heard, more: () => void = () => {}) => {
 
 /**
  * A pool of one actor in the scene `Level`, under no modal yet. `acquire` and `release` run in the
- * scene, so that the scene owns the actor; a release is flushed by a frame.
+ * scene, so that the scene owns the actor; a release is flushed by a frame. A `kept` level sleeps
+ * under `Menu`, which uses the pool too: `takeFromMenu` acquires while `Level` sleeps.
  */
-async function openPool(more: () => void = () => {}) {
+async function openPool(more: () => void = () => {}, kept = false, option?: Option) {
   const seen = heard();
-  const make = () => actorOf("Pooled", seen, more);
+  const make = () => actorOf("Pooled", seen, more, option);
   const Actor = make();
   const Pool = defineActorPool(Actor, { size: 1 });
   const level: {
     scope: IGwenScope | null;
     pool?: { acquire(): bigint; release(id: bigint): void };
   } = { scope: null };
-  const Level = defineScene("Level", () => {
-    level.scope = getCurrentScope();
-    level.pool = useActorPool(Pool);
+  const Level = defineScene(
+    "Level",
+    () => {
+      level.scope = getCurrentScope();
+      level.pool = useActorPool(Pool);
+    },
+    kept ? { keepAlive: true } : {},
+  );
+  const menu: { pool?: { acquire(): bigint } } = {};
+  const Menu = defineScene("Menu", () => {
+    if (kept) menu.pool = useActorPool(Pool);
   });
-  const Menu = defineScene("Menu", () => {});
   const { engine, go } = await open(Level, Menu, pause());
   const inScene = <T>(run: () => T): T => {
     const scope = level.scope;
@@ -120,6 +130,120 @@ async function openPool(more: () => void = () => {}) {
       await engine.advance(1 / 60);
     },
     reload: () => hotReplaceActor(Actor, make()),
+    takeFromMenu() {
+      const other = menu.pool;
+      if (other === undefined) throw new Error("the menu has no pool");
+      engine.run(() => other.acquire());
+    },
+  };
+}
+
+/** A pooled actor acquired in a kept level, and the answers heard at each `step`. */
+async function openSleeper(option?: Option, more?: () => void) {
+  const game = await openPool(more, true, option);
+  const steps: boolean[][] = [];
+  const step = (): void => void steps.push(game.seen.answers.splice(0));
+  const id = game.acquire();
+  step();
+  return {
+    ...game,
+    id,
+    steps,
+    step,
+    async sleep() {
+      await game.go.push("Menu");
+      step();
+    },
+    async wake() {
+      await game.go.back();
+      step();
+    },
+    pause() {
+      game.seen.scope?.pause();
+      step();
+    },
+    resume() {
+      game.seen.scope?.resume();
+      step();
+    },
+  };
+}
+
+/** What a system and a scene of a kept level hear when it sleeps, then wakes. */
+async function sleepOfLevel(option?: Option) {
+  const system = heard();
+  const scene = heard();
+  const watchSystem = watching(system, option);
+  const watchScene = watching(scene, option);
+  const Level = defineScene(
+    "Level",
+    () => {
+      watchScene();
+      useSystem(defineSystem("OwnerKept", watchSystem)());
+    },
+    { keepAlive: true },
+  );
+  const { go } = await open(
+    Level,
+    defineScene("Menu", () => {}),
+  );
+  const heardNow = () => ({
+    system: system.answers.splice(0),
+    scene: scene.answers.splice(0),
+  });
+  heardNow();
+  await go.push("Menu");
+  const asleep = heardNow();
+  await go.back();
+  return { asleep, awake: heardNow() };
+}
+
+/** Each scenario of a sleeping level, the answers of each step. */
+async function sleepScenarios(option?: Option) {
+  const woken = await openSleeper(option);
+  await woken.sleep();
+  await woken.wake();
+
+  const released = await openSleeper(option);
+  await released.sleep();
+  await released.release(released.id);
+  released.step();
+  await released.wake();
+  released.acquire();
+  released.step();
+
+  const pausedBefore = await openSleeper(option);
+  pausedBefore.pause();
+  await pausedBefore.sleep();
+  await pausedBefore.wake();
+  pausedBefore.resume();
+
+  const pausedAsleep = await openSleeper(option);
+  await pausedAsleep.sleep();
+  pausedAsleep.pause();
+  await pausedAsleep.wake();
+  pausedAsleep.resume();
+
+  // Released and acquired during the sleep, paused in its `onReset`
+  const takenAsleep = await openSleeper(option, () => {
+    const scope = getCurrentScope();
+    onReset(() => scope?.pause());
+  });
+  await takenAsleep.sleep();
+  await takenAsleep.release(takenAsleep.id);
+  takenAsleep.step();
+  takenAsleep.takeFromMenu();
+  takenAsleep.step();
+  await takenAsleep.wake();
+  takenAsleep.resume();
+
+  return {
+    level: await sleepOfLevel(option),
+    woken: woken.steps,
+    released: released.steps,
+    pausedBefore: pausedBefore.steps,
+    pausedAsleep: pausedAsleep.steps,
+    takenAsleep: takenAsleep.steps,
   };
 }
 
@@ -359,5 +483,33 @@ describe("useOwnerVisibility", () => {
     await go.replace("Menu");
     two.scope?.resume();
     expect(two.answers).toEqual([true, false]);
+  });
+
+  it("sleepHides false: only the pool and the pause hide", async () => {
+    expect(await sleepScenarios({ sleepHides: false })).toEqual({
+      // A scene pauses its systems while it enters, at the wake too
+      level: {
+        asleep: { system: [], scene: [] },
+        awake: { system: [false, true], scene: [] },
+      },
+      woken: [[true], [], []],
+      released: [[true], [], [false], [], [true]],
+      pausedBefore: [[true], [false], [], [], [true]],
+      // A pause made while the scene sleeps is told at the wake
+      pausedAsleep: [[true], [], [], [false], [true]],
+      // Its `onReset` pause is told at the wake too: `true` until then
+      takenAsleep: [[true], [], [false], [true], [false], [true]],
+    });
+    expect(await sleepScenarios()).toEqual({
+      level: {
+        asleep: { system: [false], scene: [false] },
+        awake: { system: [true], scene: [true] },
+      },
+      woken: [[true], [false], [true]],
+      released: [[true], [false], [], [], [true]],
+      pausedBefore: [[true], [false], [], [], [true]],
+      pausedAsleep: [[true], [false], [], [], [true]],
+      takenAsleep: [[true], [false], [], [], [], [true]],
+    });
   });
 });
