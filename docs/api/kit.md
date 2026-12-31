@@ -282,7 +282,7 @@ interface Options { mixer: { volume: number; muted: boolean } }
 export const definition: Equal<GwenModuleDefinition<Options>, EngineDefinition<Options>> = true
 ```
 
-`constantCalls` lists the calls of the module that take constant data, see [`GwenConstantCall`](./schema#constant-calls). It is data, read without running `setup`. A wrong entry, or a name used twice, is an `APP:CONFIG_INVALID` issue with its path, for example `<module>.constantCalls.0.argument`. `GwenApp.constantCalls` lists the rules. Nothing calls `check` yet: a wrong value of a call does not stop the build.
+`constantCalls` lists the calls of the module that take constant data, see [`GwenConstantCall`](./schema#constant-calls). It is data, read without running `setup`. A wrong entry, or a name used twice, is an `APP:CONFIG_INVALID` issue with its path, for example `<module>.constantCalls.0.argument`. `GwenApp.constantCalls` lists the rules. `@gwenjs/vite` runs `check` while the game builds: see [Constant Calls](../kit/constant-calls).
 
 #### GwenKit
 

@@ -601,6 +601,7 @@ export default defineGwenModule<Options>({
 | `addAutoImports(imports)` | Declare auto-imported utilities |
 | `addVitePlugin(plugin)` | Add a Vite plugin to the build |
 | `addSourceTransform(transform)` | Register a build transform named `<namespace>:<transform>` |
+| `constantCalls` (field of the module) | Check the constant data of a call while building, see [Constant Calls](/kit/constant-calls) |
 | `extendViteConfig(extender)` | Extend Vite configuration |
 | `hook(event, fn)` | Subscribe to build-time events |
 | `options` (property) | Access resolved config options |
