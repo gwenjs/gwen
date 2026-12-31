@@ -127,7 +127,15 @@ it("each composable refuses a state", async () => {
   const wanted: unknown[] = [];
   for (const factory of [false, true]) {
     const world = await openActorWorld(0);
-    const hooked = vi.spyOn(world.engine.hooks, "hook");
+    // Every listener a composable adds to the engine goes through this call.
+    let hooked = 0;
+    const hooks = world.engine.hooks;
+    const hook = hooks.hook.bind(hooks);
+    const counted: typeof hook = (name, listener, options) => {
+      hooked += 1;
+      return hook(name, listener, options);
+    };
+    hooks.hook = counted;
     // The overlap query does not see a heightfield: its adds are counted.
     let floors = 0;
     const addFloor = world.wasm.physics3d_add_heightfield_collider.bind(world.wasm);
@@ -148,7 +156,7 @@ it("each composable refuses a state", async () => {
         let message = "";
         let listened = 0;
         const attempt = (): void => {
-          const before = hooked.mock.calls.length;
+          const before = hooked;
           code = "no error";
           try {
             make();
@@ -156,7 +164,7 @@ it("each composable refuses a state", async () => {
             code = error instanceof GwenError ? error.code : String(error);
             message = error instanceof Error ? error.message : "";
           }
-          listened = hooked.mock.calls.length - before;
+          listened = hooked - before;
         };
         let machine: { go(state: "b"): void } | undefined;
         const id = await world.spawn(() => {

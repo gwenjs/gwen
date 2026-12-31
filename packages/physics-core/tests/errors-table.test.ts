@@ -65,11 +65,13 @@ describe("physics-core errors table", () => {
         { name: "LAYER_OPTION_REMOVED", kind: "warning", constant: false },
         // Dev only too: its constant has a module of its own, which a production build drops.
         { name: "CONTACT_EXPIRED", kind: "error", const: "ContactCodes" },
+        { name: "MADE_IN_STATE", kind: "error" },
       ],
     });
     // A warning has no constant: a production build ships none of its text.
     expect(api.PhysicsErrorCodes).toEqual({
       INVALID_COLLISION_GROUPS: "PHYSICS:INVALID_COLLISION_GROUPS",
+      MADE_IN_STATE: "PHYSICS:MADE_IN_STATE",
     });
     for (const rel of PAGES) {
       expect(region(rel), rel).toContain(
