@@ -16,7 +16,8 @@ import { getCurrentScope, GwenContextError, GwenContextErrorCodes } from "@gwenj
  * Visible under a modal scene. `show` never gets the same answer twice in a row.
  *
  * Known limits: an actor with no component never reads as dormant, so a hot reload in its pool
- * under a modal scene shows it; a `pause()` made under a modal scene leaves it shown.
+ * under a modal scene shows it; a `pause()` or a `resume()` made under a modal scene is seen when
+ * the modal closes.
  *
  * @param caller The function that the game called: the error names it.
  * @throws {GwenContextError} `CORE:OUTSIDE_CLEANUP_CONTEXT` when no scope is current.

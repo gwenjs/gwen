@@ -545,7 +545,8 @@ export function useBadge(parent: HTMLElement): void {
 Known limits:
 
 - An actor with no component never reads as dormant: a hot reload while it waits in its pool under a modal scene shows it.
-- A `pause()` made under a modal scene leaves it shown until the modal closes.
+- A `pause()` or a `resume()` made under a modal scene is seen when the modal closes.
+- In dev, an actor paused before the modal scene opened, then hot reloaded under it, is shown until the modal closes and the pause is read again.
 - Called in the `enter` of a `useStates()` state, it does not see a `pause()` of the actor: the look stays shown.
 
 ### `HUD_TEXT_STYLE`
