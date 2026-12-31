@@ -15,14 +15,26 @@ import { getCurrentScope, GwenContextError, GwenContextErrorCodes } from "@gwenj
  * Not visible: while its scene sleeps, while its actor waits in its pool, while the game pauses it.
  * Visible under a modal scene. `show` never gets the same answer twice in a row.
  *
+ * `{ sleepHides: false }` is for a look put in something that already hides with its scene, like a
+ * slot of an HTML layer: the sleep of the scene no longer counts, so no empty picture shows while
+ * the next scene enters. The pool and the pause always count, also during the sleep.
+ *
  * Known limits: an actor with no component never reads as dormant, so a hot reload in its pool
  * under a modal scene shows it; a `pause()` or a `resume()` made under a modal scene is seen when
- * the modal closes.
+ * the modal closes. With `sleepHides: false`, one made while the scene sleeps is seen at the wake:
+ * an actor that another scene takes from the pool then, and that pauses in its `onReset`, shows
+ * until the wake. A system of a scene gets `false` then `true` at the wake: its scene pauses it
+ * while it enters.
  *
  * @param caller The function that the game called: the error names it.
+ * @param options `sleepHides` is `true` by default.
  * @throws {GwenContextError} `CORE:OUTSIDE_CLEANUP_CONTEXT` when no scope is current.
  */
-export function useOwnerVisibility(caller: string, show: (shown: boolean) => void): void {
+export function useOwnerVisibility(
+  caller: string,
+  show: (shown: boolean) => void,
+  options?: { readonly sleepHides?: boolean },
+): void {
   const scope = getCurrentScope();
   if (scope === null) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_CLEANUP_CONTEXT, caller);
@@ -33,9 +45,10 @@ export function useOwnerVisibility(caller: string, show: (shown: boolean) => voi
   // dormant too: such an actor is not in a pool.
   let pooled =
     isActor && scope.state !== "asleep" && isEntityDormant(useEngine(caller), useEntityId(caller));
+  const sleepHides = options?.sleepHides ?? true;
   let told: boolean | undefined;
   const tell = (): void => {
-    const shown = !pooled && !paused && scope.state !== "asleep";
+    const shown = !pooled && !paused && !(sleepHides && scope.state === "asleep");
     if (shown === told) return;
     told = shown;
     show(shown);
