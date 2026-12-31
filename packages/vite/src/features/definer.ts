@@ -109,8 +109,14 @@ export function definerUses(
   };
   for (const [name, list] of held) {
     for (const node of facts.references.get(name) ?? []) {
-      if (importAt(node.start) === "no") continue;
+      const means = importAt(node.start);
+      if (means === "no") continue;
+      const from = found.length;
       for (const one of list) reference(one, node);
+      // The scan cannot decide what the name means: its uses count as a guess.
+      if (means === "doubt") {
+        found.push(...found.splice(from).map((use) => ({ ...use, doubt: true, guess: true })));
+      }
     }
   }
 

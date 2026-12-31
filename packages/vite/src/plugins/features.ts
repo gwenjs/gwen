@@ -129,6 +129,9 @@ export function gwenFeaturesPlugin(
     try {
       const source = readFileSync(id, "utf8");
       const { program } = parseModule(use.file, source);
+      const reach = isPackage(id) ? reachOf(program, source) : undefined;
+      // The takes of the source: their offsets in the compiled text give other lines.
+      const kit = defined.get(id);
       const found = featureUsesIn(
         source,
         use.file,
@@ -136,8 +139,8 @@ export function gwenFeaturesPlugin(
         ownerOf(id),
         ownedBy(id),
         () => program,
-        isPackage(id) ? reachOf(program, source) : undefined,
-        defined.get(id),
+        reach,
+        kit && { ...kit, takes: takesOf(program, reach) },
       ).find((one) => one.doubt && one.feature === use.feature && reaches(one.reach, asked));
       return found === undefined ? use.file : `${use.file}:${found.line}`;
     } catch {
