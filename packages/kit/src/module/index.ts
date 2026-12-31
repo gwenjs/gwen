@@ -30,4 +30,5 @@ export type {
   GwenSourceTransform,
   GwenConstantCall,
   GwenConstantReport,
+  GwenDefiner,
 } from "@gwenjs/schema";

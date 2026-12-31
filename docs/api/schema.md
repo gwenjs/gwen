@@ -148,6 +148,22 @@ A module says in `constantCalls` that a call of its package takes constant data.
 |---|---|
 | `raise(path: readonly (string \| number)[], error: GwenError): never` | Stops the build at the value of `path`, with the error of the kit. An empty path (`[]`) is the argument itself. |
 
+## Definers {#definers}
+
+A module says in `definers` that a function of its package makes what a function of GWEN makes. `GwenDefiner` is a type, exported by `@gwenjs/schema` and `@gwenjs/kit/module`.
+
+`gwen()` does not read `definers` yet: declaring one changes nothing in the build. `GwenApp.definers` lists them. A wrong entry, or the same `call` and `from` twice, is an `APP:CONFIG_INVALID` issue with its path, for example `<module>.definers.0.makes`.
+
+### GwenDefiner
+
+| Field | Type | Description |
+|---|---|---|
+| `call` | `string` | The name exported. |
+| `from` | `string` | The import source, compared letter for letter: a package that exports the function from two paths declares both. |
+| `makes` | `"scene" \| "actor" \| "system" \| "prefab" \| "query" \| "component" \| "layout" \| "zone"` | What the call makes. |
+| `takesName` | `true` | The name is written as the first argument, for every kind. Without it, nothing is added to the call. Optional. |
+| `optionsAt` | `number` | For `"scene"` only: position, from 0, of the argument that holds the options of the scene. That object is given to `defineScene` as it is, same key, same meaning. A package that renames or computes an option does not set it. Optional. |
+
 ## Assets contract
 
 Types only. A loader package provides `AssetsService` and extends `AssetValueMap`. This contract has no runtime value. `ASSETS:` codes belong to `@gwenjs/assets`.

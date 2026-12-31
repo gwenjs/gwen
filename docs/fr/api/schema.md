@@ -148,6 +148,22 @@ Un module dit dans `constantCalls` qu'un appel de son paquet prend des données 
 |---|---|
 | `raise(path: readonly (string \| number)[], error: GwenError): never` | Arrête le build à la valeur de `path`, avec l'erreur du kit. Un chemin vide (`[]`) désigne l'argument lui-même. |
 
+## Fonctions de définition {#definers}
+
+Un module dit dans `definers` qu'une fonction de son paquet fabrique ce que fabrique une fonction de GWEN. `GwenDefiner` est un type, exporté par `@gwenjs/schema` et `@gwenjs/kit/module`.
+
+`gwen()` ne lit pas encore `definers` : en déclarer une ne change rien au build. `GwenApp.definers` les liste. Une entrée fausse, ou le même couple `call` et `from` deux fois, est un problème `APP:CONFIG_INVALID` avec son chemin, par exemple `<module>.definers.0.makes`.
+
+### GwenDefiner
+
+| Champ | Type | Description |
+|---|---|---|
+| `call` | `string` | Le nom exporté. |
+| `from` | `string` | La source de l'import, comparée lettre à lettre : un paquet qui exporte la fonction par deux chemins déclare les deux. |
+| `makes` | `"scene" \| "actor" \| "system" \| "prefab" \| "query" \| "component" \| "layout" \| "zone"` | Ce que l'appel fabrique. |
+| `takesName` | `true` | Le nom s'écrit en premier argument, pour chaque sorte. Sans ce champ, rien n'est ajouté à l'appel. Facultatif. |
+| `optionsAt` | `number` | Pour `"scene"` seulement : position, à partir de 0, de l'argument qui porte les options de la scène. Cet objet est donné tel quel à `defineScene`, même clé, même sens. Un paquet qui renomme ou calcule une option ne le met pas. Facultatif. |
+
 ## Contrat des assets
 
 Types seulement. Un package de chargement fournit `AssetsService` et étend `AssetValueMap`. Ce contrat n'a aucune valeur à l'exécution. Les codes `ASSETS:` appartiennent à `@gwenjs/assets`.

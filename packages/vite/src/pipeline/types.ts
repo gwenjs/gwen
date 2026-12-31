@@ -10,12 +10,20 @@ import type {
   GwenAstArgument,
   GwenAstNode,
   GwenCallSite,
+  GwenDefiner,
   GwenImportBinding,
   GwenSourceRange,
 } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../errors.generated.js";
 
-export type { GwenAstArgument, GwenAstNode, GwenCallSite, GwenImportBinding, GwenSourceRange };
+export type {
+  GwenAstArgument,
+  GwenAstNode,
+  GwenCallSite,
+  GwenDefiner,
+  GwenImportBinding,
+  GwenSourceRange,
+};
 
 /** One value of {@link ViteErrorCodes}. */
 export type ViteErrorCode = (typeof ViteErrorCodes)[keyof typeof ViteErrorCodes];
@@ -61,24 +69,7 @@ export const DEFINER_CALLEES = {
   component: "defineComponent",
   layout: "defineLayout",
   zone: "defineZone",
-} as const satisfies Record<string, GwenCallee>;
-
-/** A package's function that makes what one of GWEN makes. `from` is compared letter for letter. */
-export type GwenDefiner = {
-  readonly call: string;
-  readonly from: string;
-  readonly takesName?: true;
-} & (
-  | {
-      readonly makes: "scene";
-      /** The position, from 0, of the argument that holds the options of the scene. */
-      readonly optionsAt?: number;
-    }
-  | {
-      readonly makes: Exclude<keyof typeof DEFINER_CALLEES, "scene">;
-      readonly optionsAt?: never;
-    }
-);
+} as const satisfies Record<GwenDefiner["makes"], GwenCallee>;
 
 /** The definers a pipeline or a scanner reads. None by default. */
 export interface DefinerList {

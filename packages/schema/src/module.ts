@@ -14,6 +14,7 @@
 import type { GwenConstantCall } from "./constant-call.js";
 import type { GwenBroughtModules } from "./module-slots";
 import type { DeepPartial } from "./config.js";
+import type { GwenDefiner } from "./definer.js";
 import type { GwenImplements } from "./contract-entries.js";
 import type { GwenConfigIssue } from "./engine-config.js";
 import type { GwenPluginRequires, GwenServiceKey } from "./plugin.js";
@@ -380,6 +381,16 @@ export interface GwenModuleDefinition<Options extends object = Record<string, ne
    * Merged with the user's module section by `mergeLayers`, user values over these defaults.
    */
   defaults?: DeepPartial<Options>;
+
+  /**
+   * The functions of the module's package that make what a function of GWEN makes, see
+   * {@link GwenDefiner}. Data, read without running `setup` and checked for shape: a wrong entry,
+   * or the same `call` and `from` twice, is an `APP:CONFIG_INVALID` issue. `GwenApp.definers`
+   * lists them.
+   *
+   * `gwen()` does not read `definers` yet: it comes with the next part.
+   */
+  definers?: readonly GwenDefiner[];
 
   /**
    * Optional features the module declares or needs, see {@link GwenModuleFeature}.
