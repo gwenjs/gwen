@@ -12,7 +12,7 @@ import { ScopeOwners } from "./scope-owners.js";
 
 type Factor = { x: number; y: number };
 
-const owners = new ScopeOwners<Factor>();
+const owners = /* @__PURE__ */ new ScopeOwners<Factor>();
 
 /**
  * Write `factor` on `layer` until the current scope ends. Every renderer that declares the layer gets it.
