@@ -42,25 +42,34 @@ function keepIsolation(): void {}
 
 /** The callbacks claimed from an `enter`: no other `useStates()` claims one again. */
 const claimed = /* @__PURE__ */ new WeakSet<VoidFn>();
-/** The `enter`s and their callbacks now running. A loop may be on a list, so none may shrink. */
-let pinned = 0;
+/** What the machines of one actor share to shrink its lists. */
+interface Lists {
+  /** The `enter`s and their callbacks now running. A loop may be on a list, so none may shrink. */
+  pinned: number;
+  /** An {@link ended} may still be on a list. */
+  stale: boolean;
+}
+
+/** By actor, so that the `enter` of another one holds nothing here. */
+const listsOf = /* @__PURE__ */ new WeakMap<object, Lists>();
+
 /** Stands for the callback of an ended state until its list can shrink. */
 function ended(): void {}
 
 /**
  * Add to `made` what an `enter` put on `list` from `from` on. Each one stays at its place, so a loop
- * on the list still reaches it, and pins the lists while it runs.
+ * on the list still reaches it, and pins the lists of its actor while it runs.
  */
-function claim(list: VoidFn[], from: number, made: VoidFn[] | null): VoidFn[] | null {
+function claim(list: VoidFn[], from: number, made: VoidFn[] | null, lists: Lists): VoidFn[] | null {
   for (let i = from; i < list.length; i++) {
     const fn = uncheckedAt(list, i);
     if (fn === ended || claimed.has(fn)) continue;
     const call = (): void => {
-      pinned += 1;
+      lists.pinned += 1;
       try {
         fn();
       } finally {
-        pinned -= 1;
+        lists.pinned -= 1;
       }
     };
     claimed.add(call);
@@ -126,8 +135,8 @@ export function useStates<S extends string>(
   let busy = false;
   /** The `onEnable` and `onDisable` that the entered state made. */
   let made: VoidFn[] | null = null;
-  /** An {@link ended} of this machine may still be on a list. */
-  let stale = false;
+  const lists = listsOf.get(instance) ?? { pinned: 0, stale: false };
+  listsOf.set(instance, lists);
 
   /** Run `fn` as this actor, on its engine, with `scope` current. */
   function run(scope: GwenScope, fn: () => void): void {
@@ -162,19 +171,23 @@ export function useStates<S extends string>(
     }
   }
 
+  /** Remove the ended callbacks of this actor, those of each of its machines, once none is pinned. */
+  function shrink(): void {
+    if (!lists.stale || lists.pinned > 0) return;
+    lists.stale = false;
+    compact(instance._enable);
+    compact(instance._disable);
+  }
+
   /** Silence what the `enter` of the ended state made, and remove it once no list is pinned. */
   function forget(): void {
     if (made !== null) {
       silence(instance._enable, made);
       silence(instance._disable, made);
       made = null;
-      stale = true;
+      lists.stale = true;
     }
-    if (stale && pinned === 0) {
-      stale = false;
-      compact(instance._enable);
-      compact(instance._disable);
-    }
+    shrink();
   }
 
   /** Enter `current`, in a scope of its own under the scope of the actor. */
@@ -188,18 +201,23 @@ export function useStates<S extends string>(
     const enables = instance._enable.length;
     const disables = instance._disable.length;
     entered = entering = scope;
-    pinned += 1;
+    lists.pinned += 1;
     try {
       run(scope, () => state.enter?.());
     } finally {
-      pinned -= 1;
+      lists.pinned -= 1;
       entering = null;
-      made = claim(instance._enable, enables, made);
-      made = claim(instance._disable, disables, made);
+      made = claim(instance._enable, enables, made, lists);
+      made = claim(instance._disable, disables, made, lists);
       // The timers and sequences made here end with the state, not with the life.
       for (const cancel of instance._release.splice(mark)) scope.onCleanup(cancel);
-      // The life ended inside `enter`.
-      if (entered !== scope) drop(scope);
+      // The life ended inside `enter`: what it made, claimed only now, ends too.
+      if (entered !== scope) {
+        drop(scope);
+        forget();
+      }
+      // A change made inside this `enter` could not shrink the lists.
+      else shrink();
     }
   }
 
