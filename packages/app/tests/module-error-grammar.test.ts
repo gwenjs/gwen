@@ -1,12 +1,13 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 import { defineGwenModule } from "@gwenjs/kit/module";
 import { GwenError } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { resolveLoadedConfig } from "../src/config.js";
-import { loadModule } from "../src/module-import.js";
+import { loadDefaultModule } from "../src/module-load.js";
 import type { GwenModuleEntry } from "../src/types.js";
 
 const see = (code: string): string =>
@@ -30,11 +31,9 @@ async function thrown(entry: GwenModuleEntry): Promise<GwenError> {
   return caught;
 }
 
-/** The error `loadModule` throws for a package name, loaded from `root`. */
-async function thrownLoad(name: string, root?: string): Promise<GwenError> {
-  const caught: unknown = await loadModule(name, undefined, undefined, root).catch(
-    (err: unknown) => err,
-  );
+/** The error `loadDefaultModule` throws for a specifier: a package name or a `file:` URL. */
+async function thrownLoad(specifier: string): Promise<GwenError> {
+  const caught: unknown = await loadDefaultModule(specifier).catch((err: unknown) => err);
   expect(caught).toBeInstanceOf(GwenError);
   if (!(caught instanceof GwenError)) throw new Error("expected GwenError");
   return caught;
@@ -67,16 +66,10 @@ it("missing package renders one [GWEN], a Fix line, and one See line", async () 
 });
 it("evaluated module throw has no install Fix line", async () => {
   const dir = mkdtempSync(join(tmpdir(), "gwen-p64-"));
-  const name = "eval-blow";
+  const name = pathToFileURL(join(dir, "blow.mjs")).href;
   try {
-    const pkg = join(dir, "node_modules", name);
-    mkdirSync(pkg, { recursive: true });
-    writeFileSync(
-      join(pkg, "package.json"),
-      JSON.stringify({ name, type: "module", exports: { "./module": "./blow.mjs" } }),
-    );
-    writeFileSync(join(pkg, "blow.mjs"), "throw new Error('eval blew');\n");
-    const caught = await thrownLoad(name, dir);
+    writeFileSync(join(dir, "blow.mjs"), "throw new Error('eval blew');\n");
+    const caught = await thrownLoad(name);
     const cause = caught.cause;
     expect(cause instanceof Error ? cause.message : "").toBe("eval blew");
     expect(caught.message).toBe(
@@ -98,16 +91,9 @@ it("a GwenError from setup() keeps one [GWEN], one See line, and the cause", asy
 
 it("an invalid module export throws KIT:MODULE_INVALID without a tag", async () => {
   const dir = mkdtempSync(join(tmpdir(), "gwen-p648-"));
-  const name = "no-setup";
   try {
-    const pkg = join(dir, "node_modules", name);
-    mkdirSync(pkg, { recursive: true });
-    writeFileSync(
-      join(pkg, "package.json"),
-      JSON.stringify({ name, type: "module", exports: { "./module": "./blow.mjs" } }),
-    );
-    writeFileSync(join(pkg, "blow.mjs"), "export default { meta: { name: 'no-setup' } };\n");
-    const caught = await thrownLoad(name, dir);
+    writeFileSync(join(dir, "blow.mjs"), "export default { meta: { name: 'no-setup' } };\n");
+    const caught = await thrownLoad(pathToFileURL(join(dir, "blow.mjs")).href);
     const fix = __GWEN_DEV__
       ? "\nFix: Give the module a non-empty meta.name and a setup function, or build it with defineGwenModule from @gwenjs/kit."
       : "";

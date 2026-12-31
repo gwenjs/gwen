@@ -10,13 +10,11 @@ import type { FrameworkProviderTable } from "./framework-providers";
 import type { LoadedModule } from "./module-prepare";
 
 /**
- * `APP:MODULE_LOAD_FAILED` for a package import.
- * `missingPackage` is the install hint: a missing `package.json` has no
- * "Cannot find package" text, and the dev hint still names `gwen add`.
+ * `APP:MODULE_LOAD_FAILED` for a package import. The dev hint names `gwen add` when the
+ * package is not found.
  */
-export function packageLoadError(name: string, cause: unknown, missingPackage: boolean): GwenError {
-  const missing =
-    missingPackage || (cause instanceof Error && cause.message.includes("Cannot find package"));
+function packageLoadError(name: string, cause: unknown): GwenError {
+  const missing = cause instanceof Error && cause.message.includes("Cannot find package");
   return new GwenError(
     AppErrorCodes.MODULE_LOAD_FAILED,
     `Failed to load module "${name}". ` +
@@ -72,7 +70,7 @@ export async function loadDefaultModule(specifier: string): Promise<AnyGwenModul
   try {
     value = await import(/* @vite-ignore */ specifier);
   } catch (cause) {
-    throw packageLoadError(specifier, cause, false);
+    throw packageLoadError(specifier, cause);
   }
   const definition: unknown =
     (typeof value === "object" && value !== null && "default" in value
