@@ -19,7 +19,7 @@ function stop(faults, report) {
 /** What a `check` may return, by mistake for a promise: `returns` of the block names one. */
 const RETURNS = {
   awaited: async (report) => {
-    await null;
+    await Promise.resolve();
     report.raise([], new BlockKitError("Refused after an await."));
   },
   raised: async (report) => report.raise([], new BlockKitError("Refused by raise.")),

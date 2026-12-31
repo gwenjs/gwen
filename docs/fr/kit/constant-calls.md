@@ -20,7 +20,7 @@ export default defineGwenModule({
 
 ## Refuser une valeur
 
-`check` reçoit la valeur et un rapport. `report.raise(path, error)` arrête à la valeur de `path`, par exemple `["blocks", 1, "h"]`, ou `[]` pour l’argument entier. Un champ absent est montré à son parent le plus proche.
+`check` reçoit la valeur et un rapport. `check` est synchrone : une promesse arrête la construction. `report.raise(path, error)` arrête à la valeur de `path`, par exemple `["blocks", 1, "h"]`, ou `[]` pour l’argument entier. Un champ absent est montré à son parent le plus proche.
 
 ```ts
 export function checkBlock(value: unknown, report: GwenConstantReport): void {
