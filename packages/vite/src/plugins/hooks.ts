@@ -3,6 +3,7 @@ import { resolve, relative, join, sep } from "node:path";
 import type { Plugin } from "vite";
 import { scanDefineHooks } from "../scanners/index.js";
 import type { GwenViteOptions } from "../types.js";
+import { gameRoot } from "../game-root.js";
 
 /**
  * A single hooks source file with its resolved export names and import path.
@@ -122,7 +123,7 @@ export function gwenHooksPlugin(options: GwenViteOptions): Plugin {
     name: "gwen:hooks",
 
     configResolved(config) {
-      root = config.root;
+      root = gameRoot(config);
     },
 
     buildStart() {

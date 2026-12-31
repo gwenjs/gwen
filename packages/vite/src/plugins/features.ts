@@ -55,6 +55,7 @@ function shownPath(root: string, id: string): string {
  * @param features - The `features` option of `gwen()`.
  * @param modules - The features of the modules (`GwenApp.features.list()`), read when the config
  *   is resolved. Their rules turn their features on, except in the module's own packages.
+ * @param folder - The folder of the game. Absent: the root of Vite.
  * @param timing - The idle limit of the scan and the clock it reads. Not an option of `gwen()`:
  *   only a test gives one. A scan that makes no progress for the limit fails the build with
  *   `VITE:FEATURE_SCAN_TIMEOUT`.
@@ -63,6 +64,7 @@ export function gwenFeaturesPlugin(
   features: () => FeaturesOption | undefined = () => undefined,
   timing?: ScanTiming,
   modules: () => readonly ModuleFeatureInput[] | undefined = () => undefined,
+  folder?: () => string,
 ): Plugin<GwenFeaturesApi> {
   let build = false;
   let root = process.cwd();
@@ -151,7 +153,8 @@ export function gwenFeaturesPlugin(
     },
 
     config(userConfig, env) {
-      root = resolve(userConfig.root ?? process.cwd());
+      // `vite.root` of the game is merged by now: `src` is not under it.
+      root = folder?.() ?? resolve(userConfig.root ?? process.cwd());
       build = env.command === "build";
       const option = features() ?? {};
       const scenes = statSync(join(root, "src", "scenes"), { throwIfNoEntry: false });

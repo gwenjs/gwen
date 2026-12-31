@@ -21,6 +21,7 @@ import {
 import { withDebug, type GwenDebugOption } from "./debug-option.js";
 import { entryModuleId, GWEN_ENTRY_ID, withEntryTag } from "./entry-tag.js";
 import { ViteErrorCodes } from "./errors.generated.js";
+import { atGameRoot, type GameRootApi } from "./game-root.js";
 import {
   bindServerDisposal,
   listen,
@@ -39,6 +40,7 @@ import type { GwenOptimizerUserOptions } from "./types.js";
 import {
   generateEntryModule,
   generateScenesModule,
+  fileAddress,
   toRootRelative,
   wasmFactorySpecifier,
   type EntryProfile,
@@ -157,13 +159,24 @@ function sceneReason(before: SceneState | undefined, after: SceneState): string 
 export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   const { manifestPath } = options;
 
+  // The folder of the game, then the root of Vite, which `vite.root` of `gwen.config.ts` moves.
   let projectRoot = process.cwd();
+  let viteRoot = projectRoot;
+  /** The folder of the game of the resolution that runs: `projectRoot` waits for the swap. */
+  let loading = projectRoot;
   let entryProfile: EntryProfile = "release";
   let _rooted: RootedPlugins | undefined;
   let _resolved: ResolvedGwenConfig | undefined;
   let _app: GwenApp | undefined;
   // The three above serve requests. The hooks that prepare a server read `_next`, ahead of them.
-  let _next: { readonly rooted: RootedPlugins; readonly app: GwenApp } | undefined;
+  let _next:
+    | {
+        readonly rooted: RootedPlugins;
+        readonly app: GwenApp;
+        /** The same load for another root of Vite: the addresses start from it. */
+        readonly rootedFor: (viteRoot: string) => RootedPlugins;
+      }
+    | undefined;
   const swap = createLoadSwap();
   let _loadPromise: Promise<void> | undefined;
   let _sceneState: SceneState | undefined;
@@ -194,6 +207,14 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     return (_loadPromise ??= loadResolved(root));
   }
 
+  /** The scenes of the game, each with its address for the root of Vite. */
+  function readScenes(): SceneInfo[] {
+    return scanScenes(projectRoot, { autoImports: _sharedAutoImports }).map((scene) => ({
+      ...scene,
+      relPath: fileAddress(path.join(projectRoot, scene.relPath), viteRoot),
+    }));
+  }
+
   async function loadResolved(root: string): Promise<void> {
     // Read before the increment, itself before the await: first load native, a retry fresh.
     const fresh = _generation > 0;
@@ -215,8 +236,9 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
         ...installedBy(gwenConfig, app, APP_PACKAGE_JSON, () => _underVitest),
       }),
     );
-    const rooted = rootPlugins(root, gwenConfig, app);
-    _next = { rooted, app };
+    const rootedFor = (vite: string): RootedPlugins => rootPlugins(root, gwenConfig, app, vite);
+    const rooted = rootedFor(root);
+    _next = { rooted, app, rootedFor };
     _moduleVitePlugins.length = 0;
     for (const plugin of app.vitePlugins) {
       const candidate: unknown = plugin;
@@ -246,14 +268,17 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   const mainPlugin = {
     name: "gwen",
     enforce: "pre",
+    // Internal: `gameRoot()` reads it.
+    api: { gameRoot: () => loading } satisfies GameRootApi,
 
     async config(userConfig: { root?: string }, env?: ConfigEnv) {
-      const root = userConfig.root ?? process.cwd();
+      const root = path.resolve(userConfig.root ?? process.cwd());
+      loading = root;
       // The list of plugins has just been loaded from this folder: it is the same load, so that
       // `gwen.config.ts`, each `setup` and each extender run once.
       const listed = project.reuse(root, userConfig, env);
       if (listed === undefined) dropLoad();
-      swap.take(() => (projectRoot = root));
+      swap.take(() => (projectRoot = viteRoot = root));
       if (listed !== undefined) return listed;
       await _loadModules(root);
       const base = {
@@ -296,12 +321,17 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     },
 
     configResolved(config) {
-      const app = _next?.app;
+      const next = _next;
+      const rooted = next?.rootedFor(config.root);
       _underVitest = config.plugins?.some(({ name }) => name === "vitest:mocks") === true;
       // Said of the config that runs: a refused restart warns of nothing.
       swap.take(() => {
-        projectRoot = config.root;
-        project.report(config.logger, app?.replacedLists, app?.packageIssues);
+        viteRoot = config.root;
+        if (rooted !== undefined) {
+          _rooted = rooted;
+          _resolved = rooted.config;
+        }
+        project.report(config.logger, next?.app.replacedLists, next?.app.packageIssues);
       });
       // The command picks the core build, not the mode: `vite build --mode development` stays release.
       entryProfile = config.command === "serve" ? "dev" : "release";
@@ -315,7 +345,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       // A server that serves loads nothing here: after a refused restart the memo is the refusal.
       if (_resolved === undefined) await _loadModules(projectRoot);
       swap.hold(() => {
-        const scenes = scanScenes(projectRoot, { autoImports: _sharedAutoImports });
+        const scenes = readScenes();
         writeScenesDts(
           projectRoot,
           scenes.map((scene) => scene.sceneName),
@@ -327,7 +357,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     // ── Virtual module resolution ──────────────────────────────────────
     resolveId(id, importer) {
       if (id === VIRTUAL_MANIFEST_ID) return RESOLVED_VIRTUAL_MANIFEST;
-      if (id === GWEN_ENTRY_ID) return entryModuleId(this.environment, importer, projectRoot);
+      if (id === GWEN_ENTRY_ID) return entryModuleId(this.environment, importer, viteRoot);
       if (id === GWEN_SCENES_ID) return RESOLVED_SCENES;
       // A framework provider is inserted by the build, so the project root does not list it.
       // Resolve its `src` from @gwenjs/app, which depends on it.
@@ -349,7 +379,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
         if (id === RESOLVED_ENTRY) {
           const hasScenesDir = fs.existsSync(path.join(projectRoot, "src", "scenes"));
           const cssFiles = (_resolved.globalCss ?? []).map((file) =>
-            toRootRelative(file, projectRoot),
+            toRootRelative(file, projectRoot, viteRoot),
           );
           return generateEntryModule(
             hasScenesDir,
@@ -362,7 +392,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
         }
 
         if (id === RESOLVED_SCENES) {
-          const scenes = scanScenes(projectRoot, { autoImports: _sharedAutoImports });
+          const scenes = readScenes();
           return generateScenesModule(scenes, resolveMainScene(scenes, _resolved.mainScene));
         }
 
@@ -401,7 +431,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     configureServer(devServer) {
       bindServerDisposal(devServer, (disposer) => {
         // Watcher on src/scenes/ to invalidate modules
-        const scenesDir = path.join(devServer.config.root, "src", "scenes");
+        const scenesDir = path.join(loading, "src", "scenes");
         if (fs.existsSync(scenesDir)) {
           // Register scenesDir with Vite's Chokidar instance for reliable cross-platform watching
           devServer.watcher.add(scenesDir);
@@ -409,7 +439,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
             listen(devServer, ["change", "add", "unlink"], (_event, filePath) => {
               if (!filePath.startsWith(scenesDir + path.sep)) return;
               try {
-                const scenes = scanScenes(projectRoot, { autoImports: _sharedAutoImports });
+                const scenes = readScenes();
                 const after = sceneStateOf(scenes, _resolved?.mainScene, false);
                 const before = _sceneState;
                 if (before !== undefined && sameScenes(before, after)) return;
@@ -464,7 +494,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
         if (
           (pathname === base || pathname === printed || pathname === `${base}index.html`) &&
           !new URLSearchParams(query.join("?")).has("html-proxy") &&
-          !fs.existsSync(path.join(projectRoot, "index.html"))
+          !fs.existsSync(path.join(devServer.config.root, "index.html"))
         ) {
           const gwenHtmlPath = path.join(projectRoot, ".gwen", "index.html");
 
@@ -548,12 +578,13 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     () => ({ ..._next?.rooted.config.features, ...options.features }),
     undefined,
     () => _next?.app.features.list(),
+    () => loading,
   );
 
   return [
     mainPlugin,
     resolvedAtSwap(featuresPlugin, swap),
-    heldStart(pipeline, swap),
+    heldStart(atGameRoot(pipeline), swap),
     resolvedAtSwap(
       gwenHmrPlugin(pipeline.api, {}, { variant: () => _next?.rooted.config.engine.variant, swap }),
       swap,

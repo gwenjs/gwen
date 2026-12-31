@@ -5,6 +5,7 @@ import type { GwenViteOptions } from "../types.js";
 import { createVirtualModule } from "../shared/virtual-module.js";
 import { scanLayoutNames } from "../scanners/index.js";
 import { includeBase } from "../scanners/read.js";
+import { gameRoot } from "../game-root.js";
 
 const { virtual: LAYOUTS_VIRTUAL, resolved: RESOLVED_LAYOUTS } =
   createVirtualModule("virtual:gwen/layouts");
@@ -96,7 +97,7 @@ export function gwenLayoutPlugin(options: GwenViteOptions): Plugin {
     name: "gwen:layout",
 
     configResolved(config) {
-      root = config.root;
+      root = gameRoot(config);
       rebuildLayoutDirs(root);
     },
 

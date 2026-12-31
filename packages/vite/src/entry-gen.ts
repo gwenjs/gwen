@@ -109,21 +109,31 @@ export function generateScenesModule(scenes: SceneInfo[], mainScene: string | un
 }
 
 /**
- * Convert a user-supplied CSS path (relative to project root, or absolute) to a
- * root-relative import path that Vite can resolve from a virtual module.
- *
- * Virtual modules have no real directory, so relative imports like `"./src/..."` are
- * resolved from the project root when they start with `"/"`. Files outside the project
- * root are served via Vite's `/@fs/` prefix.
+ * `file` as a virtual module imports it: `/…` from the root of Vite when the file is inside it,
+ * else its absolute path, both with `/`.
  */
-export function toRootRelative(filePath: string, projectRoot: string): string {
+export function fileAddress(file: string, root: string, paths: typeof path = path): string {
+  const inside = paths.relative(root, file);
+  const outside =
+    inside === ".." || inside.startsWith(`..${paths.sep}`) || paths.isAbsolute(inside);
+  return (outside ? file : `/${inside}`).split(paths.sep).join("/");
+}
+
+/**
+ * Convert a CSS path of `gwen.config.ts` to an import path of a virtual module, which has no
+ * folder to start from. A relative one is read from `projectRoot`, the folder of the game. A file
+ * out of the root of Vite takes Vite's `/@fs/` prefix.
+ */
+export function toRootRelative(
+  filePath: string,
+  projectRoot: string,
+  viteRoot = projectRoot,
+): string {
   if (filePath.startsWith("/")) return filePath; // already root-relative or absolute URL
   const abs = path.resolve(projectRoot, filePath);
-  if (abs.startsWith(projectRoot)) {
-    return "/" + path.relative(projectRoot, abs).split("\\").join("/");
-  }
-  // File is outside project root (e.g. a monorepo sibling) — use /@fs/ prefix
-  return "/@fs" + abs;
+  const address = fileAddress(abs, viteRoot);
+  if (address !== abs.split(path.sep).join("/")) return address;
+  return `/@fs/${address.startsWith("/") ? address.slice(1) : address}`;
 }
 
 /**

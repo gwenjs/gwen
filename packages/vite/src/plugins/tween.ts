@@ -1,6 +1,7 @@
 import type { Plugin } from "vite";
 import type { GwenViteOptions } from "../types.js";
 import { scanEasingNames } from "../scanners/index.js";
+import { gameRoot } from "../game-root.js";
 
 /**
  * Options for the `gwen:tween` sub-plugin.
@@ -12,7 +13,7 @@ export interface GwenTweenOptions {
    * Disable easing tree-shake analysis.
    * When `true`, no source file is scanned and the virtual module
    * `virtual:gwen/used-easings` exports an empty list
-   * (`packages/vite/src/plugins/tween.ts:75-77`, test
+   * (`packages/vite/src/plugins/tween.ts:76-78`, test
    * `packages/vite/tests/tween-plugin.test.ts:96-103`).
    *
    * @default false
@@ -60,7 +61,7 @@ export function gwenTweenPlugin(options: GwenViteOptions = {}): Plugin {
     name: "gwen:tween",
 
     configResolved(config) {
-      root = config.root;
+      root = gameRoot(config);
     },
 
     resolveId(id) {

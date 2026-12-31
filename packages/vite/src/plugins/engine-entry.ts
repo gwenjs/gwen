@@ -17,6 +17,7 @@ import { ViteErrorCodes } from "../errors.generated.js";
 import { ENGINE_ENTRIES, engineEntryTarget } from "../pipeline/canonical.js";
 import { pathWithoutQuery } from "../pipeline/parse.js";
 import type { GwenFeaturesApi } from "./features.js";
+import { gameRoot } from "../game-root.js";
 
 const PREFIX = "#gwen/";
 
@@ -122,7 +123,7 @@ export function gwenEngineEntryPlugin(
     name: "gwen:engine-entry",
     enforce: "pre",
     configResolved(config) {
-      projectRoot = config.root;
+      projectRoot = gameRoot(config);
       const api: unknown = config.plugins.find((plugin) => plugin.name === "gwen:features")?.api;
       features = canStopScan(api) ? api : undefined;
       // The plugin of Vitest that hoists the mocks: in every server of a run, in no build.

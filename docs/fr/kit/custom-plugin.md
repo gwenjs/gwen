@@ -296,13 +296,13 @@ Voir [Créer un module personnalisé](/fr/kit/custom-module) pour l'approche mod
 
 Une modification d'un plugin local est appliquée sur place. Le moteur attend la frame en cours, démonte le plugin précédent, installe le suivant, puis reconstruit les lecteurs de ses services (`packages/core/src/hmr/hot-replace-plugin.ts:4`). L'état de closure repart à zéro quand le plugin ne déclare pas `hot` (`packages/schema/src/plugin.ts:373`).
 
-Un fichier ajouté ou retiré dans `src/plugins/` recharge la page avec `VITE:HMR_FILE_LIST_CHANGED` (`packages/vite/src/plugins/local-plugins.ts:131`, `packages/vite/src/hmr/server.ts:135`).
+Un fichier ajouté ou retiré dans `src/plugins/` recharge la page avec `VITE:HMR_FILE_LIST_CHANGED` (`packages/vite/src/plugins/local-plugins.ts:132`, `packages/vite/src/hmr/server.ts:135`).
 
 Un plugin qui nomme le plugin échangé dans `requires.plugins`, directement ou par un autre plugin du même genre, est démonté puis installé de nouveau avec lui. Les mêmes objets sont installés dans l'ordre de la première installation. Quand le nouveau plugin en rejette un, la page se recharge avec `VITE:HMR_EXTENSION_API_MISMATCH` ou `VITE:HMR_PLUGIN_SWAP_FAILED` (`packages/core/src/hmr/hot-replace-plugin.ts:233`, `packages/core/src/hmr/hot-replace-plugin.ts:152`). Un plugin qui nomme le plugin échangé conserve son état `hot` : `hot.save` s'exécute avant tout démontage et `hot.restore` s'exécute après sa propre installation.
 
 Un plugin qui ne nomme pas le plugin échangé et qui requiert encore un de ses services, une scène ou un plugin hors du plugin échangé et des plugins qui le nomment qui a lu un tel service, ou un renommage du plugin, recharge encore la page avec `VITE:HMR_PLUGIN_IN_USE` (`packages/core/src/hmr/hot-replace-plugin.ts:112`, `packages/core/src/hmr/hot-replace-plugin.ts:121`).
 
-La page affiche la raison après le rechargement (`packages/vite/src/entry-gen.ts:260`, `packages/vite/src/hmr/runtime.ts:187`).
+La page affiche la raison après le rechargement (`packages/vite/src/entry-gen.ts:270`, `packages/vite/src/hmr/runtime.ts:187`).
 
 ### Garder l'état pendant un échange
 

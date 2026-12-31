@@ -110,6 +110,7 @@ export const SCANS = [
   ["packages/vite/tests/physics3d-mesh.test.ts", "packages/physics3d/package.json", "packages/physics3d/src/**", "packages/physics3d/tsconfig.json", "packages/physics3d/vite.config.ts"],
   ["packages/vite/tests/prefab-name-docs.test.ts", "docs/**"],
   ["packages/vite/tests/slot-off.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
+  ["packages/vite/tests/src-root.test.ts", "docs/advanced/vite-config.md", "docs/api/vite.md", "docs/fr/advanced/vite-config.md", "docs/fr/api/vite.md", "packages/core/src/**"],
   ["packages/vite/tests/transform-pipeline/core-build-no-table.test.ts", "architecture/baseline.json"],
   ["packages/vite/tests/tween-build.test.ts", "examples/hello-3d/**", "packages/integration/tests/fixtures/**", "packages/physics2d/package.json", "packages/physics2d/src/**", "packages/physics3d/package.json", "packages/physics3d/src/**"],
   ["packages/vite/tests/transform-pipeline/fixtures.test.ts", "packages/integration/tests/fixtures/**"],
