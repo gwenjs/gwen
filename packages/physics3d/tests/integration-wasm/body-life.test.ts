@@ -56,7 +56,8 @@ describe("a pooled 3D body", () => {
       physics.createBody(anchor, { kind: "fixed" });
       const wall = world.engine.createEntity();
       physics.createBody(wall, { kind: "fixed", initialPosition: { x: 13, y: 0, z: 0 } });
-      physics.addCollider(wall, { shape: BOX });
+      // Long on Z: with no shape of its own, the walker is swept at its one collider, at z 4.
+      physics.addCollider(wall, { shape: { ...BOX, halfZ: 5 } });
       const made: number[] = [0, 0];
       const build = world.wasm.physics3d_build_bodies.bind(world.wasm);
       const add = world.wasm.physics3d_add_body.bind(world.wasm);
