@@ -2,10 +2,9 @@
  * @file A file the dev server read, saved before the watcher holds it, gives no event (#2309).
  * The save time is noted before the read, then compared until the watcher holds the file.
  */
-import { statSync } from "node:fs";
 import { basename, dirname, isAbsolute, resolve } from "node:path";
 import type { ViteDevServer } from "vite";
-import { excludedBy, INTERVAL, STALL } from "./first-scan.js";
+import { excludedBy, INTERVAL, savedAt, STALL } from "./first-scan.js";
 import { listen } from "./server.js";
 
 interface Note {
@@ -22,15 +21,6 @@ const readers = new WeakMap<object, (id: string) => void>();
 /** To call before the file of `id` is read, so no save hides between its time and its text. */
 export function noteRead(environment: object, id: string): void {
   readers.get(environment)?.(id);
-}
-
-/** `undefined` for a file that is not there or cannot be read: nothing to tell. */
-function savedAt(file: string): number | undefined {
-  try {
-    return statSync(file, { throwIfNoEntry: false })?.mtimeMs;
-  } catch {
-    return undefined;
-  }
 }
 
 /** Tells on the watcher, as a `change`, each save it missed of a file the server read. */
