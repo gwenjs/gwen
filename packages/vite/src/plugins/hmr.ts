@@ -91,8 +91,9 @@ function reportText(
   return { level: "warn", text: `[GWEN HMR] full reload — ${why} (${where}) (${code})` };
 }
 
-function bindReport(server: ViteDevServer): void {
+function bindReport(server: ViteDevServer, onNotApplied: () => void): void {
   server.ws.on("gwen:hmr-report", (payload) => {
+    if (isRecord(payload) && isRecord(payload.notApplied)) onNotApplied();
     const line = reportText(payload);
     if (line === null) return;
     if (line.level === "info") server.config.logger.info(line.text);
@@ -115,6 +116,8 @@ export function gwenHmrPlugin(
   let root = "";
   let base = "/";
   let registered = false;
+  /** A page said a file is not applied: it now needs to know what each save changed. */
+  let watchSaves = false;
   return {
     name: "gwen:hmr",
     configResolved(config) {
@@ -147,8 +150,21 @@ export function gwenHmrPlugin(
         return undefined;
       },
     },
+    // What was saved: the update of Vite can name an importer of it. `pre`: before another plugin
+    // changes the modules of the save.
+    hotUpdate: {
+      order: "pre",
+      handler({ modules, timestamp }) {
+        if (!watchSaves) return;
+        const urls = modules.map((module) => module.url);
+        const data = { timestamp, urls };
+        this.environment.hot.send({ type: "custom", event: "gwen:saved", data });
+      },
+    },
     async configureServer(server) {
-      bindReport(server);
+      bindReport(server, () => {
+        watchSaves = true;
+      });
       bindPlaces(server);
       const variant = sources.variant();
       if (variant === undefined) return;

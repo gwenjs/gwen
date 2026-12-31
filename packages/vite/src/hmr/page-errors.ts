@@ -77,6 +77,8 @@ function touch(payload: unknown): void {
   if (!isRecord(payload) || !Array.isArray(payload.updates)) return;
   const paths = payload.updates.map((update) => (isRecord(update) ? String(update.path) : ""));
   for (const [key, entry] of shown) {
+    // A file is named until it is applied: `readAgain` drops its message when it was saved.
+    if (entry.owner.kind === "file") continue;
     if (!entry.files.some((file) => paths.some((path) => file.endsWith(path)))) continue;
     if (entry.closed) shown.delete(key);
     else entry.stale = true;

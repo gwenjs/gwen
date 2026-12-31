@@ -81,9 +81,14 @@ function notApplied(hot: HotLike, file: string, error: unknown): void {
 
 /**
  * Import the URL the client of Vite imported: the same module, or the same throw, run once.
- * `named`: the update names this file, so a failure of it is shown anew, closed or not.
+ * A failure of a file in `saved` is shown anew, closed or not.
  */
-async function readAgain(hot: HotLike, base: string, update: Update, named: boolean) {
+async function readAgain(
+  hot: HotLike,
+  base: string,
+  update: Update,
+  saved: ReadonlySet<string> | undefined,
+) {
   const [path = "", query] = String(update.acceptedPath).split("?");
   const flag = update.explicitImportRequired === true ? "import&" : "";
   const rest = query === undefined ? "" : `&${query}`;
@@ -106,7 +111,7 @@ async function readAgain(hot: HotLike, base: string, update: Update, named: bool
     read = await import(/* @vite-ignore */ new URL(url, location.href).href);
   } catch (error) {
     if (reads.get(file) !== run || notFetched(error)) return;
-    if (named) dropFileError(file);
+    if (saved?.has(file) === true) dropFileError(file);
     notApplied(hot, file, error);
     return;
   }
@@ -121,6 +126,12 @@ export function watchFileReads(hot: HotLike, base: string): () => void {
     if (error !== null && error !== undefined) firstLoadFailed(hot, error);
   };
   window.addEventListener("error", onError);
+  // By update timestamp: the files that were saved. Vite can name an importer in its update.
+  const saves = new Map<unknown, ReadonlySet<string>>();
+  hot.on("gwen:saved", (payload) => {
+    if (!isRecord(payload) || !Array.isArray(payload.urls)) return;
+    saves.set(payload.timestamp, new Set(payload.urls.map(fileOf)));
+  });
   hot.on("vite:afterUpdate", (payload) => {
     if (!isRecord(payload) || !Array.isArray(payload.updates)) return;
     const updates: unknown[] = payload.updates;
@@ -128,11 +139,13 @@ export function watchFileReads(hot: HotLike, base: string): () => void {
     const [first] = saved;
     if (first === undefined) return;
     const names = new Set(saved.map((update) => fileOf(update.path)));
-    for (const update of saved) void readAgain(hot, base, update, true);
+    const changed = saves.get(first.timestamp);
+    saves.delete(first.timestamp);
+    for (const update of saved) void readAgain(hot, base, update, changed);
     // What a kept file lacks can be in a file just saved: it is read again, once.
     for (const [file, { update }] of unapplied) {
       if (update === undefined || names.has(file)) continue;
-      void readAgain(hot, base, { ...update, timestamp: first.timestamp }, false);
+      void readAgain(hot, base, { ...update, timestamp: first.timestamp }, changed);
     }
   });
   return () => window.removeEventListener("error", onError);
