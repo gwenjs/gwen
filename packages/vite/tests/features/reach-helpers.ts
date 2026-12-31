@@ -5,6 +5,7 @@ import path from "node:path";
 import type { Plugin } from "vite";
 import { build } from "../isolated-server.js";
 import type { FeaturesOption } from "../../src/features/flags.js";
+import type { FeatureUse, ModuleFeatureInput } from "../../src/features/names.js";
 import type { GwenDefiner } from "../../src/pipeline/types.js";
 import { gwenFeaturesPlugin } from "../../src/plugins/features.js";
 
@@ -66,11 +67,17 @@ export interface Outcome {
   /** The notes and the warnings of `gwen:features`. */
   readonly notes: readonly string[];
   readonly warnings: readonly string[];
+  /** `api.doubts()` of the build. */
+  readonly doubts: readonly FeatureUse[];
 }
 
 export interface GameOptions {
   readonly features?: FeaturesOption;
   readonly definers?: readonly GwenDefiner[];
+  /** The features the modules of the game declare. */
+  readonly modules?: readonly ModuleFeatureInput[];
+  /** `engine.debug` of the config. */
+  readonly debug?: boolean;
   readonly plugins?: readonly Plugin[];
   /** Entries beside `main.js`: paths relative to the game folder. */
   readonly entries?: readonly string[];
@@ -96,9 +103,10 @@ export async function buildGame(game: Project, options: GameOptions = {}): Promi
   const plugin = gwenFeaturesPlugin(
     () => options.features,
     undefined,
-    undefined,
+    () => options.modules,
     undefined,
     () => options.definers,
+    () => options.debug,
   );
   const notes: string[] = [];
   const warnings: string[] = [];
@@ -127,5 +135,6 @@ export async function buildGame(game: Project, options: GameOptions = {}): Promi
   } catch (error) {
     errors = failuresOf(error);
   }
-  return { errors, notes, warnings, flag: (name) => plugin.api?.flags().get(name) };
+  const doubts = plugin.api?.doubts() ?? [];
+  return { errors, notes, warnings, doubts, flag: (name) => plugin.api?.flags().get(name) };
 }

@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Plugin } from "vite";
 import type { FeaturesOption } from "../../src/features/flags.js";
+import type { ModuleFeatureInput } from "../../src/features/names.js";
 import type { GwenDefiner } from "../../src/pipeline/types.js";
 import { gwenFeaturesPlugin } from "../../src/plugins/features.js";
 import { createServer } from "../isolated-server.js";
@@ -189,6 +190,58 @@ describe("gwen:features — the place a message names", { timeout: TIMEOUT }, ()
   });
 
   it("a build refuses a definer call", async () => {
+    game.write("game.ts", LEVELS);
+    const { errors } = await buildGame(game, {
+      features: { sceneStack: false },
+      definers: [LEVEL],
+    });
+    expect(errors).toEqual(refused("game.ts:8 uses an overlay"));
+  });
+
+  it("dev keeps the line after a later config", async () => {
+    // A rule of a module: the line of the source is found with the rules of that server only.
+    const beacon: ModuleFeatureInput = {
+      name: "beacon",
+      module: "@acme/beacon",
+      required: false,
+      flag: "__GWEN_BEACON__",
+      uses: [{ call: "makeLamp", from: "@acme/beacon", option: "lit" }],
+      with: [],
+      packages: [],
+    };
+    let modules = [beacon];
+    const plugin = gwenFeaturesPlugin(
+      () => ({ beacon: false }),
+      undefined,
+      () => modules,
+    );
+    game.write("game.ts", `${TYPES}export const lamp = makeLamp({ lit: true });\n`);
+    const start = () =>
+      createServer({
+        root: game.root,
+        configFile: false,
+        logLevel: "silent",
+        plugins: [plugin],
+        optimizeDeps: { noDiscovery: true, include: [] },
+        server: { host: "127.0.0.1", port: 0 },
+      });
+    const running = await start();
+    try {
+      // A later `config`, with no rule: a refused restart leaves the first server running.
+      modules = [];
+      await (await start()).close();
+      const failure: unknown = await running.transformRequest(path.join(game.root, "game.ts")).then(
+        () => "served",
+        (error: unknown) => error,
+      );
+      expect(failure).toMatchObject(refused("game.ts:7 uses `lit`")[0] ?? {});
+    } finally {
+      await running.close();
+    }
+  });
+
+  it("definer with a query", async () => {
+    game.write("main.js", `export * from "./game.ts?foo=1";\n`);
     game.write("game.ts", LEVELS);
     const { errors } = await buildGame(game, {
       features: { sceneStack: false },
