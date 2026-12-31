@@ -66,8 +66,23 @@ type ColumnOf<T> = T extends { readonly type: "f32" }
 
 /** One matching archetype chunk. Invalid once the iterator steps past it. */
 export interface QueryChunk<Defs extends readonly ComponentDef[]> {
+  /**
+   * The number of rows of the chunk.
+   * For all of 1.x, it moves no memory and releases no query, and `get(D)` stays true until
+   * another call.
+   */
   readonly count: number;
+  /**
+   * The columns of `def` for the rows of the chunk. A published kit reads them once per chunk.
+   * For all of 1.x, it moves no memory and releases no query, and `get(D)` stays true until
+   * another call.
+   */
   get<D extends Defs[number]>(def: D): ChunkColumns<D>;
+  /**
+   * The id of the entity of `row`.
+   * For all of 1.x, it moves no memory and releases no query, and `get(D)` stays true until
+   * another call.
+   */
   entityId(row: number): EntityId;
 }
 

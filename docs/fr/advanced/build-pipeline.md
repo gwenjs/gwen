@@ -49,6 +49,8 @@ Un plugin peut ajouter une unité avant `buildStart` avec `register()` sur le pi
 
 `chunk.get(Def)` dans une boucle de lignes est rappelé à chaque ligne. Avec `optimizer` activé, `gwen:hoist-chunk-columns` lit une seule fois chaque `chunk.get(Def)` distinct d'un `for` interne, dans une `const` placée juste avant ce `for`, et la boucle utilise la variable locale. Votre propre `const pos = chunk.get(Position)` garde son nom et devient `const pos = _gwen_c0;`. L'unité ne lit pas `chunk.count` dans une variable locale, n'ajoute aucun nombre à la sortie et ne trouve rien à changer dans sa propre sortie. Chaque nom généré `_gwen_c<N>` est unique dans le module : `N` augmente d'un système à l'autre et saute un nom que le module utilise déjà (`packages/vite/src/transforms/hoist-chunk-columns.ts:135`).
 
+[`gwenLibrary()`](/fr/api/vite#gwen-library) hisse de la même façon les boucles d'un kit publié, et le kit tourne ensuite sur le core que chaque jeu installe. Pour toute la série 1.x, `chunk.get`, `chunk.entityId` et `chunk.count` ne déplacent aucune mémoire et ne libèrent aucune requête, et `get(D)` reste vrai jusqu'à un autre appel.
+
 ```ts
 import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
 import { Position, Velocity } from "./components";

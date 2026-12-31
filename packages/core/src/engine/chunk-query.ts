@@ -120,6 +120,10 @@ class ChunkCursor<C extends readonly ComponentDef[]> {
   }
 }
 
+/**
+ * `count`, `get` and `entityId` keep the promise of {@link QueryChunk} for all of 1.x: they call
+ * no wasm export. A published kit reads its columns once per chunk on that promise.
+ */
 class ChunkStep<C extends readonly ComponentDef[]> implements QueryChunk<C> {
   private epoch = 0;
   private rowCount = 0;

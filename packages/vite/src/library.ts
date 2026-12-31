@@ -9,12 +9,6 @@ import { optimizerSetup } from "./pipeline/registry.js";
 import { createTransformPipeline } from "./pipeline/transform-pipeline.js";
 import { libDevGuardPlugin } from "./plugins/lib-dev-guard.js";
 
-/**
- * Not run on published code: moving a column read out of its row loop needs a proof that it is
- * safe there first (gwen#2069, part 2).
- */
-const UNPROVEN_UNIT = "gwen:hoist-chunk-columns";
-
 /** A mangled kit is one the units of a game build no longer know: its names stay. */
 const keepNames: Plugin = {
   name: "gwen:library",
@@ -29,6 +23,9 @@ const keepNames: Plugin = {
  * they write `true` or `false` for `__GWEN_DEV__`. The published package would have lost its dev
  * checks, or kept them, for every game. `gwenLibrary()` writes a guard that asks at run time.
  *
+ * Its chunk row loops read each column once, as in a game: `QueryChunk` promises for all of 1.x
+ * what that asks of the core the game installs.
+ *
  * @example vite.config.ts
  * ```ts
  * export default defineConfig({
@@ -42,7 +39,7 @@ const keepNames: Plugin = {
  */
 export function gwenLibrary(): Plugin[] {
   // The units of `gwen()` with the optimizer on.
-  const units = optimizerSetup(true).units.filter((unit) => unit.name !== UNPROVEN_UNIT);
+  const { units } = optimizerSetup(true);
   const pipeline = createTransformPipeline({ units: [keepUnread, ...units] });
   return [keepNames, pipeline, libDevGuardPlugin()];
 }

@@ -206,7 +206,7 @@ export default defineActor(Card, () => ({}))`,
     const { code } = await buildKit({ entry: "src/loop.ts" });
     expect(code).toContain("const _gwen_c0 = chunk.get(LoopSpot);");
     expect(code).toContain("_gwen_c1 ??= chunk.get(LoopSpot)");
-    expect(code).toContain("seen.push(i), _gwen_c1 = undefined;");
+    expect(code).toContain("seen.push(i), _gwen_c1 = void 0;");
     await expect(readAgain(join(KIT, "dist/index.js"), code)).resolves.toBe(code);
   });
 

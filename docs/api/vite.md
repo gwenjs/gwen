@@ -120,7 +120,7 @@ The plugin that compiles a kit or a plugin when you publish its package. It take
 
 Write `plugins: [gwenLibrary()]` in the `vite.config.ts` of the package, with `build.lib`.
 
-It names actors, systems, prefabs and layouts, writes the `deps` of an actor, keeps the context after an `await` and hoists query arrays. It does not hoist chunk columns. It adds no auto-import: write your imports. It turns `build.minify` off, so that the published code keeps its names.
+It names actors, systems, prefabs and layouts, writes the `deps` of an actor, keeps the context after an `await`, hoists query arrays and [reads the columns of a chunk row loop once](/advanced/build-pipeline#hoisting-column-lookups), as the build of a game does. It adds no auto-import: write your imports. It turns `build.minify` off, so that the published code keeps its names.
 
 Never publish a package with `gwen()` nor `gwenVitePlugin()`. They are the plugins of a game: they write `true` or `false` for `__GWEN_DEV__`, so the package would lose its dev checks, or keep them, in every game. `gwenLibrary()` writes a guard: the game that installs the package decides.
 
