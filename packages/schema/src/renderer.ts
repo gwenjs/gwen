@@ -593,4 +593,23 @@ export interface ScreenInfoStore {
    * Called once per frame by `ScreenPlugin` via `engine:afterTick`.
    */
   computeAllBounds(): void;
+
+  /**
+   * Write in `out` the game point under a point of the page, such as `event.clientX` and
+   * `event.clientY`. `x` and `y` are in the CSS pixels of the game, from its top left corner.
+   * `scaleX` and `scaleY` are game pixels per page pixel: `x = (clientX - left) * scaleX`, `y` alike.
+   *
+   * `left` and `top` are those of the canvas of the mounted surface, or of the padding box of the
+   * root with no surface. A side of that box under 1 px from the side of the game, or a side of 0,
+   * has a ratio of 1, as does the height of a `body` with no written height and no surface.
+   * With no root, before the engine starts and after it stops, `out` gets the point as given.
+   * A CSS `rotate` is not supported.
+   *
+   * Optional: a screen service of your own may leave it out.
+   */
+  toGamePoint?(
+    clientX: number,
+    clientY: number,
+    out: { x: number; y: number; scaleX: number; scaleY: number },
+  ): void;
 }

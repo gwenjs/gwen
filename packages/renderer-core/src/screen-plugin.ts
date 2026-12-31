@@ -149,11 +149,15 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
         };
       });
       const layers = engine.tryInject("layerManager");
-      if (layers instanceof LayerManager) setHeldSize(layers, giveHeld);
+      if (layers instanceof LayerManager) {
+        setHeldSize(layers, giveHeld);
+        service.layers = layers;
+      }
 
       // Subscribe to resize events — cleanup on engine:stop
       const cleanup = provider.subscribe(applySize);
       engine.hooks.hook("engine:stop", () => {
+        service.layers = undefined;
         cleanup();
       });
     });

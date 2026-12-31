@@ -96,8 +96,9 @@ export function BrowserSizeProvider(element?: HTMLElement | null): ScreenSizePro
 /**
  * `body` writes a height: laid out as if it were empty, it is still taller than its padding.
  * A content alone gives it none.
+ * @internal
  */
-function writesHeight(body: HTMLElement): boolean {
+export function writesHeight(body: HTMLElement): boolean {
   const { contain } = body.style;
   body.style.contain = "size";
   const { paddingTop, paddingBottom } = getComputedStyle(body);
@@ -128,6 +129,13 @@ function roomOf(body: HTMLElement, html: HTMLElement): number {
   return Math.max(0, Math.floor(html.clientHeight - rest));
 }
 
+/** Scroll the window back to where a measure found it. @internal */
+export function scrollBack(left: number, top: number): void {
+  if (window.scrollX !== left || window.scrollY !== top) {
+    window.scrollTo({ left, top, behavior: "instant" });
+  }
+}
+
 /**
  * The client size of `element`, without what its layers add to the page. A layer still at the size
  * of the last report can overflow: the page then shows scrollbars, which take a part of the root. A
@@ -153,9 +161,7 @@ function sizeOf(element: HTMLElement, isRoot?: boolean): { width: number; height
   const height =
     page === element || writesHeight(element) ? element.clientHeight : roomOf(element, page);
   for (const put of putBack) put();
-  if (window.scrollX !== scrollX || window.scrollY !== scrollY) {
-    window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
-  }
+  scrollBack(scrollX, scrollY);
   return { width, height };
 }
 
