@@ -116,7 +116,7 @@ it("chunk.get, chunk.entityId and chunk.count keep the promise of their JSDoc", 
       expect(new Set(read).size).toBe(4);
       expect(ids).toEqual(expect.arrayContaining(read));
       // The counter sees the exports of the instance.
-      expect(exportCalls).toContain("query_chunks");
+      expect(exportCalls).toContain("engine_query_chunks");
     } finally {
       await handle.dispose();
     }

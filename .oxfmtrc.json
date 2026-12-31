@@ -11,6 +11,8 @@
     "packages/vite/tests/fixtures/built-code/**",
     "packages/vite/tests/fixtures/hoist-chunk-columns/calls-*/**",
     "packages/core/bench/fixtures/hoist-calls.optimized.ts",
+    "packages/core/bench/fixtures/kit-loop.game.ts",
+    "packages/core/bench/fixtures/kit-loop.kit.ts",
     "packages/physics3d/tests/fixtures/bvh-prebake/**/output.*",
     "packages/*/errors.table.json",
     "packages/*/src/errors.generated.ts",

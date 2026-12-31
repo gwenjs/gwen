@@ -8,9 +8,12 @@ import type * as Components from "./fixtures/system-iteration.components";
 import { reportGate } from "./perf";
 
 const COUNT = 10_000;
-const FRAMES = 10;
+const FRAMES = 50;
 const SAMPLES = 31;
-/** Two compiled loops alternate: the noise of one against itself stays well under this. */
+/**
+ * The two compiled loops alternate. Measured over 20 runs, dev and prod: one loop against itself
+ * 0.96 to 0.99, kit / game 0.97 to 1.00, the source not compiled 155 to 174 times the game.
+ */
 const LIMIT = 1.3;
 
 async function load<T>(name: string): Promise<T> {
