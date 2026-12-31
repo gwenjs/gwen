@@ -82,7 +82,9 @@ function use<L extends BoxLook | ImageLook>(
       const pooled = isEntityDormant(engine, id);
       if (!covered) asleep = !pooled && scope?.state === "dormant";
       // The fault "modal-pool": what happens under a modal scene is never read.
-      if (!(fault === "modal-pool" && covered)) released = pooled;
+      // "scene-asleep": a look whose scene sleeps is drawn as that of a live one.
+      const sleeping = fault === "scene-asleep" && scope?.state === "asleep";
+      if (!(fault === "modal-pool" && covered)) released = pooled && !sleeping;
       slept ||= asleep;
       gone ||= pooled;
       plain ||= pooled && !covered;
@@ -156,7 +158,9 @@ const loaded = new Map<string, HTMLImageElement>();
 function sized({ image, w, h, frame: given, repeat }: ImageLook) {
   const file = loaded.get(image.url);
   const whole = [0, 0, file?.width ?? 0, file?.height ?? 0] as const;
-  const part = (fault === "picture-frame" ? undefined : given) ?? whole;
+  // "repeat-file": with `repeat`, the whole file is repeated, not the frame.
+  const unframed = fault === "picture-frame" || (fault === "repeat-file" && repeat !== undefined);
+  const part = (unframed ? undefined : given) ?? whole;
   const none = w === undefined && h === undefined;
   const [, , fw, fh] = fault === "size-none" && none ? whole : part;
   const [nw, nh] = repeat ?? [fw, fh];

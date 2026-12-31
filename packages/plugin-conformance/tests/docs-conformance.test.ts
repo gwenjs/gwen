@@ -861,6 +861,32 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("both pages give the scene under the page", () => {
+    const scene =
+      'export const Under = defineScene("drawing-under", drawingPage(visual), { keepAlive: true });';
+    const added = ["// src/scenes/under.ts", "`scene-sleep`", "`picture-frame-repeat`"];
+    for (const page of PAGES) {
+      const body = section(page, "drawing").join("\n");
+      expect(
+        [...added, scene].filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+  });
+
+  it("both pages say what is set on a shown look", () => {
+    const places: ReadonlyArray<readonly [string, string]> = [
+      [EN, "Size, frame, opacity, tint and colour are also set on a look already on the screen"],
+      [
+        FR,
+        "La taille, le cadre, l'opacité, la teinte et la couleur sont aussi donnés à un visuel déjà à l'écran",
+      ],
+    ];
+    for (const [page, sentence] of places) {
+      expect(section(page, "drawing").join("\n"), page).toContain(sentence);
+    }
+  });
+
   it("both pages list the late set cases", () => {
     const added = [
       "`picture-late-size`",

@@ -47,19 +47,30 @@ const filesOf = (root: string): string[] =>
 
 const SCENE_IMPORT = `import { defineScene } from "@gwenjs/core/scene";\n`;
 
+/** A scene that draws the page. */
+const pageScene = (name: string, scene: string, options = ""): string =>
+  SCENE_IMPORT +
+  `import { drawingPage } from "@gwenjs/plugin-conformance/drawing-page";\n` +
+  `import * as visual from "../renderer";\n` +
+  `export const ${name} = defineScene("${scene}", drawingPage(visual)${options});\n`;
+
+/** The scene under the page: as the guide writes it, not kept, or not there. */
+export type Under = "kept" | "plain" | "none";
+
+const under = (options?: string) => ({
+  "src/scenes/under.ts": pageScene("Under", "drawing-under", options),
+});
+const UNDER = { kept: under(", { keepAlive: true }"), plain: under(), none: {} };
+
 const SCENES = {
-  "src/scenes/main.ts":
-    SCENE_IMPORT +
-    `import { drawingPage } from "@gwenjs/plugin-conformance/drawing-page";\n` +
-    `import * as visual from "../renderer";\n` +
-    `export const Main = defineScene("main", drawingPage(visual));\n`,
+  "src/scenes/main.ts": pageScene("Main", "main"),
   "src/scenes/cover.ts":
     SCENE_IMPORT +
     `export const Cover = defineScene("drawing-cover", () => {}, { overlay: "modal" });\n`,
 };
 
 /** The `drawing-app` fixture over the sources of `app-hmr`, with the package installed. */
-function openDrawingApp(): Promise<App> {
+function openDrawingApp(scene: Under): Promise<App> {
   const page = join(PACKAGE, "dist/drawing-page.js");
   expect(existsSync(page), "dist/drawing-page.js is built").toBe(true);
   const fixture = filesOf(FIXTURE).map(
@@ -67,22 +78,24 @@ function openDrawingApp(): Promise<App> {
   );
   return openApp({
     without: filesOf(HMR_SOURCES).map((file) => join("src", file)),
-    files: { ...Object.fromEntries(fixture), ...SCENES },
+    files: { ...Object.fromEntries(fixture), ...SCENES, ...UNDER[scene] },
     packages: [{ name: "@gwenjs/plugin-conformance", from: PACKAGE, linked: true }],
     built: true,
   });
 }
 
-let app: Promise<App> | undefined;
+const apps = new Map<Under, Promise<App>>();
 
 export async function closeDrawingApp(): Promise<void> {
-  const open = app;
-  app = undefined;
-  await (await open)?.close();
+  const open = [...apps.values()];
+  apps.clear();
+  for (const app of open) await (await app).close();
 }
 
 export interface Run {
   readonly fault?: string;
+  /** Default "kept". */
+  readonly under?: Under;
   readonly density?: number;
   /** The scale of the browser, when it is not the density asked for. */
   readonly scale?: number;
@@ -98,9 +111,8 @@ export interface Run {
 /** The findings of `checkDrawing` on one page of the app. */
 export async function check(browser: Browser, run: Run = {}): Promise<readonly Finding[]> {
   const { checkDrawing, DRAWING_VIEWPORT } = await suite();
-  app ??= openDrawingApp();
-  const { url } = await app;
   const {
+    under: scene = "kept",
     fault,
     density = 1,
     scale = density,
@@ -109,6 +121,9 @@ export async function check(browser: Browser, run: Run = {}): Promise<readonly F
     csp,
     errors,
   } = run;
+  const app = apps.get(scene) ?? openDrawingApp(scene);
+  apps.set(scene, app);
+  const { url } = await app;
   const context = await browser.newContext({ viewport, deviceScaleFactor: scale });
   try {
     const page = await context.newPage();
