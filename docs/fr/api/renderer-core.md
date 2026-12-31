@@ -470,6 +470,91 @@ renderer n'arrondit rien. Avec une densité et une taille de page entières, `wi
 vient des pixels du viewport. Un viewport inconnu, un service absent ou une page sans taille donne
 des zéros. Il n'alloue rien.
 
+### `createCanvasBox()`
+
+```ts check
+import { createCanvasBox as real } from '@gwenjs/renderer-core'
+import type { CanvasBox as Real } from '@gwenjs/renderer-core'
+
+interface CanvasBox {
+  resize(width: number, height: number, density: number): void
+  beginPicture(): void
+  endX(side: number): number
+  endY(side: number): number
+  stop(): void
+}
+
+declare function createCanvasBox(
+  canvas: HTMLCanvasElement,
+  onPixels?: (width: number, height: number) => void): CanvasBox
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+
+const same: Same<typeof createCanvasBox, typeof real> = true
+const sameBox: Same<CanvasBox, Real> = true
+```
+
+La taille et les pixels du canvas d'un renderer qui dessine des pixels. Le canvas prend la boîte de
+son élément, avec un pixel pour chaque pixel de l'écran. Dans un élément de hauteur ou de largeur 0,
+ce côté prend la taille du jeu. Un jeu qui a sa propre taille, étiré par la page, garde son nombre
+de pixels.
+
+```ts check
+import { createCanvasBox, RENDERER_CONTRACT_VERSION } from '@gwenjs/renderer-core'
+import type { CanvasBox, SurfaceRendererService } from '@gwenjs/renderer-core'
+
+export function squareRenderer(): SurfaceRendererService {
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('2d')
+  let box: CanvasBox | undefined
+  return {
+    name: 'renderer:squares',
+    contractVersion: RENDERER_CONTRACT_VERSION,
+    kind: 'surface',
+    layers: { world: { order: 0, coordinate: 'world' } },
+    getLayerElement: () => canvas,
+    mount(container) {
+      container.appendChild(canvas)
+      box = createCanvasBox(canvas)
+    },
+    unmount() {
+      box?.stop()
+      canvas.remove()
+    },
+    resize: (width, height, density) => box?.resize(width, height, density),
+    renderViews(views) {
+      if (box === undefined || context === null) return
+      // Une fois par image, avant le premier viewport.
+      box.beginPicture()
+      context.clearRect(0, 0, canvas.width, canvas.height)
+      for (const { pixelRect: { x, y, width, height } } of views) {
+        context.fillRect(x, y, box.endX(x + width) - x, box.endY(y + height) - y)
+      }
+    },
+  }
+}
+```
+
+- `resize(width, height, density)` : appelez-la depuis le `resize` du renderer. Elle écrit le CSS du
+  canvas et ses pixels, arrondis depuis les trois nombres.
+- `beginPicture()` : appelez-la une fois par image, avant le premier viewport, pas une fois par
+  viewport. À la première image après chaque `resize`, même quand la taille revient aux mêmes
+  nombres, elle demande au navigateur de compter la boîte, puis donne au canvas le dernier compte.
+  Sans `resize` avant, elle ne fait rien. La demande ne part jamais dans `resize` : gwen peut
+  l'appeler dans un `ResizeObserver`, et le navigateur signale alors une erreur de la fenêtre.
+- Le compte sert quand il est à moins de `density / 2 + 1.5` pixels de la taille arrondie sur chaque
+  côté. Sinon le canvas a la taille arrondie.
+- Sans `ResizeObserver`, ou avec un navigateur qui ne compte pas les pixels (Safari), le canvas a la
+  taille arrondie. Il n'y a pas d'erreur.
+- Un compte avec un côté à 0, sur un canvas caché, est ignoré dès son arrivée : le compte d'avant
+  reste.
+- `onPixels(width, height)` n'est appelée que quand le nombre de pixels change, car le canvas n'est
+  écrit qu'à ce moment : une écriture efface l'image. three.js en a besoin pour `setSize`.
+- `endX(side)` et `endY(side)` : `side` vaut `x + width` ou `y + height` d'un `pixelRect`. Le
+  résultat est en pixels du canvas : son dernier pour le viewport qui finit avec le jeu, sinon
+  `side`. Elles n'allouent rien.
+- `stop()` : rien n'observe le canvas, et rien ne l'écrit. Un second appel ne fait rien.
+
 ### `readCameraPose()`
 
 ```ts check

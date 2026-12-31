@@ -231,6 +231,89 @@ rounds nothing. With a whole density and page size, `width` is `pixels.width * d
 of the viewport. An unknown viewport, a missing service or a page with no size gives zeros. It
 allocates nothing.
 
+### `createCanvasBox()`
+
+```ts check
+import { createCanvasBox as real } from '@gwenjs/renderer-core'
+import type { CanvasBox as Real } from '@gwenjs/renderer-core'
+
+interface CanvasBox {
+  resize(width: number, height: number, density: number): void
+  beginPicture(): void
+  endX(side: number): number
+  endY(side: number): number
+  stop(): void
+}
+
+declare function createCanvasBox(
+  canvas: HTMLCanvasElement,
+  onPixels?: (width: number, height: number) => void): CanvasBox
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+
+const same: Same<typeof createCanvasBox, typeof real> = true
+const sameBox: Same<CanvasBox, Real> = true
+```
+
+The size and the pixels of the canvas of a renderer that draws pixels. It gives the canvas the box
+of its element, and one pixel for each pixel of the screen. In an element with a height or a width
+of 0, that side takes the size of the game. A game with its own size, stretched by the page, keeps
+its own number of pixels.
+
+```ts check
+import { createCanvasBox, RENDERER_CONTRACT_VERSION } from '@gwenjs/renderer-core'
+import type { CanvasBox, SurfaceRendererService } from '@gwenjs/renderer-core'
+
+export function squareRenderer(): SurfaceRendererService {
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('2d')
+  let box: CanvasBox | undefined
+  return {
+    name: 'renderer:squares',
+    contractVersion: RENDERER_CONTRACT_VERSION,
+    kind: 'surface',
+    layers: { world: { order: 0, coordinate: 'world' } },
+    getLayerElement: () => canvas,
+    mount(container) {
+      container.appendChild(canvas)
+      box = createCanvasBox(canvas)
+    },
+    unmount() {
+      box?.stop()
+      canvas.remove()
+    },
+    resize: (width, height, density) => box?.resize(width, height, density),
+    renderViews(views) {
+      if (box === undefined || context === null) return
+      // Once per picture, before the first viewport.
+      box.beginPicture()
+      context.clearRect(0, 0, canvas.width, canvas.height)
+      for (const { pixelRect: { x, y, width, height } } of views) {
+        context.fillRect(x, y, box.endX(x + width) - x, box.endY(y + height) - y)
+      }
+    },
+  }
+}
+```
+
+- `resize(width, height, density)`: call it from `resize` of the renderer. It writes the CSS of the
+  canvas and its pixels, rounded from the three numbers.
+- `beginPicture()`: call it once per picture, before the first viewport, not once per viewport. It
+  asks the browser to count the box at the first picture after each `resize`, also when the size
+  comes back to the same numbers, then gives the canvas the last count. With no `resize` before, it
+  does nothing. It never asks in `resize`: gwen can call it in a `ResizeObserver`, a window error.
+- The count is used when it is less than `density / 2 + 1.5` pixels away from the rounded size on
+  each side. Else the canvas has the rounded size.
+- With no `ResizeObserver`, or a browser that does not count the pixels (Safari), the canvas has the
+  rounded size. There is no error.
+- A count with a side of 0, on a hidden canvas, is ignored as it comes: the count before stays.
+- `onPixels(width, height)` is called only when the number of pixels changes, as the canvas is only
+  written then: a write clears the picture. three.js needs it for `setSize`.
+- `endX(side)` and `endY(side)`: `side` is `x + width` or `y + height` of a `pixelRect`. The result
+  is in pixels of the canvas: its last one for the viewport that ends with the game, else `side`.
+  They allocate nothing.
+- `stop()`: nothing observes the canvas, and nothing writes it. A second call does nothing.
+
 ### `readCameraPose()`
 
 ```ts check
