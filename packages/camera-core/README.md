@@ -193,6 +193,8 @@ clearCameraShake(engine, camId);
 
 A path plays every field of its waypoints along `easing`, and calls `onWaypoint(index)` for each one reached. See [the API page](https://gwenjs.github.io/gwen/api/camera-core#camera-paths).
 
+While a chunk loop is open, the two shake verbs, `setCameraFollow`, `clearCameraFollow` and `setCameraClock` count the adds, removes and destroys the engine holds back: a camera made there is accepted and a camera removed there throws `CAMERA:NOT_A_CAMERA`. Make the follow target before the loop.
+
 ## Follow
 
 A camera that holds a `FollowTarget` reads its target through one reader per engine, and `CameraSystem` uses the same one that `getCameraTargetReader(engine)` returns. Anything else that needs the pose of a followed entity (a look-at, a HUD marker) shares its tracked ref.

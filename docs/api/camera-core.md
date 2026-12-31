@@ -256,6 +256,12 @@ addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } })
 clearCameraShake(engine, camId)
 ```
 
+### Calls in a query loop {#verbs-in-a-query-loop}
+
+While a chunk loop is open, the engine holds back `addComponent`, `removeComponent` and `destroyEntity`. An actor spawned there runs its factory when the loop closes, still inside this window. `addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow` and `setCameraClock` count what is held back: a camera made there is accepted, a camera removed or destroyed there throws `CAMERA:NOT_A_CAMERA`, and two shakes add up as out of a loop.
+
+Two limits remain. The target of `setCameraFollow` is read as stored: make it before the loop (a target made inside the loop throws `CAMERA:FOLLOW_TARGET_DEAD`, a target destroyed inside it is still accepted). `getCameraFollow` and `getCameraClock` answer what is stored until the loop closes.
+
 ## Camera paths {#camera-paths}
 
 A camera with a stored path (`setCameraPath`) and a `CameraPath` component goes to one waypoint at a time, over its `duration` in seconds. A `duration` of 0 jumps. At most one waypoint is reached per step: the time left over is dropped.
