@@ -358,19 +358,31 @@ export const hooks = defineHooks<{ "game:over": () => void }>();
             ],
       );
     });
+  });
 
-    it("linked config saved", async () => {
-      const made = game({}, { root: vite });
-      const root = linked(made);
-      const { logs } = await open(root, [], { watch: {} });
-      // The watcher may not be ready at the first write: each try writes a new text.
-      let saved = 0;
-      await vi.waitFor(() => {
-        saved += 1;
-        write(root, "gwen.config.ts", `${config(made, { root: vite })}// ${saved}\n`);
-        expect(logs).toContain("server restarted.");
-      }, SAVED);
-    });
+  // With `vite.root`, the watch of the config comes with `2337-first-load`.
+  it("linked config saved", async () => {
+    const made = game({}, { root: null });
+    const root = linked(made);
+    const { logs } = await open(root, [], { watch: {} });
+    // The watcher may not be ready at the first write: each try writes a new text.
+    let saved = 0;
+    await vi.waitFor(() => {
+      saved += 1;
+      write(root, "gwen.config.ts", `${config(made, { root: null })}// ${saved}\n`);
+      expect(logs).toContain("server restarted.");
+    }, SAVED);
+  });
+
+  it("linked local plugin", async () => {
+    const made = game(
+      { "src/plugins/audio.ts": 'export default () => ({ name: "audio" });\n' },
+      { root: null },
+    );
+    const { server } = await open(linked(made));
+    expect(await load(server, "\0virtual:gwen/local-plugins")).toContain(
+      `from '${join(made, "src/plugins/audio.ts")}'`,
+    );
   });
 
   it("linked, links preserved", async () => {
