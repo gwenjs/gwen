@@ -318,81 +318,66 @@ export const hooks = defineHooks<{ "game:over": () => void }>();
     expect(await answers()).toEqual(before);
   });
 
-  describe.each([
-    ["without vite.root", null],
-    ["with vite.root", "web"],
-  ])("a game opened through a symbolic link, %s", (_, vite) => {
-    it("linked actor", async () => {
+  it("linked actor", async () => {
+    for (const vite of [null, "web"]) {
       const made = game({ "src/actors/hero.ts": HERO }, { root: vite });
       const { listed, named } = await actorOf(linked(made));
       expect(listed).toContain(
         vite === null ? "/src/actors/hero.ts" : join(made, "src/actors/hero.ts"),
       );
       expect(named).toMatch(/^"src\/actors\/hero\.ts", \["hero-\w{4}"\]$/);
-    });
-
-    it("linked barrel", async () => {
-      const made = game(
-        {
-          "src/define.ts": 'export { defineActor } from "@gwenjs/core/actor";\n',
-          "src/actors/hero.ts": HERO.replace("defineActor, ", "").concat(
-            'import { defineActor } from "../define";\n',
-          ),
-        },
-        { root: vite },
-      );
-      const { named } = await actorOf(linked(made));
-      expect(named).toMatch(/^"src\/actors\/hero\.ts", \["hero-\w{4}"\]$/);
-    });
-
-    it("linked addresses", async () => {
-      const made = game(ADDRESS_FILES, { ...ADDRESSED, root: vite });
-      const { server } = await open(linked(made));
-      expect(await addresses(server)).toEqual(
-        vite === null
-          ? ["/src/a.css", "/src/own/p", "/src/scenes/main.ts"]
-          : [
-              `/@fs${join(made, "src/a.css")}`,
-              join(made, "src/own/p"),
-              join(made, "src/scenes/main.ts"),
-            ],
-      );
-    });
+    }
   });
 
-  // With `vite.root`, the watch of the config comes with `2337-first-load`.
-  it("linked config saved", async () => {
-    const made = game({}, { root: null });
+  it("linked barrel", async () => {
+    const files = {
+      "src/define.ts": 'export { defineActor } from "@gwenjs/core/actor";\n',
+      "src/actors/hero.ts": HERO.replace("defineActor, ", "").concat(
+        'import { defineActor } from "../define";\n',
+      ),
+    };
+    for (const vite of [null, "web"]) {
+      const { named } = await actorOf(linked(game(files, { root: vite })));
+      expect(named).toMatch(/^"src\/actors\/hero\.ts", \["hero-\w{4}"\]$/);
+    }
+  });
+
+  it("linked addresses", async () => {
+    const through = async (options: GameOptions) => {
+      const made = game(ADDRESS_FILES, { ...ADDRESSED, ...options });
+      const { server } = await open(linked(made));
+      return { made, held: await addresses(server) };
+    };
+    const plain = ["/src/a.css", "/src/own/p", "/src/scenes/main.ts"];
+    expect((await through({ root: null })).held).toEqual(plain);
+    const preserved = { root: null, vite: "resolve: { preserveSymlinks: true }," };
+    expect((await through(preserved)).held).toEqual(plain);
+    const { made, held } = await through({});
+    expect(held).toEqual([
+      `/@fs${join(made, "src/a.css")}`,
+      join(made, "src/own/p"),
+      join(made, "src/scenes/main.ts"),
+    ]);
+  });
+
+  it("linked local plugin, config saved", async () => {
+    const made = game(
+      { "src/plugins/audio.ts": 'export default () => ({ name: "audio" });\n' },
+      { root: null },
+    );
     const root = linked(made);
-    const { logs } = await open(root, [], { watch: {} });
-    // The watcher may not be ready at the first write: each try writes a new text.
+    const { server, logs } = await open(root, [], { watch: {} });
+    expect(await load(server, "\0virtual:gwen/local-plugins")).toContain(
+      `from '${join(made, "src/plugins/audio.ts")}'`,
+    );
+    // With `vite.root`, the watch of the config comes with `2337-first-load`
+    // The watcher may not be ready at the first write: each try writes a new text
     let saved = 0;
     await vi.waitFor(() => {
       saved += 1;
       write(root, "gwen.config.ts", `${config(made, { root: null })}// ${saved}\n`);
       expect(logs).toContain("server restarted.");
     }, SAVED);
-  });
-
-  it("linked local plugin", async () => {
-    const made = game(
-      { "src/plugins/audio.ts": 'export default () => ({ name: "audio" });\n' },
-      { root: null },
-    );
-    const { server } = await open(linked(made));
-    expect(await load(server, "\0virtual:gwen/local-plugins")).toContain(
-      `from '${join(made, "src/plugins/audio.ts")}'`,
-    );
-  });
-
-  it("linked, links preserved", async () => {
-    const made = game(ADDRESS_FILES, {
-      ...ADDRESSED,
-      root: null,
-      vite: "resolve: { preserveSymlinks: true },",
-    });
-    const { server } = await open(linked(made));
-    expect(await addresses(server)).toEqual(["/src/a.css", "/src/own/p", "/src/scenes/main.ts"]);
   });
 
   it("docs say vite.root", () => {
