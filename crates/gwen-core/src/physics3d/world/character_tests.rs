@@ -2224,3 +2224,196 @@ fn only_a_body_inside_from_the_side_that_moves_in_or_out_takes_the_step() -> Che
     holds(below, ("from below", pos(&room.world, 0)));
     Ok(())
 }
+
+/// What a still hero of [`ends_behind`] stands on, and what their frames ask.
+#[derive(Clone, Copy)]
+struct Stand {
+    /// The floor is a still kinematic body, which carries them, and not a static collider.
+    carried: bool,
+    gravity: bool,
+    /// Their speed along z, in m/s: too low for Rapier to read a move.
+    walk: f32,
+}
+
+/// Crushes a still hero between a door that comes and a thin wall behind them, of the body `kind`,
+/// and counts the runs where they end past the middle of it. The collider of the hero is `shape`,
+/// `aside` metres along x from their body.
+fn ends_behind(
+    shape: &ColliderBuilder,
+    aside: f32,
+    kind: u8,
+    stand: Stand,
+) -> Checked<(usize, usize)> {
+    let cases = RATES.into_iter().flat_map(|hz| {
+        [0.05, 0.1].into_iter().flat_map(move |half| {
+            [0.0, 0.02, 0.05, 0.1].into_iter().flat_map(move |gap| {
+                [0.5, 1.0, 2.0, 4.0].into_iter().flat_map(move |speed| {
+                    let starts = OFFSETS.into_iter();
+                    starts.flat_map(move |k| {
+                        [false, true].map(|first| (hz, half, gap, speed, k, first))
+                    })
+                })
+            })
+        })
+    });
+    let shape = shape.clone().translation(Vector::X * aside);
+    let (mut behind, mut runs) = (0, 0);
+    for (hz, half, gap, speed, offset, door_first) in cases {
+        // The face of the wall that looks at the hero.
+        let face = aside - 0.3 - gap;
+        let back = Wall {
+            half: (half, 10.0),
+            ..wall(3, kind, face - half)
+        };
+        let door = wall(9, KINEMATIC, aside + 0.3 + offset + THIN);
+        let walls = if door_first {
+            [door, back]
+        } else {
+            [back, door]
+        };
+        let floor = floor_shape().sensor(stand.carried);
+        let mut room = Room::of((floor, shape.clone()), 0.0, hz, stand.gravity, &walls)?;
+        if stand.carried {
+            // Its top is at `y = 0`, as that of the static floor.
+            body(&mut room.world, 8, KINEMATIC, 0.0, -0.5);
+            attach(&mut room.world, 8, floor_shape());
+        }
+        room.door = Vector::X * -speed;
+        let mut through = false;
+        while room.face() > face {
+            through |= room.frame((0.0, stand.walk))?.x + aside < face - half;
+        }
+        runs += 1;
+        behind += usize::from(through);
+    }
+    Ok((behind, runs))
+}
+
+/// [`ends_behind`] on a static floor, with a vertical speed of 0 on it, then with gravity.
+fn ends_behind_on_a_floor(shape: &ColliderBuilder, aside: f32) -> Checked<[(usize, usize); 2]> {
+    let stand = |gravity| Stand {
+        carried: false,
+        gravity,
+        walk: 0.0,
+    };
+    Ok([
+        ends_behind(shape, aside, FIXED, stand(false))?,
+        ends_behind(shape, aside, FIXED, stand(true))?,
+    ])
+}
+
+fn box_hero() -> ColliderBuilder {
+    ColliderBuilder::cuboid(0.3, 0.8, 0.3)
+}
+
+#[test]
+fn a_door_never_pushes_a_still_capsule_through_a_thin_wall() -> Checked {
+    let seen = ends_behind_on_a_floor(&capsule(), 0.0)?;
+    assert_eq!(seen, [(0, 640); 2]);
+    Ok(())
+}
+
+#[test]
+fn a_door_never_pushes_a_still_box_hero_through_a_thin_wall() -> Checked {
+    let seen = ends_behind_on_a_floor(&box_hero(), 0.0)?;
+    assert_eq!(seen, [(0, 640); 2]);
+    Ok(())
+}
+
+/// The way that counts is that of the collider: the body is 1 m away, and crosses no wall.
+#[test]
+fn a_door_never_pushes_a_still_hero_of_an_offset_collider_through_a_thin_wall() -> Checked {
+    let seen = ends_behind_on_a_floor(&capsule(), 1.0)?;
+    assert_eq!(seen, [(0, 640); 2]);
+    Ok(())
+}
+
+/// A kinematic floor casts apart what carries the hero, their walk and their fall.
+#[test]
+fn a_door_never_pushes_a_still_hero_on_a_kinematic_floor_through_a_thin_wall() -> Checked {
+    let mut seen = Vec::new();
+    for shape in [capsule(), box_hero()] {
+        for gravity in LOOPS {
+            // At 1e-4 m/s the level move is under 1e-5 m, and the whole move with the fall is not.
+            for walk in [0.0, 1.0e-4] {
+                let stand = Stand {
+                    carried: true,
+                    gravity,
+                    walk,
+                };
+                seen.push(ends_behind(&shape, 0.0, FIXED, stand)?);
+            }
+        }
+    }
+    assert_eq!(seen, [(0, 640); 8]);
+    Ok(())
+}
+
+/// A kinematic body behind the hero is no static solid: it holds them no more than before.
+#[test]
+fn a_kinematic_wall_does_not_hold_a_still_hero() -> Checked {
+    for carried in [false, true] {
+        let stand = Stand {
+            carried,
+            gravity: false,
+            walk: 0.0,
+        };
+        let (behind, _) = ends_behind(&capsule(), 0.0, KINEMATIC, stand)?;
+        holds(behind > 0, (carried, behind));
+    }
+    Ok(())
+}
+
+/// Rapier pushes a hero out of what they are in for a move of 1e-5 m too, which is not zero.
+#[test]
+fn a_hero_that_almost_stands_still_is_held_by_a_thin_wall() -> Checked {
+    let mut behind = Vec::new();
+    for walk in [1.0e-5_f32, 2.0e-4] {
+        for (speed, offset) in [0.5, 1.0, 2.0, 4.0]
+            .into_iter()
+            .flat_map(|v| OFFSETS.map(|k| (v, k)))
+        {
+            let walls = [back_wall(-0.3, 0.1), door_from(offset)];
+            let mut room = Room::new(30.0, false, &walls)?;
+            let places = crushed(&mut room, (0.0, walk), speed, -0.3)?;
+            behind.extend(
+                places
+                    .iter()
+                    .find(|p| p.x < -0.35)
+                    .map(|&at| (walk, speed, offset, at)),
+            );
+        }
+    }
+    holds(behind.is_empty(), (behind.len(), behind.first()));
+    Ok(())
+}
+
+#[test]
+fn a_still_hero_that_starts_inside_a_static_wall_is_pushed_out() -> Checked {
+    for dir in DIRS {
+        let mut world = floored();
+        // Its face is 0.05 m past the centre of the hero.
+        solid(&mut world, block(-0.45 * dir, 1.0, 0.5, 1.0));
+        hero(&mut world, 0.0, REST)?;
+        run(&mut world, 0.0, 0.0, 1)?;
+        let seen = pos(&world, 0);
+        holds((seen.x * dir - 0.37).abs() < 0.001, seen);
+    }
+    Ok(())
+}
+
+/// Out of the wall the hero starts in, but not through a second one on the way.
+#[test]
+fn a_hero_pushed_out_of_a_wall_stops_at_the_next_one() -> Checked {
+    for dir in DIRS {
+        let mut world = floored();
+        solid(&mut world, block(-0.45 * dir, 1.0, 0.5, 1.0));
+        // From 0.31 to 0.32 m: the hero starts clear of it, and the way out ends at 0.37 m.
+        solid(&mut world, block(0.315 * dir, 1.0, 0.005, 1.0));
+        hero(&mut world, 0.0, REST)?;
+        run(&mut world, 0.0, 0.0, 1)?;
+        let seen = pos(&world, 0);
+        holds(seen.x * dir < 0.31, seen);
+    }
+    Ok(())
+}
