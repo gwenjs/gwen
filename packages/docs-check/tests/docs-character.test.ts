@@ -354,6 +354,27 @@ const SAID_FLOOR = [
     ],
   ],
 ] as const;
+/** What each guide says of the collider of a 3D hero, with a hero whose origin is at its feet. */
+const SAID_COLLIDER = [
+  [
+    PAGES[0],
+    "## In 3D",
+    [
+      "The first solid collider that is on counts, at its offset and its turn.",
+      "A sensor and a collider that is off do not count.",
+      "useCapsuleCollider({ radius: 0.3, height: 1, offsetY: 0.8 })",
+    ],
+  ],
+  [
+    PAGES[1],
+    "## En 3D",
+    [
+      "Le premier collider solide et actif compte, à son décalage et avec sa rotation.",
+      "Un capteur et un collider désactivé ne comptent pas.",
+      "useCapsuleCollider({ radius: 0.3, height: 1, offsetY: 0.8 })",
+    ],
+  ],
+] as const;
 const CONTROLLER_SECTIONS = [
   [
     "docs/physics/physics3d-composables.md",
@@ -387,6 +408,13 @@ describe("character controller guide", () => {
       expect(fences.map((fence) => fence.tag)).toEqual(fences.map(() => "check"));
       expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
       expect(readFileSync(at(file), "utf8")).toContain(SIGNATURE);
+    }
+  });
+
+  it("3D collider", () => {
+    for (const [file, heading, said] of SAID_COLLIDER) {
+      const section = sectionOf(file, heading);
+      for (const sentence of said) expect(section, file).toContain(sentence);
     }
   });
 
