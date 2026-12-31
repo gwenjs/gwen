@@ -145,7 +145,13 @@ function use<L extends BoxLook | ImageLook>(
   };
 }
 
+/** "throws" and "picture-throws": the renderer fails on a box, or on a picture. */
+function failOn(name: string): void {
+  if (fault === name) throw new Error("renderer broke");
+}
+
 export function useBox(look: BoxLook) {
+  failOn("throws");
   return use(look, document.createElement("div"), ({ w, h, color, round = false }) => {
     const radius = round && fault !== "round" ? "50%" : "0";
     return [w, h, `background:${color};border-radius:${radius}`];
@@ -210,6 +216,7 @@ function develop(look: ImageLook, first: ImageLook, drawn: Painted | undefined):
 }
 
 export function useImage(look: ImageLook) {
+  failOn("picture-throws");
   // Developed again only when a `set` changed the look, or when the file was not there yet.
   let last: readonly [ImageLook, Painted] | undefined;
   // "picture-late-size": a side never given stays that of the first draw.
