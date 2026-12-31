@@ -146,7 +146,7 @@ it("reads PNG", async () => {
 /** An image of every filter, its PNG, and the RGBA bytes that `readPng` must give. */
 function sample(width: number, height: number, bpp: number) {
   const pixels = new Uint8Array(width * height * bpp);
-  for (let i = 0; i < pixels.length; i++) pixels[i] = (i * i * 7 + i) % 256;
+  for (let i = 0; i < pixels.length; i++) pixels[i] = (i * i * 7 + i + (i >> 8)) % 256;
   const rgba = Buffer.alloc(width * height * 4, 255);
   for (let i = 0; i < width * height; i++) {
     rgba.set(pixels.subarray(i * bpp, i * bpp + bpp), i * 4);
