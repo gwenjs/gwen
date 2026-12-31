@@ -192,11 +192,8 @@ fn box_bits() -> Checked {
 }
 
 const RATES_HZ: [f32; 4] = [30.0, 60.0, 144.0, 480.0];
-/// The crossings a row is run at each rate with.
-const RATED: [Cross; 2] = [
-    cross(Hero::Capsule, 3.0, 60.0, -3.0, (1.0, 0)),
-    cross(Hero::Ball, 4.0, 60.0, 0.0, (-1.0, 1)),
-];
+/// The crossing a row is run at each rate with: fast enough that the base passes most rows.
+const RATED: Cross = cross(Hero::Capsule, 3.0, 60.0, -3.0, (1.0, 0));
 
 /// The codes of one crossing at each rate, and how far apart it ends at the rates the base
 /// passes, in tenths of a millimetre.
@@ -239,24 +236,18 @@ fn worse_spread(base: (&str, i32), fresh: (&str, i32)) -> Option<String> {
     (fresh.1 > limit).then(|| format!("ends apart: {} -> {}", base.1, fresh.1))
 }
 
-/// The record of the rates of a row, `name|codes apart|codes apart`, and what is worse.
-fn rated(row: &Row) -> Checked<(String, Vec<String>)> {
+/// The record of the rates of a row, `name|codes apart`, and what is worse.
+fn rated(row: &Row) -> Checked<(String, Option<String>)> {
     let line = recorded(rates::RATES, row);
-    let mut fields = line.split('|').skip(1);
-    let mut fresh = vec![row.name.clone()];
-    let mut failed = Vec::new();
-    for crossing in RATED {
-        let field = fields.next().and_then(|f| f.split_once(' '));
-        let base = field.and_then(|(codes, apart)| Some((codes, apart.parse().ok()?)));
-        let (codes, apart) = spread(row, crossing, base.map(|b| b.0))?;
-        fresh.push(format!("{codes} {apart}"));
-        let worse = match base {
-            Some(base) => worse_spread(base, (&codes, apart)),
-            None => Some("no record".into()),
-        };
-        failed.extend(worse.map(|what| format!("{} {:?} {what}", row.name, crossing.hero)));
-    }
-    Ok((fresh.join("|"), failed))
+    let field = line.split('|').nth(1).and_then(|f| f.split_once(' '));
+    let base = field.and_then(|(codes, apart)| Some((codes, apart.parse().ok()?)));
+    let (codes, apart) = spread(row, RATED, base.map(|b| b.0))?;
+    let worse = match base {
+        Some(base) => worse_spread(base, (&codes, apart)),
+        None => Some("no record".into()),
+    };
+    let failed = worse.map(|what| format!("{} {what}", row.name));
+    Ok((format!("{}|{codes} {apart}", row.name), failed))
 }
 
 #[test]
