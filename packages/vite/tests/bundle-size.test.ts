@@ -13,6 +13,7 @@ import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { parseSync } from "oxc-parser";
+import ts from "typescript";
 import { createLogger, type InlineConfig, type Plugin } from "vite";
 import { build } from "./isolated-server.js";
 import { afterAll, describe, expect, it } from "vitest";
@@ -674,12 +675,59 @@ describe("bundle-size", () => {
       },
     };
     // `useTrait` is the composable its context error names, and the start of `useTraitOf`.
-    const markers = ["useTrait", "fixture-damageable"];
+    const markers = ["useTrait", "fixture-damageable", "gwen.trait.given"];
     expectMarkers(await textOf([noCall]), markers, false);
     const used = await textOf([]);
     expectMarkers(used, markers, true);
     expectMarkers(used, ["fixture-nobody-uses-me"], false);
   }, 120_000);
+
+  it("trait published types", () => {
+    // A kit that exports a trait emits its `.d.ts` against the built core. A game then reads `T`
+    // from that file, and what the trait stores is not on it.
+    const kit = path.join(repoRoot, "packages/vite/tests/fixtures/trait-app/kit");
+    const emitted = path.join(kit, "emitted.d.ts");
+    const game = path.join(kit, "game.ts");
+    const probe = [
+      'import { expectTypeOf } from "vitest";',
+      'import { useTraitOf } from "@gwenjs/core/actor";',
+      'import { Damageable } from "./emitted.js";',
+      "declare const id: Parameters<ReturnType<typeof useTraitOf>>[0];",
+      "expectTypeOf(useTraitOf(Damageable)(id)).toEqualTypeOf<{ hit: (amount: number) => void } | undefined>();",
+      "Damageable.given;",
+    ];
+    const options: ts.CompilerOptions = {
+      strict: true,
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      lib: ["lib.esnext.d.ts", "lib.dom.d.ts"],
+      types: [],
+      declaration: true,
+      emitDeclarationOnly: true,
+    };
+    const virtual = new Map([[game, probe.join("\n")]]);
+    const host = ts.createCompilerHost(options, true);
+    const { fileExists, readFile } = host;
+    host.fileExists = (file) => virtual.has(file) || fileExists(file);
+    host.readFile = (file) => virtual.get(file) ?? readFile(file);
+    host.writeFile = (_file, text) => void virtual.set(emitted, text);
+
+    const source = ts.createProgram([path.join(kit, "index.ts")], options, host);
+    const emit = [...ts.getPreEmitDiagnostics(source), ...source.emit().diagnostics];
+    // `vitest` brings types of its own that need Node: only the game file is judged.
+    const program = ts.createProgram([game], { ...options, skipLibCheck: true }, host);
+    const refused = ts.getPreEmitDiagnostics(program).map((d) => {
+      const line = d.file?.getLineAndCharacterOfPosition(d.start ?? 0).line;
+      return `${path.basename(d.file?.fileName ?? "")}:${(line ?? -1) + 1}`;
+    });
+
+    expect({ emit: emit.map((d) => d.code), written: virtual.has(emitted), refused }).toEqual({
+      emit: [],
+      written: true,
+      refused: ["game.ts:6"],
+    });
+  });
 
   it("useStates code", async () => {
     // The same actor app, built with and without its `useStates` call.
