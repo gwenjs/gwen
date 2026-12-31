@@ -1,6 +1,7 @@
 /** What the optimizer of the dev server is told to pre-bundle and to crawl (#2036). */
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -11,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createLogger } from "vite";
+import { createLogger, type AliasOptions, type Plugin } from "vite";
 import { expect, it } from "vitest";
 import { gwen } from "../src/index.js";
 import { createServer } from "./isolated-server.js";
@@ -35,6 +36,14 @@ interface Game {
   readonly input?: string;
   /** Written in the game, by path from its root or absolute. */
   readonly files?: (root: string) => Record<string, string>;
+  /** The game sits in this folder of the temporary one. */
+  readonly folder?: string;
+  /** The `resolve.alias` of the config of the game, from its root. */
+  readonly alias?: (root: string) => AliasOptions;
+  /** The plugins of the game, after those of `gwen()`. */
+  readonly plugins?: Plugin[];
+  /** Starts of the server on one cache: the second one is warm. */
+  readonly starts?: number;
 }
 
 function install(root: string, { fixture, linked }: Declared): void {
@@ -48,19 +57,35 @@ function install(root: string, { fixture, linked }: Declared): void {
 /** The client lists and the log of a dev server of a game that links `packages`. */
 async function optimizerOf(
   packages: readonly string[],
-  { declared = [], exclude, entries, input, files }: Game = {},
+  {
+    declared = [],
+    exclude,
+    entries,
+    input,
+    files,
+    folder = ".",
+    alias,
+    plugins = [],
+    starts = 1,
+  }: Game = {},
 ) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-provider-")));
+  const temporary = realpathSync(mkdtempSync(join(tmpdir(), "gwen-provider-")));
+  const root = join(temporary, folder);
   const lines: string[] = [];
+  /** The lines GWEN warns of, over every start. */
+  const warned: string[] = [];
   const customLogger = createLogger("info");
   for (const level of ["info", "warn", "error"] as const) {
     customLogger[level] = (message) => {
       lines.push(message);
+      if (level === "warn" && message.startsWith("[gwen-vite]")) warned.push(message);
     };
   }
   let server: Awaited<ReturnType<typeof createServer>> | undefined;
+  let warm = false;
   try {
     const names = declared.map(({ fixture }) => `fixture-provider-dev-${fixture}`);
+    mkdirSync(join(root, "node_modules", "@gwenjs"), { recursive: true });
     writeFileSync(
       join(root, "gwen.config.ts"),
       [
@@ -69,7 +94,6 @@ async function optimizerOf(
         "",
       ].join("\n"),
     );
-    mkdirSync(join(root, "node_modules", "@gwenjs"), { recursive: true });
     for (const name of packages) {
       symlinkSync(join(workspace, name), join(root, "node_modules", "@gwenjs", name), "dir");
     }
@@ -78,29 +102,43 @@ async function optimizerOf(
       mkdirSync(dirname(resolve(root, path)), { recursive: true });
       writeFileSync(resolve(root, path), content);
     }
-    server = await createServer({
-      root,
-      configFile: false,
-      customLogger,
-      clearScreen: false,
-      plugins: gwen(),
-      optimizeDeps: {
-        ...(exclude === undefined ? {} : { exclude }),
-        ...(entries === undefined ? {} : { entries }),
-      },
-      build: input === undefined ? {} : { rollupOptions: { input } },
-      server: { middlewareMode: true, hmr: false, watch: null },
-    });
+    const cacheDir = join(root, "node_modules", ".vite");
+    const start = () =>
+      createServer({
+        root,
+        configFile: false,
+        customLogger,
+        clearScreen: false,
+        cacheDir,
+        plugins: [gwen(), ...plugins],
+        resolve: alias === undefined ? {} : { alias: alias(root) },
+        optimizeDeps: {
+          ...(exclude === undefined ? {} : { exclude }),
+          ...(entries === undefined ? {} : { entries }),
+        },
+        build: input === undefined ? {} : { rollupOptions: { input } },
+        server: { middlewareMode: true, hmr: false, watch: null },
+      });
+    server = await start();
+    for (let started = 1; started < starts; started += 1) {
+      await server.environments.client.depsOptimizer?.scanProcessing;
+      const metadata = join(cacheDir, "deps", "_metadata.json");
+      await expect.poll(() => existsSync(metadata), { timeout: 30_000 }).toBe(true);
+      warm = true;
+      await server.close();
+      server = await start();
+    }
     const client = server.environments.client;
     await client.depsOptimizer?.scanProcessing;
     const { include = [], entries: crawled = [] } = client.config.optimizeDeps;
     const metadata = client.depsOptimizer?.metadata;
     const found = Object.keys({ ...metadata?.optimized, ...metadata?.discovered });
     const external = [client.config.optimizeDeps.rolldownOptions?.external].flat();
-    return { include, entries: [crawled].flat(), external, found, lines };
+    const entriesRead = [crawled].flat();
+    return { include, entries: entriesRead, external, found, lines, warned: warned.sort(), warm };
   } finally {
     await server?.close();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(temporary, { recursive: true, force: true });
   }
 }
 
@@ -325,4 +363,123 @@ it("an excluded or unresolved contract link is not included", async () => {
   });
   expect(game.include.filter((id) => id.startsWith("fixture-"))).toEqual(["fixture-draw/sub"]);
   expect(unresolved(game.lines)).toEqual([]);
+}, 60_000);
+
+const OWN = "fixture-own";
+/** The `package.json` of a package named `name`, with its `exports` if given. */
+const manifest = (name: string, exports?: string): string =>
+  JSON.stringify({ name, type: "module", exports });
+/** A local module of the game with a plugin row for each of `sources`. */
+const adding = (...sources: readonly string[]): Record<string, string> => ({
+  "src/modules/rows.ts": `export default { meta: { name: "rows" }, setup(_options, kit) { for (const src of ${JSON.stringify(sources)}) kit.addPlugin({ src }); } };\n`,
+});
+const unresolvedRow = (name: string): string =>
+  `[gwen-vite] The package "${name}" does not resolve: install it, build it or check its "exports".`;
+
+it("a package that resolves nowhere warns one line, cold and warm", async () => {
+  const links = ["core", "kit", "app"];
+  const state = "fixture-provider-dev-state";
+  const virtual: Plugin = {
+    name: "fixture-virtual",
+    resolveId: (id) => (id === "virtual:fixture-row" ? `\0${id}` : null),
+  };
+  const broken = await optimizerOf(links, {
+    declared: [{ fixture: "state", linked: true }, { fixture: "writer" }],
+    starts: 2,
+    alias: (root) => ({ "fixture-alias": join(root, "src/alias.ts") }),
+    plugins: [virtual],
+    files: () => ({
+      // The own package is not built, and a built copy of it is installed.
+      "package.json": manifest(OWN, "./dist/index.js"),
+      ...dependency(OWN),
+      [`${LINKED_STATE}/package.json`]: JSON.stringify({
+        name: state,
+        type: "module",
+        exports: { ".": "./dist/index.js", "./module": "./module.js" },
+      }),
+      "src/alias.ts": "export default 1;\n",
+      ...adding(
+        "fixture-gone",
+        OWN,
+        "fixture-alias",
+        "virtual:fixture-row",
+        "@gwenjs/renderer-core",
+      ),
+      "src/modules/unused.ts":
+        'export default { meta: { name: "unused" }, setup(_options, kit) { kit.addAutoImports([{ name: "useUnused", from: "fixture-unused" }]); } };\n',
+    }),
+  });
+  expect(broken.warm).toBe(true);
+  const names = ["fixture-gone", OWN, state];
+  expect(broken.warned).toEqual(
+    names.flatMap((name) => [unresolvedRow(name), unresolvedRow(name)]),
+  );
+
+  const resolving = await optimizerOf(links, {
+    declared: [{ fixture: "state", linked: true }, { fixture: "writer" }],
+    files: () => ({
+      "package.json": manifest(OWN, "./index.js"),
+      "index.js": "export const value = 1;\n",
+      ...adding(OWN),
+    }),
+  });
+  expect(resolving.warned).toEqual([]);
+}, 60_000);
+
+it("each kind of row that resolves nowhere warns once", async () => {
+  const started = optimizerOf(["core", "kit", "app"], {
+    files: () => ({
+      "package.json": manifest(OWN, "./index.js"),
+      "index.js": "export const value = 1;\n",
+      ...dependency("fixture-installed"),
+      "gwen.config.ts": [
+        "export default {",
+        "  plugins: [",
+        '    { src: "fixture-gone-plugin" },',
+        '    { src: "fixture-pair" },',
+        '    { src: "fixture-installed/unlisted" },',
+        `    { src: "${OWN}/unlisted" },`,
+        "  ],",
+        '  logger: { providers: [{ src: "fixture-gone-logger", export: "logProvider" }] },',
+        "};",
+        "",
+      ].join("\n"),
+      ...adding("fixture-gone-module"),
+      ...implementing({ visual: "fixture-gone-link/visual", audio: "fixture-pair/sub" }),
+    }),
+  });
+  const names = [
+    "fixture-gone-link",
+    "fixture-gone-logger",
+    "fixture-gone-module",
+    "fixture-gone-plugin",
+    "fixture-installed",
+    OWN,
+    "fixture-pair",
+  ];
+  // The server starts, and warns.
+  await expect(started).resolves.toMatchObject({ warned: names.map(unresolvedRow) });
+}, 60_000);
+
+it("the nearest package.json names the own package and wins over node_modules", async () => {
+  /** Whether the optimizer keeps the package as an import, and pre-bundles it. */
+  const keptAndIncluded = async (nearest: Record<string, string>) => {
+    const game = await optimizerOf(["core", "kit", "app"], {
+      folder: "game",
+      files: () => ({
+        "../package.json": manifest(OWN, "./index.js"),
+        "../index.js": "export const value = 1;\n",
+        ...dependency(OWN),
+        ...adding(OWN),
+        ...nearest,
+      }),
+    });
+    return [game.external.includes(OWN), game.include.includes(OWN)];
+  };
+
+  // The game has no `package.json`: the one of the repository is the nearest.
+  expect(await keptAndIncluded({})).toEqual([true, false]);
+  const other = { "package.json": manifest("fixture-other", "./index.js") };
+  expect(await keptAndIncluded(other)).toEqual([false, true]);
+  expect(await keptAndIncluded({ "package.json": manifest(OWN) })).toEqual([false, true]);
 }, 60_000);

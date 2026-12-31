@@ -1,5 +1,5 @@
 /** One copy of each package the build brought into the game, in the dev server (#2036). */
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import {
@@ -16,6 +16,14 @@ import {
   type GamePackage,
   type Served,
 } from "./provider-dev-support";
+import {
+  createSelfGame,
+  SELF,
+  SELF_LIB,
+  SELF_MODULE,
+  SELF_ROW,
+  type SelfGame,
+} from "./provider-self-support";
 
 declare global {
   var __providerDevCameraX: number | null | undefined;
@@ -23,6 +31,7 @@ declare global {
   var __providerDevGameHost: unknown;
   var __providerDevLinked: number | undefined;
   var __providerDevPackageHost: unknown;
+  var __providerDevSelf: number | string | undefined;
   var __providerDevState: string | undefined;
   var __providerDevVisual: string | undefined;
 }
@@ -222,6 +231,69 @@ test("a dependency the game root cannot resolve loads once when cold", async ({ 
     await expectOneColdLoad(own, root);
     await own.close();
   }
+});
+
+const SELF_LOAD: ColdLoad = { id: SELF_LIB, read: () => globalThis.__providerDevSelf, value: 1 };
+
+/** A game in the repository of its package, which no `node_modules` links. */
+function selfGame(config: string, stored = false): SelfGame {
+  const made = createSelfGame(config, stored);
+  games.push(made);
+  expect(existsSync(join(made.repo, "node_modules", SELF))).toBe(false);
+  expect(existsSync(join(made.root, "node_modules"))).toBe(false);
+  return made;
+}
+
+test("a game in the repository of its package loads once when cold", async ({ page }) => {
+  const { root } = selfGame(SELF_MODULE);
+  const refused: string[] = [];
+  page.on("response", (response) => {
+    if (response.status() >= 400) refused.push(`${response.status()} ${response.url()}`);
+  });
+  await expectOneColdLoad(page, root, SELF_LOAD);
+  expect(refused).toEqual([]);
+});
+
+test("a config row of the own package loads once and reads its option", async ({ page }) => {
+  const { root } = selfGame(SELF_ROW);
+  await expectOneColdLoad(page, root, { ...SELF_LOAD, value: "from the row" });
+});
+
+test("an own package loads once with a dependency the game root cannot resolve", async ({
+  page,
+}) => {
+  const { root, repo } = selfGame(SELF_MODULE, true);
+  expect(existsSync(join(repo, "node_modules", SELF_LIB))).toBe(false);
+  await expectOneColdLoad(page, root, SELF_LOAD);
+});
+
+test("an edit of the own package reaches the page as for a linked package", async ({ page }) => {
+  /** The page loads from the first one to the value `file` gets while the server runs. */
+  const loadsOfEdit = async (root: string, file: string, read: ColdLoad["read"]) => {
+    const served = await serveDev(root, undefined, true);
+    servers.push(served);
+    await firstRun(root);
+    const tab = await page.context().newPage();
+    let loads = 0;
+    tab.on("load", () => {
+      loads += 1;
+    });
+    await tab.goto(served.url);
+    await expect.poll(() => tab.evaluate(read)).toBe(1);
+    // A late run of the optimizer reloads the page after the plugin first ran.
+    await tab.waitForTimeout(2000);
+    writeFileSync(file, "export const read = () => 2;\n");
+    await expect.poll(() => tab.evaluate(read)).toBe(2);
+    await tab.waitForTimeout(500);
+    await tab.close();
+    return loads;
+  };
+
+  const own = selfGame(SELF_MODULE);
+  const ownLoads = await loadsOfEdit(own.root, join(own.repo, "dist", "read.js"), SELF_LOAD.read);
+  const { root } = game({ packages: [LINKED], links: ["renderer-core"], files: dependency(LIB) });
+  const file = join(root, "linked", "fixture-provider-dev-linked", "dist", "read.js");
+  expect(ownLoads).toBe(await loadsOfEdit(root, file, LINKED_LOAD.read));
 });
 
 test("an installed contract provider and its consumer load once when cold", async ({ page }) => {
