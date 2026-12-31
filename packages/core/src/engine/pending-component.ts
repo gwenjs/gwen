@@ -1,10 +1,12 @@
 /**
- * Public read of a component as the ops an open chunk loop holds back will leave it.
+ * Public reads of an entity and of a component as the ops an open chunk loop holds back will leave
+ * them.
  */
 
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { ComponentDefinition, ComponentSchema, InferComponent } from "../schema.js";
 import type { EntityId } from "../types/entity.js";
+import { componentRegistryFor } from "./engine-component-registry.js";
 import { entityStoreOf, type WaitingRow } from "./engine-entities.js";
 
 /** `deserialize` fills every field of the schema, the fields `InferComponent<D>` describes. */
@@ -69,4 +71,38 @@ export function getComponentAfterPendingOps<D extends ComponentDefinition<Compon
   if (waiting === undefined) return undefined;
   const row = written(waiting);
   return isRowOf(def, row) ? row : undefined;
+}
+
+/**
+ * Whether the entity `id` is alive once the creates and destroys waiting now are applied.
+ *
+ * While a chunk loop is open the engine holds back `createEntity` and `destroyEntity`, so
+ * `engine.isAlive` answers `false` for an entity made there and `true` for one destroyed there.
+ * This counts both. With nothing waiting it is `engine.isAlive`.
+ *
+ * Use it to tell a destroyed entity from a live one that has lost a component:
+ * {@link getComponentAfterPendingOps} answers `undefined` for both.
+ *
+ * @param engine - The engine that owns the entity.
+ * @param id - The entity to read.
+ * @returns `false` for a destroyed entity and for an id whose slot was reused.
+ * @throws GwenError `CORE:INVALID_ENTITY_ID` when `id` is not a bigint.
+ * @throws GwenError `CORE:ENGINE_DISPOSED` once the engine has stopped (`engine.isAlive` still
+ *   answers then).
+ *
+ * @example
+ * ```ts
+ * for (const chunk of useQuery([Target])) {
+ *   const id = engine.createEntity();
+ *   engine.isAlive(id); // false
+ *   isAliveAfterPendingOps(engine, id); // true
+ * }
+ * ```
+ */
+export function isAliveAfterPendingOps(engine: GwenPluginEngine, id: EntityId): boolean {
+  const store = entityStoreOf(engine);
+  if (store === undefined) return engine.isAlive(id);
+  // A stopped engine throws here, as it does in the sister function.
+  componentRegistryFor(engine);
+  return store.aliveAfterPendingOps(id);
 }
