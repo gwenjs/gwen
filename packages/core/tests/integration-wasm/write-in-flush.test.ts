@@ -46,7 +46,7 @@ async function writer(engine: GwenEngine, name: string, write: () => void): Prom
   });
   await engine.use(Writer._plugin);
   return () => {
-    Writer._plugin.spawn(undefined);
+    Writer._plugin.spawn();
   };
 }
 

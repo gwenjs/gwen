@@ -84,13 +84,12 @@ describe("getComponentAfterPendingOps", () => {
       const seen = inLoop(engine, () => {
         const plain = addFull(engine);
         const given = engine.createEntity();
-        engine.addComponent(given, Full, {
-          x: 0.1,
-          count: undefined,
-          on: false,
-          label: "run",
-          target: { index: 4, generation: 2 },
-        });
+        // `count` is given as `undefined`, which its type refuses: the store takes the default.
+        const fields: { x: number } = Object.assign(
+          { x: 0.1, on: false, label: "run", target: { index: 4, generation: 2 } },
+          { count: undefined },
+        );
+        engine.addComponent(given, Full, fields);
         return {
           ids: [plain, given],
           pending: [read(engine, plain), read(engine, given)],
@@ -228,7 +227,7 @@ describe("getComponentAfterPendingOps", () => {
       await engine.use(Reader._plugin);
       inLoop(engine, () => {
         id = addFull(engine, { x: 1 });
-        Reader._plugin.spawn(undefined);
+        Reader._plugin.spawn();
       });
       expect(seen).toEqual([1, 2, 3, undefined, undefined, 2]);
       expect(made === undefined ? undefined : engine.getComponent(made, Full)?.x).toBe(3);

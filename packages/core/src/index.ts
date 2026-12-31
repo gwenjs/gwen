@@ -108,6 +108,7 @@ export { GwenContextError, withAsyncContext } from "./engine/context";
 export { useEngine, asFullEngine } from "./engine/engine-local";
 export { createEngineLocal } from "./engine/engine-local";
 export { isEntityDormant } from "./engine/entity-dormancy";
+export { getComponentAfterPendingOps } from "./engine/pending-component";
 export type { EngineLocal } from "./engine/engine-local";
 
 export type { WasmBridge, CoreVariant } from "./bridge/wasm-bridge";
