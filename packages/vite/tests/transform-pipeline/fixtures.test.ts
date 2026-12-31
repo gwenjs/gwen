@@ -173,6 +173,14 @@ it("prefab-name holds every planned fixture case", () => {
   expect(found).toEqual(PREFAB_NAME_CASES);
 });
 
+/** The same guard for these `gwen:actor-name` cases. */
+const DEFAULT_NAME_CASES = ["actor-name/export-default-satisfies", "actor-name/imported-prefab"];
+
+it("actor-name holds the default export and imported prefab cases", () => {
+  const found = cases.map((item) => `${item.unit}/${item.name}`);
+  expect(found).toEqual(expect.arrayContaining(DEFAULT_NAME_CASES));
+});
+
 /** The fixtures hold no `var`, which the linter bans, so this one declarator is inline. */
 it("prefab-name names a var declarator", async () => {
   const input = [
