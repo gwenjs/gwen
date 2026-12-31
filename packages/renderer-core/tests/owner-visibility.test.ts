@@ -295,7 +295,17 @@ describe("useOwnerVisibility", () => {
     const useOwnerVisibility = visibility();
     const seen: boolean[] = [];
     const call = () => useOwnerVisibility("useProbe", (shown) => seen.push(shown));
-    const { engine } = await open(defineScene("Level", () => {}));
+    let zoneType: string | undefined;
+    const zoneSeen: boolean[] = [];
+    const Level = defineScene("Level", () => {
+      onEnter(() => {
+        zoneType = getCurrentScope()?.meta.type;
+        useOwnerVisibility("useProbe", (shown) => zoneSeen.push(shown));
+      });
+    });
+    const { engine } = await open(Level);
+    // The `onEnter` of a scene runs in a zone: not refused
+    expect({ zoneType, zoneSeen }).toEqual({ zoneType: "zone", zoneSeen: [true] });
 
     for (const run of [call, () => engine.run(call)]) {
       let thrown: unknown;
