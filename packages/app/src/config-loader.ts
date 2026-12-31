@@ -5,32 +5,32 @@
  *
  * ## Why this exists
  *
- * When the GWEN CLI runs, `bin.js` registers jiti as a Node.js module-loader
- * hook via `register(jitiHooksUrl, …)`.  This lets `import()` resolve `.ts`
- * files, but it introduces a CJS/ESM double-wrapping problem:
+ * The file is read by Node, then by jiti when Node fails (see `two-step-import.ts`): no hook on
+ * the loader of Node is needed. A tool that registers one (jiti-register) makes `import()` of a
+ * `.ts` file give a CJS export object as `default`:
  *
  * 1. jiti transpiles `export default defineConfig({…})` to CJS:
  *    `Object.defineProperty(exports, '__esModule', {value:true}); exports.default = cfg`
  * 2. Node.js wraps the CJS `exports` object as ESM:
  *    `{ default: { __esModule: true, default: cfg } }`
- * 3. c12's `_resolveModule` returns `mod.default = { __esModule: true, default: cfg }`
- * 4. The final `config` seen by callers is `{ default: cfg }`, so `config.modules` is
- *    `undefined` and all module setup is silently skipped.
+ * 3. The config read from the first `default` would be `{ default: cfg }`, so `config.modules`
+ *    would be `undefined` and all module setup silently skipped.
  *
- * The fix: provide a custom `resolveModule` to c12 that handles both wrapping
- * depths (single wrap, double wrap). A module with no `default` export is not a
- * config: it fails with `APP:CONFIG_LOAD_FAILED`.
+ * So `resolveModule` handles both wrapping depths (single wrap, double wrap). A module with no
+ * `default` export is not a config: it fails with `APP:CONFIG_LOAD_FAILED`.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { loadConfig } from "c12";
-import { createJiti } from "jiti";
 import { GwenError } from "@gwenjs/schema";
 import { isPlainRecord, mergeLayers } from "./merge";
 import type { GwenUserConfig } from "./types";
 import { AppErrorCodes, causeText } from "./error-codes";
 import { GwenPackageError, isPackageError, missesPackage, packageLines } from "./package-error";
 import { readPackageIssues } from "./package-issues";
+import { importUserFile } from "./two-step-import";
 
 /** True when `value` is an object or function that holds a `default` member. */
 function hasDefault(value: unknown): value is { readonly default: unknown } {
@@ -99,14 +99,43 @@ function kitPackages(cwd: string) {
   return { errors, beside: errors.length === 0 ? "" : `\n${packageLines(errors, cwd)}` };
 }
 
-/** A new jiti, so a reload re-reads the config file and the modules it imports. */
-function freshConfigImport(cwd: string): (id: string) => Promise<unknown> {
-  const jiti = createJiti(cwd, {
-    fsCache: false,
-    moduleCache: false,
-    interopDefault: true,
-  });
-  return (id: string) => jiti.import(id);
+/** The name of the `package.json` of `folder`, or `undefined` when it gives none. */
+function nameOf(folder: string): string | undefined {
+  try {
+    const manifest: unknown = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
+    return isPlainRecord(manifest) && typeof manifest["name"] === "string"
+      ? manifest["name"]
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A frame of a stack: `at fn (<file>:1:2)` or `at async <file>:1:2`. */
+const FRAME = /^\s*at (?:.*? \()?(?:async )?(.+?):\d+:\d+\)?$/;
+
+/**
+ * The sentence that names the package, not the game, whose file threw `error`, or `""`. It reads
+ * the first frame outside Node and `@gwenjs/*`: a loader reached first means no kit threw.
+ */
+function thrownBy(error: unknown, game: string): string {
+  const stack = error instanceof Error ? (error.stack ?? "") : "";
+  for (const line of stack.split("\n")) {
+    const at = FRAME.exec(line)?.[1];
+    if (at === undefined || at.startsWith("node:")) continue;
+    const file = at.startsWith("file:") ? fileURLToPath(at) : at;
+    if (!isAbsolute(file)) continue;
+    let folder = dirname(file);
+    while (folder !== game && folder !== dirname(folder) && nameOf(folder) === undefined) {
+      folder = dirname(folder);
+    }
+    const name = folder === game ? undefined : nameOf(folder);
+    if (name?.startsWith("@gwenjs/")) continue;
+    return name === undefined || name === "jiti"
+      ? ""
+      : ` Thrown by the package "${name}", in ${file}.`;
+  }
+  return "";
 }
 
 export interface RawGwenConfig {
@@ -135,7 +164,12 @@ export async function loadRawGwenConfig(
 ): Promise<RawGwenConfig> {
   let configFile: string | undefined;
   let hasDefaultExport = true;
-  const importer = options?.fresh === true ? freshConfigImport(cwd) : undefined;
+  let readCause: unknown;
+  const fresh = options?.fresh === true;
+  const failed = (told: unknown, cause: unknown): unknown => {
+    readCause = cause;
+    return told;
+  };
 
   try {
     const result = await loadConfig<GwenUserConfig>({
@@ -148,7 +182,7 @@ export async function loadRawGwenConfig(
       globalRc: false,
       packageJson: false,
       extend: false,
-      ...(importer === undefined ? {} : { import: importer }),
+      import: (id: string) => importUserFile(id, failed, { fresh }),
       // Custom resolver that handles CJS/ESM double-wrapping from jiti-register hook.
       // Two cases:
       //   1. Single wrap  → mod.default IS the config object
@@ -191,16 +225,17 @@ export async function loadRawGwenConfig(
 
     const { errors, beside } = kitPackages(cwd);
     if (missesPackage(error, errors)) throw new GwenPackageError(errors, cwd, error);
-    const cause = causeText(error);
+    const text = causeText(error);
+    const kit = configFile === undefined ? thrownBy(error, realpathSync(cwd)) : "";
     // The config no longer imports the runtime of a plugin: `#gwen/` ids do not resolve there.
-    const fix = cause.includes("#gwen/")
+    const fix = text.includes("#gwen/")
       ? " To use a plugin, declare plugins by package and export: { src, export?, options? }."
       : "";
     throw new GwenConfigLoadError(
-      `Failed to load gwen config from ${configFile ?? cwd}: ${cause} ` +
+      `Failed to load gwen config from ${configFile ?? cwd}: ${text}${kit} ` +
         `Check for syntax errors or missing imports in your config file.${fix}${beside}`,
       configFile,
-      error,
+      readCause ?? error,
     );
   }
 }
