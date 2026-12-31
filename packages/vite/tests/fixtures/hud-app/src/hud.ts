@@ -1,5 +1,7 @@
 /** A small renderer of `#gwen/hud` made of `div`s: the tests read its elements. */
-import { onCleanup } from "@gwenjs/core";
+import { onCleanup, useEngine } from "@gwenjs/core";
+import { getCurrentScope } from "@gwenjs/kit";
+import type { GwenScopeState } from "@gwenjs/schema";
 
 type Corner = "top-left" | "top-right";
 
@@ -20,7 +22,8 @@ function boxOf(corner: Corner): HTMLDivElement {
   const column = fault === `stack-${side}` ? "column-reverse" : "column";
   // The texts of the right corner end at the same edge: the first does not move.
   const align = side === "left" ? "flex-start" : "flex-end";
-  box.style.cssText = `position:fixed;top:8px;${side}:${at};display:flex;flex-direction:${column};align-items:${align}`;
+  // A click goes through: it reaches what is under the text.
+  box.style.cssText = `position:fixed;top:8px;${side}:${at};display:flex;flex-direction:${column};align-items:${align};pointer-events:none`;
   boxes.set(corner, box);
   return box;
 }
@@ -28,19 +31,55 @@ function boxOf(corner: Corner): HTMLDivElement {
 /** The text of each name, for the fault that takes a name for a key. */
 const named = new Map<string, HTMLDivElement>();
 
+/** The text of the owner that left, kept by the fault "leaves" until the next caller. */
+let stale: HTMLDivElement | undefined;
+
 export function useHudText(name: string, corner: Corner) {
+  stale?.remove();
   const held = fault === "same-name" ? named.get(name) : undefined;
   const div = held ?? boxOf(corner).appendChild(document.createElement("div"));
   named.set(name, div);
   div.dataset["name"] = name;
   // An empty text takes no place.
   const room = fault === "never-set" ? "min-height:20px" : "display:none";
-  const ink = fault === "blank" ? ";color:transparent" : "";
-  div.style.cssText = `white-space:pre;${room}${ink}`;
+  // "owners": only the texts of the actors are seen.
+  const unseen = fault === "blank" || (fault === "owners" && name.startsWith("in-"));
+  const hit = fault === "click" ? ";pointer-events:auto" : "";
+  div.style.cssText = `white-space:pre;${room}${unseen ? ";color:transparent" : ""}${hit}`;
   onCleanup(() => {
-    div.remove();
+    if (fault === "leaves" && name === "leaver") stale = div;
+    else div.remove();
     named.delete(name);
   });
+  // What its text asks for, and whether its owner lets it show.
+  let display = div.style.display;
+  let away = false;
+  const place = (): void => {
+    div.style.display = away ? "none" : display;
+  };
+  const scope = getCurrentScope();
+  scope?.onStateChange((state: GwenScopeState) => {
+    // Hidden while its owner sleeps or waits in a pool. It stays under a modal scene.
+    const gone =
+      state === "dormant" || state === "asleep" || (fault === "modal" && state === "covered");
+    if (fault === "pool" && name === "pooled") return;
+    // "sleeps": the text of the sleeper keeps its place.
+    if (fault === "sleeps" && name === "sleeper") {
+      div.style.visibility = gone ? "hidden" : "";
+      return;
+    }
+    away = gone;
+    place();
+  });
+  if (fault === "viewports") {
+    // The texts belong to the first viewport: they go with it.
+    const viewports = useEngine().tryInject("viewportManager");
+    const follow = (): void => {
+      div.style.visibility = viewports?.get("main") ? "" : "hidden";
+    };
+    scope?.hook("viewport:add", follow);
+    scope?.hook("viewport:remove", follow);
+  }
   // Two faults are seen only on a text that was on the screen.
   let painted = false;
   return {
@@ -50,7 +89,8 @@ export function useHudText(name: string, corner: Corner) {
       // The emptied text keeps its line.
       const kept = fault === "emptied" && painted && text === "";
       div.textContent = kept ? " " : text;
-      div.style.display = text === "" && !kept ? "none" : "block";
+      display = text === "" && !kept ? "none" : "block";
+      place();
       requestAnimationFrame(() => (painted = true));
     },
   };

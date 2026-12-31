@@ -338,7 +338,14 @@ Chaque constat a le code `CONFORMANCE:DRAWING` et nomme un cas : `size`, `anchor
 
 ## Suite HUD {#hud}
 
-Un renderer de [`#gwen/hud`](/fr/api/visual) lance cette suite. Elle lit des captures d'une vraie page, jamais ses éléments. Faites une application de test comme celle de la suite de dessin, dans son propre dossier, sans `cover.ts` ni `under.ts`. Sa config apporte le module qui implémente `hud`. Dans `src/scenes/main.ts`, le contenu de la scène principale est `hudPage(hud)` : `hud` est `import * as hud from "#gwen/hud"`, et `hudPage` vient de `@gwenjs/plugin-conformance/hud-page`.
+Un renderer de [`#gwen/hud`](/fr/api/visual) lance cette suite. Elle lit des captures d'une vraie page, jamais ses éléments. Faites une application de test comme celle de la suite de dessin, dans son propre dossier, sans `under.ts`. Sa config apporte le module qui implémente `hud`. Dans `src/scenes/main.ts`, le contenu de la scène principale est `hudPage(hud)` : `hud` est `import * as hud from "#gwen/hud"`, et `hudPage` vient de `@gwenjs/plugin-conformance/hud-page`. La page se couvre elle-même avec la scène modale `hud-cover` :
+
+```ts
+// src/scenes/cover.ts
+import { defineScene } from "@gwenjs/core/scene";
+
+export const Cover = defineScene("hud-cover", () => {}, { overlay: "modal" });
+```
 
 Le test attend `[]` de `checkHud(page, { density })`, de `@gwenjs/plugin-conformance/hud`, aux densités 1 et 2. La fenêtre est `DRAWING_VIEWPORT`, de la même entrée, et `deviceScaleFactor` vaut la densité. Chaque constat a le code `CONFORMANCE:DRAWING` et nomme un cas. Un constat sans nom de cas dit pourquoi la page n'a pas été lue. Un pixel est de l'encre quand un canal diffère de plus de 24 sur 255 de la page sans texte.
 
@@ -347,6 +354,13 @@ Le test attend `[]` de `checkHud(page, { density })`, de `@gwenjs/plugin-conform
 - `stack` : les textes d'un coin sont empilés, le premier créé en haut ; le suivant ne le déplace pas.
 - `empty` : un texte `""`, ou jamais donné, ne prend pas de place.
 - `set-again` : `set` remplace le texte.
+- `owners` : un texte demandé dans un acteur, un système ou une scène s'affiche.
+- `leaves` : un texte part avec son propriétaire, et ne prend pas de place.
+- `sleeps` : le texte d'un propriétaire endormi n'est pas là et ne prend pas de place ; le propriétaire réveillé, il revient.
+- `pool` : le texte d'un propriétaire rendu à son pool n'est pas là ; repris, il est là une fois.
+- `modal` : une scène modale par-dessus la page ne change rien.
+- `viewports` : deux viewports, puis le second seul, ne changent rien.
+- `click` : un clic sur un texte atteint ce qui est dessous. Ce cas ne lit aucun pixel : la page compare ce qui est touché à ce point avec et sans le texte.
 
 ## Erreurs {#errors}
 

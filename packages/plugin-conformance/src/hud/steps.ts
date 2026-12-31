@@ -13,8 +13,8 @@ const left = (...sets: string[]): Text => ({ corner: "top-left", sets });
 const right = (...sets: string[]): Text => ({ corner: "top-right", sets });
 const score = (text: string): Text => ({ ...left(text), name: "score" });
 
-const FIRST = "HHHH";
-const NEXT = "EXTRA LIVES";
+export const FIRST = "HHHH";
+export const NEXT = "EXTRA LIVES";
 
 export const STEPS = {
   none: [],
@@ -26,6 +26,19 @@ export const STEPS = {
   "never-set": [left(), left(FIRST)],
   emptied: [left(NEXT, ""), left(FIRST)],
   "set-again": [left(NEXT, FIRST)],
+  // The life of a text. In some of these steps another owner asks first: its text is on top.
+  turned: [left(NEXT), left(FIRST)],
+  "left-gone": [left(FIRST)],
+  asleep: [left(FIRST)],
+  woken: [left(FIRST)],
+  released: [left(FIRST)],
+  reused: [left(FIRST)],
+  covered: [left(FIRST)],
+  split: [left(FIRST)],
+  "split-gone": [left(FIRST)],
+  // Last: the callers of the system and of the scene stay once they were given a text.
+  system: [],
+  scene: [],
 } satisfies Record<string, readonly Text[]>;
 
 export type Step = keyof typeof STEPS;
