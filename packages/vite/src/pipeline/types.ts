@@ -66,7 +66,6 @@ export interface TransformContext {
   readonly id: string;
   readonly code: string;
   readonly comments: readonly Comment[];
-  /** The project root of the resolved config. */
   readonly root: string;
   /** Local names of the imports that hold a prefab, among those a `defineActor` call starts with. */
   readonly importedPrefabs: ReadonlySet<string>;
