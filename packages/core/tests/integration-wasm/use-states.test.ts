@@ -1,6 +1,13 @@
 /** On real wasm, `useStates()` runs the state machine of one actor through each of its lives. */
 import { describe, expect, it } from "vitest";
-import type { AutoImport, GwenErrorPayload, GwenKit, GwenLogEntry } from "@gwenjs/schema";
+import { getCurrentScope } from "@gwenjs/kit";
+import type {
+  AutoImport,
+  GwenErrorPayload,
+  GwenKit,
+  GwenLogEntry,
+  IGwenScope,
+} from "@gwenjs/schema";
 
 import type * as StatesModule from "../../src/actor/index.js";
 import type { State } from "../../src/actor/index.js";
@@ -27,6 +34,7 @@ import {
   tryUseEntityId,
   useActor,
   useActorPool,
+  useChildren,
   useSelf,
 } from "../../src/actor/index";
 import type { ActorSelf } from "../../src/actor/index";
@@ -808,6 +816,78 @@ describe("useStates", () => {
         ]);
       }),
     );
+  });
+
+  it("the scope of a state has the actor scope as parent and is not among its children", async () => {
+    await withEngine(async ({ engine, frames, useStates }) => {
+      const order: string[] = [];
+      /** By callback: whether the current scope is the one of the factory, or sits under it. */
+      const seen: string[] = [];
+      const childCounts: number[] = [];
+      let actor: IGwenScope | null = null;
+      let go = (): void => {};
+      const see = (at: string): void => {
+        const scope = getCurrentScope();
+        const own = scope === actor && scope?.parent?.meta.type !== "actor";
+        seen.push(`${at}: ${own ? "actor" : scope?.parent === actor ? "under" : "apart"}`);
+        childCounts.push(actor?.childCount ?? -1);
+      };
+      const state = (name: string): State => ({
+        enter: () => {
+          see(`enter ${name}`);
+          onCleanup(() => void order.push(`cleanup of ${name}`));
+        },
+        exit: () => {
+          see(`exit ${name}`);
+          order.push(`exit ${name}`);
+        },
+      });
+      const child = await actorOf(engine, "scope-child", () => {
+        onDestroy(() => void order.push("onDestroy of the child"));
+      });
+      const { Actor, spawn } = await actorOf(engine, "scope-parent", () => {
+        actor = getCurrentScope();
+        see("factory");
+        useChildren().add(child.Actor);
+        onDestroy(() => void order.push("onDestroy"));
+        onCleanup(() => void order.push("cleanup of the actor"));
+        const states = useStates("a", { a: state("a"), b: state("b") });
+        go = () => states.go("b");
+      });
+      const definition = defineActorPool(Actor, { size: 1 });
+      await engine.use(definition.plugin);
+      const pool = engine.run(() => useActorPool(definition));
+      const pooled = pool.acquire();
+      go();
+      pool.release(pooled);
+      await frames();
+      pool.acquire();
+      const pooledSeen = seen.splice(0);
+      const id = spawn();
+      go();
+      order.splice(0);
+      engine.run(() => Actor._plugin.despawn(id));
+      const despawn = order.splice(0);
+
+      expect({ pooledSeen, childCounts: [...new Set(childCounts)], despawn }).toEqual({
+        pooledSeen: [
+          "factory: actor",
+          "enter a: under",
+          "exit a: actor",
+          "enter b: under",
+          "exit b: actor",
+          "enter a: under",
+        ],
+        childCounts: [0],
+        despawn: [
+          "onDestroy of the child",
+          "onDestroy",
+          "exit b",
+          "cleanup of b",
+          "cleanup of the actor",
+        ],
+      });
+    });
   });
 });
 

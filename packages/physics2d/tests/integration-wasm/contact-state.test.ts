@@ -8,6 +8,7 @@ import {
   definePrefab,
   onEnable,
   onReset,
+  useActor,
   useActorPool,
   useStates,
 } from "#gwen/actor";
@@ -82,6 +83,17 @@ async function contactPool(handle: RealEngineHandle, factory: () => void) {
     await handle.advance(3, STEP);
   };
   return {
+    /** The lengths of the five callback lists of the actor. */
+    lists(id: EntityId) {
+      const instance = Actor._instances.get(id);
+      return {
+        enable: instance?._enable.length,
+        disable: instance?._disable.length,
+        reset: instance?._reset.length,
+        destroy: instance?._destroy.length,
+        release: instance?._release.length,
+      };
+    },
     acquire: (): EntityId => engine.run(() => pool.acquire()),
     /** Release at the end of this frame: the step that sees the frozen body is the next one. */
     async release(id: EntityId): Promise<void> {
@@ -204,6 +216,41 @@ describe("a contact made in a state", () => {
     });
   });
 
+  it("200 entries hold the callbacks of one, and a contact made in enter adds none", async () => {
+    await withWorld(async (handle) => {
+      const { take, listen } = journal();
+      let go = (_to: "a" | "b"): void => {};
+      const pool = await contactPool(handle, () => {
+        const states = useStates("b", { a: { enter: () => listen("a") }, b: {} });
+        go = (to) => states.go(to);
+      });
+      const id = pool.acquire();
+      const outside = pool.lists(id);
+      go("a");
+      const one = pool.lists(id);
+      await pool.touch();
+      const heard = take();
+      for (let i = 1; i < 200; i++) {
+        go("b");
+        go("a");
+      }
+      const many = pool.lists(id);
+      await pool.touch();
+
+      expect({
+        added: [one.enable, one.disable],
+        many,
+        heard,
+        heardAfterMany: take(),
+      }).toEqual({
+        added: [outside.enable, outside.disable],
+        many: one,
+        heard: ["start a", "end a"],
+        heardAfterMany: ["start a", "end a"],
+      });
+    });
+  });
+
   it("a contact of a factory lasts the life and is silent in the pool", async () => {
     await withWorld(async (handle) => {
       const { take, listen } = journal();
@@ -247,6 +294,103 @@ describe("a contact made in a state", () => {
         nextLife: ["start factory", "end factory"],
         failed: [],
       });
+    });
+  });
+
+  it("exit and a spawned factory keep the two callbacks, enter keeps none", async () => {
+    /** How many `onEnable` and `onDisable` callbacks each place added. */
+    const added: Record<string, unknown> = {};
+    await withWorld(async (handle) => {
+      const { listen } = journal();
+      const Child = defineActor("contact-state-child", Prefab, () => listen("child"));
+      await handle.engine.use(Child._plugin);
+      let go = (_to: "a" | "b" | "c"): void => {};
+      let child: EntityId | undefined;
+      let left = false;
+      const pool = await contactPool(handle, () => {
+        const children = useActor(Child);
+        const states = useStates("a", {
+          a: {
+            exit: () => {
+              if (!left) listen("exit");
+              left = true;
+            },
+          },
+          b: {},
+          c: {
+            enter: () => {
+              listen("enter");
+              child = children.spawn();
+            },
+          },
+        });
+        go = (to) => states.go(to);
+      });
+      const id = pool.acquire();
+      /** What `to` adds to the lists of the actor. */
+      const adds = (to: "b" | "c"): number[] => {
+        const before = pool.lists(id);
+        go(to);
+        const after = pool.lists(id);
+        return [
+          (after.enable ?? 0) - (before.enable ?? 0),
+          (after.disable ?? 0) - (before.disable ?? 0),
+        ];
+      };
+      added.exit = adds("b");
+      added.enter = adds("c");
+      const spawned = child === undefined ? undefined : Child._instances.get(child);
+      added.spawnedFactory = [spawned?._enable.length, spawned?._disable.length];
+    });
+
+    /** By path to `exit`: what the pool heard, then the next life. A fresh actor for each. */
+    const heard: Record<string, unknown> = {};
+    for (const path of ["go", "release", "failed reuse"] as const) {
+      await withWorld(async (handle) => {
+        const { take, listen } = journal();
+        let go = (): void => {};
+        // The one `exit` that subscribes.
+        let armed = path !== "failed reuse";
+        let fail = false;
+        const pool = await contactPool(handle, () => {
+          const states = useStates("a", {
+            a: {
+              exit: () => {
+                if (armed) listen("exit");
+                armed = false;
+              },
+            },
+            b: {},
+          });
+          go = () => states.go("b");
+          // After `useStates`: a failed reuse has entered `a`, so it runs `exit`.
+          onEnable(() => {
+            if (fail) throw boom;
+          });
+        });
+        const id = pool.acquire();
+        if (path === "go") go();
+        await pool.put(true);
+        take();
+        await pool.release(id);
+        if (path === "failed reuse") {
+          armed = true;
+          fail = true;
+          expect(() => pool.acquire()).toThrow(boom);
+        }
+        await pool.put(false);
+        const released = take();
+        fail = false;
+        pool.acquire();
+        await pool.touch();
+        heard[path] = { released, nextLife: take() };
+      });
+    }
+
+    const kept = { released: [], nextLife: ["start exit", "end exit"] };
+    expect({ added, heard }).toEqual({
+      added: { exit: [2, 2], enter: [0, 0], spawnedFactory: [2, 2] },
+      heard: { go: kept, release: kept, "failed reuse": kept },
     });
   });
 });
