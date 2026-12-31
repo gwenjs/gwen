@@ -977,7 +977,7 @@ const check: <T extends object>(trait: Trait<T>) => (entity: EntityId) => T | un
   useTraitOf;
 ```
 
-**Description.** Returns a reader: it gives the object the actor of an entity ID passed to `useTrait`. It is `undefined` for an actor without the trait, an entity that is not an actor, and a destroyed, sleeping or pending actor. The reader keeps the engine it was made on, and a read allocates nothing. **Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `useTraitOf`, when no engine context is active.
+**Description.** Returns a reader: it gives the object the actor of an entity ID passed to `useTrait`. It is `undefined` for an actor without the trait, an entity that is not an actor, and a destroyed, sleeping or pending actor. While its `onDestroy` and `onCleanup` run, the actor still answers. The reader keeps the engine it was made on, and a read allocates nothing. **Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `useTraitOf`, when no engine context is active.
 
 #### usePrefab(PrefabDef)
 

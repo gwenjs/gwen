@@ -977,7 +977,7 @@ const check: <T extends object>(trait: Trait<T>) => (entity: EntityId) => T | un
   useTraitOf;
 ```
 
-**Description.** Retourne un lecteur : il donne l'objet que l'acteur d'un ID d'entité a passé à `useTrait`. Il vaut `undefined` pour un acteur sans le trait, une entité qui n'est pas un acteur, et un acteur détruit, endormi ou en attente. Le lecteur garde le moteur sur lequel il est créé, et une lecture n'alloue rien. **Lève:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, au nom de `useTraitOf`, quand aucun contexte moteur n'est actif.
+**Description.** Retourne un lecteur : il donne l'objet que l'acteur d'un ID d'entité a passé à `useTrait`. Il vaut `undefined` pour un acteur sans le trait, une entité qui n'est pas un acteur, et un acteur détruit, endormi ou en attente. Pendant que ses `onDestroy` et `onCleanup` s'exécutent, l'acteur répond encore. Le lecteur garde le moteur sur lequel il est créé, et une lecture n'alloue rien. **Lève:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, au nom de `useTraitOf`, quand aucun contexte moteur n'est actif.
 
 ### usePrefab(PrefabDef)
 

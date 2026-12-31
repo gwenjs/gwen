@@ -4,7 +4,7 @@ import { GwenContextError, GwenContextErrorCodes } from "../../engine/context.js
 import type { EntityId } from "../../engine/engine-api";
 import { unwrapEngine, useEngine } from "../../engine/engine-local";
 import { _actorCtx, _actorScopes } from "./actor-context";
-import { madeTablesOf } from "./end-actor";
+import { hasEnded, madeTablesOf } from "./end-actor";
 import { isAsleep } from "./instance-api";
 import { _inState } from "./run-in-actor";
 
@@ -48,7 +48,12 @@ export function useTrait<T extends object>(trait: Trait<T>, impl: NoInfer<T>): v
   const life = instance._scope;
   trait.given.set(life, impl);
   // A hot swap whose factory throws disposes the actor scope and keeps the instance.
-  if (__GWEN_DEV__) _actorScopes.get(instance)?.onCleanup(() => trait.given.delete(life));
+  // A normal end keeps it: every callback of the teardown gets the same answer as in production.
+  if (__GWEN_DEV__) {
+    _actorScopes.get(instance)?.onCleanup(() => {
+      if (!hasEnded(instance)) trait.given.delete(life);
+    });
+  }
 }
 
 /**
@@ -56,7 +61,8 @@ export function useTrait<T extends object>(trait: Trait<T>, impl: NoInfer<T>): v
  * the engine it was made on. A read allocates nothing.
  *
  * The reader gives `undefined` for an actor without the trait, an entity that is not an actor, a
- * destroyed actor, a sleeping one and one whose factory waits for an open chunk loop.
+ * destroyed actor, a sleeping one and one whose factory waits for an open chunk loop. While its
+ * `onDestroy` and `onCleanup` run, the actor still answers.
  *
  * @param trait - The trait.
  * @returns The reader: the object the actor gave to `useTrait()`, or `undefined`.
