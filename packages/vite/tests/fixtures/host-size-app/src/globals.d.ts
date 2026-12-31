@@ -43,8 +43,17 @@ declare global {
   var __log: string[] | undefined;
   var __games:
     | {
-        /** One engine on the element `id`. `px`: its renderer sizes its canvas in pixels. */
-        open(id: string, canvas?: "px"): Promise<void>;
+        /**
+         * One engine on the element `on`, or `id`. `px`: its renderer sizes its canvas in pixels.
+         * `bare`: it has no renderer. `size`: the size of the game, in place of the one of `on`.
+         */
+        open(
+          id: string,
+          canvas?: "px",
+          options?: { on?: string; bare?: boolean; size?: readonly [number, number] },
+        ): Promise<void>;
+        /** `x`, `y`, `scaleX` and `scaleY` of `toGamePoint` of the engine of `id`. */
+        point(id: string, x: number, y: number): number[] | undefined;
         stop(id: string): Promise<void>;
         /** `useScreen("main").pixels` of the engine of `id`. */
         pixels(id: string): readonly [number, number] | undefined;
