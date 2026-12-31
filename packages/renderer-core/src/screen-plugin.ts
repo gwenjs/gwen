@@ -129,6 +129,10 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
     const giveHeld = (): void => {
       if (held !== undefined) applySize(held.width, held.height, held.dpr);
     };
+    // Before the next picture reads it: at its first step, or at its render when it has none.
+    // Hooked here and not at `engine:init`, so the hooks of a plugin installed later read it.
+    engine.hooks.hook("engine:tick", giveHeld);
+    engine.hooks.hook("engine:render", giveHeld);
 
     engine.hooks.hook("engine:init", () => {
       const provider = resolveSizeProvider();
@@ -138,17 +142,14 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
       const { width, height, dpr } = provider.getSize();
       applySize(width, height, dpr);
 
-      // Before the next picture reads it: at its first step, or at its render when it has none.
       holdObserved(applySize, () => {
         ofElement = true;
         return (width, height, dpr) => {
           held = { width, height, dpr };
         };
       });
-      engine.hooks.hook("engine:tick", giveHeld);
       const layers = engine.tryInject("layerManager");
       if (layers instanceof LayerManager) setHeldSize(layers, giveHeld);
-      else engine.hooks.hook("engine:render", giveHeld);
 
       // Subscribe to resize events — cleanup on engine:stop
       const cleanup = provider.subscribe(applySize);
