@@ -32,7 +32,8 @@
     "crate/**",
     "**/wasm/**",
     "packages/*/build-tools/**",
-    "packages/vite/tests/fixtures/built-code/**"
+    "packages/vite/tests/fixtures/built-code/**",
+    "packages/integration/tests/fixtures/publish-kit-frozen/**"
   ],
   "overrides": [
     {

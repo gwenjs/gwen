@@ -111,7 +111,7 @@ Placez vos pièces et affichez votre propre score :
 
 ## Vérifier le kit {#check}
 
-Ajoutez `@gwenjs/plugin-conformance` aux `devDependencies`, en version exacte. Construisez, puis lancez `pnpm exec gwen-conformance check --profile kit`. La commande annonce `0 findings` quand le kit contient aussi `public-api.snap.json` (les noms publics, écrits par la même commande avec `--write`), un `README.md` qui cite chacun d'eux, et sa `LICENSE`. Un dépôt de kit ajoute d'autres fichiers, comme un test et un job de CI : voir [Plugin conformance](/fr/kit/plugin-conformance).
+Ajoutez `@gwenjs/plugin-conformance` aux `devDependencies`, en version exacte. Construisez, puis lancez `pnpm exec gwen-conformance check --profile kit`. La commande annonce `0 findings` quand le kit contient aussi `public-api.snap.json` (les noms publics, écrits par la même commande avec `--write`), un `README.md` qui cite chacun d'eux, et sa `LICENSE`. Un dépôt de kit ajoute d'autres fichiers, comme un test et un job de CI : voir [Plugin conformance](/fr/kit/plugin-conformance). Pour livrer le kit compilé, voir [Publier un kit](/fr/kit/publish-a-kit).
 
 ## L'installer {#install}
 

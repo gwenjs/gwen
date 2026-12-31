@@ -4,27 +4,30 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { useActor } from "@gwenjs/core/actor";
-import { startScenes } from "@gwenjs/core/bootstrap";
-import { createRealEngine } from "@gwenjs/core/testing";
 import { describe, expect, it } from "vitest";
 
 const FROZEN = fileURLToPath(new URL("../fixtures/publish-kit-frozen/index.js", import.meta.url));
+const RUN = new URL("../fixtures/publish-kit/frozen-run.ts", import.meta.url).href;
 
 /** One scene of the frozen kit on an engine of its own: the drops it has, and its actor names. */
 // The kit is loaded by path: it has no types, as the package of a game that runs has none.
-async function play(kit: Record<string, any>, scene: string) {
-  const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+async function play(run: Record<string, any>, scene: string) {
+  const handle = await run.createRealEngine({ variant: "light", maxEntities: 64 });
   try {
     const { engine } = handle;
+    const entered = run.kit[scene];
     await handle.advance(0, 1 / 60);
-    await startScenes(engine, (registry) => registry.register(kit[scene]), kit[scene].sceneName);
+    await run.startScenes(
+      engine,
+      (registry: { register(scene: unknown): void }) => registry.register(entered),
+      entered.sceneName,
+    );
     await handle.advance(1, 1 / 60);
     const inspected = engine.tryInject("introspection");
-    const listed = inspected?.entities({ offset: 0, limit: 16 }).items ?? [];
+    const listed: { id: unknown }[] = inspected?.entities({ offset: 0, limit: 16 }).items ?? [];
     return {
-      drops: engine.run(() => useActor(kit.Drop).count()),
-      names: listed.map(({ id }) => inspected?.entity(id)?.actor?.name).sort(),
+      drops: engine.run(() => run.useActor(run.kit.Drop).count()),
+      names: listed.map(({ id }) => inspected.entity(id)?.actor?.name).sort(),
     };
   } finally {
     await handle.dispose();
@@ -35,12 +38,12 @@ describe("the frozen kit", () => {
   it("the frozen kit plays on today's core", async () => {
     expect(existsSync(FROZEN), "the frozen kit").toBe(true);
     expect(readFileSync(FROZEN, "utf8")).toMatch(/commit [0-9a-f]{9}.*Never write it again/);
-    const kit = await import(/* @vite-ignore */ FROZEN);
+    const run = await import(/* @vite-ignore */ RUN);
 
     // `deps`: this scene never names `Drop`, only the actor it spawns does.
-    const sky = await play(kit, "Sky");
+    const sky = await play(run, "Sky");
     // `await`: this one spawns its drop after one.
-    const rain = await play(kit, "Rain");
+    const rain = await play(run, "Rain");
 
     expect({ sky: sky.drops, rain: rain.drops }).toEqual({ sky: 1, rain: 1 });
     // A production engine has no inspector to read a name with.

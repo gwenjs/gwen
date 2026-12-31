@@ -9,6 +9,7 @@
     "**/node_modules/**",
     "packages/vite/tests/fixtures/async-context/**",
     "packages/vite/tests/fixtures/built-code/**",
+    "packages/integration/tests/fixtures/publish-kit-frozen/**",
     "packages/vite/tests/fixtures/hoist-chunk-columns/calls-*/**",
     "packages/core/bench/fixtures/hoist-calls.optimized.ts",
     "packages/physics3d/tests/fixtures/bvh-prebake/**/output.*",
