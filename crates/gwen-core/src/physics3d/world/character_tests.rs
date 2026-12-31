@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod matrix;
+
 type Checked<T = ()> = Result<T, Physics3DError>;
 /// `(grounded, normal, ground entity)` of one controller slot.
 type Look = (f32, Vector, u32);
