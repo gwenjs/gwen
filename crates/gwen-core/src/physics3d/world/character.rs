@@ -1,6 +1,6 @@
 use super::character_cast::NearCasts;
 use super::character_comers::{crushed_from_the_side, met_on_the_way, move_cast, none_comes};
-use super::character_ground::{climb_to, ground_under, length, step_ahead};
+use super::character_ground::{ground_under, length, set_down, step_ahead};
 use super::character_meets::Lookout;
 use super::*;
 use rapier3d::control::CharacterCollision;
@@ -350,10 +350,16 @@ impl PhysicsWorld3D {
                     let mut at = position;
                     at.translation += from.translation - position.translation;
                     let rise = longer.y - (from.translation.y - position.translation.y);
-                    let climbed = (rise > nudge)
-                        .then(|| climb_to(&queries, &cc, sweep, &at, rise, level))
-                        .flatten();
-                    if let Some(climbed) = climbed {
+                    let climbed = (rise > nudge).then(|| {
+                        // Both are cast: a wall beside the step still stops the character.
+                        let mut end = at;
+                        for leg in [Vector::Y * rise, level] {
+                            let cast = (&end, leg);
+                            end.translation += move_cast(&bare, &queries, sweep, cast, &mut |_| {});
+                        }
+                        set_down(&queries, &cc, hull, &at, end)
+                    });
+                    if let Some(climbed) = climbed.flatten() {
                         moved = from.translation - position.translation + climbed;
                         lifted = true;
                     }
