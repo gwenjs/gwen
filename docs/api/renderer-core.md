@@ -546,6 +546,7 @@ Known limits:
 
 - An actor with no component never reads as dormant: a hot reload while it waits in its pool under a modal scene shows it.
 - A `pause()` made under a modal scene leaves it shown until the modal closes.
+- Called in the `enter` of a `useStates()` state, it does not see a `pause()` of the actor: the look stays shown.
 
 ### `HUD_TEXT_STYLE`
 
