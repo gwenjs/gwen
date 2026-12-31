@@ -248,6 +248,8 @@ export const BulletActor = defineActor(BulletPrefab, () => {
 | `onReset` | Chaque `pool.acquire(props)` sur un slot réutilisé |
 | `onDestroy` | `pool.destroyAll()`, arrêt du moteur, `destroyEntity(id)` ou `despawn(id)` |
 
+`onEnable` s'exécute à chaque réutilisation et `onDisable` à chaque libération. `scope.pause()` et `scope.resume()` n'appellent ni l'un ni l'autre : voir [Hooks du cycle de vie du pool](/fr/essentials/actors#hooks-du-cycle-de-vie-du-pool). Celui créé dans le `enter` d'un état de `useStates()` finit avec cet état.
+
 Une réutilisation suit quatre règles. Les lignes, la pose et l'échelle 2D sont alors celles d'un spawn neuf avec les mêmes props et le même emplacement :
 
 1. `init` s'exécute de nouveau.
