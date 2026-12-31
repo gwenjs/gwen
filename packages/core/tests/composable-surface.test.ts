@@ -372,6 +372,25 @@ describe("composable surface", () => {
     ]);
   });
 
+  it("trait auto-import", async () => {
+    const names = ["defineTrait", "useTrait", "useTraitOf"];
+    const rows = await autoImportsOf((gwen) => actorModule.setup({}, gwen));
+    const unlisted = [
+      "packages/core/public-api.snap.json",
+      "packages/core/README.md",
+      "packages/plugin-conformance/src/framework-entries.generated.ts",
+    ].flatMap((file) => {
+      const text = readFileSync(path.join(REPO_ROOT, file), "utf8");
+      return names
+        .filter((name) => !new RegExp(`["\`]${name}["\`]`).test(text))
+        .map((name) => `${file}: ${name}`);
+    });
+    expect({ rows: rows.filter((row) => names.includes(row.name)), unlisted }).toEqual({
+      rows: names.map((name) => ({ name, from: "@gwenjs/core/actor" })),
+      unlisted: [],
+    });
+  });
+
   it("onFactoryEnd has no auto-import row", async () => {
     const rows = (await autoImportsOf((gwen) => actorModule.setup({}, gwen))).map(
       (row) => row.name,
