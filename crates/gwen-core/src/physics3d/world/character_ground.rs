@@ -91,7 +91,9 @@ pub(super) fn step_ahead(
     };
     let skin = length(cc.offset);
     let lift = length(autostep.max_height) + skin;
-    let half = shape.compute_local_aabb().half_extents();
+    // The box of the shape with its turn: the front of the shape is half of it ahead.
+    let turned = Pose::from_parts(Vector::ZERO, pose.rotation);
+    let half = shape.compute_aabb(&turned).half_extents();
     let mut above = *pose;
     above.translation +=
         Vector::Y * lift + dir * (half.x.max(half.z) + skin + length(autostep.min_width));
