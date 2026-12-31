@@ -155,3 +155,49 @@ it("pages say what a state may not make", () => {
   }
   expect(missing).toEqual([]);
 });
+
+/** The composables that make a body or a collider: each one is refused in a state. */
+const MAKERS = {
+  physics2d: [
+    "static-body",
+    "dynamic-body",
+    "kinematic-body",
+    "character-controller",
+    "box-collider",
+    "sphere-collider",
+    "capsule-collider",
+    "polygon-collider",
+    "polyline-collider",
+  ],
+  physics3d: [
+    "static-body",
+    "dynamic-body",
+    "kinematic-body",
+    "character-controller",
+    "box-collider",
+    "sphere-collider",
+    "capsule-collider",
+    "compound-collider",
+    "convex-collider",
+    "heightfield-collider",
+    "mesh-collider",
+  ],
+} as const;
+
+/** The TSDoc an editor shows: the last one above the first `export function`, on one line. */
+function tsdoc(file: string): string {
+  const [above = ""] = read(file).split(/^export function /m);
+  return above
+    .slice(above.lastIndexOf("/**"))
+    .replace(/^\s*\*\s?/gm, "")
+    .replace(/\s+/g, " ");
+}
+
+it("each body and collider composable documents the refusal in a state", () => {
+  const tag =
+    "@throws {GwenError} `PHYSICS:MADE_IN_STATE` in the `enter` or `exit` of a `useStates()` state.";
+  const silent = Object.entries(MAKERS)
+    .flatMap(([dim, names]) => names.map((name) => `packages/${dim}/src/composables/use-${name}.ts`))
+    .filter((file) => !tsdoc(file).includes(tag));
+  expect(silent).toEqual([]);
+});
