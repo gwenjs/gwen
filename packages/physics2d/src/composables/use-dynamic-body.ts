@@ -23,6 +23,7 @@ import { bodyHandleOf, useActorBody2D } from "../plugin/actor-body";
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics2d` is not registered.
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside a `defineActor()` factory.
  * @throws {GwenError} `PHYSICS2D:BODY_ALREADY_EXISTS` with another body in the actor.
+ * @throws {GwenError} `PHYSICS:MADE_IN_STATE` in the `enter` or `exit` of a `useStates()` state.
  *
  * @example
  * ```typescript

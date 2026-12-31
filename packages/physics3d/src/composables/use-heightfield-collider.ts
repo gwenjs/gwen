@@ -61,6 +61,7 @@ export interface HeightfieldColliderOptions {
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  * @throws {GwenError} When the build of the body refuses the field (`PHYSICS3D:INVALID_SHAPE`,
  *   `PHYSICS3D:INVALID_COLLIDER`): the spawn or `enable()` throws and no body stays.
+ * @throws {GwenError} `PHYSICS:MADE_IN_STATE` in the `enter` or `exit` of a `useStates()` state.
  *
  * @example
  * ```typescript

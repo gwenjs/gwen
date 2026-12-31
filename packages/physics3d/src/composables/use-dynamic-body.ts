@@ -24,6 +24,7 @@ const ZERO_VEC3: Vec3 = Object.freeze({ x: 0, y: 0, z: 0 });
  * @returns A {@link DynamicBodyHandle} for applying forces, reading velocity, and toggling
  *   the body at runtime.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
+ * @throws {GwenError} `PHYSICS:MADE_IN_STATE` in the `enter` or `exit` of a `useStates()` state.
  *
  * @example
  * ```typescript

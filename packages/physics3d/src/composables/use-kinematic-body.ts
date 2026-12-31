@@ -25,6 +25,7 @@ import { useDeclaredBody } from "./body-pose";
  * @param options - Initial position, rotation, and rotation lock configuration.
  * @returns A {@link KinematicBodyHandle} for controlling position and velocity.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
+ * @throws {GwenError} `PHYSICS:MADE_IN_STATE` in the `enter` or `exit` of a `useStates()` state.
  *
  * @example
  * ```typescript

@@ -38,6 +38,7 @@ export type { CompoundColliderOptions3D } from "../types/colliders";
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  * @throws {GwenError} `PHYSICS3D:INVALID_COLLIDER` for a zone with a NaN, infinite or negative
  *   `density`.
+ * @throws {GwenError} `PHYSICS:MADE_IN_STATE` in the `enter` or `exit` of a `useStates()` state.
  *
  * @example
  * ```typescript

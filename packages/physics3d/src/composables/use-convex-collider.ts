@@ -74,6 +74,7 @@ export interface ConvexColliderOptions {
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  * @throws {GwenError} When the build of the body refuses the hull (`PHYSICS3D:INVALID_SHAPE`,
  *   `PHYSICS3D:INVALID_COLLIDER`), as `addCollider` of the service does.
+ * @throws {GwenError} `PHYSICS:MADE_IN_STATE` in the `enter` or `exit` of a `useStates()` state.
  *
  * @example
  * ```typescript

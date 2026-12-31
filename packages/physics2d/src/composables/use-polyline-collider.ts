@@ -22,6 +22,7 @@ import { polylineCollider } from "../plugin/points";
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside a `defineActor()` factory.
  * @throws {GwenError} `PHYSICS2D:INVALID_BODY_RECORD` when the body is built, with the broken
  * rule in the message.
+ * @throws {GwenError} `PHYSICS:MADE_IN_STATE` in the `enter` or `exit` of a `useStates()` state.
  *
  * @example
  * ```typescript
