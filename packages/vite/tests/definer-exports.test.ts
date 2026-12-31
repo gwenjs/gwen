@@ -338,15 +338,20 @@ describe("findWrongDefiners", () => {
       );
     const { deps } = await game({
       "src/big.ts": `${constants(0, 100)}export * from "./more";\n`,
-      "src/more.ts": `${constants(100, 200)}export default 1;\n`,
+      // `n0` again: it counts once, and `default` is not behind a star.
+      "src/more.ts": `${constants(100, 200)}export const n0 = 1;\nexport default 1;\n`,
+      "src/typed.ts": 'export { Shape } from "./shape";\n',
+      "src/shape.ts": "export interface Shape {}\n",
       "src/ten.ts": constants(0, 10),
       "src/empty.ts": "export {};\n",
     });
     const big = definer("nope", "./src/big");
     const ten = definer("nope", "./src/ten");
     const empty = definer("nope", "./src/empty");
+    // A type is no function: the list does not name it either.
+    const typed = definer("Shape", "./src/typed");
 
-    const wrong = await findWrongDefiners([big, ten, empty], deps);
+    const wrong = await findWrongDefiners([big, ten, empty, typed], deps);
 
     const first = Array.from({ length: 10 }, (_, index) => `"n${index}"`).join(", ");
     expect(wrong).toStrictEqual([
@@ -356,6 +361,7 @@ describe("findWrongDefiners", () => {
       },
       { definer: ten, reason: `"./src/ten" does not export "nope". It exports ${first}.` },
       { definer: empty, reason: '"./src/empty" does not export "nope". It exports nothing.' },
+      { definer: typed, reason: '"./src/typed" does not export "Shape". It exports nothing.' },
     ]);
   });
 
