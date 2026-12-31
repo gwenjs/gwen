@@ -3,7 +3,8 @@
  * nearest `package.json` (a workspace package linked by its real path).
  */
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative } from "node:path";
+import { pathWithoutQuery } from "../pipeline/parse.js";
 
 const MARK = "/node_modules/";
 
@@ -44,4 +45,22 @@ export function createPackageLookup(): (file: string) => string | undefined {
     const normal = file.split("\\").join("/");
     return fromNodeModules(normal) ?? ofDir(dirname(file));
   };
+}
+
+/**
+ * True for a module of an installed package: under `node_modules/`, or outside the game folder
+ * `root` and of another package. A virtual module, and a file with no package, are not one.
+ */
+export function isPackageModule(
+  id: string,
+  root: string,
+  packageOf: (file: string) => string | undefined,
+): boolean {
+  if (id.startsWith("\0")) return false;
+  const file = pathWithoutQuery(id);
+  const inner = relative(root, file).split("\\").join("/");
+  if (!inner.startsWith("..") && !isAbsolute(inner)) return `/${inner}`.includes(MARK);
+  if (file.split("\\").join("/").includes(MARK)) return true;
+  const owner = packageOf(file);
+  return owner !== undefined && owner !== packageOf(join(root, "package.json"));
 }

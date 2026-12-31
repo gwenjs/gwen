@@ -7,7 +7,8 @@
  *   A use the scan cannot read does not fail: the build warns and leaves the code out.
  * - Dev server: only the values the option fixes are defined. An absent flag reads as on.
  *   A pre-bundled chunk is package code, never the game: no use is read there.
- * - Build: every module of the graph is read, `node_modules` included. A use turns its flag on.
+ * - Build: every module of the graph is read, `node_modules` included. A use turns its flag on, in
+ *   an installed package only when the game reaches it (`live.ts`).
  *   The modules that read a flag wait for the end of the scan, then get the value: the flag
  *   follows what is bundled, not what is under `src/`. A module that fails lets them go.
  */
@@ -18,10 +19,13 @@ import type { Plugin, Rolldown } from "vite";
 import { definesOf, leftOutWarning, planFeatures, resolveFeatures } from "../features/flags.js";
 import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
 import { FeatureGraph } from "../features/graph.js";
+import { linkOf } from "../features/live.js";
 import type { DeclaredRule, FeatureUse, ModuleFeatureInput } from "../features/names.js";
-import { createPackageLookup } from "../features/package-of.js";
+import { createPackageLookup, isPackageModule } from "../features/package-of.js";
 import type { ScanTiming } from "../features/graph.js";
+import { reaches, reachOf, type Asked } from "../features/reach.js";
 import { featureUsesIn } from "../features/scan.js";
+import { takesOf } from "../features/takes.js";
 import { parseModule, pathWithoutQuery, scriptPath } from "../pipeline/parse.js";
 import { flagEdits } from "../features/replace.js";
 import { watchImports, watchLoad } from "./scan-stop.js";
@@ -104,17 +108,25 @@ export function gwenFeaturesPlugin(
         .map((rule) => rule.feature),
     );
   };
+  const isPackage = (id: string): boolean => isPackageModule(id, root, packageOf);
   /**
-   * `file:line` of the first doubt of the feature in the source of the module: `use.line` is a line
-   * of the compiled text. The file alone when the source cannot be read or does not show the doubt.
+   * `file:line` of the first reached doubt of the feature in the source of the module: `use.line` is
+   * a line of the compiled text. The file alone when the source cannot be read or shows none.
    */
-  const sourceAt = (use: FeatureUse): string => {
+  const sourceAt = (use: FeatureUse, asked: Asked | undefined): string => {
     const id = resolve(root, use.file);
     try {
       const source = readFileSync(id, "utf8");
-      const found = featureUsesIn(source, use.file, rulesFor(id), ownerOf(id), ownedBy(id)).find(
-        (one) => one.doubt && one.feature === use.feature,
-      );
+      const { program } = parseModule(use.file, source);
+      const found = featureUsesIn(
+        source,
+        use.file,
+        rulesFor(id),
+        ownerOf(id),
+        ownedBy(id),
+        () => program,
+        isPackage(id) ? reachOf(program, source) : undefined,
+      ).find((one) => one.doubt && one.feature === use.feature && reaches(one.reach, asked));
       return found === undefined ? use.file : `${use.file}:${found.line}`;
     } catch {
       // A virtual module has no file, and a source the parser refuses has no line.
@@ -193,7 +205,11 @@ export function gwenFeaturesPlugin(
     moduleParsed(info) {
       if (!build) return;
       const graph = graphOf(this.environment.name);
-      const fresh = graph.parsed(info.id, [...info.importedIds, ...info.dynamicallyImportedIds]);
+      const imports = [...info.importedIds, ...info.dynamicallyImportedIds];
+      const fresh = graph.parsed(info.id, imports, info.isEntry, async (text) => {
+        await Promise.resolve(); // The check of `watchImports` below asks first.
+        return (await linkOf(this, info.id, text)).module;
+      });
       // An external import is never parsed. Until the bundler says so, it counts as a module
       // to wait for: ask it.
       for (const dependency of fresh) {
@@ -237,7 +253,26 @@ export function gwenFeaturesPlugin(
           program = tree;
           return tree;
         };
+        const waits = [...open].some((flag) => code.includes(flag));
+        const packaged = isPackage(id);
+        // With tree shaking off every statement stays: a package module counts whole.
+        const cut = packaged && this.environment.config.build.rolldownOptions.treeshake !== false;
+        const sourced =
+          code.includes("import") ||
+          code.includes("require") ||
+          (code.includes("export") && code.includes("from"));
+        /** No tree (a text this parser refuses): the module counts whole (`live.ts`). */
+        const treeOf = (): Program | undefined => {
+          try {
+            return parse(scriptPath(id));
+          } catch {
+            return undefined;
+          }
+        };
+        let loads: readonly Rolldown.ResolvedId[] = [];
         try {
+          const tree = cut || waits || sourced ? treeOf() : undefined;
+          const reach = cut && tree !== undefined ? reachOf(tree, code) : undefined;
           const uses = featureUsesIn(
             code,
             shownPath(root, id),
@@ -245,16 +280,26 @@ export function gwenFeaturesPlugin(
             ownerOf(id),
             ownedBy(id),
             parse,
+            reach,
           );
-          graph.record(id, uses);
-          // A use of a false feature fails here, in the module: not at the end of the scan.
-          if (guarded) resolveFeatures(plan, uses);
+          const text = tree && {
+            reach,
+            takes: takesOf(tree, reach),
+            imports: graph.imports.read(id, code, () => tree),
+            cut,
+          };
+          // A module that waits is not parsed yet, a late one must be judged now.
+          const link = text && (waits || graph.settled) ? await linkOf(this, id, text) : undefined;
+          loads = link?.loads ?? [];
+          graph.record(id, uses, link?.module, link ? undefined : text);
+          // A use of a false feature in the game fails here. In a package, the end of the scan says.
+          if (guarded && !packaged) resolveFeatures(plan, uses);
         } catch (error) {
           // The modules that wait for the scan must not keep the failed build open.
           graph.abort();
           throw error;
         }
-        if (![...open].some((flag) => code.includes(flag))) return null;
+        if (!waits) return null;
         // This module reads a flag the scan decides: it waits for every other module. It is held
         // before it is parsed, so its imports are found and loaded here, or the scan would end
         // without them.
@@ -262,9 +307,7 @@ export function gwenFeaturesPlugin(
         for (const entry of unwatched.get(this.environment.name)?.splice(0) ?? []) {
           watchLoad(this, graph, entry, current);
         }
-        for (const source of graph.imports.read(id, code, () => parse(scriptPath(id))).sources) {
-          const resolved = await this.resolve(source, id);
-          if (resolved === null || resolved.external !== false) continue;
+        for (const resolved of loads) {
           if (graph.discovered([resolved.id]).length > 0) watchLoad(this, graph, resolved, current);
         }
         const values = await graph.settle(id, (found) => resolveFeatures(plan, found));
@@ -273,12 +316,17 @@ export function gwenFeaturesPlugin(
       },
     },
 
-    buildEnd(error) {
+    async buildEnd(error) {
       if (!build) return;
       const graph = graphOf(this.environment.name);
-      if (error !== undefined) graph.abort();
-      else graph.finish((found) => resolveFeatures(plan, found));
       graph.imports.clear();
+      if (error !== undefined) graph.abort();
+      else {
+        await Promise.all(graph.linking);
+        graph.finish((found) => resolveFeatures(plan, found));
+        // A module that waited shows its edges once parsed, after the values were given.
+        graph.refuse();
+      }
       // One message per doubted feature: a note when the flag is on to stay safe, a warning when
       // the config or a module fixes it to `false`.
       for (const use of graph.doubts()) {
@@ -287,7 +335,7 @@ export function gwenFeaturesPlugin(
             `[gwen:features] "${use.feature}" is in the build to stay safe: ${use.file}:${use.line} has ${use.what}. Set features.${use.feature} in gwen.config.ts to decide.`,
           );
         } else if (error === undefined) {
-          const warning = leftOutWarning(plan, use, sourceAt(use));
+          const warning = leftOutWarning(plan, use, sourceAt(use, graph.reached.get(use)));
           if (warning !== undefined) this.warn(warning);
         }
       }

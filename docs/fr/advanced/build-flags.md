@@ -58,6 +58,8 @@ Une erreur codée en production quand un flag est désactivé coûte +241 gzip.
 2. `features.x: false` avec un usage est une erreur de build avec le fichier et la ligne : `VITE:FEATURE_OFF`. Elle se déclenche en dev et en build. Un usage dans un plugin lié est signalé en dev et en build. Un usage dans un plugin pré-bundlé n'est signalé que par le build. Sous `false`, un usage illisible par le build donne un avertissement avec fichier et ligne : le code est retiré, le build passe.
 3. Un chemin désactivé atteint à l'exécution lève en dev et en prod : `CORE:FEATURE_DISABLED`.
 
+Dans un paquet installé, un usage ne compte que si le jeu atteint la fonction qui le contient : le code exécuté au chargement du module, et ce que votre code, ou une fonction vivante, en prend. Quand le build ne peut pas trancher, comme avec `eval`, CommonJS ou `treeshake: false`, tout le module compte, comme le dit la règle 1. Sous `false`, un usage que le jeu n'atteint pas n'est donc ni une erreur ni un avertissement dans un build, mais le serveur de dev le refuse toujours dans un paquet lié.
+
 Un nom qu'un import renomme, comme `useService as l` dans un paquet construit, ne compte que là où il désigne cet import : un paramètre ou une variable locale de même nom n'active rien. Quand le build ne peut pas trancher, la règle 1 s'applique.
 
 Une option ne compte que comme troisième argument d'un appel qui se résout en `defineScene`. Un simple nom de propriété n'est jamais un usage.
