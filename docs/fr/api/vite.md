@@ -114,6 +114,18 @@ gwenVitePlugin({ optimizer: { debug: true } })
 
 ---
 
+## `gwenLibrary()` {#gwen-library}
+
+Le plugin qui compile un kit ou un plugin quand vous publiez son paquet. Il n'a aucune option. Le build d'un jeu ne travaille jamais sur `node_modules` : le paquet livre son code compilé.
+
+Écrivez `plugins: [gwenLibrary()]` dans le `vite.config.ts` du paquet, avec `build.lib`.
+
+Il nomme les acteurs, les systèmes, les prefabs et les layouts, écrit les `deps` d'un acteur, garde le contexte après un `await` et hisse les tableaux de requête. Il ne hisse pas les colonnes de chunk. Il n'ajoute aucun auto-import : écrivez vos imports. Il coupe `build.minify`, pour que le code publié garde ses noms.
+
+Ne publiez jamais un paquet avec `gwen()` ni `gwenVitePlugin()`. Ce sont les plugins d'un jeu : ils écrivent `true` ou `false` pour `__GWEN_DEV__`. Le paquet perdrait ses vérifications de dev, ou les garderait, dans tous les jeux. `gwenLibrary()` écrit une garde : le jeu qui installe le paquet décide.
+
+---
+
 ## `physics3dVitePlugin(options?)`
 
 Plugin Vite de build pour le support de la physique 3D. Le module 3D n'enregistre aucune unité d'inlining des layers. Fournit une fonctionnalité :
