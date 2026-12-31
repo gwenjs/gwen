@@ -31,6 +31,13 @@ const Full = defineComponent({
 
 const Unused = defineComponent({ name: "PendingReadUnused", schema: { x: Types.f32 } });
 
+/** The name of `Full` with another default: a row is written with the defaults it was added with. */
+const Twin = defineComponent({
+  name: "PendingReadFull",
+  schema: Full.schema,
+  defaults: { x: 100 },
+});
+
 const NONE = { index: 4294967295, generation: 4294967295 };
 const COLD = {
   x: 7,
@@ -93,6 +100,7 @@ describe("getComponentAfterPendingOps", () => {
         return {
           ids: [plain, given],
           pending: [read(engine, plain), read(engine, given)],
+          twin: getComponentAfterPendingOps(engine, plain, Twin),
           stored: engine.getComponent(plain, Full),
         };
       });
@@ -108,6 +116,9 @@ describe("getComponentAfterPendingOps", () => {
         },
       ]);
       expect(seen.pending).toEqual(seen.ids.map((id) => engine.getComponent(id, Full)));
+      const [first] = seen.ids;
+      if (first === undefined) throw new Error("no entity");
+      expect([seen.twin?.x, engine.getComponent(first, Twin)?.x]).toEqual([7, 7]);
     }));
 
   it("result is a copy", () =>
