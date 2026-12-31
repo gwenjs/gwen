@@ -180,10 +180,11 @@ impl PhysicsWorld3D {
     /// collider of the body that is solid and not turned off. The body keeps its own pose and takes
     /// the translation found. Sensors never stop the character.
     ///
-    /// A character on a kinematic body also moves by the motion that body had at the last step. A kinematic body that does not come at the character,
-    /// still, moving away or sliding along its face, stops it as a static one does and does not drag
-    /// it, unless another one near it comes at it. A kinematic body that comes at the side of the
-    /// character pushes it, standing or walking, and a static wall stops the push.
+    /// A character on a kinematic body also moves by the motion that body had at the last step. A
+    /// kinematic body that does not come at the character, still, moving away or sliding along its
+    /// face, stops it as a static one does and does not drag it, unless another one near it comes at
+    /// it. A kinematic body that comes at the side of the character pushes it, standing or walking,
+    /// and a static wall stops the push.
     ///
     /// # Arguments
     /// * `entity_index` — ECS entity slot index.
