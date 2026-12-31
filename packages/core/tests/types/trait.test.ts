@@ -19,9 +19,11 @@ const probe = [
   "useTrait(Damageable, { hit: () => {}, hp: 1, extra: 1 });",
   "useTraitOf(Damageable)(id).hp;",
   "useTraitOf(Damageable)(id)?.name;",
+  "declare const half: { hp: number };",
+  "useTrait(Damageable, half);",
 ];
-/** Incomplete, wrong, too wide, maybe `undefined`, no such member. */
-const REFUSED = [8, 9, 10, 11, 12];
+/** Incomplete, wrong, too wide, maybe `undefined`, no such member, incomplete in a variable. */
+const REFUSED = [8, 9, 10, 11, 12, 14];
 
 /** The lines of the probe the compiler refuses. */
 function refusedLines(): number[] {
