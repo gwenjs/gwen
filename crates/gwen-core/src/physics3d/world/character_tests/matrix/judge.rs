@@ -186,6 +186,19 @@ pub(super) fn judge(row: &Row, line: &str, fresh: &[(String, Run)]) -> Vec<Strin
     if base.len() != fresh.len() {
         return vec![format!("{name}: {} runs for {}", fresh.len(), base.len())];
     }
+    judge_runs(row, &base, &deepest, group(row.scene, fresh.len()), fresh)
+}
+
+/// Every run of `fresh` that is worse than the same run of `base`, and every group of `size` runs
+/// that is deeper than its `deepest`.
+pub(super) fn judge_runs(
+    row: &Row,
+    base: &[Run],
+    deepest: &[i32],
+    size: usize,
+    fresh: &[(String, Run)],
+) -> Vec<String> {
+    let name = &row.name;
     let mut found = Vec::new();
     for (at, (&base, (cross, fresh))) in base.iter().zip(fresh).enumerate() {
         if let Some(what) = worse(row.scene, base, *fresh) {
@@ -194,9 +207,8 @@ pub(super) fn judge(row: &Row, line: &str, fresh: &[(String, Run)]) -> Vec<Strin
             ));
         }
     }
-    let size = group(row.scene, fresh.len());
     let groups = base.chunks(size).zip(fresh.chunks(size));
-    for (of, ((base, fresh), &deepest)) in groups.zip(&deepest).enumerate() {
+    for (of, ((base, fresh), &deepest)) in groups.zip(deepest).enumerate() {
         let runs = base.iter().zip(fresh).enumerate();
         let counted = runs.filter(|(_, (base, _))| counts(base.code));
         let worst = counted.max_by_key(|(_, (_, (_, run)))| run.depth);

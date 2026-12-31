@@ -41,7 +41,7 @@ fn on_threads<T: Sync, U: Send>(
         }
     };
     let mut done: Vec<_> = std::thread::scope(|scope| {
-        let workers = [(); 4].map(|()| scope.spawn(&worker));
+        let workers = [(); 4].map(|()| scope.spawn(worker));
         let joined = workers.map(|w| w.join().unwrap_or_else(|e| resume_unwind(e)));
         joined.into_iter().flatten().collect()
     });
@@ -86,6 +86,11 @@ fn floor_of(family: Family) -> Checked<Vec<String>> {
     for (row, fresh) in rows.iter().zip(answers) {
         let runs: Vec<Run> = fresh.iter().map(|(_, run)| *run).collect();
         println!("R|{}", record(row, &runs));
+        if matches!(row.scene, Scene::Floor(_, true)) {
+            // Printed, and not judged: the depth of one run on a mesh is by chance.
+            let depths: Vec<i32> = runs.iter().map(|r| r.depth).collect();
+            println!("mesh {}, tenths of mm a run: {depths:?}", row.name);
+        }
         let line = recorded(records::of(family), row);
         all += runs.len();
         wanted += runs.iter().filter(|r| !"0C".contains(r.code)).count();
