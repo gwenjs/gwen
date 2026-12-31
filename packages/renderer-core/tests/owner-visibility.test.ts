@@ -1,0 +1,343 @@
+/** `useOwnerVisibility`: what `show` gets while an actor, a system or a scene comes and goes. */
+import { afterEach, describe, expect, it } from "vitest";
+import { createEngine } from "@gwenjs/core/node";
+import { hotReplaceActor, startScenes } from "@gwenjs/core/testing";
+import { getCurrentScope, GwenContextError } from "@gwenjs/kit";
+import { definePlugin } from "@gwenjs/kit/plugin";
+import type { GwenSceneNavigator, IGwenScope } from "@gwenjs/schema";
+import {
+  defineActor,
+  defineActorPool,
+  definePrefab,
+  onReset,
+  useActor,
+  useActorPool,
+} from "#gwen/actor";
+import { defineComponent, Types, type GwenEngine } from "#gwen/core";
+import { defineScene, onEnter, useSystem } from "#gwen/scene";
+import { defineSystem } from "#gwen/system";
+import * as api from "../src/index.js";
+
+const Tag = defineComponent({ name: "OwnerSeenTag", schema: { v: Types.f32 } });
+const body = definePrefab([{ def: Tag, defaults: { v: 0 } }]);
+
+const engines: GwenEngine[] = [];
+
+afterEach(async () => {
+  for (const engine of engines.splice(0)) await engine.stop();
+});
+
+/** `useOwnerVisibility` of the package root. A missing export fails here, on an assertion. */
+function visibility(): typeof api.useOwnerVisibility {
+  expect(typeof api.useOwnerVisibility, "useOwnerVisibility is exported").toBe("function");
+  return api.useOwnerVisibility;
+}
+
+/** What one factory heard: each answer of `show`, and the scope of its last run. */
+interface Heard {
+  readonly answers: boolean[];
+  scope: IGwenScope | null;
+}
+
+const heard = (): Heard => ({ answers: [], scope: null });
+
+/** A call of `useOwnerVisibility`, to make in a factory. It records in `into`. */
+function watching(into: Heard): () => void {
+  const useOwnerVisibility = visibility();
+  return () => {
+    into.scope = getCurrentScope();
+    useOwnerVisibility("useProbe", (shown) => into.answers.push(shown));
+  };
+}
+
+type SceneFactory = ReturnType<typeof defineScene>;
+
+/** A started engine in the first of `scenes`. */
+async function open(
+  ...scenes: SceneFactory[]
+): Promise<{ engine: GwenEngine; go: GwenSceneNavigator }> {
+  const engine = await createEngine({ maxEntities: 64 });
+  engines.push(engine);
+  const main = scenes[0];
+  if (main === undefined) throw new Error("no scene");
+  await startScenes(
+    engine,
+    (registry) => scenes.forEach((scene) => registry.register(scene)),
+    main.sceneName,
+  );
+  const go = engine.tryInject("scenes");
+  if (go === undefined) throw new Error("no scenes navigator was provided");
+  return { engine, go };
+}
+
+const pause = () => defineScene("Pause", () => {}, { overlay: "modal" });
+
+/** An actor `name` whose factory watches into `into`, then runs `more`. */
+const actorOf = (name: string, into: Heard, more: () => void = () => {}) => {
+  const watch = watching(into);
+  return defineActor(name, body, () => {
+    watch();
+    more();
+    return {};
+  });
+};
+
+/**
+ * A pool of one actor in the scene `Level`, under no modal yet. `acquire` and `release` run in the
+ * scene, so that the scene owns the actor; a release is flushed by a frame.
+ */
+async function openPool(more: () => void = () => {}) {
+  const seen = heard();
+  const make = () => actorOf("Pooled", seen, more);
+  const Actor = make();
+  const Pool = defineActorPool(Actor, { size: 1 });
+  const level: {
+    scope: IGwenScope | null;
+    pool?: { acquire(): bigint; release(id: bigint): void };
+  } = { scope: null };
+  const Level = defineScene("Level", () => {
+    level.scope = getCurrentScope();
+    level.pool = useActorPool(Pool);
+  });
+  const Menu = defineScene("Menu", () => {});
+  const { engine, go } = await open(Level, Menu, pause());
+  const inScene = <T>(run: () => T): T => {
+    const scope = level.scope;
+    if (scope === null) throw new Error("the scene has no scope");
+    return engine.run(() => scope.run(run));
+  };
+  const pool = () => {
+    if (level.pool === undefined) throw new Error("the scene has no pool");
+    return level.pool;
+  };
+  return {
+    engine,
+    go,
+    seen,
+    acquire: () => inScene(() => pool().acquire()),
+    async release(id: bigint) {
+      inScene(() => pool().release(id));
+      await engine.advance(1 / 60);
+    },
+    reload: () => hotReplaceActor(Actor, make()),
+  };
+}
+
+describe("useOwnerVisibility", () => {
+  it("tells at the call, then each change", async () => {
+    const seen = heard();
+    const watch = watching(seen);
+    const { engine } = await open(defineScene("Level", () => {}));
+    // Outside of a scene: no scene pauses it while it enters.
+    await engine.use(defineSystem("OwnerAtCall", watch)());
+    expect(seen.answers).toEqual([true]);
+
+    seen.scope?.pause();
+    seen.scope?.pause();
+    expect(seen.answers).toEqual([true, false]);
+    seen.scope?.resume();
+    expect(seen.answers).toEqual([true, false, true]);
+  });
+
+  it("hidden asleep, shown awake and under a modal", async () => {
+    const seen = heard();
+    const watch = watching(seen);
+    const Level = defineScene(
+      "Level",
+      () => {
+        useSystem(defineSystem("OwnerAsleep", watch)());
+      },
+      { keepAlive: true },
+    );
+    const Shop = defineScene("Shop", () => {});
+    const { go } = await open(Level, Shop, pause());
+    // Its scene paused the system while it entered.
+    expect(seen.answers).toEqual([true, false, true]);
+    seen.answers.length = 0;
+
+    await go.push("Shop");
+    expect(seen.scope?.state).toBe("asleep");
+    expect(seen.answers).toEqual([false]);
+    await go.back();
+    expect(seen.answers).toEqual([false, true]);
+    await go.push("Pause");
+    expect(seen.scope?.state).toBe("covered");
+    expect(seen.answers).toEqual([false, true]);
+  });
+
+  it("hidden from release to acquire or end", async () => {
+    const plain = await openPool();
+    const id = plain.acquire();
+    await plain.release(id);
+    plain.acquire();
+    expect(plain.seen.answers).toEqual([true, false, true]);
+
+    const modal = await openPool();
+    const first = modal.acquire();
+    await modal.go.push("Pause");
+    expect(modal.seen.scope?.state).toBe("covered");
+    await modal.release(first);
+    expect(modal.seen.answers).toEqual([true, false]);
+    modal.acquire();
+    expect(modal.seen.answers).toEqual([true, false, true]);
+
+    const stopped = await openPool();
+    await stopped.release(stopped.acquire());
+    await stopped.engine.stop();
+    expect(stopped.seen.answers).toEqual([true, false]);
+
+    const left = await openPool();
+    await left.release(left.acquire());
+    await left.go.replace("Menu");
+    expect(left.seen.answers).toEqual([true, false]);
+
+    const leftUnder = await openPool();
+    await leftUnder.release(leftUnder.acquire());
+    await leftUnder.go.push("Pause");
+    await leftUnder.go.replace("Menu");
+    expect(leftUnder.seen.answers).toEqual([true, false]);
+  });
+
+  // A hot swap runs the new factory in a dev build only.
+  it.runIf(__GWEN_DEV__)("a pooled actor reloaded stays hidden", async () => {
+    for (const modal of [false, true]) {
+      const game = await openPool();
+      await game.release(game.acquire());
+      if (modal) await game.go.push("Pause");
+      game.seen.answers.length = 0;
+      await game.reload();
+      expect(game.seen.answers, `modal: ${modal}`).toEqual([false]);
+      game.acquire();
+      expect(game.seen.answers, `modal: ${modal}`).toEqual([false, true]);
+    }
+
+    // A live actor of a sleeping scene is dormant too: it is not taken as pooled.
+    const seen = heard();
+    const make = () => actorOf("Asleep", seen);
+    const Actor = make();
+    const Live = defineScene(
+      "Live",
+      () => {
+        const actor = useActor(Actor);
+        let spawned = false;
+        // `onEnter` runs again at the wake.
+        onEnter(() => {
+          if (!spawned) actor.spawn();
+          spawned = true;
+        });
+      },
+      { keepAlive: true },
+    );
+    const Shop = defineScene("Shop", () => {});
+    const { go } = await open(Live, Shop);
+    await go.push("Shop");
+    seen.answers.length = 0;
+    await hotReplaceActor(Actor, make());
+    expect(seen.scope?.state).toBe("asleep");
+    expect(seen.answers).toEqual([false]);
+    await go.back();
+    expect(seen.answers).toEqual([false, true]);
+  });
+
+  it("paused in onReset, hidden until resumed", async () => {
+    const game = await openPool(() => {
+      const scope = getCurrentScope();
+      onReset(() => scope?.pause());
+    });
+    const id = game.acquire();
+    await game.release(id);
+    game.acquire();
+    expect(game.seen.answers).toEqual([true, false]);
+    game.seen.scope?.resume();
+    expect(game.seen.answers).toEqual([true, false, true]);
+  });
+
+  it("follows a paused system, and a scene", async () => {
+    const system = heard();
+    const scene = heard();
+    const watchSystem = watching(system);
+    const watchScene = watching(scene);
+    const held: { handle?: { pause(): void; resume(): void } } = {};
+    const Level = defineScene(
+      "Level",
+      () => {
+        watchScene();
+        held.handle = useSystem(defineSystem("OwnerHeld", watchSystem)());
+      },
+      { keepAlive: true },
+    );
+    const Shop = defineScene("Shop", () => {});
+    const { go } = await open(Level, Shop, pause());
+
+    system.answers.length = 0;
+    held.handle?.pause();
+    held.handle?.resume();
+    expect(system.answers).toEqual([false, true]);
+    expect(scene.answers).toEqual([true]);
+
+    await go.push("Shop");
+    await go.back();
+    await go.push("Pause");
+    expect(scene.answers).toEqual([true, false, true]);
+  });
+
+  it("no scope: the error names the caller", async () => {
+    const useOwnerVisibility = visibility();
+    const seen: boolean[] = [];
+    const call = () => useOwnerVisibility("useProbe", (shown) => seen.push(shown));
+    const { engine } = await open(defineScene("Level", () => {}));
+
+    for (const run of [call, () => engine.run(call)]) {
+      let thrown: unknown;
+      try {
+        run();
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(GwenContextError);
+      expect(thrown).toMatchObject({
+        code: "CORE:OUTSIDE_CLEANUP_CONTEXT",
+        composable: "useProbe",
+      });
+    }
+    expect(seen).toEqual([]);
+
+    // A plugin setup is a scope: the call follows it, with no error.
+    await engine.use(definePlugin(() => ({ name: "owner:setup", setup: () => call() }))());
+    expect(seen).toEqual([true]);
+  });
+
+  it("two actors apart, silent once ended", async () => {
+    const one = heard();
+    const two = heard();
+    const One = actorOf("First", one);
+    const Two = actorOf("Second", two);
+    let despawnFirst = (): void => {};
+    const Level = defineScene("Level", () => {
+      const first = useActor(One);
+      const second = useActor(Two);
+      onEnter(() => {
+        const id = first.spawn();
+        despawnFirst = () => first.despawn(id);
+        second.spawn();
+      });
+    });
+    const { engine, go } = await open(
+      Level,
+      defineScene("Menu", () => {}),
+    );
+
+    two.scope?.pause();
+    expect(one.answers).toEqual([true]);
+    expect(two.answers).toEqual([true, false]);
+
+    engine.run(despawnFirst);
+    one.scope?.pause();
+    one.scope?.resume();
+    expect(one.answers).toEqual([true]);
+
+    await go.replace("Menu");
+    two.scope?.resume();
+    expect(two.answers).toEqual([true, false]);
+  });
+});
