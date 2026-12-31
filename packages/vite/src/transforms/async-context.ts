@@ -17,6 +17,7 @@ import type {
   VariableDeclarator,
 } from "oxc-parser";
 import { walk, type WalkerThisContextEnter } from "../oxc/index.js";
+import { ASYNC_CONTEXT, ASYNC_EACH } from "../pipeline/built-imports.js";
 import { sceneSelf } from "./scene-self.js";
 import type { GwenSourceTransform, TransformContext, TransformEdit } from "../pipeline/types.js";
 
@@ -29,9 +30,8 @@ const LOOP_CLOSE = " } finally { __resume(); }";
 const RESUME = "__resume();";
 // Released first, it ends the part. The key is the one a lowered `await using` reads.
 const LEAVE = '{ [Symbol.asyncDispose ?? Symbol.for("Symbol.asyncDispose")]: __leave }';
-const BOOTSTRAP = "@gwenjs/core/bootstrap";
-const HELPER_IMPORT = `import { asyncContext as __asyncContext } from "${BOOTSTRAP}";\n`;
-const EACH_IMPORT = `import { asyncEach as __each } from "${BOOTSTRAP}";\n`;
+const HELPER_IMPORT = `import { ${ASYNC_CONTEXT.name} as __asyncContext } from "${ASYNC_CONTEXT.module}";\n`;
+const EACH_IMPORT = `import { ${ASYNC_EACH.name} as __each } from "${ASYNC_EACH.module}";\n`;
 
 function isAsyncCallee(call: CallExpression, ctx: TransformContext): boolean {
   const bound = ctx.resolveCallee(call);
@@ -268,10 +268,10 @@ function helperAt(program: Program): number | undefined {
   return undefined;
 }
 
-function helperBound(program: Program, name: string): boolean {
+function helperBound(program: Program, name: string, module: string): boolean {
   for (const statement of program.body) {
     if (statement.type !== "ImportDeclaration") continue;
-    if (statement.source.value !== BOOTSTRAP) continue;
+    if (statement.source.value !== module) continue;
     for (const spec of statement.specifiers) {
       if (spec.local.name === name) return true;
     }
@@ -301,10 +301,10 @@ export const asyncContext: GwenSourceTransform = {
     });
     const at = helperAt(program);
     if (at === undefined) return edits;
-    if (awaits + loops > 0 && !helperBound(program, "__asyncContext")) {
+    if (awaits + loops > 0 && !helperBound(program, "__asyncContext", ASYNC_CONTEXT.module)) {
       edits.push({ kind: "insert", at, text: HELPER_IMPORT });
     }
-    if (loops > 0 && !helperBound(program, "__each")) {
+    if (loops > 0 && !helperBound(program, "__each", ASYNC_EACH.module)) {
       edits.push({ kind: "insert", at, text: EACH_IMPORT });
     }
     return edits;
