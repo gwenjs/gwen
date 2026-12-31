@@ -635,6 +635,37 @@ lui-même. Elle ne lève jamais.
 Sa 7e valeur est le zoom dessiné, 1 pour une caméra perspective.
 L'appel suivant réutilise le tuple. Copiez ce que vous gardez.
 
+### `screenToWorld()` {#screentoworld}
+
+```ts check
+import { screenToWorld as real } from '@gwenjs/renderer-core'
+import type { Vec3 } from '@gwenjs/math'
+
+declare function screenToWorld(
+  x: number,
+  y: number,
+  viewportId?: string): Vec3
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+
+const same: Same<typeof screenToWorld, typeof real> = true
+```
+
+Le point du monde sous un point du jeu, sur une caméra orthographique. `x`, `y`, `viewportId` et le
+choix de la caméra sont ceux de `screenToRay()`, plus bas. Le y du monde descend à l'écran.
+
+Une caméra tournée autour de z est prise en compte, et `z` est alors le z de la caméra. Sur une
+caméra tournée autour de x ou y, le point est sur le plan de la caméra et `z` n'est pas son `z` :
+utilisez `screenToRay`. À un zoom de 0, que `setZoom()` accepte, le point est la place de la
+caméra, et de même pour l'`origin` de `screenToRay()`.
+
+Il lève `GwenContextError` hors d'un contexte moteur, `UnavailableCameraError`
+(`RENDERER:UNAVAILABLE_CAMERA`) quand aucun viewport enregistré demandé n'a de caméra active, et
+`ScreenToWorldPerspectiveError` (`RENDERER:SCREEN_TO_WORLD_PERSPECTIVE`) sur une caméra
+perspective. `CameraSystem` donne les caméras à la fin d'un pas : `onUpdate` lit donc celles du pas
+précédent. Au premier pas du jeu, aucune n'est connue et l'appel lève une erreur. Après `replace`,
+au premier pas d'une scène qui apporte sa caméra, il lit encore la caméra de la scène quittée.
+
 ### `screenToRay()` {#screentoray}
 
 ```ts check

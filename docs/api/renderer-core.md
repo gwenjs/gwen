@@ -341,6 +341,37 @@ step or with no camera store, it is the state itself. It never throws.
 Its 7th value is the drawn zoom, 1 for a perspective camera.
 The next call reuses the tuple. Copy what you keep.
 
+### `screenToWorld()` {#screentoworld}
+
+```ts check
+import { screenToWorld as real } from '@gwenjs/renderer-core'
+import type { Vec3 } from '@gwenjs/math'
+
+declare function screenToWorld(
+  x: number,
+  y: number,
+  viewportId?: string): Vec3
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
+
+const same: Same<typeof screenToWorld, typeof real> = true
+```
+
+The world point under a point of the game, on an orthographic camera. `x`, `y`, `viewportId` and the
+choice of the camera are those of `screenToRay()`, below. World y goes down the screen.
+
+A camera turned about z is taken into account, and `z` is then the z of the camera. On a camera
+turned about x or y, the point is on the plane of the camera and `z` is not its `z`: use
+`screenToRay`. At a zoom of 0, which `setZoom()` accepts, the point is the place of the camera, and
+so is the `origin` of `screenToRay()`.
+
+It throws `GwenContextError` outside an engine context, `UnavailableCameraError`
+(`RENDERER:UNAVAILABLE_CAMERA`) when no registered viewport asked for has an active camera, and
+`ScreenToWorldPerspectiveError` (`RENDERER:SCREEN_TO_WORLD_PERSPECTIVE`) on a perspective camera.
+`CameraSystem` gives the cameras at the end of a step, so `onUpdate` reads those of the step before.
+In the first step of the game none is known, and the call throws. After `replace`, in the first step
+of a scene that brings its camera, it still reads the camera of the scene that left.
+
 ### `screenToRay()` {#screentoray}
 
 ```ts check

@@ -43,7 +43,7 @@ interface CameraSpec {
 interface Flat {
   setActive: (active: boolean) => void;
   setZoom: (zoom: number) => void;
-  place: (at: Vec3) => void;
+  place: (x: number, y: number) => void;
 }
 
 interface Game {
@@ -92,7 +92,7 @@ async function openGame(
     flats.push({
       setActive: (active) => lens.setActive(active),
       setZoom: (zoom) => lens.setZoom(zoom),
-      place: (at) => lens.setPosition(at.x, at.y, at.z),
+      place: (x, y) => lens.setPosition(x, y),
     });
     return {};
   });
@@ -635,7 +635,7 @@ describe("screenToWorld", () => {
       drawn.push({ point, eye: eyeOf(view), back: pixelOf(view, point) });
     });
     // Less than a quarter of the view: the step is blended, not cut.
-    lens.place({ x: 100, y: 0, z: 10 });
+    lens.place(100, 0);
     // One step and a half: drawn halfway between the last two steps.
     await game.engine.advance(DT * 1.5);
 
