@@ -23,6 +23,7 @@ fn new_world() -> PhysicsWorld3D {
 /// The half size of the floor of the tests, in metres, unless [`OnFloor`] sets another.
 const FLOOR: f32 = 50.0;
 
+#[cfg(test)]
 thread_local! {
     static FLOOR_HALF: std::cell::Cell<f32> = const { std::cell::Cell::new(FLOOR) };
 }

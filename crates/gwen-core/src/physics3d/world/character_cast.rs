@@ -32,6 +32,8 @@ const AXIS: Real = 0.001;
 const ALONG: Real = 0.05;
 /// In metres: how much nearer than `target_distance` a true hit comes, at least.
 const SKIM: Real = 0.0002;
+/// A motion that goes no more than this part toward a shape does not bring it nearer.
+const LEVEL: Real = 0.0001;
 /// In metres. Nearer than this, the normal of a contact can be noise too.
 const TOUCH: Real = 0.001;
 /// In metres over `target_distance`: how far the contact at the place of a hit is looked for.
@@ -210,8 +212,13 @@ fn stays_clear(
         return Ok(false);
     }
     let start = DefaultQueryDispatcher.contact(pos12, g1, g2, Real::MAX)?;
+    let round = g2.as_cuboid().is_none();
     Ok(start.is_some_and(|contact| {
-        let closing = (-contact.normal1.dot(local_vel12) * options.max_time_of_impact).max(0.0);
-        contact.dist - closing >= options.target_distance - SKIM
+        let toward = -contact.normal1.dot(local_vel12);
+        let closing = (toward * options.max_time_of_impact).max(0.0);
+        // Parry drops a move that takes a round shape out of a box it overlaps. Along the face, a
+        // rounding decides.
+        let inside = round && contact.dist < 0.0 && toward <= LEVEL * local_vel12.length();
+        inside || contact.dist - closing >= options.target_distance - SKIM
     }))
 }
