@@ -313,11 +313,13 @@ export function paint(context: CanvasRenderingContext2D, color: HexColor): void 
 }
 ```
 
-## `useOwnerVisibility(caller, show)`
+## `useOwnerVisibility(caller, show, options?)`
 
 Dit à un renderer quand dessiner une apparence ou un texte à lui. La fonction appelle `show` avec la réponse « le propriétaire est visible », tout de suite puis à chaque changement, jamais deux fois la même réponse de suite. Le propriétaire est l'acteur, le système ou la scène dont la factory appelle. « Visible » ne dit rien du cadre de la caméra.
 
 Pas visible : tant que sa scène dort, tant que son acteur attend dans son pool, tant que le jeu le met en pause. Visible sous une scène modale. Un système d'une scène est en pause pendant que sa scène entre : `show` reçoit `true`, `false`, puis `true`.
+
+`options` vaut `{ sleepHides?: boolean }`, `true` par défaut. Passez `{ sleepHides: false }` pour une apparence posée dans un élément qui se cache déjà avec sa scène, comme un slot d'un calque HTML : le sommeil ne compte plus, donc aucune image vide ne s'affiche pendant que la scène suivante entre. Le pool et la pause comptent toujours, aussi pendant le sommeil.
 
 `caller` est la fonction que le jeu a appelée. Appelez `useOwnerVisibility` dans la factory. Sans scope courant, elle lève `CORE:OUTSIDE_CLEANUP_CONTEXT`, dont `composable` vaut `caller`, et `show` n'est pas appelée. Elle ne retire pas votre nœud : faites-le avec `onCleanup`.
 
@@ -339,6 +341,8 @@ Limites connues :
 
 - Un acteur sans composant n'est jamais lu comme dormant : un rechargement à chaud pendant qu'il attend dans son pool sous une scène modale le montre.
 - Un `pause()` ou un `resume()` fait sous une scène modale est vu à la fermeture de la modale.
+- Avec `sleepHides: false`, un `pause()` ou un `resume()` fait pendant que la scène dort est vu au réveil. Un acteur qu'une autre scène prend alors dans le pool, et qui se met en pause dans son `onReset`, reste donc visible jusqu'au réveil.
+- Avec `sleepHides: false`, un système d'une scène reçoit quand même `false` puis `true` au réveil : sa scène le met en pause pendant qu'elle entre.
 - En développement, un acteur mis en pause avant l'ouverture de la scène modale, puis rechargé à chaud sous elle, est visible jusqu'à la fermeture de la modale, où la pause est de nouveau lue.
 - Appelée dans l'`enter` d'un état de `useStates()`, elle ne voit pas un `pause()` de l'acteur : l'apparence reste visible.
 
