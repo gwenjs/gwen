@@ -786,6 +786,7 @@ export const EnemyActor = defineActor(definePrefab([]), () => {
 - What `enter` makes (a `useTimer`, for example) ends at `exit`.
 - An `onEnable` or `onDisable` made in `enter` ends with its state. A release still calls the `onDisable` of the live state.
 - An `onReset`, `onStart` or `onDestroy` made in `enter` does not end with the state: make it in the factory.
+- An `onContact` or `onContactEnd` made in `enter` does not end with the state either, and each entry adds one more: make it in the factory.
 - A `useSequence` is different: make it in the factory, `play()` it in `enter`, `reset()` it in `exit`.
 - A `go` made in `enter` or `exit` waits for the next update.
 - A `go` to the current state does nothing.

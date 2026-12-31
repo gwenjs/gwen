@@ -790,6 +790,7 @@ export const EnemyActor = defineActor(definePrefab([]), () => {
 - Ce que `enter` crée (un `useTimer`, par exemple) s'arrête à `exit`.
 - Un `onEnable` ou un `onDisable` créé dans `enter` finit avec son état. Un retour dans le pool appelle encore le `onDisable` de l'état courant.
 - Un `onReset`, `onStart` ou `onDestroy` créé dans `enter` ne finit pas avec l'état : créez-le dans la factory.
+- Un `onContact` ou un `onContactEnd` créé dans `enter` ne finit pas non plus avec l'état, et chaque entrée en ajoute un : créez-le dans la factory.
 - Un `useSequence` est différent : créez-le dans la factory, `play()` dans `enter`, `reset()` dans `exit`.
 - Un `go` appelé dans `enter` ou `exit` attend la mise à jour suivante.
 - Un `go` vers l'état courant ne fait rien.
