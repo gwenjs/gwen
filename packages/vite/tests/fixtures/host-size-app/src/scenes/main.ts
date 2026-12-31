@@ -3,10 +3,12 @@ import { defineScene, onEnter } from "@gwenjs/core/scene";
 import { defineSystem } from "@gwenjs/core/system";
 import * as glue from "@gwenjs/core/wasm/light/factory";
 import { RenderHostPlugin, ScreenPlugin, useScreen } from "@gwenjs/renderer-core";
+import { pictures } from "../pictures";
 import { probe } from "../probe";
 
 export const Main = defineScene("main", () => {
   onEnter(() => {
+    globalThis.__shown = pictures();
     const games = new Map<
       string,
       { stop(): Promise<void>; pixels(): readonly [number, number] | undefined }
