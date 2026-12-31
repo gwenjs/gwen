@@ -81,7 +81,6 @@ describe("gwen:features reach — real builds", { timeout: TIMEOUT }, () => {
     });
     const read = async (name: string): Promise<unknown> => {
       game.write("main.js", use(name, "world"));
-      // A package is not the code of the author: its note is in the full list only.
       const built = await buildGame(game, { debug: true });
       return [built.flag("actorPlace3d"), built.notes];
     };

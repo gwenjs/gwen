@@ -85,6 +85,21 @@ export interface GameOptions {
   readonly external?: string[];
 }
 
+/** One rule of each kind: a written key and a doubt import are doubts by themselves. */
+export const BEACON: ModuleFeatureInput = {
+  name: "beacon",
+  module: "@acme/beacon",
+  required: false,
+  flag: "__GWEN_BEACON__",
+  uses: [
+    { service: "beacon" },
+    { import: "useBeacon", from: "@acme/beacon", doubt: true },
+    { call: "makeLamp", from: "@acme/beacon", option: "lit" },
+  ],
+  with: [],
+  packages: [],
+};
+
 /** Loads the module whose id ends with `late` once `first` is parsed: the scan reads `first` before. */
 export function readLast(late: string, first: string): Plugin {
   let done = (): void => undefined;
