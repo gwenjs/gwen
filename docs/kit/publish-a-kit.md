@@ -19,7 +19,7 @@ For what `gwenLibrary()` compiles, see [`gwenLibrary()`](/api/vite#gwen-library)
 
 ## The source {#source}
 
-Write your imports: there is no auto-import. Write `/* @__PURE__ */` before each `define*` call of the top level, so that a game drops what it does not use. For a dev check, read `__GWEN_DEV__` and do nothing more: do not declare it, `gwenLibrary()` writes the `typeof` guard.
+Write your imports: there is no auto-import. Write `/* @__PURE__ */` before each `define*` call of the top level: the kit profile refuses a `define*` call that a bundle keeps. For a dev check, read `__GWEN_DEV__` and do nothing more: do not declare it, `gwenLibrary()` writes the `typeof` guard.
 
 ::: code-group
 <<< @/../packages/integration/tests/fixtures/publish-kit/kit/src/index.ts [src/index.ts]
