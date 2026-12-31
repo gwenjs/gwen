@@ -85,6 +85,7 @@ pub(super) fn step_ahead(
     shape: &dyn Shape,
     pose: &Pose,
     level: Vector,
+    least: f32,
 ) -> bool {
     let (Some(autostep), Some(dir)) = (cc.autostep, level.try_normalize()) else {
         return false;
@@ -103,7 +104,7 @@ pub(super) fn step_ahead(
     };
     let below = queries.cast_shape(&above, -Vector::Y, shape, options);
     below.is_some_and(|(_, hit)| {
-        hit.time_of_impact < lift - 0.01 && hit.normal1.y >= cc.max_slope_climb_angle.cos()
+        hit.time_of_impact < lift - least && hit.normal1.y >= cc.max_slope_climb_angle.cos()
     })
 }
 

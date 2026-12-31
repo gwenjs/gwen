@@ -1,6 +1,6 @@
 //! The cast of a box or a capsule against a box.
 //!
-//! Four things of parry's cast against a box are repaired here, and only together do they hold:
+//! Five things of parry's cast against a box are repaired here, and only together do they hold:
 //! - its precision falls with the size of the box: against a box 100 m wide its time of impact is
 //!   off by about 1 cm, half of a 2 cm skin, and boxes of 4 to 6 m are enough to sink a shape. A
 //!   box is cut down to the part the cast can reach, which parry casts well against.
@@ -9,13 +9,15 @@
 //! - a move along a face can get a hit on it, and the move stops there.
 //! - a hit of a round shape can have a right time and a noise normal, which Rapier reads as a
 //!   slope that is not there.
+//! - a round shape at the target distance that comes at the box can be missed, or hit late: the
+//!   move then takes it into the box.
 
 use super::collider_shape::unsupported;
 use rapier3d::math::{Pose, Real, Vector};
 use rapier3d::parry::bounding_volume::BoundingVolume;
 use rapier3d::parry::query::{
     ClosestPoints, Contact, DefaultQueryDispatcher, NonlinearRigidMotion, QueryDispatcher,
-    ShapeCastHit, ShapeCastOptions, ShapeDistance, ShapeIntersection, Unsupported,
+    ShapeCastHit, ShapeCastOptions, ShapeCastStatus, ShapeDistance, ShapeIntersection, Unsupported,
 };
 use rapier3d::parry::shape::{Cuboid, Shape};
 
@@ -128,13 +130,16 @@ fn cast_part(
     };
     let mut from = *pos12;
     from.translation -= centre;
-    let found = DefaultQueryDispatcher.cast_shapes(&from, local_vel12, &near, g2, options)?;
+    let mut found = DefaultQueryDispatcher.cast_shapes(&from, local_vel12, &near, g2, options)?;
+    if g2.as_cuboid().is_none() {
+        if let Some(hit) = found.as_mut() {
+            normals_of_contact(hit, &near, &from, local_vel12, g2, options)?;
+        }
+        found = not_past_touch(found, &near, &from, local_vel12, g2, options)?;
+    }
     let Some(mut hit) = found else {
         return Ok(None);
     };
-    if g2.as_cuboid().is_none() {
-        normals_of_contact(&mut hit, &near, &from, local_vel12, g2, options)?;
-    }
     hit.normal1 = squared(hit.normal1);
     let along = hit.normal1.dot(local_vel12).abs() <= ALONG * local_vel12.length();
     if along && stays_clear(&near, &from, local_vel12, g2, options)? {
@@ -186,6 +191,41 @@ fn normals_of_contact(
         hit.normal2 = contact.normal2;
     }
     Ok(())
+}
+
+/// Parry can miss a round shape that starts at the target distance of an edge or a face and comes
+/// at it, or answer it late: the move then takes it through. `found` is what parry answered. The
+/// contact at the start replaces it when it stops the shape more than `SKIM` sooner.
+fn not_past_touch(
+    found: Option<ShapeCastHit>,
+    g1: &Cuboid,
+    pos12: &Pose,
+    local_vel12: Vector,
+    g2: &dyn Shape,
+    options: ShapeCastOptions,
+) -> Result<Option<ShapeCastHit>, Unsupported> {
+    let margin = options.target_distance + SKIM;
+    let Some(contact) = DefaultQueryDispatcher.contact(pos12, g1, g2, margin)? else {
+        return Ok(found);
+    };
+    let toward = -contact.normal1.dot(local_vel12);
+    // How long the move takes to close what is left over the target.
+    let time = ((contact.dist - options.target_distance) / toward).max(0.0);
+    let comes = contact.dist > TOUCH && toward > ALONG * local_vel12.length();
+    let late = |hit: ShapeCastHit| (hit.time_of_impact - time) * toward > SKIM;
+    if !comes || time > options.max_time_of_impact || !found.is_none_or(late) {
+        return Ok(found);
+    }
+    Ok(Some(ShapeCastHit {
+        time_of_impact: time,
+        witness1: contact.point1,
+        witness2: pos12.inverse_transform_point(contact.point2),
+        normal1: contact.normal1,
+        normal2: contact.normal2,
+        status: ShapeCastStatus::Converged,
+        subshape1: 0,
+        subshape2: 0,
+    }))
 }
 
 /// `normal`, put on the axis of the box that it is within `AXIS` of.

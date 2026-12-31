@@ -2213,12 +2213,13 @@ fn static_and_dynamic_answer_to_the_bit() -> Checked {
     // At each rate in each loop. Taken again on 2026-12-31 (#2274): the casts of a capsule against
     // a box floor are repaired. Before, the walk moved by 10 cm from a floor of 50 m to one of 49 m,
     // and the recorded values held one draw of that error. Now it is the same to the bit on any
-    // floor, see the test below.
+    // floor, see the test below. Taken once more the same day: parry also hits the floor late at
+    // times, and a capsule then sank into it by up to 7 mm.
     const BASE: [u64; 4] = [
-        2_510_144_006_733_843_373,
-        17_270_944_823_595_083_875,
-        9_022_129_882_761_950_938,
-        3_713_329_826_473_760_816,
+        18_055_106_088_789_947_546,
+        12_874_806_640_061_957_840,
+        7_580_749_522_221_052_150,
+        14_390_672_324_787_934_193,
     ];
     let mut seen = [0; 4];
     let cases = RATES

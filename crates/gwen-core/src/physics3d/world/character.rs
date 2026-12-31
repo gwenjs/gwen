@@ -13,6 +13,18 @@ const CLIMB_GRACE: f32 = 0.1;
 const CLIMB_LEG: f32 = 0.025;
 /// In metres. Rapier casts no move of this length or less.
 const STILL: f32 = 1.0e-5;
+/// In metres. Ground ahead that is higher than this is a step to climb.
+const LEAST_RISE: f32 = 0.01;
+/// In metres. The same, for a climb that has begun.
+const LAST_RISE: f32 = 2.0e-4;
+
+/// A ball, a capsule, or a compound of those.
+fn is_round(shape: &dyn Shape) -> bool {
+    match shape.as_compound() {
+        Some(parts) => parts.shapes().iter().all(|(_, part)| is_round(&**part)),
+        None => shape.as_ball().is_some() || shape.as_capsule().is_some(),
+    }
+}
 
 impl PhysicsWorld3D {
     // ── RFC-09D: Character Controller ─────────────────────────────────────────
@@ -331,49 +343,116 @@ impl PhysicsWorld3D {
         // The level move is kept only if it raised the character, or did a moment ago:
         // Rapier climbs a rounded edge in bursts. A character that only pushes falls.
         let footed = start.is_some() || grace > 0.0;
-        let climb = (footed && vy <= 0.0 && step_ahead(&all, &cc, hull, &position, level))
-            .then(|| {
-                let (mut moved, hits) = own_move([Some(level), None]);
-                // Rapier steps a slow character up by a few millimetres, then lets it slide back
-                // down the edge. Stopped so by a face too steep to walk on, or on the way up it,
-                // the character follows the edge at its own speed. A slope it walks on is left to
-                // Rapier, and so is a move too short for Rapier to cast.
-                let nudge = 2.0 * cc.normal_nudge_factor;
-                let slow = level.length() > STILL && level.length() < CLIMB_LEG;
-                let steep = cc.max_slope_climb_angle.cos();
-                let face = |c: &CharacterCollision| (0.0..steep).contains(&c.hit.normal1.y);
-                let blocked = moved.y <= nudge && moved.dot(level) <= 0.9 * level.length_squared();
-                let mut lifted = false;
-                if slow && blocked && (grace > 0.0 || hits.iter().any(face)) {
+        // What a climb does more than Rapier is for a round character only: a box stands on its
+        // flat bottom, and holds on nothing by its side.
+        let round = is_round(hull);
+        let falls_or_walks = if round { vy <= 0.0 } else { vy < 0.0 };
+        // A round hero still climbs the last of a step it has begun: left short of the top, it
+        // would slide back down the edge.
+        let least = if round && grace > 0.0 {
+            LAST_RISE
+        } else {
+            LEAST_RISE
+        };
+        let climb = (footed
+            && falls_or_walks
+            && step_ahead(&all, &cc, hull, &position, level, least))
+        .then(|| {
+            let (mut moved, hits) = own_move([Some(level), None]);
+            // Where Rapier leaves a round character at a step, it follows the edge: up, along and
+            // back down. After a step up that slid back off the edge, under a ceiling which
+            // leaves less than a whole step, and at a walk too slow for the auto-step.
+            let nudge = 2.0 * cc.normal_nudge_factor;
+            let steep = cc.max_slope_climb_angle.cos();
+            let face = |c: &CharacterCollision| (0.0..steep).contains(&c.hit.normal1.y);
+            let blocked = moved.y <= nudge && moved.dot(level) <= 0.9 * level.length_squared();
+            let back = moved.dot(level) <= 0.0;
+            let mut lifted = false;
+            // Up, along, and back down on what is under.
+            let lift = |rise: f32| {
+                let mut at = position;
+                at.translation += from.translation - position.translation;
+                // Both are cast: a wall beside the step still stops the character.
+                let mut end = at;
+                for leg in [Vector::Y * rise, level] {
+                    let cast = (&end, leg);
+                    end.translation += move_cast(&bare, &queries, sweep, cast, &mut |_| {});
+                }
+                set_down(&queries, &cc, hull, &at, end)
+            };
+            let slow = level.length() > STILL && level.length() < CLIMB_LEG;
+            if round && level.length() > STILL && (grace > 0.0 || hits.iter().any(face)) {
+                let full = cc
+                    .autostep
+                    .map_or(0.0, |a| length(a.max_height) + length(cc.offset));
+                let mut at = position;
+                at.translation += from.translation - position.translation;
+                let slid = !slow && back && moved.y > nudge;
+                let above = ShapeCastOptions {
+                    target_distance: length(cc.offset),
+                    stop_at_penetration: false,
+                    max_time_of_impact: full,
+                    compute_impact_geometry_on_penetration: true,
+                };
+                // The step must pass under the character at that height: no steep face ahead.
+                let passes = |room: f32| {
+                    let mut raised = at;
+                    raised.translation.y += room;
+                    let half = hull.compute_local_aabb().half_extents();
+                    let ahead = ShapeCastOptions {
+                        max_time_of_impact: half.x.max(half.z),
+                        ..above
+                    };
+                    let hit = queries.cast_shape(&raised, level.normalize(), hull, ahead);
+                    hit.is_none_or(|(_, hit)| hit.normal1.y >= steep)
+                };
+                let ceiling = blocked
+                    .then(|| queries.cast_shape(&at, Vector::Y, hull, above))
+                    .flatten()
+                    .filter(|(_, hit)| hit.normal1.y < 0.0 && passes(hit.time_of_impact));
+                let rise = if slid {
+                    Some(full)
+                } else if let Some((_, hit)) = ceiling {
+                    Some(hit.time_of_impact)
+                } else if slow && blocked {
                     // A longer leg says how high the character can climb here.
                     let (longer, _) = own_move([Some(level.normalize() * CLIMB_LEG), None]);
-                    let mut at = position;
-                    at.translation += from.translation - position.translation;
-                    let rise = longer.y - (from.translation.y - position.translation.y);
-                    let climbed = (rise > nudge).then(|| {
-                        // Both are cast: a wall beside the step still stops the character.
-                        let mut end = at;
-                        for leg in [Vector::Y * rise, level] {
-                            let cast = (&end, leg);
-                            end.translation += move_cast(&bare, &queries, sweep, cast, &mut |_| {});
-                        }
-                        set_down(&queries, &cc, hull, &at, end)
-                    });
-                    if let Some(climbed) = climbed.flatten() {
-                        moved = from.translation - position.translation + climbed;
-                        lifted = true;
-                    }
+                    Some(longer.y - (from.translation.y - position.translation.y))
+                } else {
+                    None
+                };
+                let climbed = rise.filter(|rise| *rise > nudge).and_then(lift);
+                if let Some(climbed) = climbed {
+                    moved = from.translation - position.translation + climbed;
+                    lifted = true;
                 }
-                (moved, hits, lifted)
-            })
-            .map(|(moved, hits, lifted)| {
-                let spent = grace - dt;
-                // Above the skin nudge of a cast: a slow climb rises very little at each move.
-                let rose = lifted || moved.y > 2.0 * cc.normal_nudge_factor;
-                let left = if rose { CLIMB_GRACE } else { spent };
-                (moved, hits, left)
-            })
-            .filter(|(_, _, left)| *left > 0.0);
+            }
+            (moved, hits, lifted)
+        })
+        .map(|(moved, hits, lifted)| {
+            let spent = grace - dt;
+            // Above the skin nudge of a cast: a slow climb rises very little at each move.
+            // A cast may also stop a whole nudge short of a slope: a slow round character then
+            // rises by less than the two nudges, though it walks up.
+            let along = |c: &CharacterCollision| {
+                let n = c.hit.normal1;
+                n.y >= cc.max_slope_climb_angle.cos()
+                    && cc.normal_nudge_factor * n.y - level.dot(n) * n.y
+                        > 2.0 * cc.normal_nudge_factor
+            };
+            let rose = lifted
+                    || moved.y > 2.0 * cc.normal_nudge_factor
+                    || round && hits.iter().any(along)
+                    // Still on the edge it follows, however little it rises near the top.
+                    || round
+                        && grace > 0.0
+                        && moved.y >= 0.0
+                        && moved.dot(level) > 0.0
+                        && hits.iter().any(|c| (0.0..0.9999).contains(&c.hit.normal1.y));
+            let left = if rose { CLIMB_GRACE } else { spent };
+            (moved, hits, left)
+        })
+        .filter(|(_, _, left)| *left > 0.0);
         let (mut translation, mut collisions, left) = climb.unwrap_or_else(|| {
             let (moved, hits) = own_move(whole);
             (moved, hits, 0.0)
@@ -403,7 +482,7 @@ impl PhysicsWorld3D {
         let fell = carrier.is_some_and(|(_, carry)| carry.y < 0.0);
         let own_rise = translation.y - (from.translation.y - position.translation.y);
         let rises = own_rise > 2.0 * cc.normal_nudge_factor;
-        let at_step = || step_ahead(&all, &cc, hull, &position, level);
+        let at_step = || step_ahead(&all, &cc, hull, &position, level, LEAST_RISE);
         if let Some(snap) = cc.snap_to_ground.filter(|_| fell && !rises && !at_step()) {
             let options = ShapeCastOptions {
                 target_distance: length(cc.offset),
