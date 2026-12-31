@@ -43,6 +43,10 @@
       "types": "./dist/hud-page.d.ts",
       "import": "./dist/hud-page.js"
     },
+    "./clock-page": {
+      "types": "./dist/clock-page.d.ts",
+      "import": "./dist/clock-page.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
