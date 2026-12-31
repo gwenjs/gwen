@@ -46,22 +46,36 @@ function boxRenderer() {
 const frame = (): Promise<number> => new Promise(requestAnimationFrame);
 
 export function games(): NonNullable<typeof globalThis.__canvasBox> {
-  const element = document.body.appendChild(document.createElement("div"));
+  const element = document.createElement("div");
   const game = boxRenderer();
   const { canvas } = game;
+  async function start(container: HTMLElement, size?: readonly [number, number]): Promise<void> {
+    const engine = await createEngine({ glue });
+    await engine.use(renderer.RenderHostPlugin({ container }));
+    await engine.use(renderer.ScreenPlugin());
+    if (size !== undefined) {
+      const [width, height] = size;
+      engine.provide("screenSizeProvider", renderer.StaticSizeProvider({ width, height }));
+    }
+    engine.inject("layerManager").register(game.service);
+    await engine.start();
+  }
+  function sheet(css: string): void {
+    const style = document.querySelector("style");
+    if (style) style.textContent = `html, body { margin: 0 } ${css}`;
+  }
   return {
     async open(css, size) {
+      document.body.append(element);
       element.style.cssText = css;
-      const engine = await createEngine({ glue });
-      await engine.use(renderer.RenderHostPlugin({ container: element }));
-      await engine.use(renderer.ScreenPlugin());
-      if (size !== undefined) {
-        const [width, height] = size;
-        engine.provide("screenSizeProvider", renderer.StaticSizeProvider({ width, height }));
-      }
-      engine.inject("layerManager").register(game.service);
-      await engine.start();
+      await start(element, size);
     },
+    async openOnBody(css, text, size) {
+      sheet(css);
+      document.body.append(text);
+      await start(document.body, size);
+    },
+    sheet,
     style(css) {
       // The render host gave the element its position: a new CSS must not take it away.
       element.style.cssText = `position:relative;${css}`;

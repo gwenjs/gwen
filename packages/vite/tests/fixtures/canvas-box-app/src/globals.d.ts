@@ -13,6 +13,10 @@ declare global {
     | {
         /** One game on a new element with this CSS. `size`: a size of its own, not the element's. */
         open(css: string, size?: readonly [number, number]): Promise<void>;
+        /** The same game on `body`, which holds `text`, in a page with {@link sheet} of `css`. */
+        openOnBody(css: string, text: string, size?: readonly [number, number]): Promise<void>;
+        /** The CSS of the page: this one, with no margin, so `html` and `body` write no height. */
+        sheet(css: string): void;
         /** Gives the element this CSS. */
         style(css: string): void;
         look(): Canvas;
