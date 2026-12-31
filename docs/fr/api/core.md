@@ -714,6 +714,9 @@ import {
   placePrefab,
   useSelf,
   useStates,
+  defineTrait,
+  useTrait,
+  useTraitOf,
 } from "@gwenjs/core/actor";
 ```
 
@@ -940,6 +943,41 @@ const check: <P, A>(def: ActorDefinition<P, A>) => ActorLookup<A> = useActorLook
 ```
 
 **Description.** Trouve l'acteur d'un ID d'entité, par exemple celui qu'un contact donne. Passez une définition, ou une liste : `get` est alors typé comme l'union de leurs APIs. `get(id)` est l'objet que la factory a retourné. Il vaut `undefined`, et `has(id)` vaut `false`, pour un acteur détruit, endormi ou en attente, un acteur d'une autre définition et une entité qui n'est pas un acteur. Pour une factory qui ne retourne rien, `has` vaut `true` et `get` vaut `undefined`. La recherche garde le moteur sur lequel elle est créée et n'installe aucun acteur. Voir [Trouver l'acteur d'une entité](/fr/essentials/actors#trouver-l-acteur-d-une-entite). **Lève:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, au nom de `useActorLookup`, quand aucun contexte moteur n'est actif.
+
+### defineTrait(name)
+
+**Signature:**
+```ts check
+import { defineTrait, type Trait } from "@gwenjs/core/actor";
+
+const check: <T extends object>(name: string) => Trait<T> = defineTrait;
+```
+
+**Description.** Déclare un trait : une chose qu'un acteur sait faire. Exportez-le d'un module que les acteurs et leurs lecteurs importent. Deux appels avec le même nom donnent deux traits : le nom ne sert qu'aux messages. Un trait que personne n'utilise quitte le bundle. Voir [Les traits](/fr/essentials/actors#les-traits).
+
+### useTrait(trait, impl)
+
+**Signature:**
+```ts check
+import { useTrait, type Trait } from "@gwenjs/core/actor";
+
+const check: <T extends object>(trait: Trait<T>, impl: NoInfer<T>) => void = useTrait;
+```
+
+**Description.** Dit que l'acteur dont la factory s'exécute a `trait`. `impl` a le type du trait. Un second appel avec le même trait remplace le premier. **Lève:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT`, au nom de `useTrait`, hors d'une factory d'acteur, dans les `enter` et `exit` d'un état de `useStates()` aussi.
+
+### useTraitOf(trait)
+
+**Signature:**
+```ts check
+import { useTraitOf, type Trait } from "@gwenjs/core/actor";
+import type { EntityId } from "@gwenjs/schema";
+
+const check: <T extends object>(trait: Trait<T>) => (entity: EntityId) => T | undefined =
+  useTraitOf;
+```
+
+**Description.** Retourne un lecteur : il donne l'objet que l'acteur d'un ID d'entité a passé à `useTrait`. Il vaut `undefined` pour un acteur sans le trait, une entité qui n'est pas un acteur, et un acteur détruit, endormi ou en attente. Le lecteur garde le moteur sur lequel il est créé, et une lecture n'alloue rien. **Lève:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, au nom de `useTraitOf`, quand aucun contexte moteur n'est actif.
 
 ### usePrefab(PrefabDef)
 

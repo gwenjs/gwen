@@ -162,6 +162,34 @@ export const Bullet = defineActor(definePrefab([]), () => {
 
 `get(id)` is `undefined`, and `has(id)` is `false`, for a destroyed actor, a sleeping one (its pool released it), a pending one (its factory waits for a chunk loop), an actor of another definition and an entity that is not an actor. See [`useActorLookup`](/api/core#useactorlookup-def).
 
+## Traits
+
+A hero of one package hurts an enemy of another: it does not know the definition. A trait says what an actor can do. `defineTrait` declares it, `useTrait` gives it in a factory, and `useTraitOf` asks for it by entity ID:
+
+```ts check
+import { defineActor, definePrefab, defineTrait, useTrait, useTraitOf } from "@gwenjs/core/actor";
+import { onContact } from "@gwenjs/physics2d";
+
+// The only value the hero and the enemies share.
+export const Damageable = defineTrait<{ hit(damage: number): void }>("damageable");
+
+export const Slime = defineActor(definePrefab([]), () => {
+  let hp = 3;
+  useTrait(Damageable, { hit: (damage) => void (hp -= damage) });
+});
+
+export const Hero = defineActor(definePrefab([]), () => {
+  const damageable = useTraitOf(Damageable);
+  onContact((other) => damageable(other)?.hit(1));
+});
+```
+
+`damageable(id)` is the object given to `useTrait`, or `undefined` for an actor without the trait, an entity that is not an actor, a destroyed actor, a sleeping one (its pool released it) and a pending one. Two traits of the same name are two traits. An actor can have several. Giving the same trait twice keeps the last one.
+
+Use `useActorLookup` when you know the definition, and a trait when you do not.
+
+A trait needs a contact first. When the collision groups of two packages do not meet, link them with `linkGroups`: see [Collision groups](/physics/physics2d-composables#collision-groups).
+
 ## Props
 
 Pass typed data when spawning. The props of `spawn()` reach the `init` of the prefab first. An actor takes the props type of its prefab, and may extend it with `&`. See [Spawn data with `init`](/essentials/prefabs#spawn-data-with-init).
@@ -905,6 +933,9 @@ The Vite plugin instruments `await` inside `onEnter`, `onExit`, and `onPreload` 
 | `handle.get()` | Public API of first awake instance |
 | `handle.getAll()` | Public APIs of all awake instances |
 | `useActorLookup(def)` | Find the actor of an entity ID |
+| `defineTrait(name)` | Declare what an actor can do |
+| `useTrait(trait, impl)` | Say what this actor can do (setup-time) |
+| `useTraitOf(trait)` | Ask the actor of an entity ID for a trait |
 | `useEntityId()` | Stable `bigint` ID for this instance (setup-time) |
 | `useSelf()` | `id` and `release()`: give the actor back to its pool, or end it (setup-time) |
 | `useStates(first, states)` | Several behaviours, one at a time: `current` and `go()` (setup-time) |

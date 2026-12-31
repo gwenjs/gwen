@@ -147,6 +147,9 @@ const SURFACE: Record<EntryName, Classification> = {
       "useActorPool",
       "useActorQuery",
       "useActorLookup",
+      "defineTrait",
+      "useTrait",
+      "useTraitOf",
     ],
     allowlist: {
       watchActorLeaks: "dev-time leak watcher that returns a stop function",

@@ -706,7 +706,7 @@ export const HealthSystem = defineSystem(() => {
 
 Actor definition, instance lifecycle, and all actor composables.
 
-**Exports:** `defineActor`, `onStart`, `onDestroy`, `onRelease`, `onReset`, `onEnable`, `onDisable`, `onFactoryEnd` (plugin authors), `definePrefab`, `useActor`, `usePrefab`, `useEntityId`, `tryUseEntityId`, `useSelf`, `useStates`, `useTransform`, `useTransform3D`, `useChildren`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab`, `defineActorPool`, `useActorPool`, `useActorQuery`, `useActorLookup`, `watchActorLeaks`
+**Exports:** `defineActor`, `onStart`, `onDestroy`, `onRelease`, `onReset`, `onEnable`, `onDisable`, `onFactoryEnd` (plugin authors), `definePrefab`, `useActor`, `usePrefab`, `useEntityId`, `tryUseEntityId`, `useSelf`, `useStates`, `useTransform`, `useTransform3D`, `useChildren`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab`, `defineActorPool`, `useActorPool`, `useActorQuery`, `useActorLookup`, `defineTrait`, `useTrait`, `useTraitOf`, `watchActorLeaks`
 
 The frame phases `onUpdate`, `onBeforeUpdate`, `onAfterUpdate` and `onRender` are exported by `@gwenjs/core/system` only. They are valid in actors, systems and scene factories.
 
@@ -943,6 +943,41 @@ const check: <P, A>(def: ActorDefinition<P, A>) => ActorLookup<A> = useActorLook
 ```
 
 **Description.** Finds the actor of an entity ID, such as the one a contact gives. Pass one definition, or a list: `get` is then typed as the union of their APIs. `get(id)` is the object the factory returned. It is `undefined`, and `has(id)` is `false`, for a destroyed, sleeping or pending actor, an actor of another definition and an entity that is not an actor. For a factory that returns nothing, `has` is `true` and `get` is `undefined`. The lookup keeps the engine it was made on and installs no actor. See [Find the actor of an entity](/essentials/actors#find-the-actor-of-an-entity). **Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `useActorLookup`, when no engine context is active.
+
+#### defineTrait(name)
+
+**Signature:**
+```ts check
+import { defineTrait, type Trait } from "@gwenjs/core/actor";
+
+const check: <T extends object>(name: string) => Trait<T> = defineTrait;
+```
+
+**Description.** Declares a trait: one thing an actor can do. Export it from a module that the actors and their readers both import. Two calls with the same name give two traits: the name is for messages only. A trait that nobody uses leaves the bundle. See [Traits](/essentials/actors#traits).
+
+#### useTrait(trait, impl)
+
+**Signature:**
+```ts check
+import { useTrait, type Trait } from "@gwenjs/core/actor";
+
+const check: <T extends object>(trait: Trait<T>, impl: NoInfer<T>) => void = useTrait;
+```
+
+**Description.** Says that the actor whose factory is running has `trait`. `impl` has the type of the trait. A second call with the same trait replaces the first one. **Throws:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT`, naming `useTrait`, outside an actor factory, in the `enter` and `exit` of a `useStates()` state too.
+
+#### useTraitOf(trait)
+
+**Signature:**
+```ts check
+import { useTraitOf, type Trait } from "@gwenjs/core/actor";
+import type { EntityId } from "@gwenjs/schema";
+
+const check: <T extends object>(trait: Trait<T>) => (entity: EntityId) => T | undefined =
+  useTraitOf;
+```
+
+**Description.** Returns a reader: it gives the object the actor of an entity ID passed to `useTrait`. It is `undefined` for an actor without the trait, an entity that is not an actor, and a destroyed, sleeping or pending actor. The reader keeps the engine it was made on, and a read allocates nothing. **Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `useTraitOf`, when no engine context is active.
 
 #### usePrefab(PrefabDef)
 

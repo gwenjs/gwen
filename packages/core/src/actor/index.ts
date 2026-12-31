@@ -66,3 +66,5 @@ export type {
 export { useActorQuery } from "./runtime/use-actor-query";
 export { useActorLookup } from "./runtime/use-actor-lookup";
 export type { ActorLookup } from "./runtime/use-actor-lookup";
+export { defineTrait, useTrait, useTraitOf } from "./runtime/trait";
+export type { Trait } from "./runtime/trait";
