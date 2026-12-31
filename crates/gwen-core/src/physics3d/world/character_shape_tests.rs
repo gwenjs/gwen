@@ -612,3 +612,432 @@ fn a_start_deep_in_a_big_box_goes_to_parry_whole() {
     assert_eq!(cut([-49.91, 0.0, 0.0]), Ok(()));
     assert_eq!(cut([-49.89, 0.0, 0.0]), Err(Unsupported));
 }
+
+// ─── A collider that sits where the game put it ─────────────────────────────
+// `add_capsule_collider` and `add_box_collider` put it there, as a game does.
+
+/// The origin of the body at the feet of the capsule.
+const FEET: Vector = Vector::new(0.0, 0.8, 0.0);
+/// Far from the body: what is met at the body is not what the collider touches.
+const ASIDE: Vector = Vector::new(3.0, -0.8, 2.0);
+/// Half size of floor: from 4.5 m, a capsule can sink into a box floor.
+const SMALL: f32 = 4.0;
+
+/// A body of `entity` and of `kind` at `at`, with no collider.
+fn bare(world: &mut PhysicsWorld3D, entity: u32, kind: u8, at: Vector) {
+    let added = world.add_body(entity, at.x, at.y, at.z, kind, 1.0, 0.0, 0.0);
+    assert_eq!(u8::from(added), 1);
+}
+
+/// A capsule of radius 0.3 and half height 0.5, `at` from the body of `entity`.
+fn capsule_at(world: &mut PhysicsWorld3D, entity: u32, id: u32, at: Vector) -> Checked {
+    world.add_capsule_collider(
+        entity, 0.3, 0.5, at.x, at.y, at.z, false, 0.5, 0.0, 1, 1, id, None,
+    )
+}
+
+/// A box of half sizes `half`, `at` from the body of `entity`.
+fn box_at(
+    world: &mut PhysicsWorld3D,
+    entity: u32,
+    id: u32,
+    (half, at): (Vector, Vector),
+    sensor: bool,
+) -> Checked {
+    let Vector { x, y, z } = half;
+    world.add_box_collider(
+        entity, x, y, z, at.x, at.y, at.z, sensor, 0.5, 0.0, 1, 1, id,
+    )
+}
+
+/// Gives entity 0 a controller, then one step.
+fn controlled(world: &mut PhysicsWorld3D) -> Checked {
+    world.add_character_controller(0, 0.35, 45.0, 0.02, 0.2, true, true)?;
+    world.step(DT)
+}
+
+/// A world with a floor and a hero whose capsule sits `offset` from its body, the middle of the
+/// capsule at `middle`.
+fn posed(middle: Vector, offset: Vector) -> Checked<PhysicsWorld3D> {
+    let mut world = PhysicsWorld3D::new(0.0, -9.81, 0.0);
+    world.collider_set.insert(floor(SMALL));
+    bare(&mut world, 0, 2, middle - offset);
+    capsule_at(&mut world, 0, 0, offset)?;
+    controlled(&mut world)?;
+    Ok(world)
+}
+
+/// Moves the hero at `velocity` and steps the world, `frames` times.
+fn go(world: &mut PhysicsWorld3D, velocity: Vector, frames: usize) -> Checked {
+    let Vector { x, y, z } = velocity;
+    for _ in 0..frames {
+        world.character_controller_move(0, x, y, z, DT)?;
+        world.step(DT)?;
+    }
+    Ok(())
+}
+
+#[track_caller]
+fn near(seen: Vector, wanted: Vector, tolerance: f32) {
+    let held = u8::from((seen - wanted).abs().max_element() <= tolerance);
+    assert_eq!(held, 1, "seen {seen}, wanted {wanted}");
+}
+
+/// The slot and the own collider id of each body the last move listed.
+fn met(world: &PhysicsWorld3D) -> Vec<(u32, u32)> {
+    // SAFETY: the list of a live world is a count and 16 entries of 7 words.
+    let words = unsafe { std::slice::from_raw_parts(world.character_meets_ptr(), 1 + 16 * 7) };
+    let entries = words[1..].as_chunks::<7>().0.iter();
+    let listed = entries.take(words[0] as usize);
+    listed.map(|entry| (entry[0], entry[2])).collect()
+}
+
+#[test]
+fn swept_where_it_sits() -> Checked {
+    // The origin at the feet: the body rests one skin over the floor.
+    let mut world = posed(Vector::Y * 1.5, FEET)?;
+    go(&mut world, Vector::Y * -3.0, 60)?;
+    near(pos(&world, 0), Vector::Y * 0.02, 0.002);
+    // A collider to one side stops where it touches a wall whose face is 3 m away.
+    for dir in [1.0, -1.0] {
+        for side in [1.0, -1.0] {
+            let mut world = posed(Vector::Y * CAPSULE_REST, Vector::new(side, 0.8, 0.0))?;
+            let wall = ColliderBuilder::cuboid(0.5, 2.0, 5.0);
+            let at = Vector::new(3.5 * dir, 2.0, 0.0);
+            world.collider_set.insert(wall.translation(at));
+            world.step(DT)?;
+            go(&mut world, Vector::new(3.0 * dir, -3.0, 0.0), 90)?;
+            // Less the radius and the skin for the middle of the capsule.
+            let body = Vector::new(2.68 * dir - side, 0.02, 0.0);
+            near(pos(&world, 0), body, 0.005);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn an_off_collider_is_skipped() -> Checked {
+    let mut world = PhysicsWorld3D::new(0.0, -9.81, 0.0);
+    world.collider_set.insert(floor(SMALL));
+    bare(&mut world, 0, 2, Vector::Y * 1.5);
+    // The first one: a box round the origin, that the game then turns off.
+    let round = (Vector::splat(0.4), Vector::ZERO);
+    box_at(&mut world, 0, 1, round, false)?;
+    capsule_at(&mut world, 0, 2, FEET)?;
+    controlled(&mut world)?;
+    go(&mut world, Vector::Y * -3.0, 60)?;
+    near(pos(&world, 0), Vector::Y * 0.42, 0.002);
+    world.set_collider_enabled(0, 1, false)?;
+    go(&mut world, Vector::Y * -3.0, 60)?;
+    near(pos(&world, 0), Vector::Y * 0.02, 0.002);
+    Ok(())
+}
+
+#[test]
+fn woken_still_counts() -> Checked {
+    let mut world = posed(Vector::Y * CAPSULE_REST, FEET)?;
+    go(&mut world, Vector::Y * -3.0, 30)?;
+    near(pos(&world, 0), Vector::Y * 0.02, 0.002);
+    world.set_body_dormant(0, true);
+    world.step(DT)?;
+    world.set_body_dormant(0, false);
+    // Moved before the step that turns its collider on again.
+    let from = pos(&world, 0);
+    world.character_controller_move(0, 3.0, -3.0, 0.0, DT)?;
+    let grounded = world.cc_state[0];
+    world.step(DT)?;
+    assert_eq!(grounded, 1.0);
+    near(pos(&world, 0) - from, Vector::X * 0.05, 0.002);
+    Ok(())
+}
+
+#[test]
+fn none_solid_no_move() -> Checked {
+    let mut world = PhysicsWorld3D::new(0.0, -9.81, 0.0);
+    world.collider_set.insert(floor(SMALL));
+    bare(&mut world, 0, 2, Vector::Y * 0.02);
+    capsule_at(&mut world, 0, 1, FEET)?;
+    box_at(&mut world, 0, 2, (Vector::splat(0.4), FEET), true)?;
+    world.set_collider_enabled(0, 1, false)?;
+    controlled(&mut world)?;
+    go(&mut world, Vector::new(3.0, -3.0, 0.0), 10)?;
+    near(pos(&world, 0), Vector::Y * 0.02, 1.0e-6);
+    assert_eq!(world.cc_state[0], 0.0, "grounded");
+    Ok(())
+}
+
+#[test]
+fn offset_climbs() -> Checked {
+    // Feet at the origin, then a collider far to one side.
+    for offset in [FEET, Vector::new(3.0, 0.8, 3.0)] {
+        for dir in [Vector::X, -Vector::X, Vector::Z, -Vector::Z] {
+            let mut world = posed(Vector::Y * CAPSULE_REST, offset)?;
+            // A step 0.3 m high, its face 1 m ahead.
+            let step = ColliderBuilder::cuboid(2.0, 0.15, 2.0);
+            let at = dir * 3.0 + Vector::Y * 0.15;
+            world.collider_set.insert(step.translation(at));
+            world.step(DT)?;
+            go(&mut world, dir * 3.0 + Vector::Y * -3.0, 60)?;
+            let middle = pos(&world, 0) + offset;
+            let on = (middle.y - 0.3 - CAPSULE_REST).abs() < 0.03;
+            let up = u8::from(on && middle.dot(dir) > 2.5);
+            assert_eq!(up, 1, "{offset}, {dir}: {middle}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn offset_climbs_on_a_sinking_lift() -> Checked {
+    // A step 0.4 m high on the lift. Between two bursts of the climb, the hero is held at its
+    // edge: the snap must leave it there.
+    for dir in [1.0, -1.0] {
+        for from in [0.0, 0.03, 0.07, 0.09] {
+            let mut world = PhysicsWorld3D::new(0.0, -9.81, 0.0);
+            let lift = ColliderBuilder::cuboid(2.0, 0.25, 2.0);
+            kinematic(&mut world, 9, Vector::ZERO, lift);
+            let face = ColliderBuilder::cuboid(4.0, 0.2, 2.0);
+            let at = Vector::new(5.0 * dir, 0.45, 0.0);
+            attach(&mut world, 9, face.translation(at));
+            let rest = Vector::Y * (0.25 + CAPSULE_REST);
+            bare(&mut world, 0, 2, rest - Vector::X * (dir * from) - ASIDE);
+            capsule_at(&mut world, 0, 0, ASIDE)?;
+            world.add_character_controller(0, 0.5, 45.0, 0.02, 0.2, true, true)?;
+            world.step(DT)?;
+            let mut vy = 0.0;
+            for _ in 0..120 {
+                let grounded = world.cc_state[0] == 1.0;
+                vy = if grounded { 0.0 } else { vy - 20.0 * DT };
+                let walk = Vector::new(3.0 * dir, vy, 0.0);
+                frame(&mut world, Vector::Y * -3.0, walk)?;
+            }
+            let over = pos(&world, 0) + ASIDE - pos(&world, 9);
+            let on = (over.y - 0.65 - CAPSULE_REST).abs() < 0.03;
+            let up = u8::from(on && over.x * dir > 1.5);
+            assert_eq!(up, 1, "{dir}, from {from}: {over}");
+        }
+    }
+    Ok(())
+}
+
+/// A capsule along x, turned to stand.
+fn stood() -> ColliderBuilder {
+    ColliderBuilder::capsule_x(0.5, 0.3).rotation(Vector::Z * std::f32::consts::FRAC_PI_2)
+}
+
+#[test]
+fn turned_swept() -> Checked {
+    let wall = ColliderBuilder::cuboid(0.5, 2.0, 5.0).translation(Vector::new(3.5, 2.0, 0.0));
+    let mut world = scene(floor(SMALL), 1.5, BOTH, stood())?;
+    world.collider_set.insert(wall.clone());
+    go(&mut world, Vector::Y * -3.0, 60)?;
+    near(pos(&world, 0), Vector::Y * CAPSULE_REST, 0.002);
+    go(&mut world, Vector::new(3.0, -3.0, 0.0), 90)?;
+    near(pos(&world, 0), Vector::new(2.68, CAPSULE_REST, 0.0), 0.005);
+
+    // A body turned a quarter: its collider 1 m along its own z sits 1 m along x.
+    let mut world = posed(Vector::Y * CAPSULE_REST, Vector::Z)?;
+    let (sin, cos) = std::f32::consts::FRAC_PI_4.sin_cos();
+    let turned = world.set_kinematic_position(0, 0.0, CAPSULE_REST, 0.0, 0.0, sin, 0.0, cos);
+    assert_eq!(u8::from(turned), 1);
+    world.collider_set.insert(wall);
+    world.step(DT)?;
+    go(&mut world, Vector::new(3.0, -3.0, 0.0), 90)?;
+    near(pos(&world, 0), Vector::new(1.68, CAPSULE_REST, 0.0), 0.005);
+    // The body keeps its own turn.
+    let kept = world.rigid_body_set[world.entity_handles[&0]].rotation().y;
+    assert_eq!(u8::from((kept - sin).abs() < 1.0e-5), 1, "{kept}");
+    Ok(())
+}
+
+#[test]
+fn turned_kerb() -> Checked {
+    // Its feet at the origin.
+    let hero = stood().translation(FEET);
+    for depth in [0.1, 0.2, 0.3] {
+        for dir in [Vector::X, -Vector::X, Vector::Z, -Vector::Z] {
+            let mut world = scene(floor(SMALL), 0.02, BOTH, hero.clone())?;
+            // A kerb 0.25 m high, its face 1.5 m ahead.
+            let size = dir.abs() * (depth / 2.0) + (Vector::ONE - dir.abs()) * 2.0;
+            let kerb = ColliderBuilder::cuboid(size.x, 0.125, size.z);
+            let at = dir * (1.5 + depth / 2.0) + Vector::Y * 0.125;
+            world.collider_set.insert(kerb.translation(at));
+            world.step(DT)?;
+            go(&mut world, dir * 3.0 + Vector::Y * -3.0, 60)?;
+            let at = pos(&world, 0);
+            let past = u8::from(at.dot(dir) > 2.5 && (at.y - 0.02).abs() < 0.005);
+            assert_eq!(past, 1, "depth {depth}, {dir}: {at}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn first_on_is_self() -> Checked {
+    let mut world = PhysicsWorld3D::new(0.0, -9.81, 0.0);
+    // A floor with an entity, so that it is met.
+    bare(&mut world, 5, 0, Vector::Y * -0.5);
+    let ground = (Vector::new(50.0, 0.5, 50.0), Vector::ZERO);
+    box_at(&mut world, 5, 0, ground, false)?;
+    bare(&mut world, 0, 2, Vector::Y * 0.02);
+    box_at(&mut world, 0, 1, (Vector::splat(0.4), FEET), false)?;
+    box_at(&mut world, 0, 2, (Vector::splat(0.4), FEET), true)?;
+    capsule_at(&mut world, 0, 7, FEET)?;
+    world.set_collider_enabled(0, 1, false)?;
+    controlled(&mut world)?;
+    world.character_listen(0, true)?;
+    world.character_controller_move(0, 0.0, -3.0, 0.0, DT)?;
+    assert_eq!(met(&world), [(5, 7)]);
+    Ok(())
+}
+
+#[test]
+fn offset_meets() -> Checked {
+    let mut world = posed(Vector::Y * CAPSULE_REST, ASIDE)?;
+    // Entity 5 against the collider, entity 6 against the body.
+    let (middle, body) = (Vector::Y * CAPSULE_REST, pos(&world, 0));
+    for (entity, beside) in [(5, middle), (6, body)] {
+        bare(&mut world, entity, 0, beside + Vector::X * 0.52);
+        let small = (Vector::splat(0.2), Vector::ZERO);
+        box_at(&mut world, entity, 0, small, false)?;
+    }
+    world.step(DT)?;
+    world.character_listen(0, true)?;
+    world.character_controller_move(0, 0.0, 0.0, 0.0, DT)?;
+    assert_eq!(met(&world), [(5, 0)]);
+    Ok(())
+}
+
+/// The hero of `ASIDE` after half a second of fall from rest, the middle of its capsule still at
+/// `(0, CAPSULE_REST, 0)`.
+#[track_caller]
+fn aside() -> Checked<PhysicsWorld3D> {
+    let mut world = posed(Vector::Y * CAPSULE_REST, ASIDE)?;
+    go(&mut world, Vector::Y * -3.0, 30)?;
+    near(pos(&world, 0) + ASIDE, Vector::Y * CAPSULE_REST, 0.002);
+    Ok(world)
+}
+
+/// One frame of a game: the step, the next place of the body of entity 9 at `speed`, then the
+/// hero at `velocity`.
+fn frame(world: &mut PhysicsWorld3D, speed: Vector, velocity: Vector) -> Checked {
+    world.step(DT)?;
+    let handle = world.entity_handles[&9];
+    let next = world.rigid_body_set[handle].translation() + speed * DT;
+    world.rigid_body_set[handle].set_next_kinematic_translation(next);
+    let Vector { x, y, z } = velocity;
+    world.character_controller_move(0, x, y, z, DT)
+}
+
+/// A door of entity 9, its face at `x = 0.9`.
+fn door(world: &mut PhysicsWorld3D) {
+    let shape = ColliderBuilder::cuboid(0.1, 1.0, 10.0);
+    kinematic(world, 9, Vector::new(1.0, 1.0, 0.0), shape);
+}
+
+#[test]
+fn a_door_pushes() -> Checked {
+    let mut world = aside()?;
+    door(&mut world);
+    // The door comes at 1 m/s while the hero walks along it.
+    for i in 0..72 {
+        frame(&mut world, -Vector::X, Vector::Z * 2.0)?;
+        let face = pos(&world, 9).x - 0.1;
+        let inside = pos(&world, 0).x + ASIDE.x + 0.3 - face;
+        let held = u8::from(inside <= 2.0 * DT + 1.0e-4);
+        assert_eq!(held, 1, "frame {i}: {inside} m inside");
+    }
+    Ok(())
+}
+
+#[test]
+fn no_drag() -> Checked {
+    let mut world = aside()?;
+    door(&mut world);
+    for _ in 0..60 {
+        frame(&mut world, Vector::ZERO, Vector::X * 3.0)?;
+    }
+    // Its skin from the face.
+    let middle = pos(&world, 0) + ASIDE;
+    near(middle, Vector::new(0.58, CAPSULE_REST, 0.0), 0.005);
+    // The door slides along its face while the hero falls on the floor.
+    let from = pos(&world, 0);
+    for _ in 0..60 {
+        frame(&mut world, Vector::Z, Vector::Y * -3.0)?;
+    }
+    near(pos(&world, 0), from, 0.02);
+    Ok(())
+}
+
+#[test]
+fn crushed_no_step() -> Checked {
+    let mut world = aside()?;
+    // A wall against the back of the collider, a small box inside its front that leaves it, and
+    // a step 0.2 m high on its way.
+    let wall = ColliderBuilder::cuboid(0.05, 1.0, 30.0);
+    let at = Vector::new(-0.37, 1.0, 0.0);
+    world.collider_set.insert(wall.translation(at));
+    let step = ColliderBuilder::cuboid(10.0, 0.1, 2.0);
+    let at = Vector::new(0.0, 0.1, 2.5);
+    world.collider_set.insert(step.translation(at));
+    let small = ColliderBuilder::cuboid(0.2, 0.2, 0.2);
+    kinematic(&mut world, 9, Vector::new(0.4, CAPSULE_REST, 0.0), small);
+    for _ in 0..60 {
+        let walk = Vector::new(0.0, -3.0, 2.0);
+        frame(&mut world, Vector::X * 0.1, walk)?;
+    }
+    let middle = pos(&world, 0) + ASIDE;
+    let low = u8::from(middle.y < CAPSULE_REST + 0.15);
+    assert_eq!(low, 1, "climbed: {middle}");
+    Ok(())
+}
+
+#[test]
+fn a_lift_carries() -> Checked {
+    // A lift under the collider, not under the body. Its top is at 0.25.
+    let mut world = PhysicsWorld3D::new(0.0, -9.81, 0.0);
+    let lift = ColliderBuilder::cuboid(1.5, 0.25, 1.5);
+    kinematic(&mut world, 9, Vector::ZERO, lift);
+    let rest = Vector::Y * (0.25 + CAPSULE_REST);
+    bare(&mut world, 0, 2, rest - ASIDE);
+    capsule_at(&mut world, 0, 0, ASIDE)?;
+    controlled(&mut world)?;
+    for _ in 0..30 {
+        frame(&mut world, Vector::ZERO, Vector::Y * -3.0)?;
+    }
+    near(pos(&world, 0) + ASIDE, rest, 0.005);
+    assert_eq!(ground_of_hero(&world), Some(9));
+
+    // Along x, then into a wall whose face is at 2: the lift goes on, the hero stops.
+    for _ in 0..60 {
+        frame(&mut world, Vector::X, Vector::ZERO)?;
+    }
+    near(pos(&world, 0) + ASIDE, rest + Vector::X, 0.05);
+    let wall = ColliderBuilder::cuboid(0.1, 1.0, 5.0);
+    let at = Vector::new(2.1, 1.5, 0.0);
+    world.collider_set.insert(wall.translation(at));
+    for _ in 0..60 {
+        frame(&mut world, Vector::X, Vector::ZERO)?;
+    }
+    near(pos(&world, 0) + ASIDE, rest + Vector::X * 1.68, 0.005);
+    assert_eq!(ground_of_hero(&world), Some(9));
+
+    // Up while it falls on the lift, then down: it stays one skin over the top of the lift.
+    for (speed, fall) in [(3.0, -3.0), (-5.0, 0.0)] {
+        for i in 0..30 {
+            frame(&mut world, Vector::Y * speed, Vector::Y * fall)?;
+            // Where the next step takes both.
+            let next = |entity: u32| {
+                let body = &world.rigid_body_set[world.entity_handles[&entity]];
+                body.next_position().translation.y
+            };
+            let gap = next(0) + ASIDE.y - 0.8 - (next(9) + 0.25);
+            if i > 1 {
+                assert_eq!(ground_of_hero(&world), Some(9), "{speed}, frame {i}");
+                let held = u8::from((gap - 0.02).abs() < 0.005);
+                assert_eq!(held, 1, "{speed}, frame {i}: gap {gap}");
+            }
+        }
+    }
+    Ok(())
+}

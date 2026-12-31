@@ -186,6 +186,20 @@ fn definitions(text: &str, name: &str) -> usize {
         .count()
 }
 
+/// The names of the fields of `struct name`, in order. Empty when `text` has no such struct.
+fn fields_of(text: &str, name: &str) -> Vec<String> {
+    let head = format!("struct {name} {{");
+    text.lines()
+        .skip_while(|line| !line.ends_with(&head))
+        .skip(1)
+        .take_while(|line| *line != "}")
+        .map(str::trim)
+        .filter(|line| !line.starts_with("//"))
+        .filter_map(|line| line.split_once(':'))
+        .map(|(field, _)| field.rsplit(' ').next().unwrap_or_default().to_owned())
+        .collect()
+}
+
 fn assert_lives_in(helpers: &[&str], home: &str) {
     let parent = source("world.rs");
     let child = source(home);
@@ -337,4 +351,39 @@ fn the_big_box_cast_knows_only_rapier() {
         let named = words.matches(word).count();
         assert_eq!(named, 0, "character_cast.rs must not name `{word}`");
     }
+}
+
+#[test]
+fn hull_knows_only_rapier() {
+    let hull = source("world/character_hull.rs");
+    let fields = fields_of(&hull, "Hull");
+    assert_eq!(fields, ["shape", "local", "own", "groups"]);
+    let words = hull.to_lowercase();
+    for word in [
+        "controller",
+        "ground",
+        "comers",
+        "meets",
+        "crate::",
+        "super::*",
+    ] {
+        let named = words.matches(word).count();
+        assert_eq!(named, 0, "character_hull.rs must not name `{word}`");
+    }
+    for line in hull.lines().filter(|l| l.starts_with("use ")) {
+        let rapier = u8::from(line.starts_with("use rapier3d::"));
+        assert_eq!(rapier, 1, "character_hull.rs imports `{line}`");
+    }
+}
+
+#[test]
+fn controller_is_a_struct() {
+    let character = source("world/character.rs");
+    let fields = fields_of(&character, "Character");
+    assert_eq!(fields, ["controller", "pushes", "grace", "listening"]);
+    let world = source("world.rs");
+    let held = world
+        .matches("cc_controllers: FxHashMap<u32, Character>,")
+        .count();
+    assert_eq!(held, 1, "`cc_controllers` must hold `Character`");
 }
