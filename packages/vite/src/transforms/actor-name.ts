@@ -9,6 +9,10 @@
  * itself is left out. A dependency declared later in the same declaration keeps one
  * assignment after it. A wrapped call (see `named-declarator.ts`) gets its name only. A written
  * `deps`, or a factory in parentheses, skips a local, a parameter or a name declared after: no error.
+ *
+ * Definers: every one with `takesName` is named here, a system or a prefab included. The needs of
+ * an actor definer are read in all its arguments and assigned after the declaration: its function
+ * would not know a `deps` argument. A function passed by name is not read.
  */
 
 import type {
@@ -27,9 +31,10 @@ import { walk, type WalkerThisContextEnter } from "../oxc/index.js";
 import { ViteErrorCodes } from "../errors.generated.js";
 import type { NamedDeclarator } from "./named-declarator.js";
 import {
+  givenName,
   namedDeclarators,
   topLevelVariableDeclarations,
-  unnamedDefaultActor,
+  unnamedDefault,
 } from "./named-declarator.js";
 import { fileName } from "./file-name.js";
 import { DEPS_HELPER, depsStatement, isJoined, optionEdits, writesDeps } from "./actor-deps.js";
@@ -168,7 +173,7 @@ interface FoundDeps {
 }
 
 function collectActorDeps(
-  factory: ArrowFunctionExpression | Function,
+  roots: readonly Node[],
   hit: NamedDeclarator,
   { written, parenthesised }: { readonly written: boolean; readonly parenthesised: boolean },
   later: ReadonlyMap<string, number>,
@@ -185,8 +190,8 @@ function collectActorDeps(
   const ordered: string[] = [];
   const seen = new Set<string>();
   let late = false;
-  walk(factory, {
-    enter(this: WalkerThisContextEnter, node) {
+  const visitor = {
+    enter(this: WalkerThisContextEnter, node: Node) {
       if (node.type !== "CallExpression") return;
       const callee = ctx.resolveCallee(node);
       if (callee === "defineActor") {
@@ -226,7 +231,8 @@ function collectActorDeps(
       seen.add(dep);
       ordered.push(dep);
     },
-  });
+  };
+  for (const root of roots) walk(root, visitor);
   return { names: ordered, late };
 }
 
@@ -235,6 +241,8 @@ interface ActorDeps extends FoundDeps {
   readonly factoryEnd: number;
   /** The argument after the factory. */
   readonly options: Argument | undefined;
+  /** The list the call built is kept: that of a definer. */
+  readonly kept?: true;
 }
 
 function dependencyNames(
@@ -245,6 +253,13 @@ function dependencyNames(
   topLevel: ReadonlySet<VariableDeclaration>,
 ): ActorDeps | null {
   if (hasExistingDeps(program, hit.name)) return null;
+  if (ctx.definerOf(hit.call) !== null) {
+    const how = { written: false, parenthesised: false };
+    const args = hit.call.arguments;
+    const read = collectActorDeps(args, hit, how, later, topLevel.has(hit.declaration), ctx);
+    // Only a statement: the function of a package takes no `deps` argument.
+    return { ...read, late: true, kept: true, factoryEnd: 0, options: undefined };
+  }
   const found = lastFunctionArgument(hit.call);
   const argument = found === null ? undefined : hit.call.arguments[found.index];
   if (found === null || argument === undefined) return null;
@@ -252,7 +267,7 @@ function dependencyNames(
   if (options !== undefined && isJoined(options)) return null;
   const written = options !== undefined && writesDeps(options);
   const deps = collectActorDeps(
-    found.factory,
+    [found.factory],
     hit,
     { written, parenthesised: found.parenthesised },
     later,
@@ -270,6 +285,9 @@ function nameEdit(call: CallExpression, name: string): TransformEdit {
   return { kind: "insert", at: first.start, text: `${text}, ` };
 }
 
+/** `gwen:system-name` and `gwen:prefab-name` leave the definers of these two to this unit. */
+const NAMED = ["defineActor", "defineSystem", "definePrefab"] as const;
+
 export const actorName: GwenSourceTransform = {
   name: "gwen:actor-name",
   run(program, ctx) {
@@ -277,15 +295,24 @@ export const actorName: GwenSourceTransform = {
     const later = laterBindings(program);
     const topLevel = topLevelVariableDeclarations(program);
     let helper = false;
-    for (const hit of namedDeclarators(program, ctx, "defineActor")) {
-      const deps = hit.wrapped ? null : dependencyNames(program, hit, ctx, later, topLevel);
+    for (const hit of namedDeclarators(program, ctx, NAMED)) {
+      const actor = ctx.resolveCallee(hit.call) === "defineActor";
+      const definer = ctx.definerOf(hit.call);
+      if (definer === null && !actor) continue;
+      const skipped = hit.wrapped || !actor;
+      const deps = skipped ? null : dependencyNames(program, hit, ctx, later, topLevel);
       const kind = nameKind(hit.call);
-      if (kind !== "string" && kind !== "template") edits.push(nameEdit(hit.call, hit.name));
+      const unnamed =
+        definer === null
+          ? kind !== "string" && kind !== "template"
+          : definer.takesName && givenName(hit.call, ctx) === undefined;
+      if (unnamed) edits.push(nameEdit(hit.call, hit.name));
       if (deps === null || deps.names.length === 0) continue;
       // A spread argument hides the options: the list can only be assigned.
       if (deps.late || deps.options?.type === "SpreadElement") {
         const indent = lineIndent(ctx.code, hit.declaration.start);
-        const statement = depsStatement(hit.name, deps.names, deps.options !== undefined);
+        const kept = deps.kept || deps.options !== undefined;
+        const statement = depsStatement(hit.name, deps.names, kept);
         edits.push({ kind: "insert", at: hit.declaration.end, text: `\n${indent}${statement}` });
         continue;
       }
@@ -293,8 +320,8 @@ export const actorName: GwenSourceTransform = {
       edits.push(...joined.edits);
       helper ||= joined.helper;
     }
-    const unnamed = unnamedDefaultActor(program, ctx);
-    if (unnamed !== null) edits.push(nameEdit(unnamed, fileName(ctx.id, ctx.root)));
+    const byDefault = unnamedDefault(program, ctx);
+    if (byDefault !== null) edits.push(nameEdit(byDefault, fileName(ctx.id, ctx.root)));
     if (helper) edits.push({ kind: "insert", at: ctx.code.length, text: DEPS_HELPER });
     return edits;
   },

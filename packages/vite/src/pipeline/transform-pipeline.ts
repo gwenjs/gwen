@@ -33,6 +33,7 @@ import { importedPrefabs } from "../transforms/imported-prefab.js";
 import { isScriptModule, lineColumn, parseModule } from "./parse.js";
 import { createModuleResolver, type ModuleResolver } from "./resolve-callee.js";
 import type {
+  DefinerList,
   GwenImportBinding,
   GwenSourceTransform,
   TransformContext,
@@ -113,6 +114,7 @@ function createContext(
     root,
     importedPrefabs: prefabs,
     resolveCallee: resolver.resolveCallee,
+    definerOf: resolver.definerOf,
     calls: resolver.calls,
     resolveImport: resolver.resolveImport,
     isModuleScopeBinding: resolver.isModuleScopeBinding,
@@ -168,18 +170,21 @@ function createContext(
 type ArmedPipeline = Plugin & {
   api: GwenTransformPipelineApi;
   rearm(): void;
-  /** Takes a load's skip log at once, and its units from the next `buildStart`. */
-  reconfigure(load: { units: readonly GwenSourceTransform[]; debug: boolean }): void;
+  /** Takes a load's skip log at once, and its units and definers from the next `buildStart`. */
+  reconfigure(load: { units: readonly GwenSourceTransform[]; debug: boolean } & DefinerList): void;
 };
 
 export function createTransformPipeline(options: {
   units: GwenSourceTransform[];
   autoImports?: readonly AutoImport[];
+  definers?: DefinerList["definers"];
   debug?: boolean;
 }): ArmedPipeline {
   const autoImports = options.autoImports ?? [];
   const builtIns = [...options.units];
   let logSkips = options.debug === true;
+  let definers = options.definers ?? [];
+  let frozenDefiners = definers;
   const kitUnits: KitSourceTransform[] = [];
   const registered: GwenSourceTransform[] = [];
   let ordered: readonly NamedUnit[] = builtIns;
@@ -263,8 +268,9 @@ export function createTransformPipeline(options: {
     rearmed = true;
   }
 
-  function reconfigure(load: { units: readonly GwenSourceTransform[]; debug: boolean }): void {
+  function reconfigure(load: Parameters<ArmedPipeline["reconfigure"]>[0]): void {
     builtIns.splice(0, builtIns.length, ...load.units);
+    definers = load.definers ?? [];
     logSkips = load.debug;
   }
 
@@ -306,6 +312,7 @@ export function createTransformPipeline(options: {
       frozenBuiltIns = [...builtIns];
       frozenKit = [...kitUnits];
       frozenRegistered = [...registered];
+      frozenDefiners = definers;
       ordered = [...frozenBuiltIns, ...frozenKit, ...frozenRegistered];
       frozen = true;
       rearmed = false;
@@ -315,12 +322,18 @@ export function createTransformPipeline(options: {
       try {
         const parsed = parseModule(id, code);
         const units = currentNames();
+        const activeDefiners = frozen ? frozenDefiners : definers;
+        // A star re-export of a package binds the names its definers declare.
+        const declared = activeDefiners.map(({ call, from }) => ({
+          name: "gwen:definers",
+          terminalSources: { [from]: [call] },
+        }));
         const deps: BarrelDeps = {
           importer: id,
           root: projectRoot,
           aliases: projectAliases,
           cache: barrelCache,
-          terminalSources: collectTerminalSources(units),
+          terminalSources: collectTerminalSources([...units, ...declared]),
           resolve: (specifier, importer) => this.resolve(specifier, importer),
         };
         const followed =
@@ -335,13 +348,14 @@ export function createTransformPipeline(options: {
         const activeBuiltIns = frozen ? frozenBuiltIns : builtIns;
         const activeKit = frozen ? frozenKit : kitUnits;
         const activeRegistered = frozen ? frozenRegistered : registered;
+        const known = { autoImports, definers: activeDefiners };
         const resolver = createModuleResolver({
           program: parsed.program,
           code,
-          autoImports,
           followed,
+          ...known,
         });
-        const prefabs = await importedPrefabs(parsed.program, resolver, { ...deps, autoImports });
+        const prefabs = await importedPrefabs(parsed.program, resolver, { ...deps, ...known });
         const pending: PendingWarning[] = [];
         const debugLines: string[] | undefined = logSkips ? [] : undefined;
         const context = createContext(

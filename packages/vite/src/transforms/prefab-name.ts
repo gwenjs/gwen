@@ -30,6 +30,8 @@ export const prefabName: GwenSourceTransform = {
   run(program, ctx) {
     const edits: TransformEdit[] = [];
     for (const hit of namedDeclarators(program, ctx, "definePrefab")) {
+      // A definer is named by `gwen:actor-name`, never through `{ name }`.
+      if (ctx.definerOf(hit.call) !== null) continue;
       const [first, options] = hit.call.arguments;
       if (first === undefined || first.type === "SpreadElement") continue;
       if (options === undefined) {

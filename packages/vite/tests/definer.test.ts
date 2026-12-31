@@ -67,7 +67,8 @@ async function transform(code: string, run: Run = {}): Promise<string> {
   await preparePipeline(plugin, resolveRelativeId, root);
   const id = join(root, "src", "main.ts");
   const out = await applyTransform(plugin, code, id, resolveRelativeId, (log) => {
-    run.warnings?.push(typeof log === "string" ? log : String(Reflect.get(log, "message")));
+    if (typeof log === "string") run.warnings?.push(log);
+    else if ("message" in log) run.warnings?.push(String(log.message));
   });
   return out?.code ?? code;
 }

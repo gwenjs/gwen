@@ -11,7 +11,7 @@ import { ViteErrorCodes } from "../errors.generated.js";
 import { devHint } from "../pipeline/dev-hint.js";
 import { parseModule } from "../pipeline/parse.js";
 import { createModuleResolver, type ModuleResolver } from "../pipeline/resolve-callee.js";
-import type { GwenImportBinding } from "../pipeline/types.js";
+import type { GwenDefiner, GwenImportBinding } from "../pipeline/types.js";
 
 /** One parsed file and the resolver that matches its callees by import binding. */
 export interface ScannedModule {
@@ -21,8 +21,7 @@ export interface ScannedModule {
   readonly code: string;
 }
 
-/**
- * Read and parse one file.
+/** Read and parse one file.
  * An unreadable file (a directory, a permission error) throws `VITE:TRANSFORM_PARSE_FAILED`
  * with the Node error as `cause`. A syntax error throws the same code from `parseModule`.
  * Barrels are not followed: `followed` is empty.
@@ -31,6 +30,7 @@ export function readScanned(
   file: string,
   composable: string,
   autoImports: readonly AutoImport[],
+  definers?: readonly GwenDefiner[],
 ): ScannedModule {
   let code: string;
   try {
@@ -48,6 +48,7 @@ export function readScanned(
     code,
     autoImports,
     followed: new Map<string, GwenImportBinding>(),
+    definers,
   });
   return { program, resolver, code };
 }

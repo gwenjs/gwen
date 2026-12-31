@@ -20,6 +20,8 @@ export const systemName: GwenSourceTransform = {
   run(program, ctx) {
     const edits: TransformEdit[] = [];
     for (const hit of namedDeclarators(program, ctx, "defineSystem", "const")) {
+      // A definer is named by `gwen:actor-name`, and only with `takesName`.
+      if (ctx.definerOf(hit.call) !== null) continue;
       const first = singleUnnamedArgument(hit.call);
       if (first === null) continue;
       const text = `"${hit.name}", `;

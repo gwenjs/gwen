@@ -11,9 +11,9 @@ import type { AutoImport } from "@gwenjs/kit";
 import { getCallArgs, getObjectProperties, getPropertyKeyName } from "../oxc/index.js";
 import { ViteErrorCodes } from "../errors.generated.js";
 import type { ModuleResolver } from "../pipeline/resolve-callee.js";
-import type { GwenCallee } from "../pipeline/types.js";
+import type { DefinerList, GwenCallee } from "../pipeline/types.js";
 import { includeBase, readScanned, sourceFilesUnder } from "./read.js";
-import { sceneBinding, sceneExport, type SceneExport } from "./scene-export.js";
+import { sceneBinding, sceneCallName, sceneExport, type SceneExport } from "./scene-export.js";
 
 /** One file under `src/scenes/` that exports a scene. */
 export interface SceneInfo {
@@ -44,7 +44,7 @@ export interface LayoutName {
  * `autoImports` supplies bare callees such as `defineScene("menu", …)` with no import.
  * Without it only explicit imports of the framework are found.
  */
-export interface ScanOptions {
+export interface ScanOptions extends DefinerList {
   autoImports?: readonly AutoImport[];
 }
 
@@ -58,9 +58,9 @@ export interface ScanOptions {
 function scanSceneFile(
   file: string,
   fallbackName: string,
-  autoImports: readonly AutoImport[],
+  { autoImports = [], definers }: ScanOptions,
 ): SceneExport {
-  const { program, resolver } = readScanned(file, "scanScenes", autoImports);
+  const { program, resolver } = readScanned(file, "scanScenes", autoImports, definers);
 
   let className = fallbackName;
   let isDefault = false;
@@ -151,7 +151,7 @@ export function scanScenes(projectRoot: string, options?: ScanOptions): SceneInf
     const rel = `src/scenes/${file}`;
     const base = file.slice(0, -".ts".length);
     const fullPath = path.join(scenesDir, file);
-    const extracted = scanSceneFile(fullPath, base, options?.autoImports ?? []);
+    const extracted = scanSceneFile(fullPath, base, options ?? {});
     if (extracted.sceneName === null) {
       throw new GwenError(
         ViteErrorCodes.SCENE_NAME_UNRESOLVED,
@@ -160,7 +160,7 @@ export function scanScenes(projectRoot: string, options?: ScanOptions): SceneInf
           composable: "scanScenes",
           hint:
             process.env["NODE_ENV"] !== "production"
-              ? "Use defineScene('<name>', …) with a string literal, or prefix helper files with \"_\"."
+              ? `Use ${sceneCallName(fullPath, options)}('<name>', …) with a string literal, or prefix helper files with "_".`
               : undefined,
         },
       );
@@ -322,7 +322,7 @@ export function scanLayoutNames(
   include: readonly string[],
   options?: ScanOptions,
 ): LayoutName[] {
-  const autoImports = options?.autoImports ?? [];
+  const { autoImports = [], definers } = options ?? {};
   const files = new Set<string>();
   for (const pattern of include) {
     const base = includeBase(pattern);
@@ -334,7 +334,7 @@ export function scanLayoutNames(
 
   const found: LayoutName[] = [];
   for (const file of [...files].sort()) {
-    const { program, resolver } = readScanned(file, "scanLayoutNames", autoImports);
+    const { program, resolver } = readScanned(file, "scanLayoutNames", autoImports, definers);
     walk(program, {
       enter(node) {
         if (node.type !== "VariableDeclarator" || node.id.type !== "Identifier") return;

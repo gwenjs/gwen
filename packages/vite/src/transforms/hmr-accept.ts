@@ -15,7 +15,7 @@ import type {
   TransformEdit,
 } from "../pipeline/types.js";
 import { fileName } from "./file-name.js";
-import { namedDeclarators, unnamedDefaultActor } from "./named-declarator.js";
+import { givenName, namedDeclarators, unnamedDefault } from "./named-declarator.js";
 import { unwrap } from "./unwrap.js";
 
 const DEFAULT_LOCAL = "__gwenDefault";
@@ -81,9 +81,14 @@ function writtenNames(
 ): string[] {
   const hits = [...namedDeclarators(program, ctx, "defineActor")];
   const bindings = new Map(hits.map((hit) => [hit.call, hit.name]));
-  const unnamed = unnamedDefaultActor(program, ctx);
+  const unnamed = unnamedDefault(program, ctx);
   if (unnamed !== null) bindings.set(unnamed, fileName(ctx.id, ctx.root));
   return calls.flatMap((call) => {
+    const definer = ctx.definerOf(call);
+    // Only `takesName` says what a definer calls its actor.
+    if (definer !== null && !definer.takesName) return [];
+    const given = definer === null ? undefined : givenName(call, ctx);
+    if (given !== undefined) return given === null ? [] : [given];
     const first = call.arguments[0];
     if (first?.type === "Literal" && typeof first.value === "string") return [first.value];
     const binding = first?.type === "TemplateLiteral" ? undefined : bindings.get(call);
