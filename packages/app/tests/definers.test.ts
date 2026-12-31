@@ -172,6 +172,34 @@ describe("definers", () => {
     ]);
   });
 
+  it("refuses a from of GWEN only", async () => {
+    for (const from of [
+      "@gwenjs/camera-core",
+      "@gwenjs/core",
+      "@gwenjs/core/scene",
+      "@gwenjs/kit",
+      "@gwenjs/renderer-core",
+      "@gwenjs/schema",
+      "#gwen",
+      "#gwen/scene",
+    ]) {
+      const issue = {
+        path: "first-kit.definers.0.from",
+        expected: "a function of the package of the module, never one of GWEN",
+        received: expect.stringContaining(from),
+        owner: "first-kit",
+      };
+      const issues = await refused([{ ...actor, from }]);
+      expect({ from, issues }).toEqual({ from, issues: [issue] });
+    }
+
+    // A whole name is compared: these are not packages of GWEN.
+    const others = ["@gwenjs/platformer-2d", "@gwenjs/core-extras", "./src/kit", "#gwen-kit"].map(
+      (from) => ({ ...actor, from }),
+    );
+    expect(await accepted(others)).toStrictEqual(others);
+  });
+
   it("refuses an unknown makes", async () => {
     for (const entry of [
       without("makes"),
