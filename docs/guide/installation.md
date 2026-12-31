@@ -9,7 +9,7 @@ If you already have a TypeScript + Vite project and want to add GWEN, follow thi
 
 ## Prerequisites
 
-- Node.js 18+, pnpm 8+
+- Node.js 22 (≥ 22.18.0) or Node.js ≥ 24.3.0, pnpm 8+
 - An existing TypeScript project (or start fresh with `npm create vite@latest my-app -- --template react-ts`)
 
 ::: tip No Rust required
