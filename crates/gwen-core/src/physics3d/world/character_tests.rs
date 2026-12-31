@@ -456,6 +456,32 @@ fn a_slow_capsule_climbs_a_step_at_480_hz() -> Checked {
 }
 
 #[test]
+fn a_slow_capsule_climbs_a_step_along_a_wall_without_going_into_it() -> Checked {
+    const HZ: f32 = 480.0;
+    for dir in DIRS {
+        for step in [0.1, 0.2, 0.3] {
+            let mut world = floored();
+            solid(&mut world, ledge(dir, (1.0, 40.0), (0.0, step)));
+            // A wall 2 m high beside the walk, its side toward the hero at z = 0.5.
+            let wall = ColliderBuilder::cuboid(30.0, 2.0, 0.5).translation(Vector::Z);
+            solid(&mut world, wall);
+            hero(&mut world, 0.6 * dir, REST)?;
+            let (mut top, mut side) = (REST, 0.0_f32);
+            for _ in 0..(3.0 * HZ) as usize {
+                // Into the wall first, then into the step along it.
+                world.character_controller_move(0, 0.1 * dir, -0.5, 0.3, 1.0 / HZ)?;
+                world.step(1.0 / HZ)?;
+                let at = pos(&world, 0);
+                (top, side) = (top.max(at.y), side.max(at.z + 0.3));
+            }
+            let held = top > REST + step - 0.03 && side <= 0.5;
+            holds(held, (dir, step, top, side));
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn slopes_follow_limit() -> Checked {
     for dir in DIRS {
         for vy in [0.0, -3.0] {
