@@ -36,6 +36,16 @@ export const STEPS = {
   covered: [left(FIRST)],
   split: [left(FIRST)],
   "split-gone": [left(FIRST)],
+  // The written text: in each pair, the same words with and without what is read.
+  letter: [left("x")],
+  tags: [left("<b>x</b>")],
+  space: [left("a b")],
+  spaces: [left("a    b")],
+  line: [left("H")],
+  lines: [left("H\nH")],
+  word: [left("wave")],
+  // 500 characters: wider than the screen.
+  words: [left(Array.from({ length: 100 }, () => "wave").join(" "))],
   // Last: the callers of the system and of the scene stay once they were given a text.
   system: [],
   scene: [],

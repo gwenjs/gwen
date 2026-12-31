@@ -354,6 +354,10 @@ Le test attend `[]` de `checkHud(page, { density })`, de `@gwenjs/plugin-conform
 - `stack` : les textes d'un coin sont empilés, le premier créé en haut ; le suivant ne le déplace pas.
 - `empty` : un texte `""`, ou jamais donné, ne prend pas de place.
 - `set-again` : `set` remplace le texte.
+- `escaped` : un texte n'est pas du balisage : `<b>x</b>` s'affiche tel qu'il est écrit.
+- `spaces` : les espaces sont gardées.
+- `newline` : `\n` fait une ligne.
+- `no-wrap` : un texte long ne passe pas à la ligne de lui-même.
 - `owners` : un texte demandé dans un acteur, un système ou une scène s'affiche.
 - `leaves` : un texte part avec son propriétaire, et ne prend pas de place.
 - `sleeps` : le texte d'un propriétaire endormi n'est pas là et ne prend pas de place ; le propriétaire réveillé, il revient.

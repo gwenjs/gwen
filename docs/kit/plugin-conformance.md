@@ -354,6 +354,10 @@ The test expects `[]` from `checkHud(page, { density })`, of `@gwenjs/plugin-con
 - `stack`: the texts of a corner are stacked, the first created on top; it does not move for the next one.
 - `empty`: a text that is `""`, or was never set, takes no place.
 - `set-again`: `set` replaces the text.
+- `escaped`: a text is not markup: `<b>x</b>` shows as written.
+- `spaces`: spaces are kept.
+- `newline`: `\n` makes a line.
+- `no-wrap`: a long text does not wrap by itself.
 - `owners`: a text asked in an actor, a system or a scene shows.
 - `leaves`: a text leaves with its owner, and takes no place.
 - `sleeps`: the text of a sleeping owner is not there and takes no place; the owner woken, it is there again.
