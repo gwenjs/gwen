@@ -240,7 +240,7 @@ const SAID_PUSH = [
     "## Slopes, steps, platforms, pushing in 3D",
     [
       "A kinematic body that comes at the side of the hero, a door for one, pushes the hero, standing or walking. A static wall stops the push.",
-      "So can a hero between two doors that come at once in a corner of thin walls: 16 of 2,560 runs.",
+      "Nor did two doors that come at once in a corner of thin walls, at a hero who stands or walks: 0 of 2,560 runs.",
     ],
   ],
   [
@@ -248,7 +248,7 @@ const SAID_PUSH = [
     "## Pentes, marches, plateformes, poussée en 3D",
     [
       "Un corps cinématique qui vient sur le côté du héros, une porte par exemple, le pousse, qu'il soit immobile ou en marche. Un mur statique arrête la poussée.",
-      "De même pour un héros pris entre deux portes qui viennent en même temps dans un coin de murs fins : 16 essais sur 2560.",
+      "De même avec deux portes qui viennent en même temps dans un coin de murs fins, sur un héros immobile ou en marche : 0 essai sur 2560.",
     ],
   ],
 ] as const;
@@ -258,9 +258,8 @@ const SAID_STILL = [
     PAGES[0],
     "## Slopes, steps, platforms, pushing in 3D",
     [
-      "A hero who stands still can end behind a thin wall.",
-      "With gravity added at each frame, on the ground too, no run of the grid did: do that.",
-      "With a vertical speed of 0 on the ground, 207 of 3,240 runs did: 155 with a wall 0.1 m thick and 52 with one 0.2 m thick (wall 0 to 0.3 m behind the hero, doors at 0.25 to 8 m/s, 30, 60 and 120 Hz).",
+      "A door did not take a hero who stands still through a thin static wall: 0 of 3,240 runs, with a vertical speed of 0 on the ground as with gravity added at each frame (wall 0.1 or 0.2 m thick, 0 to 0.3 m behind the hero, doors at 0.25 to 8 m/s, 30, 60 and 120 Hz).",
+      "Where a push would take a still hero through a static solid, it does not move: it can stay inside the door and the wall until the door opens.",
     ],
     "\n\nWith either value of `slideOnSteepSlopes`, a hero that a door crushes against a wall or a crate can climb on it.\n\n",
   ],
@@ -268,9 +267,8 @@ const SAID_STILL = [
     PAGES[1],
     "## Pentes, marches, plateformes, poussée en 3D",
     [
-      "Un héros immobile peut finir derrière un mur mince.",
-      "Avec la gravité ajoutée à chaque frame, au sol aussi, aucun essai de la grille n'y finit : faites-le.",
-      "Avec une vitesse verticale nulle au sol, 207 essais sur 3240 y ont fini : 155 avec un mur de 0.1 m d'épaisseur et 52 avec un mur de 0.2 m (mur de 0 à 0.3 m derrière le héros, portes de 0.25 à 8 m/s, à 30, 60 et 120 Hz).",
+      "Aucune porte n'a fait passer un héros immobile à travers un mur statique mince : 0 essai sur 3240, avec une vitesse verticale nulle au sol comme avec la gravité ajoutée à chaque frame (mur de 0.1 ou 0.2 m d'épaisseur, de 0 à 0.3 m derrière le héros, portes de 0.25 à 8 m/s, à 30, 60 et 120 Hz).",
+      "Quand une poussée ferait traverser un solide statique à un héros immobile, il ne bouge pas : il peut rester dans la porte et le mur jusqu'à ce que la porte s'ouvre.",
     ],
     "\n\nAvec l'une ou l'autre valeur de `slideOnSteepSlopes`, un héros qu'une porte écrase contre un mur ou une caisse peut grimper dessus.\n\n",
   ],
@@ -280,14 +278,14 @@ const SAID_WALKING = [
   [
     PAGES[0],
     "## Slopes, steps, platforms, pushing in 3D",
-    "16 of 2,560 runs.",
-    "A hero who walks along the door can end behind a thin wall too, even with gravity added at each frame, but very rarely: 2 of 12,960 runs.",
+    "Where a push would take a still hero through a static solid, it does not move: it can stay inside the door and the wall until the door opens.",
+    "A hero who walks along the door can end behind a thin wall, even with gravity added at each frame, but very rarely: 2 of 12,960 runs.",
   ],
   [
     PAGES[1],
     "## Pentes, marches, plateformes, poussée en 3D",
-    "16 essais sur 2560.",
-    "Un héros qui marche le long de la porte peut aussi finir derrière un mur mince, même avec la gravité ajoutée à chaque frame, mais très rarement : 2 essais sur 12 960.",
+    "Quand une poussée ferait traverser un solide statique à un héros immobile, il ne bouge pas : il peut rester dans la porte et le mur jusqu'à ce que la porte s'ouvre.",
+    "Un héros qui marche le long de la porte peut finir derrière un mur mince, même avec la gravité ajoutée à chaque frame, mais très rarement : 2 essais sur 12 960.",
   ],
 ] as const;
 /** What each guide says of a 3D door that stays inside the hero, after the other limits. */
@@ -565,7 +563,9 @@ describe("character controller guide", () => {
       const section = sectionOf(file, heading);
       for (const words of said) expect(section, file).toContain(words);
       expect(section, file).toContain(climb);
-      expect(section.indexOf(climb), file).toBeGreaterThan(section.indexOf("16 "));
+      expect(section.indexOf(climb), file).toBeGreaterThan(section.indexOf(said[0]));
+      // The count of the hero without the guard of a still hero.
+      expect(section, file).not.toContain("207");
     }
   });
 
