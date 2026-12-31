@@ -59,7 +59,7 @@ function rootExports(): string[] {
 describe("api core order", () => {
   it("api core order: the FR entry headings up to useComponent follow the EN order", () => {
     const en = head(API_EN);
-    expect(en).toHaveLength(16);
+    expect(en).toHaveLength(17);
     expect(head(API_FR)).toEqual(en);
   });
 
