@@ -1,6 +1,6 @@
 use super::character_cast::NearCasts;
 use super::character_comers::{crushed_from_the_side, met_on_the_way, move_cast, none_comes};
-use super::character_ground::{ground_under, length, step_ahead};
+use super::character_ground::{climb_to, ground_under, length, step_ahead};
 use super::character_meets::Lookout;
 use super::*;
 use rapier3d::control::CharacterCollision;
@@ -8,9 +8,11 @@ use rapier3d::parry::query::QueryDispatcher;
 
 /// Seconds for which the fall stays dropped after a climb rose.
 const CLIMB_GRACE: f32 = 0.1;
-/// In metres. A character that moves less than this in a frame, and is blocked at a step, goes up
-/// by what a walk of this length climbs.
+/// In metres. A character that moves less than this in a frame, and is blocked at a step, climbs it
+/// as high as a walk of this length can.
 const CLIMB_LEG: f32 = 0.025;
+/// In metres. Rapier casts no move of this length or less.
+const STILL: f32 = 1.0e-5;
 
 impl PhysicsWorld3D {
     // ── RFC-09D: Character Controller ─────────────────────────────────────────
@@ -333,30 +335,35 @@ impl PhysicsWorld3D {
             .then(|| {
                 let (mut moved, hits) = own_move([Some(level), None]);
                 // Rapier steps a slow character up by a few millimetres, then lets it slide back
-                // down the edge. Blocked so, it goes up by what a longer leg climbs, then forward
-                // at its own speed.
+                // down the edge. Stopped so by a face too steep to walk on, or on the way up it,
+                // the character follows the edge at its own speed. A slope it walks on is left to
+                // Rapier, and so is a move too short for Rapier to cast.
                 let nudge = 2.0 * cc.normal_nudge_factor;
-                let slow = level.length() < CLIMB_LEG;
-                if slow && moved.y <= nudge && moved.dot(level) <= 0.9 * level.length_squared() {
+                let slow = level.length() > STILL && level.length() < CLIMB_LEG;
+                let steep = cc.max_slope_climb_angle.cos();
+                let face = |c: &CharacterCollision| (0.0..steep).contains(&c.hit.normal1.y);
+                let blocked = moved.y <= nudge && moved.dot(level) <= 0.9 * level.length_squared();
+                let mut lifted = false;
+                if slow && blocked && (grace > 0.0 || hits.iter().any(face)) {
+                    // A longer leg says how high the character can climb here.
                     let (longer, _) = own_move([Some(level.normalize() * CLIMB_LEG), None]);
-                    let mut total = from.translation - position.translation;
-                    let rise = longer.y - total.y;
-                    if rise > nudge {
-                        // Both are cast: a wall beside the step still stops the character.
-                        for leg in [Vector::Y * rise, level] {
-                            let mut at = position;
-                            at.translation += total;
-                            total += move_cast(&bare, &queries, sweep, (&at, leg), &mut |_| {});
-                        }
-                        moved = total;
+                    let mut at = position;
+                    at.translation += from.translation - position.translation;
+                    let rise = longer.y - (from.translation.y - position.translation.y);
+                    let climbed = (rise > nudge)
+                        .then(|| climb_to(&queries, &cc, sweep, &at, rise, level))
+                        .flatten();
+                    if let Some(climbed) = climbed {
+                        moved = from.translation - position.translation + climbed;
+                        lifted = true;
                     }
                 }
-                (moved, hits)
+                (moved, hits, lifted)
             })
-            .map(|(moved, hits)| {
+            .map(|(moved, hits, lifted)| {
                 let spent = grace - dt;
                 // Above the skin nudge of a cast: a slow climb rises very little at each move.
-                let rose = moved.y > 2.0 * cc.normal_nudge_factor;
+                let rose = lifted || moved.y > 2.0 * cc.normal_nudge_factor;
                 let left = if rose { CLIMB_GRACE } else { spent };
                 (moved, hits, left)
             })
@@ -369,7 +376,7 @@ impl PhysicsWorld3D {
         // Under this length of a move, Rapier pushes the character out of what is inside them, one
         // solid after the other in an order of its own. As the push of a walk, it never takes their
         // centre through a static solid, but out of the one they start inside.
-        if desired.length() <= 1.0e-5 && translation != Vector::ZERO {
+        if desired.length() <= STILL && translation != Vector::ZERO {
             let fixed = |_, c: &Collider| {
                 let body = c.parent().and_then(|h| self.rigid_body_set.get(h));
                 body.is_none_or(RigidBody::is_fixed)

@@ -1,5 +1,6 @@
 //! What is under a character and just ahead of it.
 
+use super::character_comers::move_cast;
 use super::*;
 
 /// The most upward contact under a character: unit normal out of the ground, world point on the
@@ -105,6 +106,46 @@ pub(super) fn step_ahead(
     below.is_some_and(|(_, hit)| {
         hit.time_of_impact < lift - 0.01 && hit.normal1.y >= cc.max_slope_climb_angle.cos()
     })
+}
+
+/// Where `shape` ends from `pose` when it climbs: up by `rise` at most, then along `level`, then
+/// back down on what is under it, so it keeps only the height that this move needs. Both first
+/// moves are cast: a wall beside a step still stops it. `None` when that is no higher than `pose`,
+/// or when a fall would slide the character off what holds it.
+pub(super) fn climb_to(
+    queries: &QueryPipeline,
+    cc: &KinematicCharacterController,
+    sweep: (&dyn Shape, f32),
+    pose: &Pose,
+    rise: f32,
+    level: Vector,
+) -> Option<Vector> {
+    let bare = KinematicCharacterController {
+        autostep: None,
+        snap_to_ground: None,
+        slide: true,
+        ..*cc
+    };
+    let mut end = *pose;
+    for leg in [Vector::Y * rise, level] {
+        end.translation += move_cast(&bare, queries, sweep, (&end, leg), &mut |_| {});
+    }
+    let up = end.translation.y - pose.translation.y;
+    let options = ShapeCastOptions {
+        target_distance: length(cc.offset),
+        stop_at_penetration: false,
+        max_time_of_impact: up.max(0.0),
+        compute_impact_geometry_on_penetration: true,
+    };
+    let (_, under) = queries.cast_shape(&end, -Vector::Y, sweep.0, options)?;
+    end.translation.y -= under.time_of_impact;
+    // A face too steep to stand on holds a round shape by its side, which then follows the edge
+    // up. Under a flat bottom it holds nothing: a box lifted so would fall back the next frame.
+    let bottom = sweep.0.compute_local_aabb().mins.y;
+    let held = under.normal1.y >= cc.max_slope_climb_angle.cos()
+        || under.witness2.y > bottom + length(cc.offset);
+    let moved = end.translation - pose.translation;
+    (moved.y > 0.0 && held).then_some(moved)
 }
 
 /// The lengths of a controller are all set in metres.
