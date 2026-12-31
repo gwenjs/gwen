@@ -8,6 +8,7 @@ import {
   defineActorPool,
   definePrefab,
   defineTrait,
+  onDestroy,
   useActor,
   useActorPool,
   useEntityId,
@@ -19,6 +20,7 @@ import {
 } from "../../src/actor/index";
 import { startScenes } from "../../src/bootstrap.js";
 import type { GwenEngine } from "../../src/engine/types/engine";
+import { onCleanup } from "../../src/index";
 import { defineScene, onEnter } from "../../src/scene-entry.js";
 import { defineComponent, Types } from "../../src/schema";
 import { onUpdate, useQuery } from "../../src/system/index";
@@ -161,6 +163,30 @@ describe("useTrait and useTraitOf", () => {
         0,
         "unit",
       ]);
+    }));
+
+  it("while it ends", () =>
+    withEngine(async ({ engine }) => {
+      const trait = defineTrait<Tag>("tag");
+      const seen: Record<string, string | undefined> = {};
+      const read = reader(engine, trait);
+      const Unit = defineActor(prefab, () => {
+        const id = useEntityId();
+        const note = (at: string) => () => void (seen[at] = read(id)?.tag);
+        onCleanup(note("cleanupBefore"));
+        useTrait(trait, { tag: "unit" });
+        onCleanup(note("cleanupAfter"));
+        onDestroy(note("destroy"));
+      });
+      await install(engine, Unit);
+      const id = spawn(engine, Unit);
+      engine.destroyEntity(id);
+      expect({ ...seen, gone: read(id) }).toEqual({
+        destroy: "unit",
+        cleanupBefore: "unit",
+        cleanupAfter: "unit",
+        gone: undefined,
+      });
     }));
 
   it("names and repeats", () =>
