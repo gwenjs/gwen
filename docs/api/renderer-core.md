@@ -541,25 +541,7 @@ The `screenService` host. `devicePixelRatio` is `1` before any `setContainerSize
 - With no root, before the engine starts and after it stops, `out` gets the point as given, with a ratio of 1.
 - A CSS `rotate` of the game, or of an element around it, is not supported.
 
-```ts check
-import { definePlugin } from '@gwenjs/kit/plugin'
-
-export const PointerPlugin = definePlugin({ provides: [] }, () => ({
-  name: 'my-game:pointer',
-  requires: { services: ['screenService'] },
-  setup(engine) {
-    const screen = engine.inject('screenService')
-    // One object, written at each move.
-    const out = { x: 0, y: 0, scaleX: 1, scaleY: 1 }
-    const onMove = (event: PointerEvent): void => {
-      screen.toGamePoint?.(event.clientX, event.clientY, out)
-      // out.x, out.y: the pointer, in game pixels
-    }
-    window.addEventListener('pointermove', onMove)
-    engine.hooks.hook('engine:stop', () => window.removeEventListener('pointermove', onMove))
-  },
-}))
-```
+Example: read `screen = engine.inject('screenService')` once, keep one `const out = { x: 0, y: 0, scaleX: 1, scaleY: 1 }`, and call `screen.toGamePoint?.(event.clientX, event.clientY, out)` in your `pointermove` listener. Each move writes the same `out`: `out.x` and `out.y` are the pointer in the game.
 
 ## Save storage
 
