@@ -1,8 +1,10 @@
-// The literal shapes of 55c8868f8. A plain module may gain an optional `modules` key, nothing else.
+// The literal shapes of 55c8868f8. A plain module may gain an optional `modules` key. It may also
+// have the optional `constantCalls` key. Nothing else.
 import { defineGwenModule, type GwenModuleCall } from "@gwenjs/kit/module";
 import type {
   DeepPartial,
   GwenConfigIssue,
+  GwenConstantCall,
   GwenImplements,
   GwenKit,
   GwenModule,
@@ -25,6 +27,7 @@ interface BaseCall {
 interface BaseDefinition {
   meta: { name: string; configKey?: string; version?: string; coreBuild?: { id: string } };
   implements?: GwenImplements;
+  constantCalls?: readonly GwenConstantCall[];
   defaults?: DeepPartial<Options>;
   features?: readonly GwenModuleFeature[] | FeaturesFn;
   validate?(options: Options): readonly GwenConfigIssue[];
