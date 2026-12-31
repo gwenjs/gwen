@@ -243,24 +243,29 @@ export function prebundlePlugin(
         cache = `${config.cacheDir}/`;
       });
     },
-    // Before the first run of the optimizer: it fails the start on an `include` not exported.
-    async buildStart() {
-      const { environment } = this;
-      if (environment.mode !== "dev" || environment.name !== "client") return;
-      const from = join(root, "package.json");
-      const found = await Promise.all(
-        imported.map((src) => this.resolve(src, from, { skipSelf: true }).catch(() => null)),
-      );
-      const missing = imported.filter((_, index) => found[index] === null);
-      const { optimizeDeps } = environment.config;
-      optimizeDeps.include = (optimizeDeps.include ?? []).filter((id) => !missing.includes(id));
-      swap.hold(() => {
-        for (const name of new Set(missing.map(packageName))) {
-          environment.logger.warn(
-            `[gwen-vite] The package "${name}" does not resolve: install it, build it or check its "exports".`,
-          );
-        }
-      });
+    // After each other `buildStart`, which can fill what its `resolveId` reads. Still before the
+    // first run of the optimizer: it fails the start on an `include` not exported.
+    buildStart: {
+      order: "post",
+      sequential: true,
+      async handler() {
+        const { environment } = this;
+        if (environment.mode !== "dev" || environment.name !== "client") return;
+        const from = join(root, "package.json");
+        const found = await Promise.all(
+          imported.map((src) => this.resolve(src, from, { skipSelf: true }).catch(() => null)),
+        );
+        const missing = imported.filter((_, index) => found[index] === null);
+        const { optimizeDeps } = environment.config;
+        optimizeDeps.include = (optimizeDeps.include ?? []).filter((id) => !missing.includes(id));
+        swap.hold(() => {
+          for (const name of new Set(missing.map(packageName))) {
+            environment.logger.warn(
+              `[gwen-vite] The package "${name}" does not resolve: install it, build it or check its "exports".`,
+            );
+          }
+        });
+      },
     },
     resolveId(id, importer, options) {
       const linked = id.startsWith(LINKED_ENTRY);
