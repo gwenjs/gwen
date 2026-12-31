@@ -366,6 +366,20 @@ The test expects `[]` from `checkHud(page, { density })`, of `@gwenjs/plugin-con
 - `viewports`: two viewports, then only the second one, change nothing.
 - `click`: a click on a text reaches what is under it. This case reads no pixel: the page compares what is hit at that point with and without the text.
 
+## Clock suite {#clock}
+
+A package of animated pictures runs this suite, with the renderer of its choice. It checks on the pixels that a clip follows the game time, [`engine.timeScale`](/api/core). Make a test app like that of the drawing suite, in its own folder, with no `under.ts` and no `cover.ts`. Its config brings a module that implements `visual`. In `src/scenes/main.ts`, the content of the main scene is `clockPage(play)`: `clockPage` comes from `@gwenjs/plugin-conformance/clock-page`, and `play` is your sprite function.
+
+The page calls `play(sheet, "run")` in the factory of an actor. The sheet has an `image` (a PNG data url, one plain colour a cell), `frame`, `columns`, `pixelated`, the width `w` and `clips.run`, with its `frames` and its `fps`. The page despawns the actor after its case: its picture must go with it.
+
+The test expects `[]` from `checkClock(page, { density })`, of `@gwenjs/plugin-conformance/clock`, at density 1 and 2. The viewport is `DRAWING_VIEWPORT`, of the same entry, and `deviceScaleFactor` is the density.
+
+For each case the page sets the speed, creates a new actor, counts game time, then stops it. No case waits for a number of seconds, so a slow CI gets the same answer for a clip that follows the game time. A clip on the wall clock goes on until the screenshot: at speed 0, it may by chance be back on the first cell. The check reads the cell by its colour, wherever it is drawn, in the pixels that differ from the page before any case. A cell is seen from a quarter of the pixels of the sprite. Each finding has the code `CONFORMANCE:DRAWING` and names a case. One with no case name says why the page was not read.
+
+- `speed-1`: at speed 1, the clip shows the cell of its game time, after it started again.
+- `speed-half`: at speed 0.5, the clip plays half as fast.
+- `speed-0`: at speed 0, the clip stays on its first cell.
+
 ## Errors {#errors}
 
 Every finding has a code with the prefix `CONFORMANCE`. Each code has a cause and a fix in the [errors reference](/api/errors). This table maps each check to its codes.
@@ -389,7 +403,7 @@ Every finding has a code with the prefix `CONFORMANCE`. Each code has a cause an
 | `kit-names` | [`CONFORMANCE:KIT_NAME`](/api/errors#conformance-kit-name) |
 | `manifest`, `RD1` | [`CONFORMANCE:MANIFEST`](/api/errors#conformance-manifest), [`CONFORMANCE:EXTENSION_OFFICIAL`](/api/errors#conformance-extension-official), [`CONFORMANCE:BASE_NOT_EXTENSIBLE`](/api/errors#conformance-base-not-extensible) |
 | `lockfile` | [`CONFORMANCE:LOCKFILE_DRIFT`](/api/errors#conformance-lockfile-drift) |
-| `checkDrawing`, `checkHud` | [`CONFORMANCE:DRAWING`](/api/errors#conformance-drawing) |
+| `checkDrawing`, `checkHud`, `checkClock` | [`CONFORMANCE:DRAWING`](/api/errors#conformance-drawing) |
 | `lockfile` (no lockfile, a `lockfileVersion` other than 9.0, a ref that does not resolve), a bad `profile` from a JS caller, a bad runtime spec | [`CONFORMANCE:INVALID_SPEC`](/api/errors#conformance-invalid-spec) |
 | `R1` | [`CONFORMANCE:RUNTIME_SHAPE`](/api/errors#conformance-runtime-shape) |
 | `R2`, `R10`, `RX6` | [`CONFORMANCE:RUNTIME_REQUIRES`](/api/errors#conformance-runtime-requires) |

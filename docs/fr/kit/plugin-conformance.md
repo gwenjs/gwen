@@ -366,6 +366,20 @@ Le test attend `[]` de `checkHud(page, { density })`, de `@gwenjs/plugin-conform
 - `viewports` : deux viewports, puis le second seul, ne changent rien.
 - `click` : un clic sur un texte atteint ce qui est dessous. Ce cas ne lit aucun pixel : la page compare ce qui est touché à ce point avec et sans le texte.
 
+## Suite d'horloge {#clock}
+
+Un paquet d'images animées lance cette suite, avec le renderer de son choix. Elle vérifie sur les pixels qu'un clip suit le temps de jeu, [`engine.timeScale`](/fr/api/core). Faites une application de test comme celle de la suite de dessin, dans son propre dossier, sans `under.ts` ni `cover.ts`. Sa config apporte un module qui implémente `visual`. Dans `src/scenes/main.ts`, le contenu de la scène principale est `clockPage(play)` : `clockPage` vient de `@gwenjs/plugin-conformance/clock-page`, et `play` est votre fonction de sprite.
+
+La page appelle `play(sheet, "run")` dans la fabrique d'un acteur. La planche a une `image` (une url de données PNG, une couleur unie par case), `frame`, `columns`, `pixelated`, la largeur `w` et `clips.run`, avec ses `frames` et ses `fps`. La page retire l'acteur après son cas : son image doit partir avec lui.
+
+Le test attend `[]` de `checkClock(page, { density })`, de `@gwenjs/plugin-conformance/clock`, aux densités 1 et 2. La fenêtre est `DRAWING_VIEWPORT`, de la même entrée, et `deviceScaleFactor` vaut la densité.
+
+Pour chaque cas, la page règle la vitesse, crée un nouvel acteur, compte le temps de jeu, puis l'arrête. Aucun cas n'attend un nombre de secondes : une CI lente obtient la même réponse pour un clip qui suit le temps de jeu. Un clip à l'horloge murale avance jusqu'à la capture : à la vitesse 0, il peut par hasard être revenu à la première case. La vérification lit la case à sa couleur, où qu'elle soit dessinée, dans les pixels qui diffèrent de la page d'avant tout cas. Une case est vue à partir d'un quart des pixels du sprite. Chaque constat a le code `CONFORMANCE:DRAWING` et nomme un cas. Un constat sans nom de cas dit pourquoi la page n'a pas été lue.
+
+- `speed-1` : à la vitesse 1, le clip montre la case de son temps de jeu, après avoir recommencé.
+- `speed-half` : à la vitesse 0.5, le clip va deux fois moins vite.
+- `speed-0` : à la vitesse 0, le clip reste sur sa première case.
+
 ## Erreurs {#errors}
 
 Chaque constat a un code avec le préfixe `CONFORMANCE`. Chaque code a une cause et un correctif dans la [référence des erreurs](/fr/api/errors). Ce tableau relie chaque vérification à ses codes.
@@ -389,7 +403,7 @@ Chaque constat a un code avec le préfixe `CONFORMANCE`. Chaque code a une cause
 | `kit-names` | [`CONFORMANCE:KIT_NAME`](/fr/api/errors#conformance-kit-name) |
 | `manifest`, `RD1` | [`CONFORMANCE:MANIFEST`](/fr/api/errors#conformance-manifest), [`CONFORMANCE:EXTENSION_OFFICIAL`](/fr/api/errors#conformance-extension-official), [`CONFORMANCE:BASE_NOT_EXTENSIBLE`](/fr/api/errors#conformance-base-not-extensible) |
 | `lockfile` | [`CONFORMANCE:LOCKFILE_DRIFT`](/fr/api/errors#conformance-lockfile-drift) |
-| `checkDrawing`, `checkHud` | [`CONFORMANCE:DRAWING`](/fr/api/errors#conformance-drawing) |
+| `checkDrawing`, `checkHud`, `checkClock` | [`CONFORMANCE:DRAWING`](/fr/api/errors#conformance-drawing) |
 | `lockfile` (pas de lockfile, un `lockfileVersion` autre que 9.0, une ref qui ne se résout pas), un `profile` invalide venant d'un appelant JS, une spec runtime invalide | [`CONFORMANCE:INVALID_SPEC`](/fr/api/errors#conformance-invalid-spec) |
 | `R1` | [`CONFORMANCE:RUNTIME_SHAPE`](/fr/api/errors#conformance-runtime-shape) |
 | `R2`, `R10`, `RX6` | [`CONFORMANCE:RUNTIME_REQUIRES`](/fr/api/errors#conformance-runtime-requires) |

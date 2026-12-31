@@ -1,4 +1,4 @@
-/** The sheet of `clockPage` and its cases. */
+/** The sheet of `clockPage` and its cases, read by the page and by `checkClock`. */
 import type { AssetRef } from "@gwenjs/schema";
 import type { Rgb } from "../drawing/cases.js";
 
@@ -18,7 +18,7 @@ export interface ClockSheet {
 }
 
 /** The colour of each cell, in the order of the sheet: far from each other, white and black. */
-const COLOURS: readonly Rgb[] = [
+export const COLOURS: readonly Rgb[] = [
   [255, 0, 0],
   [0, 255, 0],
   [0, 0, 255],
@@ -54,3 +54,9 @@ export const CASES = [
 
 /** The fewest steps of a case: 60 steps of 1/60 s are a second, four cells of the clip. */
 export const STEPS = 60;
+
+/** The cell of "run" after `seconds` of game time. The margin makes up for a sum of steps. */
+export function cellAt(seconds: number): number {
+  const { frames, fps } = SHEET.clips.run;
+  return frames[Math.floor(seconds * fps + 1e-6) % frames.length] ?? 0;
+}
