@@ -179,6 +179,13 @@ describe("ScreenPlugin, a size the observer reports", () => {
     expect(a.log).toEqual(["resize 500x300@1", "camera pass 500x300", "renderViews"]);
     expect(ticks).toBe(0);
 
+    // A picture with a step gives it before that step reads it.
+    let stepped: [number, number] | undefined;
+    a.engine.hooks.hook("engine:update", () => void (stepped = a.pixels()));
+    observed(container, 600, 300);
+    await a.engine.advance(1 / 60);
+    expect([ticks, stepped]).toEqual([1, [600, 300]]);
+
     // With no render host, `useScreen()` has it in the render of that picture.
     const html = document.documentElement;
     sizeOf(html, 800, 600);
