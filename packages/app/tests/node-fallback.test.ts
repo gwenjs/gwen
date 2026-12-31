@@ -1,0 +1,221 @@
+/** `node-fallback.ts` on real files in a plain Node process: under Vitest an `import()` is Vite's. */
+
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, expect, it } from "vitest";
+
+const TIMEOUT = 60_000;
+const REGISTER = new URL("../../vite/tests/fixtures/one-loader/register.mjs", import.meta.url).href;
+const CHILD = fileURLToPath(new URL("fixtures/node-fallback/child.mjs", import.meta.url));
+
+const bases: string[] = [];
+
+afterEach(() => {
+  for (const base of bases.splice(0)) rmSync(base, { recursive: true, force: true });
+});
+
+/** A folder that holds `files`, a module by default. */
+function folder(files: Readonly<Record<string, string>>): string {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-node-fallback-")));
+  bases.push(root);
+  const all = { "package.json": '{ "type": "module" }', "ready.ts": "export {};\n", ...files };
+  for (const [name, text] of Object.entries(all)) {
+    mkdirSync(dirname(join(root, name)), { recursive: true });
+    writeFileSync(join(root, name), text);
+  }
+  return root;
+}
+
+interface Thrown {
+  readonly error?: { readonly message: string; readonly stack: string };
+}
+
+interface Told extends Thrown {
+  readonly node?: Record<string, unknown>;
+  readonly byJiti?: Record<string, unknown>;
+  readonly errors?: Record<string, Thrown & { readonly read?: unknown }>;
+  readonly imported?: number;
+  readonly registered?: number;
+  readonly read?: unknown;
+}
+
+function child(job: { run: string; root: string; files?: readonly string[] }): Told {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !key.startsWith("VITEST") && key !== "NODE_ENV" && key !== "NODE_OPTIONS",
+    ),
+  );
+  const done = spawnSync(process.execPath, ["--import", REGISTER, CHILD, JSON.stringify(job)], {
+    cwd: job.root,
+    encoding: "utf8",
+    env: { ...env, GWEN_DEV: String(__GWEN_DEV__) },
+  });
+  const last = done.stdout.trim().split("\n").at(-1) ?? "";
+  if (!last.startsWith("{"))
+    throw new Error(`The child said nothing.\n${done.stdout}${done.stderr}`);
+  return JSON.parse(last) as Told;
+}
+
+/** An enum: Node cannot strip the file that holds it, so jiti transforms it. */
+const HARD = "enum H { h = 1 }\n";
+
+const SOURCES: Readonly<Record<string, string>> = {
+  "m.ts": "export default 1;\nexport const x = 2;\n",
+  "star.ts": "export const s1 = 1;\nexport const s2 = 2;\n",
+  "types.ts": "export type Iface = number;\n",
+  "d.json": '{ "k": 3 }',
+  "node_modules/cj/package.json": '{ "name": "cj", "main": "./index.cjs" }',
+  "node_modules/cj/index.cjs": "exports.named = 1;\nexports.other = 2;\n",
+};
+
+/** Each shape of a file: its text, then the names and values it gives. */
+const SHAPES: Readonly<Record<string, readonly [string, unknown]>> = {
+  "value.ts": ["export default 5;\n", { default: 5 }],
+  "function.ts": ["export default function () {}\n", { default: "function" }],
+  "class.ts": ["export default class {}\n", { default: "function" }],
+  "async.ts": ["export default async () => 1;\n", { default: "function" }],
+  "as-default.ts": [
+    "const v = 2;\nexport { v as default, v as other };\n",
+    { default: 2, other: 2 },
+  ],
+  "named.ts": [
+    "export const a = 1, b = 2;\nexport function f() {}\nexport class C {}\n" +
+      "export const { d, e: g } = { d: 3, e: 4 };\nexport var w = 5, z: number;\n" +
+      "const h = 6;\nexport { h as i };\n",
+    { C: "function", a: 1, b: 2, d: 3, f: "function", g: 4, i: 6, w: 5, z: "undefined" },
+  ],
+  "from.ts": [
+    'export { x, x as y } from "./m.ts";\nexport { default } from "./m.ts";\n' +
+      'export * as deep from "./m.ts";\nexport * from "./star.ts";\n',
+    { deep: { default: 1, x: 2 }, default: 1, s1: 1, s2: 2, x: 2, y: 2 },
+  ],
+  "live.ts": [
+    "export let n = 0;\nexport const callInc = () => {\n  n += 1;\n  return n;\n};\n",
+    { callInc: 1, n: 1 },
+  ],
+  "enums.ts": [
+    "export enum E { a = 1 }\nexport const enum C { z = 2 }\nexport const cz = C.z;\n" +
+      "export namespace NS { export const q = 1 }\n",
+    { C: { 2: "z", z: 2 }, E: { 1: "a", a: 1 }, NS: { q: 1 }, cz: 2 },
+  ],
+  "property.ts": [
+    "class P {\n  constructor(public x: number) {}\n}\nexport const p = new P(3);\n",
+    { p: { x: 3 } },
+  ],
+  "types-only.ts": [
+    'import type { Iface } from "./types.ts";\nexport type { Iface };\n' +
+      "export interface Shape {}\nexport declare const ghost: number;\nexport const t: Iface = 1;\n",
+    { t: 1 },
+  ],
+  "typed-import.ts": [
+    'import { Iface } from "./types.ts";\nexport const t: Iface = 1;\n',
+    { t: 1 },
+  ],
+  "imports.ts": [
+    'import def, { x } from "./m.ts";\nimport * as ns from "./m.ts";\n' +
+      'import * as path from "node:path";\nimport { basename } from "node:path";\n' +
+      'import cj, { named } from "cj";\nimport data from "./d.json" with { type: "json" };\n' +
+      'export const all = [def, x, ns.x, path.posix.basename("/a/b"), basename("/c/d")];\n' +
+      "export const common = [cj.other, named, data.k];\n" +
+      'export const callDynamic = async () => (await import("./m.ts")).default;\n' +
+      'export const callJson = async () => (await import("./d.json", { with: { type: "json" } })).default.k;\n',
+    { all: [1, 2, 2, "b", "d"], callDynamic: 1, callJson: 3, common: [2, 1, 3] },
+  ],
+  "meta.ts": [
+    'export const url = import.meta.url.endsWith("/meta.ts");\n' +
+      'export const resolved = import.meta.resolve("./m.ts").endsWith("/m.ts");\n' +
+      "export const later = await Promise.resolve(7);\n",
+    { later: 7, resolved: true, url: true },
+  ],
+  "cycle.ts": [
+    'import { callBack } from "./round.ts";\nexport const one = 1;\nexport const callRound = () => callBack();\n',
+    { callRound: 2, one: 1 },
+  ],
+  "locals.ts": [
+    'import { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);\n' +
+      "const exports = { z: 1 };\nconst module = 2;\nconst __filename = 3;\n" +
+      "export const l = [typeof require, exports.z, module, __filename];\n",
+    { l: ["function", 1, 2, 3] },
+  ],
+  "comment.ts": ["// a first line that is a comment\nexport const c = 1;\n", { c: 1 }],
+  "shebang.ts": ["#!/usr/bin/env node\nexport const s = 1;\n", { s: 1 }],
+  "text.ts": [
+    '// export const fake = 1; import "nope"; require("nope")\n' +
+      '/* Object.defineProperty(exports, "fake2", {}) */\n' +
+      "export const quoted = 'exports.fake3 = 1; require(\"nope\")';\n" +
+      'export const tpl = `exports.fake4 = ${1} require("nope")`;\n' +
+      'export const pattern = /require\\("nope"\\)/.source;\n',
+    {
+      pattern: 'require\\("nope"\\)',
+      quoted: 'exports.fake3 = 1; require("nope")',
+      tpl: 'exports.fake4 = 1 require("nope")',
+    },
+  ],
+  "unicode.ts": ["export const café = 1;\nexport const π = 3;\n", { café: 1, π: 3 }],
+};
+
+it.runIf(__GWEN_DEV__)("transformed shapes", { timeout: TIMEOUT }, () => {
+  const hard = Object.entries(SHAPES).map(([file, [text]]) => [file, text + HARD]);
+  const round =
+    'import { one } from "./cycle.ts";\nexport const callBack = () => one + 1;\n' + HARD;
+  const root = folder({ ...SOURCES, ...Object.fromEntries(hard), "round.ts": round });
+  const told = child({ run: "shapes", root, files: Object.keys(SHAPES) });
+  const wanted = Object.fromEntries(
+    Object.entries(SHAPES).map(([file, [, values]]) => [file, values]),
+  );
+  expect(told.node).toEqual(wanted);
+  // What `jiti.import()` of the same files gives: the same names and values.
+  expect(told.byJiti).toEqual(wanted);
+});
+
+it.runIf(__GWEN_DEV__)("error lines", { timeout: TIMEOUT }, () => {
+  const root = folder({
+    "hard.ts": `// line 1\n${HARD}\nthrow new Error("boom");\n`,
+    "later.ts": `${HARD}export function fail() {\n  throw new Error("later");\n}\n`,
+    "easy.ts": "const a: number = 1;\nthrow new Error(`easy ${a}`);\n",
+    "plain.ts":
+      'export const text = "enum E";\n// enum F {}\nexport function f(a: number) {}\n' +
+      "export const callText = () => f.toString();\n",
+  });
+  const files = ["hard.ts", "later.ts", "easy.ts", "plain.ts"];
+  const { errors } = child({ run: "errors", root, files });
+  expect(errors?.["hard.ts"]?.error?.stack).toContain(`${join(root, "hard.ts")}:4:`);
+  expect(errors?.["later.ts"]?.error?.stack).toContain(`${join(root, "later.ts")}:3:`);
+  expect(errors?.["easy.ts"]?.error?.stack).toContain(`${join(root, "easy.ts")}:2:`);
+  // A file Node strips is untouched: its types are blanked by Node, not printed again.
+  expect(errors?.["plain.ts"]?.read).toMatchObject({ callText: "function f(a        ) {}" });
+});
+
+const ODD = { "odd.ts": "const o = { a: 1 };\nexport = o;\n" };
+
+/** The error of a text of jiti that the reader does not know. */
+function unknown(): { readonly message: string; readonly file: string } {
+  const root = folder(ODD);
+  const told = child({ run: "errors", root, files: ["odd.ts"] });
+  return { message: told.errors?.["odd.ts"]?.error?.message ?? "", file: join(root, "odd.ts") };
+}
+
+it.runIf(__GWEN_DEV__)("unknown jiti text", { timeout: TIMEOUT }, () => {
+  const { message, file } = unknown();
+  expect(message).toContain(file);
+  expect(message).toContain("jiti 2.6.1");
+});
+
+it.runIf(__GWEN_DEV__)("pinned jiti", { timeout: TIMEOUT }, () => {
+  const made = /jiti (\d+\.\d+\.\d+)/.exec(unknown().message)?.[1];
+  const manifest = readFileSync(new URL("../package.json", import.meta.url), "utf8");
+  const pinned = /"jiti": "([^"]+)"/.exec(manifest)?.[1];
+  expect(
+    pinned,
+    `jiti changed: run \`vitest run tests/node-fallback.test.ts\`, then set JITI in node-fallback-transform.ts`,
+  ).toBe(made);
+});
+
+it.runIf(__GWEN_DEV__)("two copies", { timeout: TIMEOUT }, () => {
+  const root = folder({ "hard.ts": `export const v = 1;\n${HARD}` });
+  const told = child({ run: "copies", root });
+  expect(told).toEqual({ imported: 0, registered: 1, read: { v: 1 } });
+});
