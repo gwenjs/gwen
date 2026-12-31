@@ -115,6 +115,15 @@ Object.assign(globalThis, { game: Bullet });
     expect(bundle).toMatch(/["'`]Bullet["'`]/);
     // `Gun` needs `Bullet` by its `deps`, `Room` is a layout that uses `Lamp`.
     expect(bundle).not.toMatch(/["'`](?:Gun|Lamp|Room)["'`]/);
+
+    const { code: again } = await buildKit({ root: AGAIN });
+    const other = `
+import { OneMover } from "demo-kit";
+Object.assign(globalThis, { game: OneMover });
+`;
+    // A default export and two wrapped actors, unused too.
+    const rest = await buildGame(again, other, "production");
+    expect(rest).not.toMatch(/["'`](?:three-|Wrapped["'`]|Cast["'`])/);
   });
 
   it("gwen units leave a compiled kit as is", async () => {
@@ -130,7 +139,12 @@ Object.assign(globalThis, { game: Bullet });
       expect(code).toContain('defineSystem("TwoMover",');
       expect(code).toContain('__layoutName__: "TwoRoom"');
       expect(code).toMatch(/_gwen_q0/);
-      expect(await readAgain(join(AGAIN, "dist/index.js"), code)).toBe(code);
+      // The default exports and the wrapped calls, a bare `var` once bundled.
+      expect(code).toContain('defineActor("three-');
+      expect(code).toContain('defineActor("Wrapped",');
+      expect(code).toContain('defineActor("Cast",');
+      expect(code).toContain("definePrefab([])");
+      await expect(readAgain(join(AGAIN, "dist/index.js"), code)).resolves.toBe(code);
     }
   });
 
