@@ -98,7 +98,7 @@ async function medianBytes(run: () => Promise<void>, ops: number): Promise<numbe
 }
 
 // The measured `enter` registers nothing. The second actor shows that what an `enter` does register
-// ends with its state.
+// ends with its state: its `onDisable` stays silent
 test("an acquire and a release of a pooled useStates actor allocate no more", async () => {
   const useStates = await loadUseStates();
   const handle = await createRealEngine({ variant: "light", maxEntities: 16_384 });
