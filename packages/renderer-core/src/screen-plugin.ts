@@ -29,11 +29,11 @@
 
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import { definePlugin, type GwenPluginDeclaration } from "@gwenjs/kit/plugin";
-import { elementSizeProvider, StaticSizeProvider } from "./screen-size-providers.js";
+import { elementSizeProvider, holdObserved, StaticSizeProvider } from "./screen-size-providers.js";
 import type { ScreenSizeProvider } from "./screen-size-providers.js";
 import { ScreenErrorCodes } from "./screen-errors.js";
 import { ScreenServiceImpl } from "./screen-service.js";
-import { LayerManager } from "./layer-manager.js";
+import { LayerManager, setHeldSize } from "./layer-manager.js";
 import { indexedDbStorage } from "./indexed-db-storage.js";
 import { SAVE_STORAGE } from "./save-feature.js";
 
@@ -109,8 +109,14 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
 
     // The last size and dpr sent to the renderers: the same three are not sent again.
     let sent: string | undefined;
+    // The size a `ResizeObserver` reported. A canvas that takes it loses its picture, so it waits
+    // for the next one, which draws it.
+    let held: { width: number; height: number; dpr: number | undefined } | undefined;
+    // True once an element provider takes part: its `getSize()` is then ahead of the renderers.
+    let ofElement = false;
     // Record the size, then send it with its dpr to every renderer of the render host.
     const applySize = (width: number, height: number, dpr?: number): void => {
+      held = undefined; // a later size stands
       service.setContainerSize(width, height, dpr);
       const layers = engine.tryInject("layerManager");
       if (!(layers instanceof LayerManager)) return;
@@ -120,6 +126,9 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
       sent = next;
       layers.resize(width, height, ratio);
     };
+    const giveHeld = (): void => {
+      if (held !== undefined) applySize(held.width, held.height, held.dpr);
+    };
 
     engine.hooks.hook("engine:init", () => {
       const provider = resolveSizeProvider();
@@ -128,6 +137,18 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
       // Apply initial size
       const { width, height, dpr } = provider.getSize();
       applySize(width, height, dpr);
+
+      // Before the next picture reads it: at its first step, or at its render when it has none.
+      holdObserved(applySize, () => {
+        ofElement = true;
+        return (width, height, dpr) => {
+          held = { width, height, dpr };
+        };
+      });
+      engine.hooks.hook("engine:tick", giveHeld);
+      const layers = engine.tryInject("layerManager");
+      if (layers instanceof LayerManager) setHeldSize(layers, giveHeld);
+      else engine.hooks.hook("engine:render", giveHeld);
 
       // Subscribe to resize events — cleanup on engine:stop
       const cleanup = provider.subscribe(applySize);
@@ -140,7 +161,10 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
     // no provider yet: the size is applied at engine:init.
     const refreshPixels = (): void => {
       if (sizeProvider === undefined) return;
-      const { width, height } = sizeProvider.getSize();
+      // An element keeps the size last given to the renderers, until the next one.
+      const { width, height } = ofElement
+        ? { width: service.cw, height: service.ch }
+        : sizeProvider.getSize();
       service.setContainerSize(width, height);
     };
     engine.hooks.hook("viewport:add", refreshPixels);
