@@ -30,6 +30,13 @@ interface Placed {
 const frames = (): Promise<void> =>
   new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 
+/** `replace` of a scene that the game does not have. Any other error is that of a scene that failed. */
+const isUnknownScene = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  error.code === "CORE:SCENE_UNKNOWN";
+
 /**
  * The content of the main scene and of the scene "drawing-under": together they draw every case
  * with `useBox` and `useImage`. Each tells by its name which part it plays.
@@ -87,7 +94,9 @@ export function drawingPage({ useBox, useImage, preloadImage }: VisualEntry): ()
     const drawn = useActor(Drawn);
     const scenes = useScenes();
     if (useOwnerScene() === UNDER) {
-      onEnter((_, { from }) => {
+      onEnter((_, { from, fresh }) => {
+        // Woken: the page failed to enter over it. Pushed again, it would fail and wake in a loop.
+        if (!fresh) return;
         for (const each of placed) if (each.actor.state === "under") drawn.spawn(each);
         // Its look is on the screen first. Then the page is pushed over it, and it sleeps.
         if (from !== null) void frames().then(() => scenes.push(from));
@@ -99,9 +108,17 @@ export function drawingPage({ useBox, useImage, preloadImage }: VisualEntry): ()
       // The page first gives its place to the scene under it, which pushes it again.
       if (!scenes.sleeping.includes(UNDER)) {
         const missing = (): void => void Object.assign(globalThis, { __gwenDrawing: "under" });
-        // Back from that scene, and it does not sleep.
-        if (from === UNDER) missing();
-        else void frames().then(() => scenes.replace(UNDER).catch(missing));
+        // In the history, that scene entered and does not sleep. From it but not there, it failed to
+        // enter and the page is back: the page stays not ready.
+        if (scenes.history.includes(UNDER)) missing();
+        else if (from !== UNDER) {
+          void frames().then(() =>
+            scenes.replace(UNDER).catch((error: unknown) => {
+              if (!isUnknownScene(error)) throw error;
+              missing();
+            }),
+          );
+        }
         return;
       }
       const loaded = Promise.all(PICTURES.map((picture) => preloadImage(picture)));
