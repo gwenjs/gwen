@@ -11,6 +11,7 @@
  * @module
  */
 
+import type { GwenConstantCall } from "./constant-call.js";
 import type { GwenBroughtModules } from "./module-slots";
 import type { DeepPartial } from "./config.js";
 import type { GwenImplements } from "./contract-entries.js";
@@ -364,6 +365,15 @@ export interface GwenModuleDefinition<Options extends object = Record<string, ne
    * `setup`. Two modules for one entry need a choice in `contracts` of `gwen.config.ts`.
    */
   implements?: GwenImplements;
+
+  /**
+   * The calls of the module that take constant data, see {@link GwenConstantCall}. Data, read
+   * without running `setup` and checked for shape: a wrong entry, or a name used twice, is an
+   * `APP:CONFIG_INVALID` issue. `GwenApp.constantCalls` lists them.
+   *
+   * Nothing calls `check` yet: a wrong value of a call does not stop the build.
+   */
+  constantCalls?: readonly GwenConstantCall[];
 
   /**
    * Default option values.

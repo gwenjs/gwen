@@ -76,6 +76,8 @@
       "GwenBuildHooks",
       "GwenCallSite",
       "GwenConfigIssue",
+      "GwenConstantCall",
+      "GwenConstantReport",
       "GwenContractEntries",
       "GwenCoreBuildName",
       "GwenDisposable",
