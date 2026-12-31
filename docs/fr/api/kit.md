@@ -305,7 +305,6 @@ L'API de build passée à `setup()` :
 | `'build:done'` | Après la fin du build |
 | `'module:before'` | Avant le setup d'un module |
 | `'module:done'` | Après le setup d'un module |
-| `'vite:extendConfig'` | Quand la config Vite est assemblée |
 
 #### AutoImport
 

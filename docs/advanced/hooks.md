@@ -329,7 +329,7 @@ Built-in hooks use the `engine:` and `entity:` prefixes, so anything else is saf
 
 ## Build Hooks
 
-Build hooks fire during the build/dev server startup in Node.js environments. They're used by modules to integrate with the Vite config or perform setup before the game loads.
+Build hooks fire during the build/dev server startup in Node.js environments. They're used by modules to perform setup before the game loads.
 
 **Build hooks are Node.js only** — they don't fire in the browser.
 
@@ -339,7 +339,6 @@ Build hooks fire during the build/dev server startup in Node.js environments. Th
 | `build:done` | All modules have setup; build is complete |
 | `module:before` | A single module's setup is about to run |
 | `module:done` | A single module's setup completes |
-| `vite:extendConfig` | A module extends the Vite config |
 
 Use them in `gwen.config.ts`:
 

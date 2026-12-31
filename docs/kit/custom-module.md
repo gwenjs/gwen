@@ -466,10 +466,6 @@ gwen.hook('module:done', (mod) => {
 gwen.hook('build:done', () => {
   console.log('Build complete!')
 })
-
-gwen.hook('vite:extendConfig', (config) => {
-  console.log('Vite config was extended')
-})
 ```
 
 ## Module in Project

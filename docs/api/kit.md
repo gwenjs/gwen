@@ -307,7 +307,6 @@ Available build-time hook events:
 | `'build:done'` | After the build completes |
 | `'module:before'` | Before a module's setup runs |
 | `'module:done'` | After a module's setup completes |
-| `'vite:extendConfig'` | When Vite config is being assembled |
 
 #### AutoImport
 

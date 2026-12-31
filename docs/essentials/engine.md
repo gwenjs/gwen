@@ -91,26 +91,26 @@ import { defineConfig } from '@gwenjs/app'
 export default defineConfig({
   vite: {
     resolve: {
-      alias: { '~assets': './src/assets' },
+      alias: { '~assets': '/src/assets' },
     },
   },
 })
 ```
 
-For programmatic or conditional config, use the build hook:
+For programmatic or conditional config, compute the value first, then give it to `vite`:
 
 ```ts check
 import { defineConfig } from '@gwenjs/app'
 
+const folders = ['assets']
+const alias = Object.fromEntries(folders.map((name) => [`~${name}`, `/src/${name}`]))
+
 export default defineConfig({
-  hooks: {
-    'vite:extendConfig': (config) => {
-      // `config` is a plain record: this replaces any `resolve` set before.
-      config.resolve = { alias: { '~assets': './src/assets' } }
-    },
-  },
+  vite: { resolve: { alias } },
 })
 ```
+
+In a module, use [`kit.extendViteConfig`](/advanced/vite-config#from-a-module) instead.
 
 ## Accessing the Engine at Runtime
 

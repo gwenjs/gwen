@@ -286,7 +286,7 @@ Les hooks intégrés utilisent les préfixes `engine:` et `entity:`, donc tout l
 
 ## Hooks de build
 
-Les hooks de build se déclenchent lors du démarrage du build/serveur de développement dans les environnements Node.js. Ils sont utilisés par les modules pour s'intégrer à la configuration Vite ou effectuer une configuration avant le chargement du jeu.
+Les hooks de build se déclenchent lors du démarrage du build/serveur de développement dans les environnements Node.js. Ils sont utilisés par les modules pour effectuer une configuration avant le chargement du jeu.
 
 **Les hooks de build sont uniquement Node.js** — ils ne se déclenchent pas dans le navigateur.
 
@@ -296,7 +296,6 @@ Les hooks de build se déclenchent lors du démarrage du build/serveur de dével
 | `build:done` | Tous les modules ont été configurés ; le build est complet |
 | `module:before` | La configuration d'un module unique est sur le point de s'exécuter |
 | `module:done` | La configuration d'un module unique se termine |
-| `vite:extendConfig` | Un module étend la configuration de Vite |
 
 Utilisez-les dans `gwen.config.ts` :
 
