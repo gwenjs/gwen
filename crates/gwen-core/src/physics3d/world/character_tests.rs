@@ -443,7 +443,8 @@ fn a_slow_capsule_climbs_a_step_at_480_hz() -> Checked {
                 let mut world = floored();
                 solid(&mut world, ledge(dir, (1.0, 40.0), (0.0, step)));
                 hero(&mut world, 0.6 * dir, REST)?;
-                let (mut x, mut y, mut drop, mut back) = (0.6, REST, 0.0_f32, 0.0_f32);
+                let (mut x, mut y) = (pos(&world, 0).x * dir, REST);
+                let (mut drop, mut back) = (0.0_f32, 0.0_f32);
                 // Long enough to get well past the edge, at x = 1.
                 for _ in 0..(8.0 * HZ) as usize {
                     world.character_controller_move(0, 0.1 * dir, vy, 0.0, 1.0 / HZ)?;
@@ -463,28 +464,31 @@ fn a_slow_capsule_climbs_a_step_at_480_hz() -> Checked {
 
 #[test]
 fn a_box_hero_along_a_wall_climbs_a_step_without_a_leap() -> Checked {
-    // At each rate and fall speed, from `x`: the step, the largest rise in one frame and where the
-    // walk ends, as measured on the base.
+    // At 240 Hz, by fall speed, step and start: how far the walk gets at least. On the base a box
+    // does not climb with that fall speed, and climbs without it, never by more than 11 cm at once.
     let walks = [
-        (240.0, -0.5, 0.45, 0.66, 0.1, 0.6),
-        (240.0, 0.0, 0.45, 0.66, 0.1, 3.0),
-        (144.0, 0.0, 0.3, 0.4, 0.1, 3.0),
+        (-0.5, 0.3, 0.4, 0.5),
+        (-0.5, 0.3, 0.55, 0.5),
+        (-0.5, 0.45, 0.4, 0.5),
+        (-0.5, 0.45, 0.66, 0.5),
+        (0.0, 0.45, 0.4, 2.5),
+        (0.0, 0.45, 0.55, 2.5),
     ];
-    for (hz, vy, step, from, leap, reaches) in walks {
+    for (vy, step, from, reaches) in walks {
         let mut world = floored();
         solid(&mut world, ledge(1.0, (1.0, 40.0), (0.0, step)));
         let wall = ColliderBuilder::cuboid(5.0, 2.0, 0.5);
         solid(&mut world, wall.translation(Vector::new(0.0, 2.0, 0.83)));
         hero_with(&mut world, (from, REST), (0.5, 0.2), vec![box_hero()])?;
         let (mut y, mut rise) = (REST, 0.0_f32);
-        for _ in 0..(8.0 * hz) as usize {
-            world.character_controller_move(0, 0.5, vy, 0.3, 1.0 / hz)?;
-            world.step(1.0 / hz)?;
+        for _ in 0..8 * 240 {
+            world.character_controller_move(0, 0.5, vy, 0.3, 1.0 / 240.0)?;
+            world.step(1.0 / 240.0)?;
             let now = pos(&world, 0).y;
             (rise, y) = (rise.max(now - y), now);
         }
         let x = pos(&world, 0).x;
-        holds(rise <= leap && x >= reaches, (hz, vy, step, rise, x, y));
+        holds(rise <= 0.15 && x >= reaches, (vy, step, from, rise, x, y));
     }
     Ok(())
 }

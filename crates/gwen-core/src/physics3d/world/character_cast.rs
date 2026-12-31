@@ -40,6 +40,9 @@ const LEVEL: Real = 0.0001;
 const TOUCH: Real = 0.001;
 /// In metres over `target_distance`: how far the contact at the place of a hit is looked for.
 const SLACK: Real = 0.01;
+/// In metres. A cast that lets a shape go this far past its contact is wrong. A smaller error is
+/// left: repaired, it shakes a character that hardly moves.
+const DEEP: Real = 0.001;
 
 /// Answers `cast_shapes` for a box `g1` against a shape `g2` with a box or a capsule in it that
 /// does not start deep inside, else `Unsupported`, so that the next dispatcher of a chain answers.
@@ -195,7 +198,7 @@ fn normals_of_contact(
 
 /// Parry can miss a round shape that starts at the target distance of an edge or a face and comes
 /// at it, or answer it late: the move then takes it through. `found` is what parry answered. The
-/// contact at the start replaces it when it stops the shape more than `SKIM` sooner.
+/// contact at the start replaces it when it stops the shape more than `DEEP` sooner.
 fn not_past_touch(
     found: Option<ShapeCastHit>,
     g1: &Cuboid,
@@ -212,8 +215,9 @@ fn not_past_touch(
     // How long the move takes to close what is left over the target.
     let time = ((contact.dist - options.target_distance) / toward).max(0.0);
     let comes = contact.dist > TOUCH && toward > ALONG * local_vel12.length();
-    let late = |hit: ShapeCastHit| (hit.time_of_impact - time) * toward > SKIM;
-    if !comes || time > options.max_time_of_impact || !found.is_none_or(late) {
+    // How far parry lets the shape go.
+    let reached = found.map_or(options.max_time_of_impact, |hit| hit.time_of_impact);
+    if !comes || (reached - time) * toward <= DEEP {
         return Ok(found);
     }
     Ok(Some(ShapeCastHit {
