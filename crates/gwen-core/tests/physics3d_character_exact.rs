@@ -140,7 +140,9 @@ fn meets_a_lying_capsule() -> Checked {
         let found = touch(&pos12, &slab(), hero)?;
         let truth = sampled(&pos12, &slab(), RISE) - f64::from(RADIUS);
         let off = (f64::from(found.dist) - truth).abs();
-        let right = off <= 1.0e-3 && sound(&found, &pos12, &slab(), RISE);
+        // Half the step of the sampling.
+        let within = if cfg!(miri) { 1.0e-3 } else { 5.0e-5 };
+        let right = off <= within && sound(&found, &pos12, &slab(), RISE);
         assert_eq!(right, true, "{pos12:?}, truth {truth}: {found:?}");
     }
     Ok(())
