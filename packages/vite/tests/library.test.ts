@@ -33,6 +33,17 @@ async function readAgain(id: string, code: string): Promise<string> {
   return read === null ? code : read.code;
 }
 
+/** Each chunk loop of the fixture `loop.ts` in a build, to the end of its callback, no indent. */
+function rowLoops(code: string): string[] {
+  const loops: string[] = [];
+  const head = "for (const chunk of kitSpots)";
+  for (let from = code.indexOf(head); from >= 0; from = code.indexOf(head, from + 1)) {
+    const lines = code.slice(from, code.indexOf("});", from)).split("\n");
+    loops.push(lines.map((line) => line.trim()).join("\n"));
+  }
+  return loops;
+}
+
 /** What a Node script that imports the built kit prints, with no define. */
 function runInNode(kit: string, nodeEnv: string | undefined): string {
   const script = `
@@ -181,12 +192,22 @@ export default defineActor(Card, () => ({}))`,
     }
   });
 
-  it("a kit keeps its chunk column reads", async () => {
+  it("a kit reads its chunk columns as a game build does", async () => {
     const { code } = await buildKit({ entry: "src/loop.ts" });
-    // The other units ran: the system has its name and its query is hoisted.
-    expect(code).toContain('defineSystem("Walk",');
-    expect(code).toMatch(/useQuery\(_gwen_q0\)/);
-    expect(code).toMatch(/i < chunk\.count; i\+\+\) chunk\.get\(Spot\)\.x\[i\] \+= dt;/);
+    const source = readFileSync(join(KIT, "src/loop.ts"), "utf8");
+    const main = `${source}\nObject.assign(globalThis, { game: [Walk, Tell] });\n`;
+    const game = await buildGame("export {};", main, "production", false);
+    // The loop with no call, then the loop with a call.
+    expect(rowLoops(code)).toHaveLength(2);
+    expect(rowLoops(code)).toEqual(rowLoops(game));
+  });
+
+  it("gwen units leave a hoisted kit loop as is", async () => {
+    const { code } = await buildKit({ entry: "src/loop.ts" });
+    expect(code).toContain("const _gwen_c0 = chunk.get(LoopSpot);");
+    expect(code).toContain("_gwen_c1 ??= chunk.get(LoopSpot)");
+    expect(code).toContain("seen.push(i), _gwen_c1 = undefined;");
+    await expect(readAgain(join(KIT, "dist/index.js"), code)).resolves.toBe(code);
   });
 
   it("a refused kit stops at the place", async () => {

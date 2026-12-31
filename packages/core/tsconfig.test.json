@@ -24,6 +24,7 @@
     "bench/perf-gate.test.ts",
     "bench/timing-gate.test.ts",
     "bench/query-find-gate.test.ts",
+    "bench/kit-loop-gate.test.ts",
     "bench/fixtures",
     "vitest.alloc.config.ts"
   ],
