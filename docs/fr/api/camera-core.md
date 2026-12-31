@@ -259,7 +259,7 @@ clearCameraShake(engine, camId)
 
 ### Appels dans une boucle de query {#verbs-in-a-query-loop}
 
-Tant qu'une boucle de chunks est ouverte, le moteur retient `addComponent`, `removeComponent` et `destroyEntity`. Un acteur créé là exécute sa factory à la fermeture de la boucle, encore dans cette fenêtre. `addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow` et `setCameraClock` comptent ce qui est retenu : une caméra créée là est acceptée, une caméra retirée ou détruite là lève `CAMERA:NOT_A_CAMERA`, et deux secousses s'additionnent comme hors boucle.
+Tant qu'une boucle de chunks est ouverte, le moteur retient `destroyEntity`, `removeComponent` et le `addComponent` d'un composant que l'entité n'a pas, ou dont le retrait attend. L'ajout d'un composant que l'entité a déjà s'applique tout de suite. Un acteur créé là exécute sa factory à la fermeture de la boucle, encore dans cette fenêtre. `addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow` et `setCameraClock` comptent ce qui est retenu : une caméra créée là est acceptée, une caméra retirée ou détruite là lève `CAMERA:NOT_A_CAMERA`, et deux secousses s'additionnent comme hors boucle.
 
 Deux limites restent. La cible de `setCameraFollow` est lue telle qu'elle est stockée : créez-la avant la boucle (une cible créée dans la boucle lève `CAMERA:FOLLOW_TARGET_DEAD`, une cible détruite dans la boucle est encore acceptée). `getCameraFollow` et `getCameraClock` répondent ce qui est stocké jusqu'à la fermeture de la boucle.
 
