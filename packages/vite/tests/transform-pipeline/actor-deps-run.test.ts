@@ -64,7 +64,13 @@ it("the risky forms run", async () => {
     "const list = undefined;",
     "const none = undefined;",
     "const empty = {};",
+    "export let reads = 0;",
+    "const counted = { get deps() { reads += 1; return [B]; } };",
     "export const Variable = defineActor(() => { useActor(A); }, options);",
+    "export const Counted = defineActor(() => { useActor(A); }, counted);",
+    "export const Inherited = defineActor(() => { useActor(A); }, Object.create(options));",
+    // The helper the output appends: an option it does not know goes through.
+    'export const joined = __gwenDeps({ deps: ["b"], later: 1 }, ["a"]);',
     "export const Base = defineActor(() => { useActor(A); }, { ...base });",
     "export const BaseThen = defineActor(() => { useActor(C); }, { ...base, deps: [A] });",
     "export const ThenBase = defineActor(() => { useActor(C); }, { deps: [A], ...base });",
@@ -91,6 +97,12 @@ it("the risky forms run", async () => {
     NoKey: ["A"],
     Chief: ["Minion", "A"],
     Mixed: ["B", "A", "Late"],
+    Counted: ["B", "A"],
+    Inherited: ["B", "A"],
+  });
+  expect({ joined: loaded.get("joined"), reads: loaded.get("reads") }).toEqual({
+    joined: { later: 1, deps: ["b", "a"] },
+    reads: 1,
   });
   const engine = await started();
   const actors = [...loaded.values()].filter(isActor);
