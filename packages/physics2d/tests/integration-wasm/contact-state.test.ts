@@ -108,7 +108,9 @@ describe("a contact made in a state", () => {
       fail = false;
 
       let go = (): void => {};
+      let next: "a" | "b" = "a";
       const pool = await contactPool(handle, "contact-state", () => {
+        onReset(() => states.go(next));
         const states = useStates("a", { a: { enter: listen }, b: {} });
         go = () => states.go("b");
         throwOnEnable();
@@ -133,11 +135,14 @@ describe("a contact made in a state", () => {
       await pool.touch(true);
       const released = take();
 
+      // The next life starts in `b`: it still hears what `a` made in the first one.
       await pool.touch(false);
+      next = "b";
       pool.acquire();
       await pool.touch(true);
       await pool.touch(false);
-      const reused = heard().filter((call) => call !== "off state");
+      const reused = heard();
+      next = "a";
 
       // A reuse that fails before the step that ends the contacts of the released life.
       await pool.touch(true);
