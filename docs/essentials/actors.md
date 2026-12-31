@@ -787,7 +787,8 @@ export const EnemyActor = defineActor(definePrefab([]), () => {
 - An `onEnable` or `onDisable` made in `enter` ends with its state. A release still calls the `onDisable` of the live state.
 - An `onReset`, `onStart` or `onDestroy` made in `enter` does not end with the state: make it in the factory.
 - An `onContact` or `onContactEnd` made in `enter` ends with the state. A contact that begins in one state and ends in the next does not call the `onContactEnd` of the first: to hear it, make it in the factory.
-- Make a physics body in the factory, not in `enter` (gwen#2343). Today, after a pool reuse: a body made at each entry throws `in one actor, which holds one body`; a body made once keeps its last place with no error in 3D, and in 2D the first physics call on it throws a `RangeError`.
+- Make a physics body and its colliders in the factory, not in `enter` or `exit` (gwen#2343): there, the call throws `PHYSICS:MADE_IN_STATE`. In the state, use `enable()` and `disable()` of the body handle, or `enabled` of the collider handle (of each of its `colliders` for a compound collider). A character controller has neither: call `move()` only in the states that need it.
+- A joint may be made in `enter`: `dispose()` it in `exit`. If you do not, each entry adds one more joint, and in 3D the joint stays after a release.
 - A `useSequence` is different: make it in the factory, `play()` it in `enter`, `reset()` it in `exit`.
 - A `go` made in `enter` or `exit` waits for the next update.
 - A `go` to the current state does nothing.

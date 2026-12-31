@@ -39,5 +39,5 @@ export function useBoxCollider(options: BoxColliderOptions<"3d">): BoxColliderHa
   const { w, h, d = w, sensor: isSensor = false, ...box } = options;
   const shape = { type: "box", halfX: w / 2, halfY: h / 2, halfZ: d / 2 } as const;
   checkZoneDensity(isSensor, box.density);
-  return useActorBody3D(physics).add({ ...box, shape, isSensor });
+  return useActorBody3D(physics, "useBoxCollider").add({ ...box, shape, isSensor });
 }

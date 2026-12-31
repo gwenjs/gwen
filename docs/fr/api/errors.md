@@ -493,6 +493,12 @@ Cause. Dev seulement, niveau warn, une fois par moteur. Un collider a un `layer`
 ### PHYSICS:CONTACT_EXPIRED {#physics-contact-expired}
 
 Cause. Dev seulement. Un champ du contact de `onAnyContact` ou de `onContact` a été lu après le retour de son callback. Un seul objet sert à tous les contacts. Une build de production ne vérifie pas. Fix. Copiez dans le callback les champs que vous gardez.
+
+### PHYSICS:MADE_IN_STATE {#physics-made-in-state}
+
+Cause. Un composable de corps ou de collider a été appelé dans le `enter` ou le `exit` d'un état de `useStates()`. Un acteur crée son corps et ses colliders dans sa factory, donc l'appel ne crée rien. Un joint n'est pas refusé. Fix. Appelez-le dans la factory de l'acteur, puis activez-le et désactivez-le dans l'état : `enable()` et `disable()` d'un handle de corps, `enabled` d'un handle de collider (de chacun de ses `colliders` pour un collider composé). Un contrôleur de personnage n'a ni l'un ni l'autre : appelez `move()` seulement dans les états qui en ont besoin.
+
+Exemple. Dans la factory, `const body = useDynamicBody()`, puis `useStates("awake", { awake: {}, asleep: { enter: () => body.disable(), exit: () => body.enable() } })`.
 <!-- errors-table:end PHYSICS -->
 
 ## @gwenjs/physics2d

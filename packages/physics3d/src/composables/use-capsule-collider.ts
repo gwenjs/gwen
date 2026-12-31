@@ -42,5 +42,5 @@ export function useCapsuleCollider(options: CapsuleColliderOptions<"3d">): Capsu
   const { radius, height, sensor: isSensor = false, ...capsule } = options;
   const shape = { type: "capsule", radius, halfHeight: height / 2 } as const;
   checkZoneDensity(isSensor, capsule.density);
-  return useActorBody3D(physics).add({ ...capsule, shape, isSensor });
+  return useActorBody3D(physics, "useCapsuleCollider").add({ ...capsule, shape, isSensor });
 }

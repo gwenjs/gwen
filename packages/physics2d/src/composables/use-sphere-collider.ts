@@ -34,5 +34,5 @@ export function useSphereCollider(options: SphereColliderOptions<"2d">): SphereC
   useEntityId("useSphereCollider");
 
   const { sensor: isSensor = false, ...circle } = options;
-  return useActorBody2D(physics).add({ ...circle, shape: "ball", isSensor });
+  return useActorBody2D(physics, "useSphereCollider").add({ ...circle, shape: "ball", isSensor });
 }

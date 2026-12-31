@@ -2,8 +2,9 @@
 import { onDestroy, onDisable, onEnable, onFactoryEnd, onReset, useEntityId } from "#gwen/actor";
 import { useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
-import { entityGeneration, entityIndex, type EntityId } from "@gwenjs/schema";
+import { entityGeneration, entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import type { PhysicsGroup } from "./collision-groups.js";
+import { PhysicsErrorCodes } from "./errors.generated.js";
 import type { MaterialValues } from "./materials.js";
 import { touchTables, type Touch } from "./touches.js";
 
@@ -105,15 +106,38 @@ export interface ActorBody<B, C> {
   enable(): void;
 }
 
-/** Make it once per engine. It returns the record of the current actor, in a factory only. */
+/** For the guard of the record: only the answer of `onFactoryEnd` counts. */
+const nothing = (): void => {};
+
+/** What the game writes when `composable` is refused in a state. */
+function inPlaceOf(composable: string): string {
+  // A character controller has neither of the two calls of a body.
+  if (composable === "useCharacterController") return "call move() only in the states that need it";
+  if (composable.endsWith("Body")) return "use enable() and disable() of its handle in the state";
+  const of = composable === "useCompoundCollider" ? "each of its colliders" : "its handle";
+  return `use enabled of ${of} in the state`;
+}
+
+/**
+ * Make it once per engine. It returns the record of the current actor, in a factory only: in the
+ * `enter` or `exit` of a state it throws `PHYSICS:MADE_IN_STATE`, with the name of `composable`.
+ */
 export function createActorBodies<B, C extends ColliderSurface>(
   encoder: ActorBodyEncoder<B, C>,
-): () => ActorBody<B, C> {
+): (composable?: string) => ActorBody<B, C> {
   const records = new Map<EntityId, ActorBody<B, C>>();
   /** Actor names already told that their body has no collider. */
   const warned = new Set<string>();
-  return () => {
+  return (composable = "createActorBodies") => {
     const entityId = useEntityId("createActorBodies");
+    // `false` in a state, where no end of factory follows: nothing would count the record.
+    if (!onFactoryEnd(nothing)) {
+      throw new GwenError(
+        PhysicsErrorCodes.MADE_IN_STATE,
+        `${composable}() in the enter or exit of a state. Call it in the factory of the actor, ` +
+          `then ${inPlaceOf(composable)}.`,
+      );
+    }
     const known = records.get(entityId);
     if (known !== undefined) return known;
     const engine = useEngine("createActorBodies");

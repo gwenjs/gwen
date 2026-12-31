@@ -55,7 +55,7 @@ export function useKinematicBody(options: KinematicBodyOptions<"2d"> = {}): Kine
   const _pose: Physics2DPose = { x: 0, y: 0, rotation: 0 };
 
   // The one body of the actor, built with its colliders when the factory ends or at a first use.
-  const record = useActorBody2D(physics);
+  const record = useActorBody2D(physics, "useKinematicBody");
   const pose = _initPos && { x: _initPos.x, y: _initPos.y, angle: options.initialRotation };
   record.declare({ kind: "kinematic", ...(pose && { pose }) }, "useKinematicBody");
 

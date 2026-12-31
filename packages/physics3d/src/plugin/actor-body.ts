@@ -259,7 +259,7 @@ function nodePose(ctx: PluginContext, entityId: EntityId) {
 }
 
 type Bodies = {
-  readonly use: () => ActorBody<Body3D, Collider3D>;
+  readonly use: ReturnType<typeof createActorBodies<Body3D, Collider3D>>;
   /** The id of the last body a record with no body composable made, by actor. */
   readonly lone: Map<EntityId, number>;
 };
@@ -416,11 +416,17 @@ function buildForJoint(physics: Physics3DAPI): void {
   });
 }
 
-/** The record of the body of the actor being built, in the world of `physics`. Factory only. */
-export function useActorBody3D(physics: Physics3DAPI): ActorBody<Body3D, Collider3D> {
+/**
+ * The record of the body of the actor being built, in the world of `physics`. Factory only:
+ * a refusal names `composable`.
+ */
+export function useActorBody3D(
+  physics: Physics3DAPI,
+  composable?: string,
+): ActorBody<Body3D, Collider3D> {
   const { use, lone } = bodies.get(physics) ?? bodiesOf(physics);
   if (__GWEN_DEV__) buildForJoint(physics);
-  const record = use();
+  const record = use(composable);
   const entityId = useEntityId("useActorBody3D");
   // Until the factory ends, a service call that names the actor builds the record first.
   const pending = bodySeams.get(physics)?.pending;

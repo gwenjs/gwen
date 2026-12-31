@@ -122,7 +122,7 @@ export function useCharacterController(
   const entityId = useEntityId("useCharacterController");
   const seam = seamOf(physics);
   const { st, surface, cfg } = seam;
-  const record = useActorBody2D(physics);
+  const record = useActorBody2D(physics, "useCharacterController");
   record.declare({ kind: "kinematic" }, "useCharacterController");
   const slot = entityIndex(entityId);
   const limit = ((options.slopeLimit ?? 45) * Math.PI) / 180;

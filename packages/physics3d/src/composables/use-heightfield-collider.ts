@@ -136,7 +136,7 @@ export function useHeightfieldCollider(
     added = colliderOptions;
     bodyId = bodyIdOf(physics, id);
   };
-  const record = useActorBody3D(physics);
+  const record = useActorBody3D(physics, "useHeightfieldCollider");
   const base = record.add({
     ...{ ...removedOptions(options), ...givenDensity(options), shape, mesh: add, group },
     ...(friction === undefined ? {} : { friction }),

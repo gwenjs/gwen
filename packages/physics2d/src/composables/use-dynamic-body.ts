@@ -38,7 +38,7 @@ import { bodyHandleOf, useActorBody2D } from "../plugin/actor-body";
 export function useDynamicBody(options: DynamicBodyOptions<"2d"> = {}): DynamicBodyHandle {
   const physics = usePhysics2D();
   const entityId = useEntityId("useDynamicBody");
-  const record = useActorBody2D(physics);
+  const record = useActorBody2D(physics, "useDynamicBody");
   record.declare({ ...options, kind: "dynamic" }, "useDynamicBody");
 
   let handle = 0; // The last one: a disabled body has none.

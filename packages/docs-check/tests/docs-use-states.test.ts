@@ -143,7 +143,7 @@ it("pages say what a state may not make", () => {
 
     const errors = `${root}/api/errors.md`;
     const entry = section(errors, "### PHYSICS:MADE_IN_STATE {#physics-made-in-state}");
-    for (const rule of ["```ts", "useStates(", "useDynamicBody()", ".disable()"])
+    for (const rule of ["useStates(", "useDynamicBody()", "body.disable()", "body.enable()"])
       need(entry, rule, `${errors} PHYSICS:MADE_IN_STATE`);
   }
   for (const { dim, rules } of JOINTS) {

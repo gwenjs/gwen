@@ -36,5 +36,7 @@ export function usePolylineCollider(options: PolylineColliderOptions): PolylineC
   useEntityId("usePolylineCollider");
 
   const { sensor: isSensor = false, ...line } = options;
-  return useActorBody2D(physics).add(polylineCollider({ ...line, isSensor }));
+  return useActorBody2D(physics, "usePolylineCollider").add(
+    polylineCollider({ ...line, isSensor }),
+  );
 }

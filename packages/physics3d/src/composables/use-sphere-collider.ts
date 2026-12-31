@@ -38,5 +38,9 @@ export function useSphereCollider(options: SphereColliderOptions<"3d">): SphereC
 
   const { radius, sensor: isSensor = false, ...sphere } = options;
   checkZoneDensity(isSensor, sphere.density);
-  return useActorBody3D(physics).add({ ...sphere, shape: { type: "sphere", radius }, isSensor });
+  return useActorBody3D(physics, "useSphereCollider").add({
+    ...sphere,
+    shape: { type: "sphere", radius },
+    isSensor,
+  });
 }
