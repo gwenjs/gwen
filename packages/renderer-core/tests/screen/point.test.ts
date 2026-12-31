@@ -44,7 +44,7 @@ interface Options {
   /** The box of the root. */
   at?: Box;
   /** The box of the canvas of its surface. Absent: no surface. */
-  canvas?: Box;
+  canvas?: Box | undefined;
   viewport?: string;
 }
 
