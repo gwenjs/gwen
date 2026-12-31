@@ -473,6 +473,37 @@ export const MySystem = defineSystem(function MySystem() {
 
 Plugins often need to expose composables — functions like `useHTML()` or `useDynamicBody()` that game code calls inside actors (and eventually scenes) to acquire a resource and have it cleaned up automatically.
 
+### Name the composable first
+
+The first line of a composable that needs an actor is `useEntityId('useMyThing')`, whatever it calls next. Outside an actor, the error then names your composable, not a call inside it.
+
+```ts check
+import { useEntityId, useSelf } from '#gwen/actor'
+import { onUpdate } from '#gwen/system'
+
+export function usePlatformerMovement(speed = 120) {
+  const id = useEntityId('usePlatformerMovement')
+  const self = useSelf()
+  const position = { x: 0 }
+  onUpdate((dt) => {
+    position.x += speed * dt
+    if (position.x > 1000) self.release()
+  })
+  return { id, position }
+}
+```
+
+A composable of a system or of a scene starts with `useEngine('useMyThing')`. It checks only that an engine is current. A later call made in the wrong place still reports its own name.
+
+```ts check
+import { useEngine } from '#gwen/core'
+
+export function useFrameNumber() {
+  const engine = useEngine('useFrameNumber')
+  return () => engine.frameCount
+}
+```
+
 ### `onCleanup` — the right lifecycle primitive
 
 When writing a composable, call `getCurrentScope()?.onCleanup(fn)` with `getCurrentScope` from `@gwenjs/kit` instead of `onDestroy` from `@gwenjs/core/actor`. A kit plugin depends on `@gwenjs/kit`, not on `@gwenjs/core`.
@@ -480,9 +511,11 @@ When writing a composable, call `getCurrentScope()?.onCleanup(fn)` with `getCurr
 ```ts
 // ✅ CORRECT — works in actors, scenes, plugins and any other context that opens a scope
 import { getCurrentScope } from '@gwenjs/kit'
+import { useEngine } from '#gwen/core'
 import { useService } from '@gwenjs/core/system'
 
 export function useParticles(opts?: { layer?: string }): ParticleHandle {
+  useEngine('useParticles')
   const service = useService('renderer:particles')
   const handle = service.allocateHandle(opts?.layer ?? 'game')
   getCurrentScope()?.onCleanup(() => handle.destroy())   // runs whenever the surrounding scope ends
@@ -521,6 +554,7 @@ If a cleanup of an actor or plugin scope throws, the other cleanups still run, a
 
 ```ts
 import { getCurrentScope } from '@gwenjs/kit'
+import { useEngine } from '#gwen/core'
 import { useService } from '@gwenjs/core/system'
 import type { MyHandle } from './types.js'
 
@@ -532,6 +566,7 @@ import type { MyHandle } from './types.js'
  * Outside a scope `getCurrentScope()` is `null` and the release never runs.
  */
 export function useMyResource(id: string): MyHandle {
+  useEngine('useMyResource')
   const service = useService('my-plugin')
   const handle = service.acquire(id)
   getCurrentScope()?.onCleanup(() => handle.release())
@@ -555,7 +590,7 @@ import { onFactoryEnd, useEntityId } from '#gwen/actor'
 import { useService } from '@gwenjs/core/system'
 
 export function useMySprite(options = { layer: 0 }) {
-  const id = useEntityId()
+  const id = useEntityId('useMySprite')
   const service = useService('my-plugin')
   // The factory can still change `options` here.
   onFactoryEnd(() => service.createSprite(id, options))

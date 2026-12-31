@@ -122,7 +122,7 @@ export function _getActorEntityId(composable: string): EntityId {
  * }
  *
  * export function useSprite(src: string): Sprite {
- *   const id = useEntityId()
+ *   const id = useEntityId('useSprite')
  *   const service = useService('renderer:canvas')
  *   const sprite = service.allocateSprite(String(id), src)
  *   onCleanup(() => sprite.destroy())
