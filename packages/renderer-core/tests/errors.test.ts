@@ -192,6 +192,12 @@ describe("ScreenToWorldPerspectiveError", () => {
     if (__GWEN_DEV__) expect(err.hint).toContain("screenToRay");
     else expect(err.hint).toBeUndefined();
   });
+
+  it.runIf(__GWEN_DEV__)("the perspective hint names screenToRay and castRay", () => {
+    const { hint } = new ScreenToWorldPerspectiveError("perspective");
+    expect(hint).toContain("screenToRay()");
+    expect(hint).toContain("usePhysics3D().castRay(origin, direction, maxDist)");
+  });
 });
 
 describe("SurfaceInvalidError", () => {
