@@ -1,6 +1,6 @@
 /** `onContact`, `onContactEnd`, `onAnyContact` and the one contact object of each engine. */
 
-import { onDestroy, onDisable, onReset, useEntityId } from "#gwen/actor";
+import { onDestroy, onDisable, onFactoryEnd, onReset, useEntityId } from "#gwen/actor";
 import { useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
 import { GwenError, type EntityId } from "@gwenjs/schema";
@@ -17,12 +17,14 @@ type ContactFields = { -readonly [K in keyof Contact3D]: Contact3D[K] };
 interface Subscription<F> {
   readonly call: F;
   off: boolean;
+  /** Made by a state of `useStates()`: it outlives the `onDisable` of that state. */
+  readonly ofState?: boolean;
 }
 
 /** By entity. A list is copied at each change. */
 type Rows<F> = Map<EntityId, readonly Subscription<F>[]>;
 
-function createContacts(groups: Touches["groups"]) {
+function createContacts(groups: Touches["groups"], hooks: ReturnType<typeof useEngine>["hooks"]) {
   // Copied at each change: a walk keeps the list it started with.
   let any: readonly Subscription<AnyListener>[] = [];
   const starts: Rows<OwnListener> = new Map();
@@ -96,6 +98,20 @@ function createContacts(groups: Touches["groups"]) {
     fields.normalZ = 0 - fields.normalZ;
   }
 
+  /** Set `off` on what the states of `id` subscribed. */
+  function setOfStates<F>(
+    rows: ReadonlyMap<bigint, readonly Subscription<F>[]>,
+    id: bigint,
+    off: boolean,
+  ): void {
+    const row = rows.get(id);
+    if (row === undefined) return;
+    for (const added of row) if (added.ofState) added.off = off;
+  }
+
+  /** A pool release and a reuse are told here. */
+  let following = false;
+
   function start(walked: readonly Subscription<OwnListener>[], other: EntityId): void {
     for (const { off, call } of walked) if (!off) call(other, contact);
   }
@@ -109,6 +125,20 @@ function createContacts(groups: Touches["groups"]) {
   return {
     starts,
     ends,
+    /** For the subscriptions of states. A failed reuse enables nothing: they stay muted. */
+    followPool(): void {
+      if (following) return;
+      following = true;
+      for (const [hook, off] of [
+        ["actor:disable", true],
+        ["actor:enable", false],
+      ] as const) {
+        hooks.hook(hook, (id) => {
+          setOfStates(starts, id, off);
+          setOfStates(ends, id, off);
+        });
+      }
+    },
     addAny(call: AnyListener): () => void {
       const added = { call, off: false };
       any = [...any, added];
@@ -160,8 +190,9 @@ export type Contacts = ReturnType<typeof createContacts>;
 
 /** Made by the first subscriber: a game with none ships none of this file. */
 function contactsOf(composable: string): Contacts {
-  const touches = touchTables().get(useEngine(composable));
-  return (touches.slot.contacts ??= createContacts(touches.groups));
+  const engine = useEngine(composable);
+  const touches = touchTables().get(engine);
+  return (touches.slot.contacts ??= createContacts(touches.groups, engine.hooks));
 }
 
 /**
@@ -181,16 +212,24 @@ export function onAnyContact(
   return off;
 }
 
+function nothing(): void {}
+
 /** Adds `call` to the list of this actor, for the life of the actor. */
-function ofActor<F>(rows: Rows<F>, entityId: EntityId, call: F): void {
-  const added = { call, off: false };
+function ofActor<F>(contacts: Contacts, rows: Rows<F>, entityId: EntityId, call: F): void {
+  // In a state, `onFactoryEnd` answers false.
+  const ofState = !onFactoryEnd(nothing);
+  const added = { call, off: false, ofState };
   rows.set(entityId, [...(rows.get(entityId) ?? []), added]);
+  // In a state it ends with the state. It still mutes for the live one, in a failed reuse too.
   onDisable(() => {
     added.off = true;
   });
-  onReset(() => {
-    added.off = false;
-  });
+  // An `onReset` made in a state would not end with it, and a failed reuse would not mute again.
+  if (ofState) contacts.followPool();
+  else
+    onReset(() => {
+      added.off = false;
+    });
   onDestroy(() => {
     added.off = true;
     rows.delete(entityId);
@@ -208,7 +247,8 @@ function ofActor<F>(rows: Rows<F>, entityId: EntityId, call: F): void {
  */
 export function onContact(cb: (other: EntityId, contact: Contact3D) => void): void {
   const entityId = useEntityId("onContact: use onAnyContact");
-  ofActor(contactsOf("onContact").starts, entityId, cb);
+  const contacts = contactsOf("onContact");
+  ofActor(contacts, contacts.starts, entityId, cb);
 }
 
 /**
@@ -220,5 +260,6 @@ export function onContact(cb: (other: EntityId, contact: Contact3D) => void): vo
  */
 export function onContactEnd(cb: (other: EntityId) => void): void {
   const entityId = useEntityId("onContactEnd: use onAnyContact");
-  ofActor(contactsOf("onContactEnd").ends, entityId, cb);
+  const contacts = contactsOf("onContactEnd");
+  ofActor(contacts, contacts.ends, entityId, cb);
 }
