@@ -138,6 +138,12 @@ it("author deps skip an unlistable name", async () => {
     "export const Param = defineActor((Dep) => { useActor(Dep); useActor(A); }, { deps: [B] });",
     "export const Local = defineActor(() => { const own = A; useActor(own); useActor(A); }, { deps: [B] });",
     "export const Early = defineActor(() => { useActor(Later); useActor(A); }, { deps: [B] });",
+    // A factory in parentheses built with any name in it: it still does.
+    "export const Wrapped = defineActor(((Dep) => { useActor(Dep); useActor(A); }));",
+    "export const Held = defineActor((() => { const own = A; useActor(own); useActor(B); }));",
+    "export const Ahead = defineActor((() => { useActor(Later); useActor(A); }));",
+    "export const Pals = defineActor((() => { useActor(Pal); })),",
+    '  Pal = defineActor("Pal", () => {});',
     ...tail,
   );
   const expected = module(
@@ -145,10 +151,16 @@ it("author deps skip an unlistable name", async () => {
     'export const Param = defineActor("Param", (Dep) => { useActor(Dep); useActor(A); }, { deps: [B, A] });',
     'export const Local = defineActor("Local", () => { const own = A; useActor(own); useActor(A); }, { deps: [B, A] });',
     'export const Early = defineActor("Early", () => { useActor(Later); useActor(A); }, { deps: [B, A] });',
+    'export const Wrapped = defineActor("Wrapped", ((Dep) => { useActor(Dep); useActor(A); }), { deps: [A] });',
+    'export const Held = defineActor("Held", (() => { const own = A; useActor(own); useActor(B); }), { deps: [B] });',
+    'export const Ahead = defineActor("Ahead", (() => { useActor(Later); useActor(A); }), { deps: [A] });',
+    'export const Pals = defineActor("Pals", (() => { useActor(Pal); })),',
+    '  Pal = defineActor("Pal", () => {});',
+    "Pals._plugin._deps = [Pal._plugin];",
     'export const Twin = defineActor("Twin", () => { useActor(Next); useActor(A); }, { deps: [B, A] }),',
     ...tail.slice(1),
   );
 
-  expect(await transformed(source)).toBe(expected);
+  await expect(transformed(source)).resolves.toBe(expected);
   expect(await transformed(expected)).toBeNull();
 });
