@@ -18,7 +18,7 @@ mod whole;
 
 use super::*;
 use judge::{judge, record, Run};
-use rows::{boxed, round, rows, Family, FAMILIES};
+use rows::{boxed, round, rows, Family, FAMILIES, FLOOR_STARTS};
 use run::{cross, run, Cross, Row, Seen};
 use scenes::{Hero, Scene};
 use std::panic::resume_unwind;
@@ -333,6 +333,46 @@ fn judge_names_the_run() {
     assert_eq!(worse_spread(("0000", 200), ("0000", 210)), None);
     holds(worse_spread(("0000", 200), ("0000", 211)).is_some(), "grew");
     holds(worse_spread(("0100", 0), ("0110", 0)).is_some(), "144 Hz");
+}
+
+/// A hero is no higher than the step their skin has reached, not than the last one of the scene.
+#[test]
+fn height_counts_from_the_step_reached() {
+    let asked = |scene: Scene, x: f32| scene.ceiling_of_walk(0.35, Vector::new(x, 0.0, 0.0));
+    // The faces are at 1.0, 1.3, ... 2.2: the skin of the hero is 0.32 ahead of them.
+    let stairs = [0.6, 0.7, 0.9, 1.0, 1.9, 3.0].map(|x| asked(Scene::Stairs(0.2, 0.3), x));
+    assert_eq!(stairs, [0.0, 0.2, 0.2, 0.4, 1.0, 1.0]);
+    // On the ramp, then on its flat, then at the face of the step, at 2.7.
+    let ramp = [1.0, 2.0, 2.5].map(|x| asked(Scene::RampStep(0.3), x));
+    holds(ramp[0] < 0.2 && ramp[1] < 0.4 && ramp[2] > 0.66, ramp);
+}
+
+/// The last start of a floor row, at the fastest speed of the whole matrix, stays on the floor.
+#[test]
+fn floor_walks_stay_on_the_floor() -> Checked {
+    const HALF: f32 = 5.0;
+    let narrow: Vec<Row> = rows(Family::Floor)
+        .into_iter()
+        .filter(|row| matches!(row.scene, Scene::Floor(half, _) if half <= HALF))
+        .collect();
+    holds(narrow.len() == 2, &narrow);
+    let heroes = [Hero::Capsule, Hero::Ball, Hero::Compound, Hero::Box];
+    let last = (1.0, FLOOR_STARTS - 1);
+    let mut fell = Vec::new();
+    for row in &narrow {
+        for crossing in heroes.map(|hero| cross(hero, 4.0, 60.0, -3.0, last)) {
+            for hz in RATES_HZ {
+                let (name, seen) = (&row.name, run(row, Cross { hz, ..crossing })?);
+                // The widest hero is 0.3 from their axis to their side.
+                if seen.at[0] + 0.3 > HALF || seen.depth > 0.01 {
+                    let (hero, x, depth) = (crossing.hero, seen.at[0], seen.depth);
+                    fell.push(format!("{name} {hero:?} {hz} Hz: x {x}, sunk {depth}"));
+                }
+            }
+        }
+    }
+    stands(fell);
+    Ok(())
 }
 
 /// The whole matrix, one line a run. Run it in release:
