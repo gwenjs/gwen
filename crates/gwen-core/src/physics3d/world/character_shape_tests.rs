@@ -594,6 +594,24 @@ fn a_capsule_cast_along_a_face_is_not_stopped() -> Result<(), Unsupported> {
 }
 
 #[test]
+fn a_capsule_inside_a_box_is_not_stopped_along_its_face() -> Result<(), Unsupported> {
+    let body = Cuboid::new(Vector::new(0.2, 0.5, 2.0));
+    let hero = SharedShape::capsule_y(0.5, 0.3);
+    // 5 cm inside the side of the box at -x.
+    let at = Vector::new(-0.449, -5.0e-5, 0.0);
+    let hits = |velocity: Vector| -> Result<u8, Unsupported> {
+        Ok(u8::from(
+            chained(&body, hero.as_ref(), at, velocity, 0.1)?.is_some(),
+        ))
+    };
+    for along in [Vector::Z, -Vector::Z, Vector::Y, -Vector::Y] {
+        assert_eq!(hits(along)?, 0, "along the face, {along}");
+    }
+    assert_eq!(hits(Vector::X)?, 1, "into the box");
+    Ok(())
+}
+
+#[test]
 fn a_hit_on_a_part_is_given_in_the_frame_of_the_compound() -> Result<(), Unsupported> {
     let slab = Cuboid::new(Vector::new(50.0, 0.5, 50.0));
     let part = SharedShape::cuboid(0.5, 0.2, 0.2);
