@@ -47,6 +47,8 @@ jobs:
           export PATH="$dest/bin:$PATH"
           wasm-opt --version
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      # No version here: the action reads packageManager of package.json, the one
+      # pnpm version of the CI and of a developer.
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
