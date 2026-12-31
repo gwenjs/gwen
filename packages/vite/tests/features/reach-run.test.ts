@@ -4,6 +4,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,7 +12,12 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { gwen } from "../../src/index.js";
 import { build } from "../isolated-server.js";
 
-const packages = fileURLToPath(new URL("../../../", import.meta.url));
+const require = createRequire(import.meta.url);
+/** The folder of a package this one depends on, or of this one. */
+const folderOf = (name: string): string =>
+  name === "vite"
+    ? fileURLToPath(new URL("../..", import.meta.url))
+    : dirname(require.resolve(`@gwenjs/${name}/package.json`));
 const TIMEOUT = 120_000;
 
 let root = "";
@@ -19,10 +25,10 @@ beforeAll(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-reach-run-")));
   mkdirSync(join(root, "node_modules", "@gwenjs"), { recursive: true });
   for (const name of ["app", "core", "kit", "vite"]) {
-    symlinkSync(join(packages, name), join(root, "node_modules", "@gwenjs", name), "dir");
+    symlinkSync(folderOf(name), join(root, "node_modules", "@gwenjs", name), "dir");
   }
   // `@gwenjs/core/node` looks for the wasm next to its own folder: `<dist>/../wasm`.
-  symlinkSync(join(packages, "core", "wasm"), join(root, "wasm"), "dir");
+  symlinkSync(join(folderOf("core"), "wasm"), join(root, "wasm"), "dir");
 });
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
