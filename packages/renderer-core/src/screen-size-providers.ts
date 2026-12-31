@@ -97,9 +97,8 @@ export function BrowserSizeProvider(element?: HTMLElement | null): ScreenSizePro
 /**
  * `body` writes a height: laid out as if it were empty, it is still taller than its padding.
  * A content alone gives it none.
- * @internal
  */
-export function writesHeight(body: HTMLElement): boolean {
+function writesHeight(body: HTMLElement): boolean {
   const { contain } = body.style;
   body.style.contain = "size";
   const { paddingTop, paddingBottom } = getComputedStyle(body);
@@ -130,11 +129,25 @@ function roomOf(body: HTMLElement, html: HTMLElement): number {
   return Math.max(0, Math.floor(html.clientHeight - rest));
 }
 
-/** Scroll the window back to where a measure found it. @internal */
-export function scrollBack(left: number, top: number): void {
+/** Scroll the window back to where a measure found it. */
+function scrollBack(left: number, top: number): void {
   if (window.scrollX !== left || window.scrollY !== top) {
     window.scrollTo({ left, top, behavior: "instant" });
   }
+}
+
+/**
+ * Whether the height of `root` is one its page wrote: only a `body` can have none. The question
+ * writes its style for a moment, so the scroll of the window is put back: where `body` clips its
+ * content, the page is shorter for that moment.
+ * @internal
+ */
+export function hasHeight(root: HTMLElement): boolean {
+  if (root !== root.ownerDocument.body) return true;
+  const { scrollX, scrollY } = window;
+  const writes = writesHeight(root);
+  scrollBack(scrollX, scrollY);
+  return writes;
 }
 
 /**

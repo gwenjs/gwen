@@ -496,8 +496,9 @@ const sameBox: Same<CanvasBox, Real> = true
 
 La taille et les pixels du canvas d'un renderer qui dessine des pixels. Le canvas prend la boîte de
 son élément, avec un pixel pour chaque pixel de l'écran. Dans un élément de hauteur ou de largeur 0,
-ce côté prend la taille du jeu. Un jeu qui a sa propre taille, étiré par la page, garde son nombre
-de pixels.
+ce côté prend la taille du jeu. Un canvas enfant de `body` prend la hauteur du jeu tant que `body`
+n'écrit aucune hauteur, quel que soit le contenu de `body`. Un jeu qui a sa propre taille, étiré par
+la page, garde son nombre de pixels.
 
 ```ts check
 import { createCanvasBox, RENDERER_CONTRACT_VERSION } from '@gwenjs/renderer-core'

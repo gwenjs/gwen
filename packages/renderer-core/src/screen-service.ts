@@ -20,7 +20,7 @@ import type {
 } from "@gwenjs/schema";
 import { canvasOf, type LayerManager } from "./layer-manager.js";
 import { ScreenErrorCodes } from "./screen-errors.js";
-import { scrollBack, writesHeight } from "./screen-size-providers.js";
+import { hasHeight } from "./screen-size-providers.js";
 import type { ViewportManager } from "./viewport-manager.js";
 
 export type {
@@ -100,19 +100,6 @@ export function placeRect(
 /** Game pixels per page pixel on one axis: 1 for a side of 0, or under 1 px from the one of the game. */
 function ratioOf(game: number, side: number): number {
   return game === 0 || side === 0 || Math.abs(side - game) < 1 ? 1 : game / side;
-}
-
-/**
- * Whether the height of `root` is one its page wrote: only a `body` can have none. The question
- * writes its style for a moment, so the scroll of the window is put back: where `body` clips its
- * content, the page is shorter for that moment.
- */
-function hasHeight(root: HTMLElement): boolean {
-  if (root !== root.ownerDocument.body) return true;
-  const { scrollX, scrollY } = window;
-  const writes = writesHeight(root);
-  scrollBack(scrollX, scrollY);
-  return writes;
 }
 
 /** The pixels of `useScreen()` are CSS pixels. */

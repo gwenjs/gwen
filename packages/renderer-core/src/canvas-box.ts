@@ -1,5 +1,7 @@
 /** @file The size and the pixels of a canvas: one rule for the renderers that draw pixels. */
 
+import { hasHeight } from "./screen-size-providers.js";
+
 /** Any number above the pixels of a screen: it takes 1px past every size. */
 const FAR = 1_000_000;
 
@@ -11,6 +13,7 @@ const FAR = 1_000_000;
  * In an element of 0 it is 1px, and `FAR` times 1px is more than `size`, so `min` keeps `size`.
  *
  * It is CSS, not a measure in `resize`: an element can take a size after the last `resize` of gwen.
+ * A `body` that writes no height is the exception, for the height: see `writeHeight`.
  */
 const sideOf = (size: number): string => `max(100%, min(${size}px, (1px - 100%) * ${FAR}))`;
 
@@ -57,6 +60,18 @@ export function createCanvasBox(
   /** The box changed: ask the browser to count. */
   let asks = false;
   let stopped = false;
+  /** The height that gwen said last, in CSS pixels: none before the first `resize`. */
+  let tall: number | undefined;
+  /** Follows `body`, the parent of the canvas: it gets or loses its height with no `resize`. */
+  let follows: ResizeObserver | undefined;
+
+  // In a `body` that writes no height, `100%` is the height of what it holds, such as a text, and
+  // not 0: the canvas takes the height of gwen there.
+  const writeHeight = (): void => {
+    if (tall === undefined) return;
+    const parent = canvas.parentElement;
+    canvas.style.height = parent && !hasHeight(parent) ? `${tall}px` : sideOf(tall);
+  };
 
   const counts = "devicePixelContentBoxSize" in (globalThis.ResizeObserverEntry?.prototype ?? {});
   // It answers after the picture of the frame: the next one takes the count. Nothing is drawn here:
@@ -84,7 +99,8 @@ export function createCanvasBox(
     resize(width, height, density) {
       if (stopped) return;
       canvas.style.width = sideOf(width);
-      canvas.style.height = sideOf(height);
+      tall = height;
+      writeHeight();
       dense = density;
       gameWidth = Math.round(width * density);
       gameHeight = Math.round(height * density);
@@ -101,6 +117,18 @@ export function createCanvasBox(
       // of the window.
       if (asks) observer?.observe(canvas, PIXELS);
       asks = false;
+      // Not in `resize` either. It reads the tree only: no measure in a picture.
+      const parent = canvas.parentElement;
+      if (
+        !follows &&
+        tall !== undefined &&
+        parent &&
+        parent === canvas.ownerDocument.body &&
+        typeof ResizeObserver === "function"
+      ) {
+        follows = new ResizeObserver(writeHeight);
+        follows.observe(parent);
+      }
       if (countedWidth === 0) return;
       // gwen gives whole CSS pixels, so the box can be half a CSS pixel away, and each side goes on a
       // pixel of the screen: less than one more, and a half for the rounding. Further, the page
@@ -117,6 +145,7 @@ export function createCanvasBox(
     stop() {
       stopped = true;
       observer?.disconnect();
+      follows?.disconnect();
     },
   };
 }
