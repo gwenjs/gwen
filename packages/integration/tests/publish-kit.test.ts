@@ -3,6 +3,7 @@
  * test registry in a strict game outside of the workspace: its dev check, its bundle, its types, the
  * kit profile and its imports. Needs `pnpm build:ts`.
  */
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,6 +17,25 @@ const BUILT = new URL("../node_modules/@gwenjs/vite/src/pipeline/built-imports.t
   .href;
 const CLI = path.join(MODULES, "@gwenjs/plugin-conformance/dist/cli.js");
 const DEV_TEXT = "drops kit: a drop cannot rise";
+const DRIVER = fileURLToPath(new URL("./fixtures/publish-kit/frozen-run.ts", import.meta.url));
+/** Strict, and the `.d.ts` are read: a type that resolves to nothing is an error, not an `any`. */
+const STRICT_TSC = [
+  "--ignoreConfig",
+  "--noEmit",
+  "--strict",
+  "--skipLibCheck",
+  "false",
+  "--target",
+  "ES2022",
+  "--module",
+  "ESNext",
+  "--moduleResolution",
+  "bundler",
+  "--lib",
+  "ESNext,DOM",
+  "--types",
+  "node",
+];
 
 /** The helpers, loaded once the kit is there: a missing kit is a failed assertion. */
 async function helpers() {
@@ -132,5 +152,18 @@ useActor(Cloud).nope();
     // The build added a name of its own, the one a kit built today relies on.
     expect(compiled).toContain("@gwenjs/core/bootstrap asyncContext");
     expect(written).not.toContain("@gwenjs/core/bootstrap asyncContext");
+  });
+
+  it("the frozen kit has types where it is driven", () => {
+    expect(existsSync(DRIVER), "the driver of the frozen kit").toBe(true);
+
+    // The typecheck of this package leaves `tests/fixtures` out: the driver is checked here.
+    const checked = spawnSync(
+      process.execPath,
+      [path.join(MODULES, "typescript/bin/tsc"), ...STRICT_TSC, DRIVER],
+      { cwd: path.dirname(MODULES), encoding: "utf8" },
+    );
+
+    expect({ status: checked.status, output: checked.stdout }).toEqual({ status: 0, output: "" });
   });
 });
