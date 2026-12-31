@@ -132,6 +132,56 @@ await engine.advance(1 / 60);
 assert.equal(isEntityDormant(engine, id), true);
 ```
 
+### getComponentAfterPendingOps(engine, id, def)
+
+**Signature:**
+```ts check
+import {
+  getComponentAfterPendingOps,
+  type ComponentDefinition,
+  type ComponentSchema,
+  type EntityId,
+  type GwenEngine,
+  type InferComponent,
+} from "@gwenjs/core";
+
+const check: <D extends ComponentDefinition<ComponentSchema>>(
+  engine: GwenEngine,
+  id: EntityId,
+  def: D,
+) => Readonly<InferComponent<D>> | undefined = getComponentAfterPendingOps;
+```
+
+**Description.** Pour un plugin qui doit savoir, dans une boucle de chunks ouverte, ce qu'une entité contiendra. La boucle retient le premier `addComponent` d'un composant, `removeComponent` et `destroyEntity` : `getComponent` et `hasComponent` ne les voient pas encore. L'ajout d'un composant que l'entité a déjà s'applique tout de suite. Cette fonction répond ce que `getComponent` répondra une fois appliquées les opérations en attente : les valeurs d'un ajout en attente avec ses valeurs par défaut, et `undefined` pour une ligne absente ou qui va l'être. Quand rien n'attend sur la ligne, elle répond comme `getComponent`. Le résultat est une copie : y écrire ne change rien, et une écriture suivante demande une nouvelle lecture. Ce que fera la factory d'un acteur en attente n'est pas compté. Lève `CORE:INVALID_ENTITY_ID` quand `id` n'est pas un bigint, aussi pour un composant que le moteur n'a jamais enregistré (`getComponent` répond `undefined` dans ce cas), et `CORE:ENGINE_DISPOSED` une fois le moteur arrêté.
+
+**Retourne:** `Readonly<InferComponent<D>> | undefined` — la ligne, ou `undefined` quand l'entité ne l'a pas ou ne l'aura plus.
+
+**Exemple:**
+```ts run
+import assert from "node:assert/strict";
+import { defineComponent, getComponentAfterPendingOps, Types } from "@gwenjs/core";
+import { useQuery } from "@gwenjs/core/system";
+
+const Health = defineComponent({
+  name: "DocsApiPendingHealth",
+  schema: { current: Types.f32, max: Types.f32 },
+  defaults: { current: 100, max: 100 },
+});
+const first = engine.createEntity();
+engine.addComponent(first, Health, {});
+
+for (const _chunk of engine.run(() => useQuery([Health]))) {
+  const id = engine.createEntity();
+  engine.addComponent(id, Health, { current: 5 });
+  assert.equal(engine.getComponent(id, Health), undefined); // l'ajout attend
+  assert.deepEqual(getComponentAfterPendingOps(engine, id, Health), { current: 5, max: 100 });
+
+  engine.removeComponent(first, Health);
+  assert.equal(engine.hasComponent(first, Health), true); // le retrait attend
+  assert.equal(getComponentAfterPendingOps(engine, first, Health), undefined);
+}
+```
+
 ### engine.timeScale
 
 **Type :** `number` — mutable, défaut `1`.
