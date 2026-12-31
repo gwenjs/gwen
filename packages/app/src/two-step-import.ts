@@ -1,0 +1,122 @@
+/**
+ * @file Reads a file of the user: `gwen.config.ts`, or the `./module` entry of a package.
+ * Node.js only.
+ *
+ * Node reads it first, and jiti after any error of Node. Node alone cannot read an import with no
+ * extension, `./x.js` written for `x.ts`, or an enum. jiti alone would give a linked `.ts` kit two
+ * copies: it hands an ESM `.js` file to Node, which then reads the kit that file brings.
+ *
+ * A reload reads again what jiti read outside `node_modules`, and what imports it. Node keeps what
+ * it read for the life of the process: no reload reads that again.
+ *
+ * Limit: a CommonJS file that somebody else first requires while jiti reads counts as read by
+ * jiti, so a reload can run it again.
+ */
+
+import { statSync } from "node:fs";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { createJiti } from "jiti";
+
+/**
+ * A module of one line: its `import()` is the one of Node, even where a tool transforms this file
+ * and puts its own `import()` in place (Vitest on the sources), which would read every file.
+ */
+const NODE_IMPORT = "data:text/javascript,export default (url) => import(url)";
+
+/**
+ * The cache of `require`: jiti keeps there what it read. The process has one, whatever file the
+ * `require` is made for, and the CommonJS build of this package has no `import.meta.url`.
+ */
+const cache = createRequire(process.execPath).cache;
+
+/** What our reads by jiti added to that cache, each with the time of its file at that read. */
+const ours = new Map<string, number | undefined>();
+
+async function readByNode(file: string): Promise<unknown> {
+  const own: { readonly default: (url: string) => Promise<unknown> } = await import(
+    /* @vite-ignore */ NODE_IMPORT
+  );
+  return own.default(pathToFileURL(file).href);
+}
+
+function timeOf(file: string): number | undefined {
+  return statSync(file, { throwIfNoEntry: false })?.mtimeMs;
+}
+
+function outsideNodeModules(file: string): boolean {
+  return !file.replaceAll("\\", "/").includes("/node_modules/");
+}
+
+async function readByJiti(file: string, interopDefault: boolean): Promise<unknown> {
+  const before = new Set(Object.keys(cache));
+  try {
+    const jiti = createJiti(file, { fsCache: false, moduleCache: true, interopDefault });
+    return await jiti.import(file);
+  } finally {
+    for (const key of Object.keys(cache)) if (!before.has(key)) ours.set(key, timeOf(key));
+  }
+}
+
+/** Removes from the cache what a reload reads again. A published package keeps its one copy. */
+function forget(): void {
+  const gone = new Set([...ours.keys()].filter(outsideNodeModules));
+  for (let size = -1; size !== gone.size; ) {
+    size = gone.size;
+    for (const key of ours.keys()) {
+      if (cache[key]?.children.some((child) => gone.has(child.filename))) gone.add(key);
+    }
+  }
+  for (const key of gone) {
+    delete cache[key];
+    ours.delete(key);
+  }
+}
+
+/** True when a file that jiti read outside `node_modules` changed since. */
+function changedOnDisk(): boolean {
+  return [...ours].some(([file, time]) => outsideNodeModules(file) && timeOf(file) !== time);
+}
+
+function textOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Reads the user file `file`. With `config` it is `gwen.config.ts`; else it is the entry of a
+ * package, given in the shape Node gives. When the last reader fails, `failed` gives the error to
+ * throw: `told` is the one of jiti, `cause` the one of Node when its text is not the same.
+ *
+ * @internal Shared by `@gwenjs/app` and `@gwenjs/vite`.
+ */
+export async function importUserFile(
+  file: string,
+  failed: (told: unknown, cause: unknown) => unknown,
+  config?: { readonly fresh: boolean },
+): Promise<unknown> {
+  const path = resolve(file);
+  const byJiti = async (node?: { readonly error: unknown }): Promise<unknown> => {
+    try {
+      return await readByJiti(path, config !== undefined);
+    } catch (told) {
+      const cause = node && textOf(node.error) !== textOf(told) ? node.error : told;
+      throw failed(told, cause);
+    }
+  };
+  if (config?.fresh) {
+    forget();
+    return byJiti();
+  }
+  // An entry jiti holds is the one the config runs. The config itself always asks Node first: a
+  // second load gives the first value.
+  if (config === undefined && ours.has(path)) return byJiti();
+  try {
+    return await readByNode(path);
+  } catch (error) {
+    // A restart of Vite can run a new `gwen()`, which asks for no `fresh`: a changed file is
+    // still read again.
+    if (config !== undefined && changedOnDisk()) forget();
+    return byJiti({ error });
+  }
+}

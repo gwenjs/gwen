@@ -9,6 +9,8 @@ A **module** is a build-time extension defined using `defineGwenModule()` from `
 
 ## The Basics
 
+Put no side effect at the top level of a module file: the build can run the file more than once. Do the work in `setup`.
+
 ### Minimal Module
 
 The simplest module just provides metadata:

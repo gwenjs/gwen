@@ -9,6 +9,8 @@ Un **module** est une extension à la compilation définie en utilisant `defineG
 
 ## Les bases
 
+Ne mettez aucun effet de bord au premier niveau d'un fichier de module : le build peut exécuter ce fichier plus d'une fois. Faites le travail dans `setup`.
+
 ### Module minimal
 
 Le module le plus simple fournit juste des métadonnées :

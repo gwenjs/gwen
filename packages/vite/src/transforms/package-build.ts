@@ -8,7 +8,8 @@
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { AppErrorCodes, importUserFile } from "@gwenjs/app/resolve";
+import { GwenError } from "@gwenjs/schema";
 
 /** Build with no physics. A package that declares it needs nothing from the project. */
 const LIGHT_BUILD = "light";
@@ -79,7 +80,16 @@ async function importEntry(dir: string, manifest: unknown): Promise<unknown> {
   const sub = field(field(manifest, "exports"), "./module");
   const picked = typeof sub === "string" ? sub : (field(sub, "import") ?? field(sub, "default"));
   if (typeof picked !== "string") return undefined;
-  return import(pathToFileURL(join(dir, picked)).href);
+  const file = join(dir, picked);
+  return importUserFile(file, (told, cause) => {
+    const name = String(field(manifest, "name"));
+    const text = told instanceof Error ? told.message : String(told);
+    return new GwenError(
+      AppErrorCodes.MODULE_LOAD_FAILED,
+      `Failed to load the module of the package "${name}", ${file}. Cause: ${text}`,
+      { cause },
+    );
+  });
 }
 
 function installedPackage(dir: string, manifest: unknown): InstalledPackage {
