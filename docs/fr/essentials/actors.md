@@ -791,6 +791,7 @@ export const EnemyActor = defineActor(definePrefab([]), () => {
 - Un `onEnable` ou un `onDisable` créé dans `enter` finit avec son état. Un retour dans le pool appelle encore le `onDisable` de l'état courant.
 - Un `onReset`, `onStart` ou `onDestroy` créé dans `enter` ne finit pas avec l'état : créez-le dans la factory.
 - Un `onContact` ou un `onContactEnd` créé dans `enter` finit avec l'état. Un contact qui commence dans un état et finit dans le suivant n'appelle pas le `onContactEnd` du premier : pour l'entendre, créez-le dans la factory.
+- Créez un corps physique dans la factory, pas dans `enter` (gwen#2343). Aujourd'hui, après une réutilisation par le pool : un corps créé à chaque entrée lève `in one actor, which holds one body` ; un corps créé une seule fois garde sa dernière place sans erreur en 3D, et en 2D le premier appel physique sur lui lève une `RangeError`.
 - Un `useSequence` est différent : créez-le dans la factory, `play()` dans `enter`, `reset()` dans `exit`.
 - Un `go` appelé dans `enter` ou `exit` attend la mise à jour suivante.
 - Un `go` vers l'état courant ne fait rien.
