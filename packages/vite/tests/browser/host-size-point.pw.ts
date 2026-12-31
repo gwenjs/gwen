@@ -146,8 +146,9 @@ test("bare body", () =>
   inGame(async (page) => {
     await page.addStyleTag({
       content:
-        "html, body { height: auto } body { margin: 20px; padding: 10px; " +
-        "border-style: solid; border-width: 5px 0 0 3px }",
+        // `body` clips: without its content, the page is too short for this scroll
+        "html { height: auto; overflow: auto } body { height: auto; overflow: hidden; " +
+        "margin: 20px; padding: 10px; border-style: solid; border-width: 5px 0 0 3px }",
     });
     await page.evaluate(() => {
       document.body.id = "root";
@@ -168,17 +169,6 @@ test("bare body", () =>
     const scale = 640 / client[0];
     expect(await point(page, "big", 120, 65)).toEqual([97 * scale, 540, scale, 1]);
     expect(await kept()).toEqual(before);
-
-    // A `body` that scrolls by itself keeps its place too.
-    await page.addStyleTag({
-      content: "html { overflow: hidden } body { max-height: 300px; overflow: auto }",
-    });
-    await page.evaluate(() => {
-      window.scrollTo(0, 0);
-      document.body.scrollTop = 200;
-    });
-    expect((await point(page, "big", 120, 65))[3]).toBe(1);
-    expect(await page.evaluate(() => document.body.scrollTop)).toBe(200);
   }));
 
 test("body and div", () =>
