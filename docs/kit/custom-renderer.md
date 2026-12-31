@@ -328,12 +328,20 @@ export function useMyTechObject(): MyTechObjectHandle {
   const service = useService('renderer:mytech')
   const obj = service.createObject()
 
-  onDestroy(() => obj.destroy())
+  let destroyed = false
+  const destroy = () => {
+    if (destroyed) return
+    destroyed = true
+    obj.destroy()
+  }
+  onDestroy(destroy)
 
   // Not shown while its owner sleeps, waits in its pool or is paused.
   let ownerShown = true
   let wanted = true
-  const apply = () => obj.setVisible(ownerShown && wanted)
+  const apply = () => {
+    if (!destroyed) obj.setVisible(ownerShown && wanted)
+  }
   useOwnerVisibility('useMyTechObject', (shown) => {
     ownerShown = shown
     apply()
@@ -345,7 +353,7 @@ export function useMyTechObject(): MyTechObjectHandle {
       wanted = v
       apply()
     },
-    destroy:     () => obj.destroy(),
+    destroy,
   }
 }
 ```
