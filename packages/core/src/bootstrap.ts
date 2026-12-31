@@ -1,5 +1,8 @@
 /**
- * @gwenjs/core/bootstrap — no semver guarantee.
+ * @gwenjs/core/bootstrap — no semver guarantee, except `asyncContext`, `asyncEach` and
+ * `executeAsync`, imported by published packages (`executeAsync` only by an older build's
+ * output). They keep their shape until the next major: a new shape takes a new name.
+ * The list is in `packages/vite/src/pipeline/built-imports.ts`.
  * Framework packages and generated code only. Re-exports, nothing else.
  */
 
