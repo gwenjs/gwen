@@ -82,6 +82,7 @@ export type { EngineLocal, GwenPluginEngine, PluginHookBus } from "./plugin-engi
 export type {
   WasmChannelOptions,
   WasmModuleHandle,
+  WasmModuleOptions,
   WasmRegionView,
   WasmRingBuffer,
 } from "./wasm-module";
