@@ -18,10 +18,13 @@ const ask = (page: Page, step: string): Promise<boolean | undefined> =>
 /** Each caller of a corner, in order: its name, and its text or `-` when it takes no place. */
 const corner = (page: Page, at: "top-left" | "top-right") =>
   page.locator(`[data-corner="${at}"] > *`).evaluateAll((callers) =>
-    callers.map((caller) => ({
-      name: caller.getAttribute("data-name"),
-      text: caller.checkVisibility() ? caller.textContent : "-",
-    })),
+    callers
+      .map((caller) => ({
+        name: caller.getAttribute("data-name"),
+        text: caller.checkVisibility() ? caller.textContent : "-",
+      }))
+      // The callers of the system and of the scene are there in every step.
+      .filter(({ name }) => name !== "in-system" && name !== "in-scene"),
   );
 
 const texts = async (page: Page): Promise<{ left: unknown[]; right: unknown[] }> => ({
@@ -138,6 +141,20 @@ test("planted hud faults", async ({ browser }) => {
   }
 });
 
+test("planted life faults", async ({ browser }) => {
+  test.slow();
+  // Each fault has the name of its case.
+  const faults = ["owners", "leaves", "sleeps", "pool", "modal", "viewports", "click"];
+  for (const fault of faults) {
+    const findings = await check(browser, { fault });
+    expect.soft(failed(findings), fault).toEqual([fault]);
+    for (const finding of findings) {
+      expect.soft(finding.code).toBe("CONFORMANCE:DRAWING");
+      expect.soft(finding.hint).not.toBe("");
+    }
+  }
+});
+
 test("hud page with no ink", async ({ browser }) => {
   expect(failed(await check(browser, { fault: "blank" }))).toEqual([
     "corner",
@@ -145,5 +162,12 @@ test("hud page with no ink", async ({ browser }) => {
     "stack",
     "empty",
     "set-again",
+    "owners",
+    "leaves",
+    "sleeps",
+    "pool",
+    "modal",
+    "viewports",
+    "click",
   ]);
 });

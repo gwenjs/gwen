@@ -45,7 +45,7 @@ describe("core-free packages", () => {
     const pages = ["drawing-page.ts", "hud-page.ts"].map((name) =>
       path.join(packageRoot, "src", name),
     );
-    const inGame = ["#gwen/actor", "#gwen/scene"];
+    const inGame = ["#gwen/actor", "#gwen/scene", "#gwen/system"];
     expect(offenders(pages, (s) => inGame.includes(s) || allowedInSource(s))).toEqual([]);
     const others = files.filter((file) => !pages.includes(file));
     expect(offenders(others, allowedInSource)).toEqual([]);
