@@ -147,6 +147,26 @@ describe("gwen:features — the notes of a build", { timeout: TIMEOUT }, () => {
     }).toEqual({ key: expected, list: expected });
   });
 
+  it("warning on a shared line", async () => {
+    const off = async (): Promise<readonly string[]> =>
+      (await build({ features: { beacon: false } })).warnings;
+    // The compiler splits a line of a `.ts`: the source is read again to find the written key.
+    const split = async (code: string): Promise<readonly string[]> => {
+      game.write("game.ts", `${TYPES}export const a = ${code};\n`);
+      return off();
+    };
+    const object = await split(`(e, o) => ({ s: e.useService("beacon"), l: makeLamp(o) })`);
+    const calls = await split(`(e, m) => { e.useService("beacon"); e[m]("beacon"); }`);
+    // A `.js` keeps its line: the warning still names the written key, the first use.
+    game.write("main.js", `export const a = (e, o) => [e.useService("beacon"), makeLamp(o)];\n`);
+    const ts = [warning("game.ts:7", SERVICE)];
+    expect({ object, calls, js: await off() }).toEqual({
+      object: ts,
+      calls: ts,
+      js: [warning("main.js:1", SERVICE)],
+    });
+  });
+
   it("doubt import rule", async () => {
     game.write("game.ts", `export const held = () => useBeacon();\n`);
     const normal = await build();
