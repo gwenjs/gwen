@@ -1,5 +1,5 @@
 /**
- * @file `screenToRay` takes a point of the game, in CSS pixels, and agrees with
+ * @file `screenToRay` and `screenToWorld` take a point of the game, in CSS pixels, and agree with
  * the matrices of `writeCameraViews`, which the renderers draw with. Real engine, `CameraSystem`,
  * render host and screen plugin: the pixels below come from those matrices, not from the formula
  * under test.
@@ -40,11 +40,17 @@ interface CameraSpec {
   readonly zoom?: number;
 }
 
+interface Flat {
+  setActive: (active: boolean) => void;
+  setZoom: (zoom: number) => void;
+  place: (at: Vec3) => void;
+}
+
 interface Game {
   readonly engine: GwenEngine;
   /** A camera on a viewport; `place` it, then `step`. */
   perspective(spec?: CameraSpec): { id: EntityId; place: (at: Vec3) => void };
-  orthographic(spec?: CameraSpec): { setActive: (active: boolean) => void };
+  orthographic(spec?: CameraSpec): Flat;
   step(): Promise<void>;
 }
 
@@ -59,7 +65,7 @@ async function openGame(
   await engine.use(renderer.ScreenPlugin({ sizeProvider: renderer.StaticSizeProvider(size) }));
   await engine.use(camera.CameraSystem());
   const made: { place: (at: Vec3) => void }[] = [];
-  const flats: { setActive: (active: boolean) => void }[] = [];
+  const flats: Flat[] = [];
   const Deep = defineActor("RayCamera3D", camera.PerspectiveCameraPrefab, (spec: CameraSpec) => {
     const lens = camera.useCamera({
       projection: "perspective",
@@ -83,7 +89,11 @@ async function openGame(
     const { position, rotation } = spec;
     if (position) data.$set({ x: position.x, y: position.y, z: position.z, noPlace: 0 });
     if (rotation) data.$set({ rotX: rotation.x, rotY: rotation.y, rotZ: rotation.z });
-    flats.push({ setActive: (active) => lens.setActive(active) });
+    flats.push({
+      setActive: (active) => lens.setActive(active),
+      setZoom: (zoom) => lens.setZoom(zoom),
+      place: (at) => lens.setPosition(at.x, at.y, at.z),
+    });
     return {};
   });
   await engine.use(Deep._plugin);
@@ -512,6 +522,269 @@ describe("screenToRay", () => {
         onUpdate(() => {
           const thrown = thrownBy(() => {
             seen.push(`${name} ${renderer.screenToRay(400, 300).origin.x}`);
+          });
+          if (thrown instanceof renderer.UnavailableCameraError) seen.push(`${name} none`);
+        });
+      });
+      return defineScene(name, () => {
+        useSystem(Probe());
+        const eye = useActor(Eye);
+        onEnter(() => {
+          engine.addComponent(eye.spawn(), camera.Camera, { x });
+        });
+      });
+    };
+    await runScenes(engine, [sceneAt("A", 100), sceneAt("B", 300)], "A");
+
+    for (let i = 0; i < 3; i += 1) await step();
+    expect(seen).toEqual(["A none", "A 100", "A 100"]);
+
+    await engine.inject("scenes").replace("B");
+    seen.length = 0;
+    for (let i = 0; i < 2; i += 1) await step();
+    expect(seen).toEqual(["B 100", "B 300"]);
+  });
+});
+
+function worldExported(): void {
+  expect(renderer.screenToWorld).toBeTypeOf("function");
+}
+
+/** The world point under a point of the game. */
+function worldOf(engine: GwenEngine, x: number, y: number, viewportId?: string): Vec3 {
+  return engine.run(() => renderer.screenToWorld(x, y, viewportId));
+}
+
+describe("screenToWorld", () => {
+  it("screenToWorld projects back to its pixel", async () => {
+    worldExported();
+    const game = await openGame({
+      main: { x: 0.25, y: 0.1, width: 0.5, height: 0.8 },
+      map: { x: 0.75, y: 0.5, width: 0.25, height: 0.5 },
+    });
+    const places = { main: { x: 100, y: 200, z: 5 }, map: { x: -20, y: 15, z: -3 } };
+    game.orthographic({ zoom: 2, position: places.main, rotation: { x: 0, y: 0, z: 0.7 } });
+    game.orthographic({ viewport: "map", position: places.map });
+    await game.step();
+
+    for (const id of ["main", "map"] as const) {
+      const view = viewOf(game.engine, id);
+      for (const pixel of cornersOf(view)) {
+        const point = worldOf(game.engine, pixel.x, pixel.y, id);
+        expect(point.z).toBe(places[id].z);
+        near(pixelOf(view, point), pixel);
+      }
+      const { x, y, width, height } = view.pixelRect;
+      expect(worldOf(game.engine, x + width / 2, y + height / 2, id)).toEqual(places[id]);
+    }
+  });
+
+  it("screenToWorld divides by the zoom, y down", async () => {
+    worldExported();
+    const game = await openGame({ main: FULL, map: FULL });
+    game.orthographic({ zoom: 2, position: { x: 5, y: 7, z: 0 } });
+    game.orthographic({ viewport: "map", zoom: 0.5, position: { x: 5, y: 7, z: 0 } });
+    await game.step();
+
+    // 100 pixels right of the centre and 60 above it.
+    near(worldOf(game.engine, 500, 240, "main"), { x: 5 + 50, y: 7 - 30 }, 9);
+    near(worldOf(game.engine, 500, 240, "map"), { x: 5 + 200, y: 7 - 120 }, 9);
+  });
+
+  it("screenToWorld picks its viewport", async () => {
+    worldExported();
+    const game = await openGame({
+      p1: { x: 0, y: 0, width: 0.5, height: 1 },
+      p2: { x: 0.5, y: 0, width: 0.5, height: 1 },
+    });
+    game.orthographic({ viewport: "p1", priority: 5, position: { x: 1000, y: 0, z: 0 } });
+    game.orthographic({ viewport: "p2", position: { x: 2000, y: 0, z: 0 } });
+    await game.step();
+    /** The x of the answer: the x of the camera that answered, plus the offset from its centre. */
+    const offset = (x: number, y: number, id?: string): number => worldOf(game.engine, x, y, id).x;
+
+    // In: the viewport under the point, whose left side belongs to it.
+    expect(offset(399, 0)).toBeCloseTo(1000 + 199, 6);
+    expect(offset(400, 0)).toBeCloseTo(2000 - 200, 6);
+    // Out: the camera of the highest priority, extrapolated.
+    expect(offset(801, 601)).toBeCloseTo(1000 + 601, 6);
+    expect(offset(-1, 0)).toBeCloseTo(1000 - 201, 6);
+    // A given viewport answers, in or out.
+    expect(offset(100, 0, "p1")).toBeCloseTo(1000 - 100, 6);
+    expect(offset(0, 0, "p2")).toBeCloseTo(2000 - 600, 6);
+    expect(offset(600, 0, "p1")).toBeCloseTo(1000 + 400, 6);
+
+    // Drawn on top, over p1, with a lower priority: it holds the point.
+    game.engine.inject("viewportManager").set("inset", { x: 0, y: 0, width: 0.25, height: 0.25 });
+    game.orthographic({ viewport: "inset", priority: -1, position: { x: 3000, y: 0, z: 0 } });
+    await game.step();
+    expect(offset(100, 75)).toBeCloseTo(3000, 6);
+  });
+
+  it("screenToWorld follows the drawn pose", async () => {
+    worldExported();
+    const game = await openGame();
+    const lens = game.orthographic({ position: { x: 0, y: 0, z: 10 } });
+    await game.step();
+    await game.step();
+    const pixel = { x: 400, y: 300 };
+    const drawn: { point: Vec3; eye: Vec3; back: { x: number; y: number } }[] = [];
+    game.engine.hooks.hook("engine:render", () => {
+      const view = viewOf(game.engine);
+      const point = renderer.screenToWorld(pixel.x, pixel.y);
+      drawn.push({ point, eye: eyeOf(view), back: pixelOf(view, point) });
+    });
+    // Less than a quarter of the view: the step is blended, not cut.
+    lens.place({ x: 100, y: 0, z: 10 });
+    // One step and a half: drawn halfway between the last two steps.
+    await game.engine.advance(DT * 1.5);
+
+    const [frame] = drawn;
+    if (!frame) throw new Error("no render");
+    expect(frame.point.x).toBeGreaterThan(10);
+    expect(frame.point.x).toBeLessThan(90);
+    expect(frame.point.x).toBeCloseTo(frame.eye.x, 4);
+    near(frame.back, pixel);
+  });
+
+  it("screenToWorld is finite at size 0", async () => {
+    worldExported();
+    const game = await openGame({ main: FULL, map: FULL });
+    game.orthographic({ position: { x: 1, y: 2, z: 3 } });
+    game.orthographic({ viewport: "map", zoom: 2, position: { x: 4, y: 5, z: 6 } });
+    await game.step();
+    const sizes = [
+      { width: 0, height: 0.5 },
+      { width: 0.5, height: 0 },
+      { width: 0, height: 0 },
+    ];
+
+    for (const size of sizes) {
+      for (const id of ["main", "map"]) {
+        game.engine.inject("viewportManager").set(id, { x: 0.5, y: 0.5, ...size });
+        await game.step();
+        for (const given of [id, undefined]) {
+          const point = worldOf(game.engine, 10, 10, given);
+          expect(Object.values(point).map(Number.isFinite)).toEqual([true, true, true]);
+        }
+      }
+    }
+  });
+
+  it("zoom 0 gives the camera place", async () => {
+    const game = await openGame();
+    const lens = game.orthographic({ position: { x: 4, y: 5, z: 6 } });
+    lens.setZoom(0);
+    await game.step();
+    const place = { x: 4, y: 5, z: 6 };
+    const sizes = [
+      { width: 1, height: 1 },
+      { width: 0, height: 0 },
+    ];
+
+    for (const size of sizes) {
+      game.engine.inject("viewportManager").set("main", { x: 0, y: 0, ...size });
+      await game.step();
+      // A corner and the centre.
+      for (const [x, y] of [
+        [10, 10],
+        [400, 300],
+      ] as const) {
+        expect(originOf(game, x, y)).toEqual(place);
+        worldExported();
+        expect(worldOf(game.engine, x, y)).toEqual(place);
+      }
+    }
+  });
+
+  it("screenToWorld refuses with no camera", async () => {
+    worldExported();
+    const bare = await createRealEngine({ variant: "light", maxEntities: 8 });
+    opened.push(bare);
+    const game = await openGame({ main: FULL, empty: FULL });
+    const lens = game.orthographic();
+    await game.step();
+    const refused = (engine: GwenEngine, id?: string): unknown =>
+      thrownBy(() => worldOf(engine, 0, 0, id));
+    const missing = { code: "RENDERER:UNAVAILABLE_CAMERA" };
+
+    expect(refused(bare.engine)).toMatchObject(missing);
+    expect(refused(game.engine, "empty")).toMatchObject({ ...missing, viewportId: "empty" });
+    expect(refused(game.engine, "nowhere")).toMatchObject(missing);
+    lens.setActive(false);
+    await game.step();
+    expect(refused(game.engine)).toMatchObject(missing);
+    expect(refused(game.engine, "main")).toMatchObject({ ...missing, viewportId: "main" });
+  });
+
+  it("screenToWorld refuses a perspective camera", async () => {
+    worldExported();
+    const game = await openGame();
+    game.perspective({ position: { x: 0, y: 0, z: 10 } });
+    await game.step();
+
+    const thrown = thrownBy(() => worldOf(game.engine, 400, 300));
+    expect(thrown).toBeInstanceOf(renderer.ScreenToWorldPerspectiveError);
+    expect(thrown).toMatchObject({
+      code: "RENDERER:SCREEN_TO_WORLD_PERSPECTIVE",
+      projectionType: "perspective",
+    });
+  });
+
+  it("screenToWorld outside a context", () => {
+    worldExported();
+    expect(thrownBy(() => renderer.screenToWorld(0, 0))).toMatchObject({
+      name: "GwenContextError",
+      composable: "screenToWorld",
+    });
+  });
+
+  it("screenToWorld in onUpdate and useHook", async () => {
+    worldExported();
+    const first = await openGame();
+    const second = await openGame();
+    first.orthographic({ position: { x: 10, y: 0, z: 0 } });
+    second.orthographic({ position: { x: 20, y: 0, z: 0 } });
+    const seen: (number | string)[] = [];
+    const Probe = defineSystem("WorldProbe", () => {
+      const ask = (): void => {
+        const thrown = thrownBy(() => {
+          seen.push(renderer.screenToWorld(400, 300).x);
+        });
+        if (thrown instanceof renderer.UnavailableCameraError) seen.push(thrown.code);
+      };
+      onUpdate(ask);
+      useHook("ray:probe", ask);
+    });
+
+    for (const [game, x] of [
+      [first, 10],
+      [second, 20],
+    ] as const) {
+      await game.engine.use(Probe());
+      seen.length = 0;
+      // `CameraSystem` gives the cameras at the end of a step: none is known in the first one.
+      await game.step();
+      await game.step();
+      await game.engine.hooks.callHook("ray:probe");
+      expect(seen).toEqual(["RENDERER:UNAVAILABLE_CAMERA", x, x]);
+    }
+  });
+
+  it("screenToWorld after replace", async () => {
+    worldExported();
+    const { engine, step } = await openGame();
+    const Eye = defineActor("WorldSceneCamera", camera.OrthographicCameraPrefab, () =>
+      camera.useCamera({ projection: "orthographic", viewport: "main" }),
+    );
+    await engine.use(Eye._plugin);
+    const seen: string[] = [];
+    /** A scene that brings its camera at `x`; its system asks for a point in `onUpdate`. */
+    const sceneAt = (name: string, x: number) => {
+      const Probe = defineSystem(`WorldProbe${name}`, () => {
+        onUpdate(() => {
+          const thrown = thrownBy(() => {
+            seen.push(`${name} ${renderer.screenToWorld(400, 300).x}`);
           });
           if (thrown instanceof renderer.UnavailableCameraError) seen.push(`${name} none`);
         });

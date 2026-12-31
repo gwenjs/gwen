@@ -7,7 +7,7 @@ import { checkFences } from "../src/snippets.js";
 const EN_FILE = "docs/api/renderer-core.md";
 const FR_FILE = "docs/fr/api/renderer-core.md";
 const FILES = [EN_FILE, FR_FILE];
-const FENCES_PER_PAGE = 40;
+const FENCES_PER_PAGE = 41;
 const PAGES = guardedPagesOnDisk().filter((page) => FILES.includes(page.file));
 /** The direction of the world y in each projection, as each page says it. */
 const Y_DIRECTION: Record<string, string> = {
@@ -20,8 +20,23 @@ const Y_DIRECTION: Record<string, string> = {
     "orthographique : non tournée, un point de la moitié haute donne `direction.y > 0` en " +
     "perspective, et un `origin.y` sous celui de la caméra en orthographique.",
 };
-/** Names no export backs yet. */
-const NOT_EXPORTED = ["screenToWorld", "ScreenToWorldPerspectiveError"];
+/** What each page says of `screenToWorld`: a tilted camera, then the first steps. */
+const WORLD_LIMITS: Record<string, string[]> = {
+  [EN_FILE]: [
+    "On a camera turned about x or y, the point is on the plane of the camera and `z` is not " +
+      "its `z`: use `screenToRay`.",
+    "In the first step of the game none is known, and the call throws. After `replace`, in the " +
+      "first step of a scene that brings its camera, it still reads the camera of the scene that " +
+      "left.",
+  ],
+  [FR_FILE]: [
+    "Sur une caméra tournée autour de x ou y, le point est sur le plan de la caméra et `z` " +
+      "n'est pas son `z` : utilisez `screenToRay`.",
+    "Au premier pas du jeu, aucune n'est connue et l'appel lève une erreur. Après `replace`, " +
+      "au premier pas d'une scène qui apporte sa caméra, il lit encore la caméra de la scène " +
+      "quittée.",
+  ],
+};
 
 function page(file: string): GuidePage {
   const found = PAGES.find((entry) => entry.file === file);
@@ -90,6 +105,8 @@ const DRIFTS: { name: string; from: string; to: string }[] = [
     from: "camera: CameraState): CameraPose",
     to: "camera: CameraState): number",
   },
+  // screenToWorld: the return type
+  { name: "screenToWorld", from: "viewportId?: string): Vec3", to: "viewportId?: string): void" },
   // screenToRay: the return type
   { name: "screenToRay", from: "{ origin: Vec3; direction: Vec3 }", to: "{ origin: Vec3 }" },
   // Stats: a member read
@@ -109,7 +126,7 @@ describe("guarded renderer-core pages", () => {
     expect(collectGuarded(PAGES).problems).toEqual([]);
   });
 
-  it("the renderer-core pages hold 40 check fences with equal EN and FR sequences", () => {
+  it("the renderer-core pages hold 41 check fences with equal EN and FR sequences", () => {
     const tags = (file: string): (Fence["tag"] | undefined)[] =>
       fencesOf(PAGES, file).map((fence) => fence.tag);
     for (const file of FILES) {
@@ -126,7 +143,7 @@ describe("guarded renderer-core pages", () => {
     expect(collectGuarded(PAGES).problems).toEqual([]);
   });
 
-  it("the 40 guarded renderer-core fences compile", () => {
+  it("the 41 guarded renderer-core fences compile", () => {
     for (const file of FILES) {
       expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
       expect(failuresOf(PAGES, file)).toEqual([]);
@@ -141,8 +158,16 @@ describe("guarded renderer-core pages", () => {
         section.includes(text),
       );
       expect({ file, present: present.length }).toEqual({ file, present: 2 });
-      const early = NOT_EXPORTED.filter((name) => page(file).markdown.includes(name));
-      expect({ file, early }).toEqual({ file, early: [] });
+    }
+  });
+
+  it("the pages document screenToWorld", () => {
+    for (const file of FILES) {
+      const after = page(file).markdown.split("{#screentoworld}")[1] ?? "";
+      const section = (after.split(/^##/m)[0] ?? "").replace(/\s+/g, " ");
+      const wanted = ["screenToWorld(", ...(WORLD_LIMITS[file] ?? [])];
+      const present = wanted.filter((text) => section.includes(text));
+      expect({ file, present }).toEqual({ file, present: wanted });
     }
   });
 
