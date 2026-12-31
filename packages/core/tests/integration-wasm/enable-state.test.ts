@@ -12,6 +12,7 @@ import {
   onReset,
   useActor,
   useActorPool,
+  useChildren,
   useStates,
 } from "../../src/actor/index";
 import { defineComponent, Types } from "../../src/schema";
@@ -155,7 +156,118 @@ describe("onEnable and onDisable made in a state", () => {
       const lives = pool.held(id);
       take();
       await pool.release(id);
-      expect([entries, lives, take()]).toEqual([one, one, ["off a"]]);
+      const released = take();
+
+      // Each `enter` of one machine changes the other, of the same actor.
+      let turn = (_to: "a" | "b"): void => {};
+      const chained = await poolOf(rig, "held-chained", () => {
+        const second = useStates("a", {
+          a: { enter: () => onDisable(note("off 2a")) },
+          b: { enter: () => onDisable(note("off 2b")) },
+        });
+        const first = useStates("a", {
+          a: { enter: () => second.go("a") },
+          b: { enter: () => second.go("b") },
+        });
+        turn = (to) => first.go(to);
+      });
+      // Each `enter` of a boss changes its minion, another actor.
+      let order = (_to: "a" | "b"): void => {};
+      let charge = (_to: "a" | "b"): void => {};
+      const minion = await poolOf(rig, "held-minion", () => {
+        const states = useStates("a", {
+          a: { enter: () => onDisable(note("off minion a")) },
+          b: { enter: () => onDisable(note("off minion b")) },
+        });
+        order = (to) => states.go(to);
+      });
+      const Boss = defineActor("held-boss", prefab, () => {
+        const states = useStates("a", {
+          a: { enter: () => order("a") },
+          b: { enter: () => order("b") },
+        });
+        charge = (to) => states.go(to);
+      });
+      await rig.engine.use(Boss._plugin);
+
+      const own = chained.acquire();
+      const led = minion.acquire();
+      rig.engine.run(() => useActor(Boss).spawn());
+      const before = [chained.held(own), minion.held(led)];
+      for (let i = 0; i < 200; i++) {
+        turn("b");
+        turn("a");
+        charge("b");
+        charge("a");
+      }
+      const after = [chained.held(own), minion.held(led)];
+      take();
+      await chained.release(own);
+      await minion.release(led);
+
+      expect([entries, lives, released, after, take()]).toEqual([
+        one,
+        one,
+        ["off a"],
+        before,
+        ["off 2a", "off minion a"],
+      ]);
+    });
+  });
+
+  it("a life that ends inside an enter leaves no callback of that state", async () => {
+    await withEngine(async (rig) => {
+      const { note, take } = journal();
+      let go = (): void => {};
+      let end = (): void => {};
+      let adopt = (_child: EntityId): void => {};
+      const Parent = defineActor("ends-parent", prefab, () => {
+        const children = useChildren();
+        adopt = (entityId) =>
+          children.adopt({ entityId, api: undefined, moveTo() {}, despawn() {} });
+      });
+      await rig.engine.use(Parent._plugin);
+      // The `enter` of `b` ends the parent, which gives the child back to its pool at once.
+      const pool = await poolOf(rig, "ends-inside", () => {
+        const states = useStates("a", {
+          a: {
+            enter: () => {
+              onEnable(note("on a"));
+              onDisable(note("off a"));
+            },
+          },
+          b: {
+            enter: () => {
+              onEnable(note("on b"));
+              onDisable(note("off b"));
+              end();
+            },
+          },
+        });
+        go = () => states.go("b");
+      });
+      const parents = rig.engine.run(() => useActor(Parent));
+      const parent = parents.spawn();
+      const id = pool.acquire();
+      const one = pool.held(id);
+      adopt(id);
+      end = () => parents.despawn(parent);
+      go();
+      const ended = take();
+      await rig.frame();
+
+      const next = pool.acquire();
+      const acquired = take();
+      const held = pool.held(next);
+      await pool.release(next);
+
+      expect([next, ended, acquired, held, take()]).toEqual([
+        id,
+        ["off b"],
+        ["on a"],
+        one,
+        ["off a"],
+      ]);
     });
   });
 
