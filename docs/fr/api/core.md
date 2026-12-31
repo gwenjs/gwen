@@ -182,6 +182,54 @@ for (const _chunk of engine.run(() => useQuery([Health]))) {
 }
 ```
 
+### isAliveAfterPendingOps(engine, id)
+
+**Signature:**
+```ts check
+import { isAliveAfterPendingOps, type EntityId, type GwenEngine } from "@gwenjs/core";
+
+const check: (engine: GwenEngine, id: EntityId) => boolean = isAliveAfterPendingOps;
+```
+
+**Description.** Distingue une entité détruite d'une entité vivante qui a perdu un composant : `getComponentAfterPendingOps` répond `undefined` pour les deux. Tant qu'une boucle de chunks est ouverte, le moteur retient `createEntity` et `destroyEntity` : `engine.isAlive` répond `false` pour une entité créée là et `true` pour une entité détruite là. Cette fonction compte les deux. Quand rien n'attend, elle répond comme `engine.isAlive`. Une entité détruite et un id dont le slot a été réutilisé se lisent `false`. Lève `CORE:INVALID_ENTITY_ID` quand `id` n'est pas un bigint, et `CORE:ENGINE_DISPOSED` une fois le moteur arrêté, comme `getComponentAfterPendingOps` (`engine.isAlive` répond encore à ce moment-là).
+
+**Retourne:** `boolean` — `true` seulement pour une entité qui est ou sera vivante.
+
+**Exemple:**
+```ts run
+import assert from "node:assert/strict";
+import {
+  defineComponent,
+  getComponentAfterPendingOps,
+  isAliveAfterPendingOps,
+  Types,
+} from "@gwenjs/core";
+import { useQuery } from "@gwenjs/core/system";
+
+const Health = defineComponent({
+  name: "DocsApiAliveHealth",
+  schema: { current: Types.f32 },
+  defaults: { current: 100 },
+});
+const removed = engine.createEntity();
+const destroyed = engine.createEntity();
+engine.addComponent(removed, Health, {});
+engine.addComponent(destroyed, Health, {});
+
+for (const _chunk of engine.run(() => useQuery([Health]))) {
+  engine.removeComponent(removed, Health);
+  engine.destroyEntity(destroyed);
+
+  // Les deux sont sans le composant.
+  assert.equal(getComponentAfterPendingOps(engine, removed, Health), undefined);
+  assert.equal(getComponentAfterPendingOps(engine, destroyed, Health), undefined);
+  // Retiré : encore vivante. Détruite : plus vivante.
+  assert.equal(isAliveAfterPendingOps(engine, removed), true);
+  assert.equal(isAliveAfterPendingOps(engine, destroyed), false);
+  assert.equal(engine.isAlive(destroyed), true); // la destruction attend
+}
+```
+
 ### engine.timeScale
 
 **Type :** `number` — mutable, défaut `1`.
