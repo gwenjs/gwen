@@ -1,5 +1,6 @@
 /**
- * `gwen:library-keep`, last unit of `gwenLibrary()`. A default export and a wrapped call get no
+ * `gwen:library-keep`, first unit of `gwenLibrary()`: its `)` comes before what a later unit
+ * appends at the end of the module. A default export and a wrapped call get no
  * `deps`, some no name. Bundled, they are a plain declaration that a second pass would name, give
  * `deps` or refuse. Behind an identity function, no unit reads them.
  */
