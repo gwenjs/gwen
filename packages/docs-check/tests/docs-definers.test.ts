@@ -1,0 +1,107 @@
+/**
+ * The types of `definers` are public, and their JSDoc states the rule of each field and that
+ * `gwen()` does not read them yet.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+import { checkFence } from "../src/snippets.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const MODULE = "packages/schema/src/module.ts";
+const DEFINER = "packages/schema/src/definer.ts";
+
+const PUBLIC_TYPES = `
+import type { GwenDefiner, GwenModule, GwenModuleDefinition } from "@gwenjs/schema"
+import type { GwenDefiner as KitDefiner } from "@gwenjs/kit/module"
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
+type Kinds = "scene" | "actor" | "system" | "prefab" | "query" | "component" | "layout" | "zone"
+type Scene = Extract<GwenDefiner, { makes: "scene" }>
+
+export const call: Equal<GwenDefiner["call"], string> = true
+export const from: Equal<GwenDefiner["from"], string> = true
+export const makes: Equal<GwenDefiner["makes"], Kinds> = true
+export const takesName: Equal<GwenDefiner["takesName"], true | undefined> = true
+export const optionsAt: Equal<Scene["optionsAt"], number | undefined> = true
+export const kit: Equal<KitDefiner, GwenDefiner> = true
+export const field: Equal<GwenModuleDefinition["definers"], readonly GwenDefiner[] | undefined> = true
+export const moduleField: Equal<GwenModule["definers"], readonly GwenDefiner[] | undefined> = true
+`;
+
+const WRONG_FIELDS = `
+import type { GwenDefiner } from "@gwenjs/schema"
+
+type Base = { readonly call: "defineLevel"; readonly from: "my-kit" }
+type Assigns<A> = A extends GwenDefiner ? true : false
+
+export const minimal: Assigns<Base & { readonly makes: "actor" }> = true
+export const scene: Assigns<Base & { readonly makes: "scene"; readonly optionsAt: 1 }> = true
+export const actor: Assigns<Base & { readonly makes: "actor"; readonly optionsAt: 1 }> = false
+export const unnamed: Assigns<Base & { readonly makes: "actor"; readonly takesName: false }> = false
+`;
+
+function compiles(code: string) {
+  return checkFence({ file: "definers", line: 0, language: "ts", code, tag: "check" });
+}
+
+/**
+ * The JSDoc of each member `name` of the declaration `owner`, on one line, or "" when there is
+ * none.
+ */
+function memberDoc(source: string, owner: string, name: string): string {
+  const at = path.join(root, source);
+  if (!existsSync(at)) return "";
+  const file = ts.createSourceFile(source, readFileSync(at, "utf8"), ts.ScriptTarget.Latest, true);
+  const docs: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isPropertySignature(node) && node.name.getText(file) === name) {
+      docs.push(...ts.getJSDocCommentsAndTags(node).map((doc) => doc.getText(file)));
+    }
+    ts.forEachChild(node, visit);
+  };
+  for (const statement of file.statements) {
+    const declaration =
+      ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement);
+    if (declaration && statement.name.text === owner) visit(statement);
+  }
+  return docs
+    .join(" ")
+    .replace(/\n\s*\*/g, "")
+    .replace(/\s+/g, " ");
+}
+
+describe("definers", () => {
+  it("definer types are public", () => {
+    expect(compiles(PUBLIC_TYPES)).toBeNull();
+  });
+
+  it("definer types refuse a wrong field", () => {
+    expect(compiles(WRONG_FIELDS)).toBeNull();
+  });
+
+  it("JSDoc says definers are not read yet", () => {
+    expect(memberDoc(MODULE, "GwenModuleDefinition", "definers")).toContain(
+      "`gwen()` does not read `definers` yet",
+    );
+  });
+
+  it("JSDoc states each field rule", () => {
+    const rules = {
+      call: ["The name exported"],
+      from: ["letter for letter", "from two paths declares both"],
+      makes: ["function of GWEN"],
+      takesName: ["FIRST argument", "for every kind", "nothing is added to the call"],
+      optionsAt: [
+        "given to `defineScene` as it is",
+        "renames or computes an option does not set it",
+      ],
+    };
+    for (const [field, sentences] of Object.entries(rules)) {
+      const doc = memberDoc(DEFINER, "GwenDefiner", field);
+      for (const sentence of sentences) expect(doc, field).toContain(sentence);
+    }
+  });
+});
