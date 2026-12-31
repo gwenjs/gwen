@@ -39,4 +39,26 @@ describe.runIf(__GWEN_DEV__)("useTraitOf and hotReplaceActor", () => {
       await engine.stop();
     }
   });
+
+  it("a hot swap that throws leaves nothing", async () => {
+    expect(actorEntry).toHaveProperty("defineTrait");
+    const engine = await createEngine();
+    try {
+      const trait = defineTrait<{ tag: string }>("broken-swap");
+      const unit = (tag: string, broken: boolean) =>
+        defineActor("TraitBroken", prefab, () => {
+          useTrait(trait, { tag });
+          if (broken) throw new Error("boom");
+        });
+      const Unit = unit("old", false);
+      await engine.use(Unit.plugin);
+      const read = engine.run(() => useTraitOf(trait));
+      const id = engine.run(() => useActor(Unit).spawn());
+      const before = read(id)?.tag;
+      const report = await hotReplaceActor(Unit, unit("half", true));
+      expect([before, report.failed, read(id)]).toEqual(["old", 1, undefined]);
+    } finally {
+      await engine.stop();
+    }
+  });
 });
