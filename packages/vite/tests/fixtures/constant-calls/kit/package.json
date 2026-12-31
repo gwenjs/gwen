@@ -1,0 +1,9 @@
+{
+  "name": "block-kit",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./module": "./module.js"
+  }
+}

@@ -1,8 +1,8 @@
 /**
- * The types of `constantCalls` are public, and the JSDoc and the API pages say that nothing
- * calls `check` yet.
+ * The types of `constantCalls` are public. The build runs `check`: no page says the opposite, and
+ * the kit page on constant calls is in both sidebars.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -11,8 +11,7 @@ import { checkFence } from "../src/snippets.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const MODULE = "packages/schema/src/module.ts";
-const EN_PAGES = ["docs/api/schema.md", "docs/api/kit.md"];
-const FR_PAGES = ["docs/fr/api/schema.md", "docs/fr/api/kit.md"];
+const TYPES = "packages/schema/src/constant-call.ts";
 const EN_NOTICE = "Nothing calls `check` yet";
 const FR_NOTICE = "Rien n’appelle encore `check`";
 
@@ -67,17 +66,37 @@ describe("constant calls", () => {
     expect(checkFence({ ...fence, tag: "check" })).toBeNull();
   });
 
-  it("docs say check is not called yet", () => {
-    expect(fieldDoc()).toContain(EN_NOTICE);
-    for (const [pages, notice] of [
-      [EN_PAGES, EN_NOTICE],
-      [FR_PAGES, FR_NOTICE],
+  it("docs no longer say check is not called", () => {
+    const said = { field: fieldDoc(), types: text(TYPES) };
+    for (const [where, content] of Object.entries(said)) {
+      expect(content, where).not.toContain("Nothing calls");
+    }
+    for (const [page, notice] of [
+      ["docs/api/kit.md", EN_NOTICE],
+      ["docs/fr/api/kit.md", FR_NOTICE],
     ] as const) {
-      for (const page of pages) {
-        const content = text(page);
-        expect(content, page).toContain("constantCalls");
-        expect(content, page).toContain(notice);
+      expect(text(page), page).toContain("constantCalls");
+      expect(text(page), page).not.toContain(notice);
+    }
+  });
+
+  it("the constant calls page is listed", () => {
+    const config = text("docs/.vitepress/config.ts");
+    for (const prefix of ["", "fr/"]) {
+      expect(config).toContain(`link: '/${prefix}kit/constant-calls'`);
+      expect(text(`docs/${prefix}kit/custom-module.md`)).toContain("| `constantCalls`");
+      const file = `docs/${prefix}kit/constant-calls.md`;
+      expect(existsSync(path.join(root, file)), file).toBe(true);
+      const page = text(file);
+      for (const word of [
+        "constantCalls",
+        "report.raise",
+        "gwen dev",
+        "export default defineLevel",
+      ]) {
+        expect(page, file).toContain(word);
       }
+      expect(page, file).not.toMatch(/packages\/[\w-]+\/src\/[\w./-]+:\d/);
     }
   });
 });
