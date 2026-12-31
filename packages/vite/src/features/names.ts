@@ -5,6 +5,7 @@
 import type { GwenFeatureRule } from "@gwenjs/schema";
 import { ACTOR_SOURCES } from "./no-prefab.js";
 import { PLACE_EXPORT, PLACE_WHAT } from "./place-3d.js";
+import type { Reach } from "./reach.js";
 
 /** One feature: its `features` key and the define its runtime code reads. */
 export interface FeatureEntry {
@@ -63,6 +64,8 @@ export interface FeatureUse {
   readonly line: number;
   /** True when the scan cannot prove the use and turns the flag on to stay safe. */
   readonly doubt: boolean;
+  /** In a package module, when the use counts. None: always. */
+  readonly reach?: Reach;
 }
 
 const SCENE_FEATURES = [

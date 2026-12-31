@@ -1,8 +1,8 @@
 /**
  * Which uses of an installed package the game reaches. In such a module a use belongs to the
- * top-level statement or declarator that holds it, and counts when that one is live: it runs when
- * the module loads, a live one refers to it (read by scope), or one of its exports is asked.
- * In a doubt the use counts.
+ * top-level statement, declarator or specifier that holds it, and counts when that one is live: it
+ * runs when the module loads, a live one refers to it (read by scope), or one of its exports is
+ * asked. An import specifier counts when its binding is led to. In a doubt the use counts.
  */
 import type { Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
@@ -38,7 +38,7 @@ export function reaches(reach: Reach | undefined, asked: Asked | undefined): boo
   return asked.all ? by.size > 0 : [...by].some((name) => asked.names.has(name));
 }
 
-/** A top-level statement, declarator or export specifier. */
+/** A top-level statement, declarator, import or export specifier. */
 interface Unit {
   readonly start: number;
   readonly end: number;
@@ -46,7 +46,7 @@ interface Unit {
   readonly live: boolean;
   /** The top-level bindings it declares. */
   readonly declares: readonly string[];
-  /** An export specifier or `export * from`: what must be asked for its uses. */
+  /** An export specifier or `export … from`: what must be asked for its uses. */
   readonly by?: "any" | ReadonlySet<string>;
 }
 
@@ -112,18 +112,28 @@ function isQuietClass(node: Node): boolean {
   );
 }
 
-/** Every name of a binding pattern. */
+/** The names a binding pattern declares: not its keys, nor what its defaults read. */
 function namesOf(pattern: Node): string[] {
-  const names: string[] = [];
-  walk(pattern, {
-    enter(node) {
-      if (node.type === "Identifier") names.push(node.name);
-    },
-  });
-  return names;
+  switch (pattern.type) {
+    case "Identifier":
+      return [pattern.name];
+    case "ObjectPattern":
+      return pattern.properties.flatMap((one) =>
+        namesOf(one.type === "Property" ? one.value : one),
+      );
+    case "ArrayPattern":
+      return pattern.elements.flatMap((one) => (one === null ? [] : namesOf(one)));
+    case "RestElement":
+      return namesOf(pattern.argument);
+    case "AssignmentPattern":
+      return namesOf(pattern.left);
+    default:
+      return [];
+  }
 }
 
-function specName(node: { readonly name?: string; readonly value?: unknown }): string {
+/** The name of an import or export specifier: an identifier or a string. */
+export function specName(node: { readonly name?: string; readonly value?: unknown }): string {
   if (typeof node.name === "string") return node.name;
   return typeof node.value === "string" ? node.value : "";
 }
@@ -156,10 +166,21 @@ function unitsOf(program: Program, code: string): Units | undefined {
     const { start, end, type } = statement;
     if (type === "TSExportAssignment" || type === "TSImportEqualsDeclaration") return undefined;
     esm ||= type.startsWith("Import") || type.startsWith("Export");
-    if (type === "ExportAllDeclaration") {
+    if (type === "ImportDeclaration") {
+      for (const spec of statement.specifiers) {
+        const declares = [spec.local.name];
+        units.list.push({ start: spec.start, end: spec.end, live: false, declares });
+      }
+    } else if (type === "ExportAllDeclaration") {
+      let by: Unit["by"] = "any";
       if (statement.exported === null) units.star = true;
-      else units.exports.add(specName(statement.exported));
-      units.list.push({ start, end, live: false, declares: [], by: "any" });
+      else {
+        // `export * as ns from`: one export, `ns`.
+        const name = specName(statement.exported);
+        units.exports.add(name);
+        by = new Set([name]);
+      }
+      units.list.push({ start, end, live: false, declares: [], by });
     } else if (type === "ExportNamedDeclaration") {
       if (statement.declaration !== null) {
         const found = declared(statement.declaration, code);
@@ -272,16 +293,23 @@ function byOf(
 /** Where a use at an offset sits, and when it counts. */
 export type ReachAt = (at: number) => { readonly unit: number; readonly reach: Reach } | undefined;
 
+/** One package module, read: the reach at an offset, its own exports, and its `export * from`. */
+export type ModuleReach = ReachAt & {
+  readonly exports: ReadonlySet<string>;
+  readonly star: boolean;
+};
+
 /** Reads one package module. `undefined`: in a doubt, the whole module counts. */
-export function reachOf(program: Program, code: string): ReachAt | undefined {
+export function reachOf(program: Program, code: string): ModuleReach | undefined {
   const units = unitsOf(program, code);
   if (units === undefined) return undefined;
   const referrers = referrersOf(program, units.list);
   if (referrers === undefined) return undefined;
   const { exports, star } = units;
-  return (at) => {
+  const reachAt: ReachAt = (at) => {
     const unit = unitAt(units.list, at);
     if (unit === undefined) return undefined;
     return { unit: unit.start, reach: { exports, star, by: byOf(unit, units, referrers) } };
   };
+  return Object.assign(reachAt, { exports, star });
 }
