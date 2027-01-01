@@ -102,6 +102,7 @@ export { forgetPicture, pictureOf, type Picture } from "./picture-of.js";
 export { getPictureName } from "./picture-name.js";
 export { checkHexColor } from "./check-hex-color.js";
 export { createCanvasBox, type CanvasBox } from "./canvas-box.js";
+export { createCanvasWatch, type CanvasWatch } from "./canvas-watch.js";
 export {
   writeBackdropOrigin,
   getBackdropEdge,
