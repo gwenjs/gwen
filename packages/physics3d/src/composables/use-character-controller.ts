@@ -4,7 +4,6 @@
  */
 import { onDisable, onFactoryEnd, useEntityId } from "#gwen/actor";
 import { useEngine } from "#gwen/core";
-import { uncheckedAt } from "@gwenjs/kit";
 import type { Vec3 } from "@gwenjs/math";
 import type { Contact3D } from "@gwenjs/physics-core";
 import { GwenError, type EntityId } from "@gwenjs/schema";
@@ -205,7 +204,7 @@ export function useCharacterController(
         current.isGrounded &&
         registration !== undefined &&
         view !== undefined &&
-        uncheckedAt(view, registration.slotIndex * ctx.CC_STATE_STRIDE + 2) >= minUp;
+        (view[registration.slotIndex * ctx.CC_STATE_STRIDE + 2] ?? 0) >= minUp;
       // Last: a callback reads the new ground, and may move or cast.
       if (listening) meets?.hear();
     },
