@@ -150,6 +150,18 @@ describe("docs #gwen/backdrop", () => {
     expect(checkFences(fences)).toEqual([]);
   }, 120_000);
 
+  it("the walls of the example leave with its scene", () => {
+    for (const file of [EN, FR]) {
+      const example = extractFences(read(file), file).find((fence) =>
+        fence.code.includes("createTilemapChunkOrchestrator"),
+      );
+      const code = flat(example?.code ?? "");
+
+      expect(code).toContain("onEnter(() => walls.syncVisibleChunks(chunks.chunks));");
+      expect(code).toContain("onExit(() => walls.dispose());");
+    }
+  });
+
   it("the lists of entries name the backdrop", () => {
     const adr = "internals-docs/adr/0014-contract-entries.md";
     const app = "{ visual?: string, hud?: string, backdrop?: string }";
