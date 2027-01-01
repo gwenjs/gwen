@@ -551,6 +551,15 @@ function draw(): void {
 - The loader holds the engine weakly and opens nothing else, so there is nothing to call when the engine ends. A load that ends after the engine throws nothing. After `engine.stop()`, `pictureOf` throws `CORE:ENGINE_DISPOSED`. The GPU textures belong to each renderer.
 - `source` is always an `HTMLImageElement`, its alpha is not multiplied.
 - A url of another origin is loaded with `crossOrigin = "anonymous"`, else a canvas and WebGL refuse its pixels later. A url of the same origin gets no attribute, so a CSS picture of the same file can use the same cache. The server of the other origin must send `Access-Control-Allow-Origin`, with `*` or the origin of the game. Without it: `RENDERER:IMAGE_LOAD_FAILED`.
+- An SVG can say no size: its root gives neither `width` nor `height` as a length (nothing, `100%`, `auto`). `pictureOf` then gives it the size of its `viewBox`, rounded, at least 1.
+- Without a usable `viewBox`, the size is 300 by 150. `source` may then hold a `data:` url.
+- To find such a file, some pictures are read a second time: those of natural width 300 or natural height 150 whose url names no bitmap.
+- The second read uses `fetch`. A `data:` url is read without it.
+- WebKit asks the server again at each second read, whatever the cache headers. Chromium and Firefox ask again only with `no-store`.
+- An SVG that cannot be read or repaired is refused: `RENDERER:IMAGE_LOAD_FAILED`.
+- To repair it, write `width` and `height` in the root of the SVG, not 300 wide nor 150 tall. Or allow the file in `connect-src` and `data:` in `img-src` of your CSP.
+- A url with no extension whose read fails is not refused: it stays as the browser sizes it.
+- A picture with a natural width or height of 0 is refused too: `RENDERER:IMAGE_LOAD_FAILED`, with no `cause`.
 
 ### `forgetPicture(engine, ref)`
 

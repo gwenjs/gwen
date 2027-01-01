@@ -274,6 +274,15 @@ function draw(): void {
 - Le chargeur tient le moteur faiblement et n'ouvre rien d'autre : il n'y a rien à appeler à la fin du moteur. Un chargement qui finit après le moteur ne lève rien. Après `engine.stop()`, `pictureOf` lève `CORE:ENGINE_DISPOSED`. Les textures GPU appartiennent à chaque renderer.
 - `source` est toujours un `HTMLImageElement`, son alpha n'est pas multiplié.
 - Une url d'une autre origine est chargée avec `crossOrigin = "anonymous"`, sinon un canvas et WebGL refuseraient ensuite ses pixels. Une url de la même origine ne reçoit aucun attribut : une image CSS du même fichier peut utiliser le même cache. Le serveur de l'autre origine doit envoyer `Access-Control-Allow-Origin`, avec `*` ou l'origine du jeu. Sans lui : `RENDERER:IMAGE_LOAD_FAILED`.
+- Un SVG peut ne dire aucune taille : sa racine ne donne ni `width` ni `height` en longueur (rien, `100%`, `auto`). `pictureOf` lui donne alors la taille de son `viewBox`, arrondie, au moins 1.
+- Sans `viewBox` utilisable, la taille est 300 sur 150. `source` peut alors contenir une url `data:`.
+- Pour trouver un tel fichier, certaines images sont lues une seconde fois : celles de largeur naturelle 300 ou de hauteur naturelle 150 dont l'url ne désigne pas un bitmap.
+- La seconde lecture utilise `fetch`. Une url `data:` est lue sans lui.
+- WebKit redemande le fichier au serveur à chaque seconde lecture, quels que soient les en-têtes de cache. Chromium et Firefox ne le redemandent qu'avec `no-store`.
+- Un SVG qui ne peut pas être lu ou réparé est refusé : `RENDERER:IMAGE_LOAD_FAILED`.
+- Pour le réparer, écrivez `width` et `height` dans la racine du SVG, ni 300 de large ni 150 de haut. Ou autorisez le fichier dans `connect-src` et `data:` dans `img-src` de votre CSP.
+- Une url sans extension dont la lecture échoue n'est pas refusée : elle reste à la taille que lui donne le navigateur.
+- Une image de largeur ou de hauteur naturelle 0 est refusée aussi : `RENDERER:IMAGE_LOAD_FAILED`, sans `cause`.
 
 ## `forgetPicture(engine, ref)`
 
