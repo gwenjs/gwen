@@ -13,6 +13,13 @@ const grid = (change: Partial<TileGrid> = {}): TileGrid => ({
 
 const ref: AssetRef<"image"> = { kind: "image", key: "sheet", url: "sheet.png" };
 
+/** The hints of a tile above the picture: one for a flip of Tiled, one for any other number. */
+const TILED =
+  "Tiled writes a turned or mirrored tile with its four highest bits set: export with no " +
+  "flip, or use `tile & 0x0fffffff`, which draws the tile upright.";
+const otherHint = (size: number): string =>
+  `Give the picture of this map, or the tileSizePx of its tiles: tileSizePx is ${size} here.`;
+
 /** 3 by 2 tiles of 16: six tiles. */
 const picture = (change: Partial<TilePicture> = {}): TilePicture => ({
   ref,
@@ -69,12 +76,12 @@ describe("backdrop tile rules", () => {
 
   it("faults against the picture", () => {
     // The last tile of the picture passes, the next one is refused.
-    const flipped = grid({ tiles: [1, 2, 3, 4, 7, 6] });
-    const tiled = ["four highest bits", "tile & 0x0fffffff"];
-    faults(flipped, ["column 1, row 1", "tile 7", '"sheet.png"', "6 tiles"], tiled, picture());
+    const beyond = grid({ tiles: [1, 2, 3, 4, 7, 6] });
+    const words = ["column 1, row 1", "tile 7", '"sheet.png"', "6 tiles"];
+    faults(beyond, words, [otherHint(16)], picture());
     expect(renderer.getTileGridFault(grid(), picture())).toBeUndefined();
     // Each side counts its whole tiles.
-    faults(grid(), ["tile 5", "4 tiles"], tiled, picture({ width: 32 }));
+    faults(grid(), ["tile 5", "4 tiles"], [otherHint(16)], picture({ width: 32 }));
 
     for (const size of [{ width: 50 }, { height: 47 }]) {
       const words = ['"sheet.png"', "multiple of tileSizePx (16)"];
@@ -83,15 +90,27 @@ describe("backdrop tile rules", () => {
     // The order of the table: a wrong grid, then a tile above, then the sides of the picture.
     faults(grid({ tiles: [1] }), ["tiles.length"], [], picture({ width: 50 }));
     faults(grid({ tiles: [7, 1, 1, 1, 1, -1] }), ["column 2, row 1: -1"], [], picture());
-    faults(flipped, ["tile 7"], [], picture({ width: 50 }));
+    faults(beyond, ["tile 7"], [], picture({ width: 50 }));
 
     const url = `data:image/png;base64,${"A".repeat(500)}`;
     const name = renderer.getPictureName({ ...ref, url });
-    faults(flipped, [`"${name}"`], [], picture({ ref: { ...ref, url } }));
+    faults(beyond, [`"${name}"`], [], picture({ ref: { ...ref, url } }));
     if (__GWEN_DEV__) {
-      const fault = renderer.getTileGridFault(flipped, picture({ ref: { ...ref, url } }));
+      const fault = renderer.getTileGridFault(beyond, picture({ ref: { ...ref, url } }));
       expect(fault?.message).not.toContain("AAAA");
     }
+  });
+
+  it("the hint of a tile above the picture fits its number", () => {
+    const holding = (tile: number, tileSizePx = 16): TileGrid =>
+      grid({ tiles: [1, 2, 3, 4, tile, 6], tileSizePx });
+    // Both sides of the first number that has one of the four highest bits.
+    faults(holding(0x0fffffff), [`tile ${0x0fffffff}`], [otherHint(16)], picture());
+    faults(holding(0x10000000), [`tile ${0x10000000}`], [TILED], picture());
+    // The value in use is named, also when it is given.
+    faults(holding(7, 24), ["above the 2 tiles"], [otherHint(24)], picture());
+    // A picture smaller than one tile holds none.
+    faults(grid(), ["tile 1", "above the 0 tiles"], [otherHint(16)], picture({ width: 15 }));
   });
 
   it("gives the drawn tile", () => {
