@@ -89,4 +89,20 @@ describe("runPluginConformance contract entries", () => {
       rows.map(([name, id]) => `${name} of "${id}" was called: this check has no renderer`),
     );
   });
+
+  it("every backdrop stand-in throws when called", async () => {
+    const source = [
+      'import { useTiles, useScenery } from "#gwen/backdrop";',
+      "globalThis.__gwenContractStandIns = { useTiles, useScenery };",
+      factorySource("Plugin"),
+    ].join("\n");
+
+    const { published } = await load(source);
+
+    expect(published.map(([, value]) => thrownBy(value))).toEqual(
+      ["useTiles", "useScenery"].map(
+        (name) => `${name} of "#gwen/backdrop" was called: this check has no renderer`,
+      ),
+    );
+  });
 });

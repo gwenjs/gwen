@@ -1,0 +1,171 @@
+/**
+ * The page of `#gwen/backdrop`, EN and FR: what it needs, the rules every renderer follows, and one
+ * example that puts the drawing of a level where its collisions are.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { extractFences } from "../src/fences.js";
+import { checkFences } from "../src/snippets.js";
+
+const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const EN = "docs/api/backdrop.md";
+const FR = "docs/fr/api/backdrop.md";
+
+/** A file that may not be there yet: then all that it should say is missing. */
+function read(file: string): string {
+  return existsSync(`${REPO_ROOT}${file}`) ? readFileSync(`${REPO_ROOT}${file}`, "utf8") : "";
+}
+
+const flat = (text: string): string => text.replace(/\s+/g, " ");
+
+/** `file: words` for each file that does not hold its words. */
+function absent(rows: readonly (readonly [file: string, words: string])[]): string[] {
+  return rows
+    .filter(([file, words]) => !flat(read(file)).includes(words))
+    .map(([file, words]) => `${file}: ${words}`);
+}
+
+/** Every place where one of the `[en, fr]` pairs is not written. */
+function unwritten(pairs: readonly (readonly [en: string, fr: string])[]): string[] {
+  return absent(
+    pairs.flatMap(([en, fr]) => [
+      [EN, en],
+      [FR, fr],
+    ]),
+  );
+}
+
+/** The first paragraph under the title of a page. */
+function opening(file: string): string {
+  return flat(read(file).split("# `#gwen/backdrop`\n\n")[1]?.split("\n\n")[0] ?? "");
+}
+
+const EARLY_SET: readonly [en: string, fr: string] = [
+  "Nothing is drawn until its picture is loaded. A `set` made before that is kept: the last value given wins at the first drawing.",
+  "Rien n'est dessiné tant que son image n'est pas chargée. Un `set` fait avant est gardé : la dernière valeur donnée gagne au premier dessin.",
+];
+
+describe("docs #gwen/backdrop", () => {
+  it("the backdrop page is listed and opens with its need", () => {
+    const config = read("docs/.vitepress/config.ts");
+    for (const base of ["/api", "/fr/api"]) {
+      expect(flat(config)).toContain(
+        `{ text: '#gwen/visual', link: '${base}/visual' }, { text: '#gwen/backdrop', link: '${base}/backdrop' },`,
+      );
+    }
+    expect(opening(EN)).toBe(
+      "The entry works once a renderer of your project implements it. No renderer does yet. Its types are in `@gwenjs/schema`.",
+    );
+    expect(opening(FR)).toBe(
+      "L'entrée fonctionne dès qu'un renderer de votre projet l'implémente. Aucun renderer ne le fait encore. Ses types sont dans `@gwenjs/schema`.",
+    );
+  });
+
+  it("the rule of an early set is written", () => {
+    const source = read("packages/schema/src/backdrop.ts");
+    const comment = source.split("export interface BackdropHandle")[0]?.split("/**").at(-1) ?? "";
+
+    expect(unwritten([EARLY_SET])).toEqual([]);
+    expect(flat(comment.replace(/^\s*\* ?/gm, ""))).toContain(EARLY_SET[0]);
+  });
+
+  it("the pages give the rules and the wrong maps", () => {
+    expect(
+      unwritten([
+        [
+          "`useTiles` and `useScenery` are called in a scene, a system or an actor.",
+          "`useTiles` et `useScenery` s'appellent dans une scène, un système ou un acteur.",
+        ],
+        [
+          "A backdrop stands in the world: it does not follow the actor that made it.",
+          "Un décor est posé dans le monde : il ne suit pas l'acteur qui l'a créé.",
+        ],
+        [
+          "It leaves with its owner, and is hidden while its owner sleeps or waits in a pool.",
+          "Il part avec son propriétaire, et est caché tant que son propriétaire dort ou attend dans un pool.",
+        ],
+        ["`grid` is read at the call", "`grid` est lue à l'appel"],
+        [
+          "`front` is fixed for the life of the backdrop.",
+          "`front` est fixé pour la vie du décor.",
+        ],
+        [
+          "`parallax` is how much of the move of the camera it follows, on each axis.",
+          "`parallax` est la part du mouvement de la caméra qu'il suit, sur chaque axe.",
+        ],
+        [
+          "At 0 a layer does not move, but the zoom still makes it bigger around the centre.",
+          "À 0, une couche ne bouge pas, mais le zoom l'agrandit quand même autour du centre.",
+        ],
+        [
+          "`order` is any finite number, 0 by default, among the backdrops of the same side: a higher `order` is in front.",
+          "`order` est un nombre fini quelconque, 0 par défaut, entre les décors du même côté : un `order` plus grand passe devant.",
+        ],
+        [
+          "| A side of the map or `tileSizePx` is not a whole number above 0 | throws at the call | nothing is drawn |",
+          "| Un côté de la carte ou `tileSizePx` n'est pas un nombre entier supérieur à 0 | lève à l'appel | rien n'est dessiné |",
+        ],
+        [
+          "| `tiles.length` is not width x height | throws at the call | a missing tile is empty, the others are ignored |",
+          "| `tiles.length` n'est pas largeur x hauteur | lève à l'appel | une tuile qui manque est vide, les autres sont ignorées |",
+        ],
+        [
+          "| A tile number is negative or not whole | throws at the call | this tile is empty |",
+          "| Un numéro de tuile est négatif ou pas entier | lève à l'appel | cette tuile est vide |",
+        ],
+        [
+          "| A tile number is above the number of tiles of the picture | one error on `engine.errors` when the picture is loaded | this tile is empty |",
+          "| Un numéro de tuile dépasse le nombre de tuiles de l'image | une erreur sur `engine.errors` quand l'image est chargée | cette tuile est vide |",
+        ],
+        [
+          "| A side of the picture is not a multiple of `tileSizePx` | one error on `engine.errors` when the picture is loaded | the part of a tile at the right and at the bottom is ignored |",
+          "| Un côté de l'image n'est pas un multiple de `tileSizePx` | une erreur sur `engine.errors` quand l'image est chargée | le bout de tuile à droite et en bas est ignoré |",
+        ],
+        ["`tile & 0x0fffffff`", "`tile & 0x0fffffff`"],
+      ]),
+    ).toEqual([]);
+    // No renderer throws it yet.
+    expect(`${read(EN)}${read(FR)}`).not.toContain("TILES_INVALID");
+  });
+
+  it("the example compiles and places both alike", () => {
+    const fences = [EN, FR].flatMap((file) =>
+      extractFences(read(file), file).filter((fence) => fence.tag === "check"),
+    );
+    const examples = fences.filter((fence) => fence.code.includes("buildTilemapPhysicsChunks"));
+    const words = [
+      "buildTilemapPhysicsChunks(level)",
+      "useTiles({ grid: level,",
+      "origin: { x, y }",
+      "at: [x, y]",
+      "(640, 360)",
+      "parallax: [0.5, 0.5], at: [-320, -180]",
+    ];
+
+    expect(examples.map((fence) => fence.file)).toEqual([EN, FR]);
+    for (const fence of examples) {
+      expect(words.filter((word) => !fence.code.includes(word))).toEqual([]);
+    }
+    expect(checkFences(fences)).toEqual([]);
+  }, 120_000);
+
+  it("the lists of entries name the backdrop", () => {
+    const adr = "internals-docs/adr/0014-contract-entries.md";
+    const app = "{ visual?: string, hud?: string, backdrop?: string }";
+    const written = "`#gwen/visual`, `#gwen/hud`, `#gwen/backdrop`";
+
+    expect(
+      absent([
+        [adr, "| `#gwen/backdrop` |"],
+        ["packages/schema/README.md", "`BackdropEntry`, `Look` (types only"],
+        ["docs/api/app.md", app],
+        ["docs/fr/api/app.md", app],
+        ["docs/api/app.md", written],
+        ["docs/fr/api/app.md", written],
+        ["docs/api/app.md", "`visual`, `hud` and `backdrop` are there with no module too."],
+        ["docs/fr/api/app.md", "`visual`, `hud` et `backdrop` y sont aussi sans module."],
+      ]),
+    ).toEqual([]);
+  });
+});

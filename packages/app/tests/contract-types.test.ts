@@ -54,6 +54,24 @@ const SOURCES: Readonly<Record<string, string>> = {
   ].join("\n"),
 };
 
+/** A game that uses `#gwen/backdrop` and gets one `repeat` wrong. */
+const BACKDROP_SOURCES: Readonly<Record<string, string>> = {
+  "src/good.ts": [
+    'import { useScenery, useTiles } from "#gwen/backdrop";',
+    "type IsAny<T> = 0 extends 1 & T ? true : false;",
+    "export const tilesIsAny: IsAny<typeof useTiles> = false;",
+    "export const sceneryIsAny: IsAny<typeof useScenery> = false;",
+    'declare const image: Parameters<typeof useScenery>[0]["image"];',
+    "useScenery({ image, parallax: [0.5, 1] }).set({ opacity: 0.5 });",
+    "useTiles({ image, grid: { tiles: [1], mapWidthTiles: 1, mapHeightTiles: 1 } });",
+  ].join("\n"),
+  "src/bad.ts": [
+    'import { useScenery } from "#gwen/backdrop";',
+    'declare const image: Parameters<typeof useScenery>[0]["image"];',
+    'useScenery({ image, repeat: "z" });',
+  ].join("\n"),
+};
+
 /** The errors of `SOURCES` when both entries are typed. */
 const EXPECTED = ["src/bad-colour.ts TS2322", "src/unknown.ts TS2305"];
 
@@ -142,6 +160,17 @@ describe("contract entry types", () => {
 
       const { errors, output } = typecheck(root);
       expect(errors, output).toEqual(EXPECTED);
+    });
+  }, 120_000);
+
+  it("a new project types the backdrop before any build", async () => {
+    await inGame(async (root) => {
+      link(root, "@gwenjs/schema", schemaRoot);
+      write(root, BACKDROP_SOURCES);
+      await prepare(root);
+
+      const { errors, output } = typecheck(root);
+      expect(errors, output).toEqual(["src/bad.ts TS2322"]);
     });
   }, 120_000);
 
