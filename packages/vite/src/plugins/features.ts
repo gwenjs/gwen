@@ -30,6 +30,7 @@ import { definesOf, leftOutWarning, planFeatures, resolveFeatures } from "../fea
 import type { FeaturePlan, FeaturesOption, PlaceOf } from "../features/flags.js";
 import { FeatureGraph } from "../features/graph.js";
 import { linkOf } from "../features/live.js";
+import { isMethodRule } from "../features/names.js";
 import type { DeclaredRule, FeatureUse, ModuleFeatureInput } from "../features/names.js";
 import { createPackageLookup, isPackageModule } from "../features/package-of.js";
 import type { ScanTiming } from "../features/graph.js";
@@ -41,6 +42,7 @@ import { isScriptModule, parseModule, pathWithoutQuery, scriptPath } from "../pi
 import type { GwenDefiner } from "../pipeline/types.js";
 import { flagEdits } from "../features/replace.js";
 import { watchImports, watchLoad } from "./scan-stop.js";
+import { RESOLVED_ENTRY_ID } from "../entry-gen.js";
 
 /** What the plugin decided, for tests and build reports. */
 export interface GwenFeaturesApi {
@@ -59,6 +61,16 @@ export interface GwenFeaturesApi {
    */
   stopScan(environment: string): void;
 }
+
+/**
+ * The generated entry, the helpers the bundler writes, and `hookable`, which runs the hooks of the
+ * engine with `hooks[i](...args)`: their calls are no use of a `method` rule.
+ */
+const runsNoMethod = (id: string, owner: string | undefined): boolean =>
+  owner === "hookable" ||
+  id === RESOLVED_ENTRY_ID ||
+  id.startsWith("\0rolldown/") ||
+  id.startsWith("\0vite/");
 
 /** The path shown for a module: relative to the root when it is under it. */
 function shownPath(root: string, id: string): string {
@@ -113,12 +125,21 @@ export function gwenFeaturesPlugin(
   /** The module is a chunk of the dependency optimizer. */
   const isPrebundled = (id: string): boolean =>
     cacheDir !== "" && id.split("\\").join("/").startsWith(cacheDir);
-  /** The rules that apply to a module: not the ones of its own package. */
-  const rulesFor = (id: string, { rules } = plan): readonly DeclaredRule[] => {
-    if (rules.length === 0 || id.startsWith("\0")) return rules;
-    const owner = packageOf(pathWithoutQuery(id));
-    if (owner === undefined) return rules;
-    return rules.filter((rule) => rule.module !== owner && !rule.packages.includes(owner));
+  /**
+   * The rules that apply to a module: not the ones of its own package. A `method` rule follows no
+   * export, so the package that owns its feature is not read for it either.
+   */
+  const rulesFor = (id: string, { rules, table } = plan): readonly DeclaredRule[] => {
+    if (rules.length === 0) return rules;
+    const owner = id.startsWith("\0") ? undefined : packageOf(pathWithoutQuery(id));
+    const unread = runsNoMethod(id, owner);
+    const owned = ({ feature }: DeclaredRule): boolean =>
+      table.some((entry) => entry.name === feature && entry.owner === owner);
+    return rules.filter(
+      (rule) =>
+        !(isMethodRule(rule) && (unread || owned(rule))) &&
+        (owner === undefined || (rule.module !== owner && !rule.packages.includes(owner))),
+    );
   };
   /** The package a module belongs to, or `undefined` for a virtual module. */
   const ownerOf = (id: string): string | undefined =>

@@ -76,6 +76,15 @@ export interface Held {
   readonly copy?: { readonly name: string; readonly index: number };
 }
 
+/** A rule that names a method and its option, on any receiver. */
+export type MethodRule = DeclaredRule & {
+  readonly rule: Extract<GwenFeatureRule, { readonly method: string }>;
+};
+
+export function isMethodRule(rule: DeclaredRule): rule is MethodRule {
+  return rule.rule.method !== undefined;
+}
+
 /** One use of a feature in a module. */
 export interface FeatureUse {
   readonly feature: string;

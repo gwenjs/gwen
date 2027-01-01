@@ -6,6 +6,7 @@
  * names of that export (import, alias, namespace member, a bare auto-imported name) and reads
  * only those: the same word on another function or in a plain object is not a use.
  * A `service` rule reads a service key: listed in an array, or given to a function that reads one.
+ * A `method` rule follows no export: `method-rule.ts` finds its sites, the option is read here.
  * It also runs the engine rules of a `defineActor` with no prefab (`no-prefab.ts`) and of the
  * place of a `placeActor` call (`place-3d.ts`).
  */
@@ -15,14 +16,17 @@ import { walk } from "../oxc/index.js";
 import { argumentRead, argumentWritten } from "./argument-value.js";
 import { constantNumber } from "./constant-number.js";
 import { importReferences, type ImportReference } from "./import-references.js";
-import type { DeclaredRule } from "./names.js";
+import type { MethodSite } from "./method-rule.js";
+import { isMethodRule, type DeclaredRule, type MethodRule } from "./names.js";
 import { prefabReader, type PrefabRead } from "./no-prefab.js";
 import { PLACE_UNREAD, placeRead } from "./place-3d.js";
 import { calledName, literalKey, unwrapped, type Found } from "./scene-options.js";
 
 type ServiceRule = Extract<GwenFeatureRule, { readonly service: string }>;
 /** A rule that follows one export of one package. */
-type ExportRule = DeclaredRule & { readonly rule: Exclude<GwenFeatureRule, ServiceRule> };
+type ExportRule = DeclaredRule & {
+  readonly rule: Exclude<GwenFeatureRule, ServiceRule | MethodRule["rule"]>;
+};
 type KeyRule = DeclaredRule & { readonly rule: ServiceRule };
 
 /** The functions that give a service from its key, each with the index of the key argument. */
@@ -35,7 +39,7 @@ const KEY_CALLS: ReadonlyMap<string, number> = new Map([
 ]);
 
 function followsExport(rule: DeclaredRule): rule is ExportRule {
-  return !("service" in rule.rule);
+  return !isMethodRule(rule) && !("service" in rule.rule);
 }
 
 function readsService(rule: DeclaredRule): rule is KeyRule {
@@ -50,13 +54,18 @@ function exportOf(rule: ExportRule["rule"]): string {
 /**
  * True when the text of a module can match the rule: it names the package or the export. For a
  * `service` rule it names the service, or a function whose key can be one the scan cannot read.
+ * For a `method` rule it names the method, or calls a computed member.
  */
 export function ruleMayMatch(code: string, rule: DeclaredRule["rule"]): boolean {
+  if (rule.method !== undefined) return code.includes(rule.method) || COMPUTED_CALL.test(code);
   if ("service" in rule) {
     return code.includes(rule.service) || [...KEY_CALLS.keys()].some((name) => code.includes(name));
   }
   return code.includes(exportOf(rule)) || code.includes(rule.from);
 }
+
+/** `x[name](`, `x[name]?.(` or `(x[name])(`, in the text. */
+const COMPUTED_CALL = /\][\s)]*(?:\?\.\s*)?\(/;
 
 /** An engine rule that reads the call of an `import` rule. */
 function isEngineCall({ noPrefab, place }: DeclaredRule): boolean {
@@ -82,6 +91,8 @@ function whatOf(rule: DeclaredRule): string {
     return `\`${argumentWritten(rule.rule)}\` of ${rule.rule.from}`;
   }
   const value = rule.rule.value === undefined ? "" : `: ${JSON.stringify(rule.rule.value)}`;
+  if (isMethodRule(rule))
+    return `\`${rule.rule.option}${value}\` on a \`${rule.rule.method}()\` call`;
   return `\`${rule.rule.option}${value}\` on \`${rule.rule.call}()\` of ${rule.rule.from}`;
 }
 
@@ -144,6 +155,9 @@ class Declared {
 
   private readonly exports: readonly ExportRule[];
   private readonly services: readonly KeyRule[];
+  private readonly methods: readonly MethodRule[];
+  /** True while the call read is `x[name](…)`: its uses say so. */
+  private unread = false;
 
   constructor(
     rules: readonly DeclaredRule[],
@@ -152,6 +166,7 @@ class Declared {
   ) {
     this.exports = rules.filter(followsExport);
     this.services = rules.filter(readsService);
+    this.methods = rules.filter(isMethodRule);
   }
 
   /** `doubt`: the scan could not read something. A rule can be a doubt by itself. */
@@ -166,9 +181,23 @@ class Declared {
   }
 
   private push(rule: DeclaredRule, node: Node, how: string, doubt: boolean, quiet: boolean): void {
-    const what = how === "" ? whatOf(rule) : `${whatOf(rule)}: ${how}`;
+    const why = this.unread ? "a call of a name the scan cannot read" : how;
+    const what = why === "" ? whatOf(rule) : `${whatOf(rule)}: ${why}`;
     const found = { feature: rule.feature, at: node.start, what, doubt };
-    this.found.push(quiet ? { ...found, quiet } : found);
+    // A `method` rule does not prove its receiver: a quiet doubt, which a sure use replaces.
+    if (isMethodRule(rule)) this.found.push({ ...found, doubt: true, quiet: true, guess: true });
+    else this.found.push(quiet ? { ...found, quiet } : found);
+  }
+
+  /** One site of the `method` rules: the option of a call, or the method taken from its object. */
+  readSite({ node, method, call }: MethodSite): void {
+    this.unread = method === null;
+    for (const rule of this.methods) {
+      if (method !== null && rule.rule.method !== method) continue;
+      if (call === undefined) this.add(rule, node, true, "the method is used as a value");
+      else this.readArguments(rule, call);
+    }
+    this.unread = false;
   }
 
   private follow(local: string, rule: DeclaredRule): void {
@@ -271,6 +300,12 @@ class Declared {
       if (read !== "no") this.add(rule, call, read !== "sure", read === "sure" ? "" : read);
       return;
     }
+    this.readArguments(rule, call);
+  }
+
+  /** The option in the arguments of one call, of a `call` rule or a `method` rule. */
+  private readArguments(rule: DeclaredRule, call: CallExpression): void {
+    if (!("option" in rule.rule)) return;
     const index = rule.rule.argument;
     const spreadBefore = call.arguments.some(
       (argument, at) => argument.type === "SpreadElement" && (index === undefined || at <= index),
@@ -480,15 +515,17 @@ class Declared {
   }
 }
 
-/** The uses the declared rules find in one parsed module. */
+/** The uses the declared rules find in one parsed module. `sites`: of the `method` rules. */
 export function declaredUses(
   program: Program,
   rules: readonly DeclaredRule[],
   importAt = importReferences(program),
+  sites: readonly MethodSite[] = [],
 ): Found[] {
   if (rules.length === 0) return [];
   const declared = new Declared(rules, prefabReader(program), importAt);
   declared.readModuleSyntax(program);
   declared.readTree(program);
+  for (const site of sites) declared.readSite(site);
   return declared.found;
 }

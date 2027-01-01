@@ -90,6 +90,7 @@ Une déclaration active sa fonctionnalité avec `uses`, une liste de règles. Le
 - `{ call, from, option }` : un objet donné à l'appel écrit la clé `option`. `argument` désigne le seul argument à lire. Avec `value`, seule cette valeur compte. Avec `topLevel: true`, l'option est une clé de l'argument lui-même : la valeur d'une autre clé n'est pas lue, sauf un `__proto__: valeur` littéral, et un argument tableau n'est pas un usage.
 - `{ call, from, argument, value }` : l'argument d'index `argument` (0 pour le premier) vaut `value`, une chaîne, un nombre ou un booléen. Un autre littéral, ou pas d'argument, n'est pas un usage.
 - `{ service }` : le code peut atteindre ce service.
+- `{ method, option }` : l'appel d'une méthode de ce nom, sur n'importe quel objet, écrit la clé `option`. `value`, `argument` et `topLevel` sont ceux d'une règle `call`. La méthode prise sur son objet compte aussi : lue, même dans une condition, ou déstructurée. `x[name](…)` avec un nom que le build ne peut pas lire compte aussi. L'objet n'est pas prouvé, donc tout objet qui a cette méthode compte : donnez cette règle à une méthode au nom rare. Elle n'affiche aucune note de build sans `engine.debug: true` et ne fait jamais échouer un build : sous `false` elle avertit. Un appel construit à partir de données (`Reflect.apply`) n'est pas vu : `features.<name>: true` garde la fonctionnalité.
 
 Chaque règle accepte aussi `what`, les mots du message de build. Ce que le build ne sait pas lire active la fonctionnalité, par sécurité.
 
