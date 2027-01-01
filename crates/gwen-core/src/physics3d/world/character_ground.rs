@@ -119,7 +119,8 @@ pub(super) fn ground_under(
 }
 
 /// How far a round `shape` that ends a move at `pose` is to go up, out of a static ground that is no
-/// box: parry's casts miss a big triangle, and its rays do not. Over a ground that `cc` can walk, the
+/// box, no mesh and no heightfield: those are cast exactly. Parry casts the others, and its rays are
+/// surer. Over a ground that `cc` can walk, the
 /// centre of the round bottom of a part is no nearer than its radius and skin, measured along the
 /// face; under `least`, nothing. Nor does that centre go through a ground along `moved`, its way.
 pub(super) fn sunk(
@@ -131,7 +132,11 @@ pub(super) fn sunk(
 ) -> f32 {
     // From 90 degrees the cosine of the limit is zero or less: no ray that long, no height that high.
     let (skin, walkable) = (length(cc.offset), cc.max_slope_climb_angle.cos().max(0.01));
-    let curved = |_, c: &Collider| c.shape().as_cuboid().is_none();
+    let curved = |_, c: &Collider| {
+        let ground = c.shape();
+        let exact = ground.as_trimesh().is_some() || ground.as_heightfield().is_some();
+        ground.as_cuboid().is_none() && !exact
+    };
     let mut grounds = QueryPipeline {
         filter: queries.filter.predicate(&curved),
         ..*queries
