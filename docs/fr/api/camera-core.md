@@ -261,7 +261,9 @@ clearCameraShake(engine, camId)
 
 Tant qu'une boucle de chunks est ouverte, le moteur retient `destroyEntity`, `removeComponent` et le `addComponent` d'un composant que l'entité n'a pas, ou dont le retrait attend. L'ajout d'un composant que l'entité a déjà s'applique tout de suite. Un acteur créé là exécute sa factory à la fermeture de la boucle, encore dans cette fenêtre. `addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow` et `setCameraClock` comptent ce qui est retenu : une caméra créée là est acceptée, une caméra retirée ou détruite là lève `CAMERA:NOT_A_CAMERA`, et deux secousses s'additionnent comme hors boucle.
 
-Deux limites restent. La cible de `setCameraFollow` est lue telle qu'elle est stockée : créez-la avant la boucle (une cible créée dans la boucle lève `CAMERA:FOLLOW_TARGET_DEAD`, une cible détruite dans la boucle est encore acceptée). `getCameraFollow` et `getCameraClock` répondent ce qui est stocké jusqu'à la fermeture de la boucle.
+`setCameraFollow` compte aussi ce qui est retenu pour sa cible. Une cible créée là est acceptée, et la caméra la suit dès la première frame après la boucle. Une cible détruite là, même créée là, lève `CAMERA:FOLLOW_TARGET_DEAD`. Un appel fait avant la destruction est accepté, et `camera:follow-lost` dit ensuite `destroyed`.
+
+Trois limites restent. Le transform d'une cible créée là n'est pas vérifié : la factory de son acteur s'exécute à la fermeture de la boucle, donc une cible sans transform est acceptée et `camera:follow-lost` dit ensuite `no-transform`. Un slot de pool que `acquire()` reprend là se lit encore dormant jusqu'à la fermeture de la boucle, et `setCameraFollow` lève `CAMERA:FOLLOW_TARGET_DORMANT`. `getCameraFollow` et `getCameraClock` répondent ce qui est stocké jusqu'à la fermeture de la boucle.
 
 ## Chemins de caméra {#camera-paths}
 
@@ -287,7 +289,7 @@ Le look-at des [ajusteurs de caméra](#camera-adjusters) le montre.
 | Statut | Sens |
 |---|---|
 | `CameraTargetStatus.Ok` (0) | `out` contient la pose |
-| `CameraTargetStatus.Pending` (1) | La cible a un transform mais son historique n'est pas encore validé. `out` n'est pas touché : relisez à la frame suivante |
+| `CameraTargetStatus.Pending` (1) | L'historique de la cible n'est pas encore validé, ou sa création attend la fermeture d'une boucle de chunks. `out` n'est pas touché : relisez à la frame suivante |
 | `CameraTargetStatus.NoTransform` (2) | La cible est vivante et n'a pas de transform de ce type |
 | `CameraTargetStatus.Gone` (3) | La cible est détruite, ou son slot a été recyclé pour une autre entité |
 | `CameraTargetStatus.Dormant` (4) | La cible est un acteur de pool que son pool a libéré. `out` n'est pas touché. Il l'emporte sur `NoTransform`, et une lecture du slot renvoie de nouveau `Ok` dès que le pool le reprend |

@@ -41,7 +41,7 @@ function sectionOf(page: string, heading: string): string {
 function jsdocOf(file: string, declaration: string): string {
   const head = read(file).split(declaration)[0] ?? "";
   const block = head.slice(head.lastIndexOf("/**"));
-  return block.replace(/\n\s*\* ?/g, " ");
+  return block.replace(/\n\s*\* ?/g, " ").replace(/\s+/g, " ");
 }
 
 describe("a follow target in an open chunk loop, in the camera-core pages", () => {

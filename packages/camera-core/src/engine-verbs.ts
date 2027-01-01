@@ -3,10 +3,11 @@
  * The viewport and path verbs read or write the stores from `getCameraStores`; `CameraSystem` and
  * `useCamera` use those same stores. The two shake verbs write the `CameraShake` component and the
  * three follow verbs write the `FollowTarget` component. The shake verbs and the follow writers
- * count what an open chunk loop holds back (`getComponentAfterPendingOps`).
+ * count what an open chunk loop holds back (`getComponentAfterPendingOps`, and
+ * `isAliveAfterPendingOps` for a follow target).
  */
 
-import { getComponentAfterPendingOps } from "#gwen/core";
+import { getComponentAfterPendingOps, isAliveAfterPendingOps } from "#gwen/core";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import {
   createEntityId,
@@ -194,6 +195,12 @@ function hasTransform(engine: GwenPluginEngine, targetId: EntityId, reads3D: boo
  * releases at the end of the frame, so a follow asked in the frame of the `release()` is accepted.
  * Nothing is written when it throws. An XR camera reads no transform: the follow is written when
  * the target is alive, and the frame leaves the camera alone.
+ *
+ * Inside an open chunk loop, what the loop holds back counts for the target too. A target made
+ * there is accepted, and one destroyed there throws `CameraFollowTargetDeadError`. The transform
+ * of a target made there is not checked: its actor factory runs when the loop closes, and
+ * `CameraSystem` then reports one with none (`camera:follow-lost`, `no-transform`). A pooled slot
+ * that `acquire()` takes back there still reads dormant until the loop closes.
  */
 export function setCameraFollow(
   engine: GwenPluginEngine,
@@ -204,13 +211,13 @@ export function setCameraFollow(
   const fields = parseFollowOptions(opts);
   const camera = getComponentAfterPendingOps(engine, cameraId, Camera);
   if (camera === undefined) throw new CameraNotACameraError(cameraId, "setCameraFollow");
-  if (camera.projectionType === 2) {
-    if (!engine.isAlive(targetId)) throw new CameraFollowTargetDeadError(cameraId, targetId);
-  } else {
+  // The reader does not see a destroy that waits: ask here, for every camera.
+  if (!isAliveAfterPendingOps(engine, targetId)) {
+    throw new CameraFollowTargetDeadError(cameraId, targetId);
+  }
+  if (camera.projectionType !== 2) {
     const reads3D = readsTransform3D(fields.source, camera.projectionType);
     const status = readTarget(engine, targetId, reads3D);
-    if (status === CameraTargetStatus.Gone)
-      throw new CameraFollowTargetDeadError(cameraId, targetId);
     // The reader says Dormant before NoTransform; the verb names the missing transform first.
     const dormant = status === CameraTargetStatus.Dormant;
     if (
