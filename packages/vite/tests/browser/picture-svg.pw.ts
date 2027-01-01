@@ -1,7 +1,18 @@
 /** `pictureOf` draws an SVG with no size whole, with one size in Chromium, Firefox and WebKit. */
+import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import { createServer } from "node:http";
 import { crc32, deflateSync } from "node:zlib";
-import { chromium, expect, firefox, test, webkit, type Browser, type Page } from "@playwright/test";
+import {
+  chromium,
+  expect,
+  firefox,
+  test,
+  webkit,
+  type Browser,
+  type LaunchOptions,
+  type Page,
+} from "@playwright/test";
 import { openApp, type App } from "./support";
 import type {} from "../fixtures/pictures-app/src/globals";
 import type { GwenEngine } from "@gwenjs/core";
@@ -195,18 +206,65 @@ async function prepare(name: string, browser: Browser): Promise<void> {
   });
 }
 
+let display: ChildProcess | undefined;
+
+/** Starts `Xvfb` on a free display, and gives its name once it is ready. */
+function startDisplay(): Promise<string> {
+  const server = spawn("Xvfb", ["-displayfd", "1", "-nolisten", "tcp"], {
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  display = server;
+  return new Promise((done, fail) => {
+    let said = "";
+    let number = "";
+    const failed = (why: string): void =>
+      fail(new Error(`Xvfb did not start, so Firefox has no WebGL on Linux: ${why}\n${said}`));
+    server.on("error", (error) => failed(error.message));
+    server.on("exit", (code, signal) => failed(`it ended with ${code ?? signal}`));
+    server.stderr.on("data", (chunk) => (said += String(chunk)));
+    server.stdout.on("data", (chunk) => {
+      number += String(chunk);
+      if (number.includes("\n")) done(`:${number.trim()}`);
+    });
+  });
+}
+
+async function stopDisplay(): Promise<void> {
+  const server = display;
+  display = undefined;
+  // No process id: it was never started.
+  if (server?.pid === undefined || server.exitCode !== null || server.signalCode !== null) return;
+  const gone = once(server, "exit");
+  server.kill();
+  await gone;
+}
+
+/** On Linux, a headless Firefox has WebGL only with an X display. */
+async function firefoxOptions(): Promise<LaunchOptions> {
+  if (process.platform !== "linux" || process.env["DISPLAY"]) return {};
+  return {
+    env: { ...process.env, DISPLAY: await startDisplay() },
+    firefoxUserPrefs: { "webgl.force-enabled": true },
+  };
+}
+
 test.beforeAll(async () => {
   dev = await openApp({ fixture: "pictures-app" });
   built = await openApp({ fixture: "pictures-app", built: true });
+  const forFirefox = await firefoxOptions();
   for (const [name, type] of Object.entries({ chromium, firefox, webkit })) {
-    await prepare(name, await type.launch());
+    await prepare(name, await type.launch(name === "firefox" ? forFirefox : {}));
   }
 });
 
 test.afterAll(async () => {
-  await Promise.all(browsers.splice(0).map(({ browser }) => browser.close()));
-  await dev?.close();
-  await built?.close();
+  try {
+    await Promise.all(browsers.splice(0).map(({ browser }) => browser.close()));
+    await dev?.close();
+    await built?.close();
+  } finally {
+    await stopDisplay();
+  }
 });
 
 /** The same steps in the three browsers, on the game of `app` under `policy`. */
