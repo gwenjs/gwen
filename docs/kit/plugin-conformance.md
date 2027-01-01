@@ -397,7 +397,7 @@ The test expects `[]` from `checkBackdrop(page, { density })`, of `@gwenjs/plugi
 The check takes a screenshot of a step again until the map shows, 5 s at most. Each finding has the code `CONFORMANCE:DRAWING`. It names a case and a step, and gives the first wrong pixel. A finding with no case says why the page was not read. A channel of a pixel may differ by 24 of 255.
 
 - `map`: each pixel off a line has the colour of its quarter of a tile, and a hole shows no tile. The edges of the quarters are lines too, and out of the map is as a hole.
-- `gap`: inside of the map, each pixel holds the tile of its place. Within one device pixel of the edge of a quarter, it holds one of what touches there, or a mix. The background is a finding, and so is a tile that does not touch this place. The outer edge of the map is not read.
+- `gap`: inside of the map, each pixel holds the tile of its place. Within one device pixel of the edge of a quarter, it holds one of what touches there, or a mix. The background is a finding, and so are a tile that does not touch this place and a part of a tile that is not at this place. The outer edge of the map is not read.
 - `turn`: the map turns with the camera around the centre of the view: for `rotation.z`, as a canvas does with `rotate(-rotation.z)`. A few tiles far from the centre are read first at their turned place, then the gaps as for `gap`. Draw a turned map straight, then turn it in one piece.
 
 ## Errors {#errors}

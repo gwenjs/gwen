@@ -35,7 +35,8 @@ export const AT = [(-COLUMNS * SIDE) / 2, (-ROWS * SIDE) / 2] as const;
 
 /**
  * The camera of each step: a place, a zoom, and a turn in radians. The place is whole on `map-*`,
- * and off whole device pixels on the others.
+ * and off whole device pixels on the others. On `turn-*` it is far from the origin of the world: a
+ * map turned around the origin, not around the camera, is then seen.
  */
 export const STEPS = {
   "map-0.75": { x: 0, y: 0, zoom: 0.75, turn: 0 },
@@ -45,8 +46,8 @@ export const STEPS = {
   "gap-1.5": { x: 0.4, y: -0.3, zoom: 1.5, turn: 0 },
   "gap-3.7": { x: 0.35, y: 0.45, zoom: 3.7, turn: 0 },
   "gap-0.9": { x: 0.3, y: -0.4, zoom: 0.9, turn: 0 },
-  "turn-1": { x: 0.3, y: -0.3, zoom: 1, turn: (30 * Math.PI) / 180 },
-  "turn-1.5": { x: 0.4, y: -0.3, zoom: 1.5, turn: (50 * Math.PI) / 180 },
+  "turn-1": { x: 37.3, y: -21.3, zoom: 1, turn: (30 * Math.PI) / 180 },
+  "turn-1.5": { x: 37.4, y: -21.4, zoom: 1.5, turn: (50 * Math.PI) / 180 },
 } as const;
 
 export type Step = keyof typeof STEPS;

@@ -397,7 +397,7 @@ Le test attend `[]` de `checkBackdrop(page, { density })`, de `@gwenjs/plugin-co
 La vérification reprend la capture d'une étape jusqu'à ce que la carte apparaisse, 5 s au plus. Chaque constat a le code `CONFORMANCE:DRAWING`. Il nomme un cas et une étape, et donne le premier pixel faux. Un constat sans cas dit pourquoi la page n'a pas été lue. Un canal d'un pixel peut différer de 24 sur 255.
 
 - `map` : chaque pixel hors d'une ligne a la couleur de son quart de tuile, et un trou ne montre aucune tuile. Les bords des quarts sont aussi des lignes, et hors de la carte est comme un trou.
-- `gap` : dans la carte, chaque pixel porte la tuile de sa place. À un pixel de l'appareil du bord d'un quart, il porte une des couleurs qui s'y touchent, ou un mélange. Le fond est un constat, et une tuile qui ne touche pas cette place aussi. Le bord extérieur de la carte n'est pas lu.
+- `gap` : dans la carte, chaque pixel porte la tuile de sa place. À un pixel de l'appareil du bord d'un quart, il porte une des couleurs qui s'y touchent, ou un mélange. Le fond est un constat. Une tuile qui ne touche pas cette place en est un aussi, et un bout de tuile qui n'est pas à cette place. Le bord extérieur de la carte n'est pas lu.
 - `turn` : la carte tourne avec la caméra autour du centre de la vue : pour `rotation.z`, comme le fait un canvas avec `rotate(-rotation.z)`. Quelques tuiles loin du centre sont d'abord lues à leur place tournée, puis les joints comme pour `gap`. Dessinez droite une carte tournée, puis tournez-la d'une pièce.
 
 ## Erreurs {#errors}

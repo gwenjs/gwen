@@ -180,6 +180,17 @@ function mixes(seen: Colour, colours: readonly Colour[]): boolean {
   return !differs(seen, [r, g, b]);
 }
 
+/** Why `seen` is wrong at a place that the tiles `near` touch. */
+function faultOf(sheet: Picture, seen: Colour, near: ReadonlySet<number>): string {
+  const tile = tileOf(sheet, seen);
+  if (tile !== undefined && !near.has(tile)) return "a tile that does not touch this place";
+  // Exactly a colour of the sheet: nothing of the background is in it.
+  const exact =
+    tile !== undefined &&
+    [0, 1].some((half) => shade(sheet, tile, half, half).join() === seen.join());
+  return exact ? "a part of a tile that is not at this place" : "the background inside of the map";
+}
+
 /**
  * The first pixel inside of the map that does not hold what is at its place. Within one device pixel
  * of a line between two quarters, a mix of what touches there is right.
@@ -215,7 +226,7 @@ function wrongAround(
       const first = shade(sheet, tileAt(left, top), left & 1, top & 1);
       if (!differs(seen, first)) continue;
       const colours: Colour[] = [];
-      const near = new Set<number | undefined>();
+      const near = new Set<number>();
       for (let row = top; row <= bottom; row++) {
         for (let column = left; column <= right; column++) {
           near.add(tileAt(column, row));
@@ -223,13 +234,8 @@ function wrongAround(
         }
       }
       if (mixes(seen, colours)) continue;
-      const other = tileOf(sheet, seen);
-      const what =
-        other === undefined || near.has(other)
-          ? "the background inside of the map"
-          : "a tile that does not touch this place";
       return finding(
-        `case "${step.split("-")[0]}": at step "${step}", the pixel (${x}, ${y}) is rgb(${seen.join()}), ${what}`,
+        `case "${step.split("-")[0]}": at step "${step}", the pixel (${x}, ${y}) is rgb(${seen.join()}), ${faultOf(sheet, seen, near)}`,
         "Round each line to a whole device pixel. Draw a turned map straight, then turn it in one piece.",
       );
     }
