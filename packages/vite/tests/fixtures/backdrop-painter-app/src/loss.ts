@@ -3,7 +3,6 @@
  * canvases of the page and the contexts asked of them.
  */
 import * as renderer from "@gwenjs/renderer-core";
-import { GwenError } from "@gwenjs/schema";
 import type { Backdrop, BackdropPainter } from "@gwenjs/renderer-core";
 import { backdrop, coloursOf, mapOf, own, screen, SIZE } from "./draw";
 
@@ -144,7 +143,8 @@ let extensions: { context: WebGLRenderingContext; ext: WEBGL_lose_context }[] = 
 /** Loses the WebGL context of each witness, as a loss of the graphics process does in WebKit. */
 export async function lose(): Promise<void> {
   extensions = webgl().flatMap((context) => {
-    const ext = context.getExtension("WEBGL_lose_context");
+    // A context that is lost already sends no event: it is skipped.
+    const ext = context.isContextLost() ? null : context.getExtension("WEBGL_lose_context");
     return ext ? [{ context, ext }] : [];
   });
   for (const { context, ext } of extensions) {
@@ -176,24 +176,3 @@ export function empty(): number {
 
 /** The emptied canvases that are still held. */
 export const stillHeld = (): number => emptied.filter(({ width }) => width > 0).length;
-
-/**
- * More WebGL contexts in the page, one at a time, until the browser drops the witness: `most` at most.
- * @throws {GwenError} when the witness is still there after them.
- */
-export async function crowd(most: number): Promise<void> {
-  const oldest = webgl().at(-1);
-  if (!oldest || oldest.isContextLost()) return;
-  let lost = false;
-  void once(oldest.canvas, "webglcontextlost").then(() => (lost = true));
-  const from = performance.now();
-  for (let made = 0; made < most && !lost; made += 1) {
-    real.call(document.createElement("canvas"), "webgl");
-    // The browser breathes: the event of a dropped context comes between two of them.
-    await new Promise((done) => setTimeout(done));
-  }
-  if (lost) return;
-  const ms = Math.round(performance.now() - from);
-  const what = `The witness is still there: ${most} WebGL contexts made in ${ms} ms.`;
-  throw new GwenError(renderer.RendererErrorCodes.CONFORMANCE_FAILED, what);
-}

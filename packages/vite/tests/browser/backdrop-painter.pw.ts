@@ -191,7 +191,7 @@ test("no witness loop", async () => {
     expect(await look(page)).toEqual(WHOLE);
     steps.push(await witnesses(page));
     for (let drop = 0; drop < 2; drop += 1) {
-      await page.evaluate(() => globalThis.__lossBackdrop?.crowd(40));
+      await page.evaluate(() => globalThis.__lossBackdrop?.lose());
       await keep(page);
       // The painter draws still.
       expect(await look(page)).toEqual(WHOLE);
