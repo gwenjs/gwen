@@ -8,6 +8,7 @@
 //! more than 1 cm), 4 higher than asked, 8 back in a frame. `C` is a crate climbed: a change
 //! decided, not a floor. A hero with a fall speed of +1 flies: only 2 and 8 are asked.
 
+mod climb;
 mod judge;
 mod rates;
 mod records;
