@@ -44,7 +44,7 @@ export interface Kit {
   readonly head?: string;
   /** The `modules` of the module, in the place of what `brings` gives. */
   readonly modules?: string;
-  /** The body of `setup()`. */
+  /** The body of `setup()`, whose kit is `gwen`. */
   readonly setup?: string;
   /** Other files of the package. */
   readonly files?: Readonly<Record<string, string>>;
@@ -64,7 +64,7 @@ ${kit.hard === undefined ? "" : HARD[kit.hard]}${brings.map((each) => `import ${
 export default defineGwenModule({
   meta: { name: "${name}" },
   ${modules}
-  async setup() { ${kit.setup ?? ""} },
+  async setup(_options, gwen) { ${kit.setup ?? ""} },
 });
 `;
 }
