@@ -345,7 +345,6 @@ Limites connues :
 - Avec `sleepHides: false`, un `pause()` ou un `resume()` fait pendant que la scène dort est vu au réveil. Un acteur qu'une autre scène prend alors dans le pool, et qui se met en pause dans son `onReset`, reste donc visible jusqu'au réveil.
 - Avec `sleepHides: false`, un système d'une scène reçoit quand même `false` puis `true` au réveil : sa scène le met en pause pendant qu'elle entre.
 - En développement, un acteur mis en pause avant l'ouverture de la scène modale, puis rechargé à chaud sous elle, est visible jusqu'à la fermeture de la modale, où la pause est de nouveau lue.
-- Appelée dans l'`enter` d'un état de `useStates()`, elle ne voit pas un `pause()` de l'acteur : l'apparence reste visible.
 
 ## `HUD_TEXT_STYLE`
 

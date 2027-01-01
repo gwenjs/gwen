@@ -862,7 +862,7 @@ export const BulletActor = defineActor(BulletPrefab, () => {
 })
 ```
 
-Une pause n'est pas un retour dans le pool : `scope.pause()` et `scope.resume()` n'appellent ni `onEnable` ni `onDisable`. Prenez `onEnable` et `onDisable` pour ce qui suit le pool, et le `onStateChange` du scope de l'acteur pour ce qui doit aussi s'arrêter pendant une pause.
+Une pause n'est pas un retour dans le pool : `scope.pause()` et `scope.resume()` n'appellent ni `onEnable` ni `onDisable`. Prenez `onEnable` et `onDisable` pour ce qui suit le pool, et le `onStateChange` du scope de l'acteur pour ce qui doit aussi s'arrêter pendant une pause. Ce que crée l'`enter` d'un état de `useStates()` entend la pause comme ce que crée la factory.
 
 ```ts check
 import { defineActor, definePrefab } from '@gwenjs/core/actor'

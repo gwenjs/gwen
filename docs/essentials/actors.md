@@ -858,7 +858,7 @@ export const BulletActor = defineActor(BulletPrefab, () => {
 })
 ```
 
-A pause is not a release: `scope.pause()` and `scope.resume()` call neither `onEnable` nor `onDisable`. Use `onEnable` and `onDisable` for what follows the pool, and the `onStateChange` of the actor scope for what must also stop during a pause.
+A pause is not a release: `scope.pause()` and `scope.resume()` call neither `onEnable` nor `onDisable`. Use `onEnable` and `onDisable` for what follows the pool, and the `onStateChange` of the actor scope for what must also stop during a pause. What the `enter` of a `useStates()` state makes hears the pause as what the factory makes does.
 
 ```ts check
 import { defineActor, definePrefab } from '@gwenjs/core/actor'
