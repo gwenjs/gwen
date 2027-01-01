@@ -1,6 +1,7 @@
 /**
  * Dev only: `physics2d:debug`. Every use sits under `__GWEN_DEV__`. The world reads no size back,
  * so each collider is noted as it enters and leaves. A removed body needs no note: no slot has it.
+ * A tilemap chunk differs: its slot is never taken again, so its shapes are dropped when it leaves.
  */
 import { uncheckedAt } from "@gwenjs/kit";
 import { entityGeneration, type DebugCollider2D } from "@gwenjs/schema";

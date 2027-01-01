@@ -216,6 +216,36 @@ function makeAdapter(
     }
   }
 
+  /** Dev: one shared key warning per world. A new setup makes a new adapter, so a new flag. */
+  let sharedKeyWarned = false;
+
+  /**
+   * Dev only. Warns once per world when the key of a loaded chunk is asked at another place,
+   * `x`, `y`: two maps with no `name` share their keys.
+   */
+  function warnSharedKey(
+    key: string,
+    held: { x: number; y: number } | undefined,
+    x: number,
+    y: number,
+    replaced: boolean,
+  ): void {
+    if (__GWEN_DEV__) {
+      if (!cfg.suspectWarnings || sharedKeyWarned) return;
+      if (held === undefined || (held.x === x && held.y === y)) return;
+      sharedKeyWarned = true;
+      const done = replaced
+        ? "the new one replaced the first"
+        : "the first chunk stays and the new one is not loaded";
+      st.log.warn(
+        `[PHYSICS2D:TILEMAP_KEY_SHARED] The chunk "${key}", loaded at (${held.x}, ${held.y}), ` +
+          `was asked at (${x}, ${y}): ${done}. Two maps with no name share their keys: give each ` +
+          "map a `name` in buildTilemapPhysicsChunks. " +
+          "Set suspectWarnings: false to silence this warning.",
+      );
+    }
+  }
+
   /**
    * Build the public Physics2DAPI.
    * `coreSlot.surface` is this engine's physics2d surface. `dispose` does not clear it.
@@ -323,7 +353,10 @@ function makeAdapter(
       loadTilemapPhysicsChunk(chunk, x, y, opts = {}) {
         const pb = live();
         const existing = st.loadedTilemapChunks.get(chunk.key);
-        if (existing?.checksum === chunk.checksum) return;
+        if (existing?.checksum === chunk.checksum) {
+          if (__GWEN_DEV__) warnSharedKey(chunk.key, existing.place, x, y, false);
+          return;
+        }
         if (existing) {
           dropChunk(pb, existing.chunkId);
           st.loadedTilemapChunks.delete(chunk.key);
@@ -354,8 +387,15 @@ function makeAdapter(
         // `dispose` cleared the map: a held service must not leave an entry that a later setup
         // would read as a chunk it already loaded.
         if (st.currentEngine !== null) {
-          st.loadedTilemapChunks.set(chunk.key, { chunkId, checksum: chunk.checksum, bodyHandle });
+          st.loadedTilemapChunks.set(
+            chunk.key,
+            __GWEN_DEV__
+              ? { chunkId, checksum: chunk.checksum, bodyHandle, place: { x, y } }
+              : { chunkId, checksum: chunk.checksum, bodyHandle },
+          );
         }
+        // After the load: a replacement that throws says nothing.
+        if (__GWEN_DEV__) warnSharedKey(chunk.key, existing?.place, x, y, true);
       },
       unloadTilemapPhysicsChunk(key) {
         const pb = live();

@@ -84,8 +84,8 @@ export type NormalizedPhysics2DConfig = {
   debug: boolean;
   coalesceEvents: boolean;
   /**
-   * `false` turns off the three dev warnings `SUSPECT_COLLIDER_SIZE`, `SUSPECT_GRAVITY` and
-   * `TRANSFORM_OWNED_BY_BODY`.
+   * `false` turns off the four dev warnings `SUSPECT_COLLIDER_SIZE`, `SUSPECT_GRAVITY`,
+   * `TRANSFORM_OWNED_BY_BODY` and `TILEMAP_KEY_SHARED`.
    */
   suspectWarnings: boolean;
   ccdEnabled?: boolean;
