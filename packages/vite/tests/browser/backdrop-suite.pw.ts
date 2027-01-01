@@ -20,16 +20,23 @@ async function inWebkit(body: (browser: Browser) => Promise<void>): Promise<void
   }
 }
 
-test("the backdrop fixture passes", async ({ browser }) => {
-  test.setTimeout(180_000);
+/** No finding at density 1 and 2, and no error of the page. */
+async function passes(browser: Browser): Promise<void> {
   const errors: string[] = [];
-  const passes = async (each: Browser): Promise<void> => {
-    expect(await check(each, { errors })).toEqual([]);
-    expect(await check(each, { density: 2, errors })).toEqual([]);
-  };
-  await passes(browser);
-  await inWebkit(passes);
+  expect(await check(browser, { errors })).toEqual([]);
+  expect(await check(browser, { density: 2, errors })).toEqual([]);
   expect(errors).toEqual([]);
+}
+
+// One test for each browser: both in one pass the limit of a test in the CI.
+test("the backdrop fixture passes", async ({ browser }) => {
+  test.setTimeout(90_000);
+  await passes(browser);
+});
+
+test("the backdrop fixture passes in WebKit", async () => {
+  test.setTimeout(90_000);
+  await inWebkit(passes);
 });
 
 test("a backdrop picture that is late or never there", async ({ browser }) => {
