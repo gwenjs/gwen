@@ -4,6 +4,7 @@ import { checkCompiled } from "./check-compiled.js";
 import { checkErrorPrefix } from "./check-error-prefix.js";
 import { CONFORMANCE_CHECK_IDS } from "./check-ids.js";
 import { checkExports } from "./check-exports.js";
+import { checkFreeNames } from "./check-free-names.js";
 import { checkHooks } from "./check-hooks.js";
 import { checkImports } from "./check-imports.js";
 import { checkKitEntries } from "./check-kit-entries.js";
@@ -53,8 +54,9 @@ function invalidProfileReport(profile: string): ConformanceReport {
 /**
  * The checks only profiles `plugin` and `kit` run: what a plugin imports, augments, emits, throws, mocks and
  * declares. `error-prefix` is `undefined`, so absent from the report, without `gwen.errorPrefix`.
- * `side-effects`, `module-types`, `kit-entries` and `compiled` read the build, so they are
- * `undefined` when `exports` has a finding. Only profile `kit` runs `kit-entries` and `kit-names`.
+ * `side-effects`, `module-types`, `kit-entries`, `compiled` and `free-names` read the build, so
+ * they are `undefined` when `exports` has a finding. Only profile `kit` runs `kit-entries` and
+ * `kit-names`.
  */
 async function checkPluginRules(
   context: PackageContext,
@@ -74,8 +76,9 @@ async function checkPluginRules(
     context.profile === "kit" ? onBuild(checkKitEntries) : undefined,
     context.profile === "kit" ? checkKitNames(context) : undefined,
     onBuild(checkCompiled),
+    onBuild(checkFreeNames),
   ]);
-  const [sideEffects, moduleTypes, kitEntries, kitNames, compiled] = built;
+  const [sideEffects, moduleTypes, kitEntries, kitNames, compiled, freeNames] = built;
   return {
     imports,
     augment,
@@ -88,6 +91,7 @@ async function checkPluginRules(
     "kit-entries": kitEntries,
     "kit-names": kitNames,
     compiled,
+    "free-names": freeNames,
   };
 }
 
@@ -96,8 +100,8 @@ async function checkPluginRules(
  * `package.json` is read once. The `exports` and `manifest` checks always run. Profile `plugin`
  * also runs `imports`, `augment`, `hooks`, `test-mocks` and `peers`: the rules about what a plugin
  * imports, augments, emits, mocks and declares, and `error-prefix` when `gwen.errorPrefix` is set.
- * It runs `side-effects`, `module-types` and `compiled` on the build when `exports` has no finding,
- * and profile `kit` also `kit-entries`, and always `kit-names`.
+ * It runs `side-effects`, `module-types`, `compiled` and `free-names` on the build when `exports`
+ * has no finding, and profile `kit` also `kit-entries`, and always `kit-names`.
  * Profile `package` runs only the checks of what the package ships and skips those, so a package that legitimately imports `@gwenjs/app` or
  * `@gwenjs/vite`, or keeps `@gwenjs/*` in `dependencies`, is not a finding.
  * The snapshot, publint, attw and readme checks run only when `exports` has no finding. With

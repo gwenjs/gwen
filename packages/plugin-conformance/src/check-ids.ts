@@ -17,6 +17,7 @@ export const CONFORMANCE_CHECK_IDS = [
   "kit-entries",
   "kit-names",
   "compiled",
+  "free-names",
   "manifest",
   "lockfile",
 ] as const;

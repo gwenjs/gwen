@@ -215,6 +215,7 @@ describe("checkPluginPackage", () => {
         "side-effects",
         "module-types",
         "compiled",
+        "free-names",
         "manifest",
       ]);
       expect(report.findings).toEqual([]);

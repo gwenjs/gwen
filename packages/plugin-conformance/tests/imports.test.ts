@@ -37,6 +37,7 @@ const ALL_CHECKS = [
   "side-effects",
   "module-types",
   "compiled",
+  "free-names",
   "manifest",
 ];
 
