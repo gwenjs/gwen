@@ -254,6 +254,41 @@ impl Engine {
         self.physics2d.read_scratch_ptr()
     }
 
+    /// Whether no solid overlaps the first collider `collider_id` of `slot`, on or off, at the
+    /// pose its body has now. A sensor, a one-way collider, the body of `slot`, what is off and
+    /// what the groups leave out do not count, nor an overlap shallower than 0.01 metres. It
+    /// sees the colliders of the last step: one added since is not seen.
+    ///
+    /// `WorldNotInitialized`, `BodyNotFound`, `ColliderNotFound`.
+    pub fn physics_collider_fits(
+        &self,
+        slot: u32,
+        collider_id: u32,
+    ) -> Result<bool, Physics2DError> {
+        let Some(world) = self.physics2d.world.as_ref() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        world.collider_fits(slot, collider_id)
+    }
+
+    /// Moves the first collider `collider_id` of `slot` to `(x, y)` from its body, in world
+    /// units, from the next step. The mass is counted again.
+    ///
+    /// `WorldNotInitialized`, then `InvalidCollider` for a number that is not finite, then
+    /// `BodyNotFound`, `ColliderNotFound`.
+    pub fn physics_set_collider_offset(
+        &mut self,
+        slot: u32,
+        collider_id: u32,
+        x: f32,
+        y: f32,
+    ) -> Result<(), Physics2DError> {
+        let Some(world) = self.physics2d.world.as_mut() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        world.set_collider_offset(slot, collider_id, x, y)
+    }
+
     /// Set the linear velocity of a 2D dynamic rigid body.
     ///
     /// Immediately overwrites the body's velocity and wakes it if sleeping.

@@ -57,8 +57,8 @@ impl Physics2DLink {
         Ok(self.query.words.as_ptr())
     }
 
-    /// The address of the 6 words, or of 8 with the list. It starts where `physics_read_position`
-    /// says the body is.
+    /// The address of the 6 words, then of what the lists add. It starts where
+    /// `physics_read_position` says the body is.
     pub(crate) fn move_character(
         &mut self,
         slot: u32,
@@ -80,12 +80,19 @@ impl Physics2DLink {
         let buffer = &mut *self.query;
         buffer.words[..words.len()].copy_from_slice(&words);
         if let Some(meets) = meets {
-            buffer.meets = meets.list;
-            buffer.words[6] = meets.len as u32;
-            // An address of the 32-bit linear memory: all of it in wasm.
-            buffer.words[7] = buffer.meets.as_ptr().addr() as u32;
+            // Addresses of the 32-bit linear memory: all of them in wasm.
+            if let Some(list) = meets.bodies {
+                buffer.meets = list.entries;
+                buffer.words[6] = list.len as u32;
+                buffer.words[7] = buffer.meets.as_ptr().addr() as u32;
+            }
+            if let Some(list) = meets.pairs {
+                buffer.pairs = list.entries;
+                buffer.words[8] = list.len as u32;
+                buffer.words[9] = buffer.pairs.as_ptr().addr() as u32;
+            }
         }
-        // From the whole buffer: the list is read from here too.
+        // From the whole buffer: the lists are read from here too.
         Ok(std::ptr::from_ref(buffer).cast())
     }
 

@@ -59,6 +59,27 @@ impl PhysicsWorld {
         Ok(())
     }
 
+    /// Moves the first collider `collider_id` of `slot` to `(x, y)` from its body, in world
+    /// units. An offset that is not finite is refused before the lookup.
+    pub fn set_collider_offset(
+        &mut self,
+        slot: u32,
+        collider_id: u32,
+        x: f32,
+        y: f32,
+    ) -> Result<(), Physics2DError> {
+        if !x.is_finite() || !y.is_finite() {
+            let reason = InvalidColliderReason::NonFinite;
+            return Err(Physics2DError::InvalidCollider { reason });
+        }
+        let collider = self.collider_mut(slot, collider_id)?;
+        collider.set_translation_wrt_parent(Vector::new(x, y));
+        if let Some(body) = collider.parent() {
+            self.recount_mass(body);
+        }
+        Ok(())
+    }
+
     /// Takes the first collider `collider_id` of `slot` out of the simulation, or puts it back.
     pub fn set_collider_enabled(
         &mut self,

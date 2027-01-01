@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { entityIndex, type EntityId } from "@gwenjs/schema";
 
 import "../../src/augment";
+import * as names from "../../src/plugin/wasm-export-names";
 import {
   PHYSICS2D_WASM_EVENT_STRIDE,
   type CollisionEvent,
@@ -308,7 +309,8 @@ describe("the hit of a 2D contact", () => {
   });
 
   it("level middles follow the larger velocity", async () => {
-    record();
+    // The choice by velocity comes with the exports of one live collider, which the base lacks.
+    expect(Object.keys(names)).toContain("PHYSICS2D_FIT_EXPORTS");
     const world = await openWorld(0);
     const cases = [
       { vx: 3, vy: 0, side: LEFT, theirs: RIGHT },

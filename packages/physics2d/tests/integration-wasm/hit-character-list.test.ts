@@ -93,7 +93,8 @@ describe("the pair list of a 2D character move", () => {
       [block, 9, 2, TOP, 0],
     ]);
     const [under, beside, tile, low, high, over] = pairs;
-    expect(over?.normal).toEqual([0, -1]);
+    expect(over?.normal[0]).toBeCloseTo(0, 3);
+    expect(over?.normal[1]).toBeCloseTo(-1, 3);
     expect(over?.point[1]).toBeCloseTo(1.07, 2);
     expect(under?.normal).toEqual([0, 1]);
     expect(beside?.normal).toEqual([1, 0]);

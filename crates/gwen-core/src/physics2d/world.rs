@@ -25,6 +25,7 @@ mod character_push;
 mod collider_setters;
 mod collider_shape;
 mod colliders;
+mod fits;
 mod hit;
 mod joints;
 mod mass;
@@ -33,6 +34,7 @@ mod queries;
 mod step;
 mod tilemap_seam;
 
+pub(crate) use character_meets::PairMeet;
 use tilemap_seam::ChunkBoxes;
 
 const COLLIDER_ID_ABSENT: u32 = u32::MAX;

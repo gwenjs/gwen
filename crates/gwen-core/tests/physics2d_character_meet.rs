@@ -193,7 +193,7 @@ fn refused_bits() -> Fallible {
     let mut scene = Scene::new(1.0, 1.0, 1.0, 9.81)?;
     scene.floor()?;
     let hero = scene.hero(Shape::Box, 0.0, REST)?;
-    for value in [0.5, 1.5, 3.5, 4.0, -1.0, f32::NAN] {
+    for value in [0.5, 1.5, 3.5, 8.0, -1.0, f32::NAN] {
         let mut numbers = scene.numbers(0.1, 0.0);
         numbers[6] = value;
         let answer = scene.call(hero, numbers);
@@ -207,7 +207,7 @@ fn refused_bits() -> Fallible {
     }
     scene.engine.physics_step(DT)?;
     assert_eq!(scene.place(hero)?, (0.0, REST), "a refusal moves nothing");
-    for value in [0.0, 1.0, 2.0, 3.0] {
+    for value in [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0] {
         let mut numbers = scene.numbers(0.0, 0.0);
         numbers[6] = value;
         let answer = scene.call(hero, numbers);

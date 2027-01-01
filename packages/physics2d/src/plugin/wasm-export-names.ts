@@ -59,6 +59,12 @@ export const PHYSICS2D_GRAVITY_EXPORTS = [
   "physics_set_gravity",
 ] as const satisfies readonly (keyof Physics2DWasmBridge)[];
 
+/** The exports that test and move one live collider. A list of its own, as for gravity. */
+export const PHYSICS2D_FIT_EXPORTS = [
+  "physics_collider_fits",
+  "physics_set_collider_offset",
+] as const satisfies readonly (keyof Physics2DWasmBridge)[];
+
 /**
  * The cast export names. A second list, so that a bundle drops it when nothing casts.
  * `physics_is_body_sleeping` is in neither list: only the dev source of `physics2d:debug` calls it.

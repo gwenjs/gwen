@@ -10,6 +10,7 @@ pub use bulk::{
 };
 
 use crate::ecs::entity::{EntityId, EntityManager};
+use crate::physics2d::world::PairMeet;
 use crate::physics2d::{
     pathfinding::{PathNode, MAX_PATH_NODES},
     pose::{world_pose, PoseBook},
@@ -18,11 +19,12 @@ use crate::physics2d::{
 use crate::transform::{Transform, TransformSystem};
 use crate::transform_math::Vec2;
 
-/// The 17 words of the casts, then the list of `physics_move_character`, in one allocation.
+/// The 17 words of the casts, then the two lists of `physics_move_character`, in one allocation.
 #[repr(C)]
 struct QueryBuffer {
     words: [u32; 17],
     meets: [[u32; 6]; 16],
+    pairs: [PairMeet; 32],
 }
 
 /// 2D physics state of one engine: the world, the pose book and three fixed buffers.
@@ -54,6 +56,7 @@ impl Physics2DLink {
             query: Box::new(QueryBuffer {
                 words: [0; 17],
                 meets: [[0; 6]; 16],
+                pairs: [PairMeet::default(); 32],
             }),
             body_words: Vec::new(),
             last_joint: 0,

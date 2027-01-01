@@ -1,7 +1,7 @@
 //! The push of a 2D hero by a kinematic body that comes at it.
 
 use super::character::{Hero, TURNS};
-use super::character_meets::Meets;
+use super::character_meets::{Meets, Met};
 use super::*;
 
 /// The most a normal points up or down for a body to push the hero from the side.
@@ -40,10 +40,10 @@ impl<'a> Hero<'a> {
         (side && by > still && other.parent() != self.platform).then_some(by)
     }
 
-    /// The body that would be the deepest in the hero at `at` after its next step: how deep, its
-    /// collider, the collider of the hero it meets and the normal.
-    fn deepest(&self, at: Vector, size: f32) -> Option<(f32, &'a Collider, &'a Collider, Vector)> {
-        let mut first: Option<(f32, &Collider, &Collider, Vector)> = None;
+    /// The body that would be the deepest in the hero at `at` after its next step: how deep, and
+    /// what it meets.
+    fn deepest(&self, at: Vector, size: f32) -> Option<(f32, Met<'a>)> {
+        let mut first: Option<(f32, Met<'a>)> = None;
         self.around(at, size, &mut |other, own, pose| {
             let Some((normal, point, dist)) = self.apart(other, own, pose, size) else {
                 return;
@@ -52,8 +52,14 @@ impl<'a> Hero<'a> {
                 return;
             };
             let deep = by - dist;
-            if deep > 0.0 && first.is_none_or(|first| first.0 < deep) {
-                first = Some((deep, other, own, normal));
+            if deep > 0.0 && first.as_ref().is_none_or(|first| first.0 < deep) {
+                let met = Met {
+                    other,
+                    own,
+                    normal,
+                    point,
+                };
+                first = Some((deep, met));
             }
         });
         first
@@ -82,13 +88,14 @@ impl<'a> Hero<'a> {
         let skip = self.skip;
         let level = self.world.gravity != Vector::ZERO;
         for _ in 0..TURNS {
-            let Some((deep, other, own, normal)) = self.deepest(at, size) else {
+            let Some((deep, met)) = self.deepest(at, size) else {
                 break;
             };
-            let listed = meets.as_ref().map_or(0, |meets| meets.len);
+            let (other, normal) = (met.other, met.normal);
+            let listed = meets.as_ref().map(|meets| meets.mark());
             if let Some(meets) = meets.as_deref_mut() {
                 meets.group();
-                meets.add(other, own, normal, true);
+                meets.add(self.world, met, true);
             }
             let by = deep + self.gap;
             // With gravity, on the level: far enough to go `by` along the normal.
@@ -104,8 +111,8 @@ impl<'a> Hero<'a> {
             // Parry's cast can miss a long thin wall: the hero never crosses one.
             if self.crosses(at, end, size, other.parent()) {
                 // A push not taken meets nothing.
-                if let Some(meets) = meets.as_deref_mut() {
-                    meets.len = listed;
+                if let (Some(meets), Some(listed)) = (meets.as_deref_mut(), listed) {
+                    meets.cut(listed);
                 }
                 break;
             }
