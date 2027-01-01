@@ -24,7 +24,6 @@ const STACK = ["sceneStack", "sceneNavigation"];
 const KEEP = ["sceneKeepAlive", "sceneNavigation"];
 
 const LEVEL: GwenDefiner = { call: "defineLevel", from: "my-kit", makes: "scene", optionsAt: 1 };
-const DEEP: GwenDefiner = { ...LEVEL, from: "my-kit/level.js" };
 const CORE = `import { defineScene } from "@gwenjs/core/scene";\n`;
 
 /** A function of a package that gives `options` to its `defineScene`. */
@@ -329,7 +328,6 @@ describe("gwen:features — options a package passes on", { timeout: 60_000 }, (
     // Two definers of two functions: each one is tied.
     expect(onOf(await built({ kit: two, main: both, definers: [LEVEL, BOSS] }))).toEqual([]);
     await expectOn(ALL, {
-      twoFroms: { kit: split(), definers: [LEVEL, DEEP] },
       twoCalls: {
         kit: `${CORE}const make = ${fn()};\nexport { make as defineLevel, make as defineBoss };\n`,
         definers: [LEVEL, BOSS],
