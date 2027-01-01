@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { expect, it } from "vitest";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
 import {
@@ -71,34 +72,60 @@ it("backdrop check unread page", async () => {
   const { SHEET } = await import("../src/backdrop/steps.js");
   const small = Buffer.from(SHEET.url?.split(",")[1] ?? "", "base64");
   const noPng = new Uint8Array([1, 2, 3]);
-  const rows: readonly (readonly [
-    state: string | undefined,
-    density: number,
-    shot: Uint8Array,
-    says: string,
-  ])[] = [
-    [undefined, 1, noPng, "no state"],
-    ["absent 800x1120 1", 1, noPng, "does not run backdropPage"],
-    ["late 800x1120 1", 1, noPng, 'the step "map-0.75" is never ready'],
-    ["unknown 800x1120 1", 1, noPng, 'does not know the step "map-0.75"'],
-    ["shown 800x1120 2", 1, noPng, "density 2, not 1"],
-    ["shown 400x300 1", 1, noPng, "the page is 400x300"],
-    ["shown 800x1120 1", 0, noPng, "density 0 is not 1 or 2"],
-    ["shown 800x1120 1", 3, noPng, "density 3 is not 1 or 2"],
-    ["shown 800x1120 1", 1, noPng, "not a PNG"],
-    ["shown 800x1120 1", 1, small, "the screenshot is 64x32"],
+  interface Page {
+    /** `undefined`: the page runs no `backdropPage`. */
+    readonly show?: (() => Promise<boolean>) | undefined;
+    readonly width?: number;
+    readonly height?: number;
+    readonly density?: number;
+  }
+  /** A page that runs the script of `checkBackdrop`, its timers fired at once. */
+  const evaluated = (page: Page, waits: number[]) => (script: string) => {
+    const show = "show" in page ? page.show : () => Promise.resolve(true);
+    return Promise.resolve<unknown>(
+      runInNewContext(script, {
+        innerWidth: page.width ?? 800,
+        innerHeight: page.height ?? 1120,
+        devicePixelRatio: page.density ?? 1,
+        __gwenBackdrop: show,
+        requestAnimationFrame: (next: () => void) => setImmediate(next),
+        setTimeout: (next: () => void, ms: number) => {
+          waits.push(ms);
+          setImmediate(next);
+        },
+      }),
+    );
+  };
+  const rows: readonly (readonly [page: Page, density: number, shot: Uint8Array, says: string])[] =
+    [
+      [{ show: undefined }, 1, noPng, "does not run backdropPage"],
+      [{ show: () => new Promise(() => {}) }, 1, noPng, 'the step "map-0.75" is never ready'],
+      [{ show: () => Promise.resolve(false) }, 1, noPng, 'does not know the step "map-0.75"'],
+      [{ density: 2 }, 1, noPng, "density 2, not 1"],
+      [{ width: 400, height: 300 }, 1, noPng, "the page is 400x300"],
+      [{}, 0, noPng, "density 0 is not 1 or 2"],
+      [{}, 3, noPng, "density 3 is not 1 or 2"],
+      [{}, 1, noPng, "not a PNG"],
+      [{}, 1, small, "the screenshot is 64x32"],
+    ];
+  const one = (says: string): unknown => [
+    {
+      code: "CONFORMANCE:DRAWING",
+      message: expect.stringContaining(says),
+      hint: expect.any(String),
+    },
   ];
-  for (const [state, density, shot, says] of rows) {
+  for (const [page, density, shot, says] of rows) {
+    const waits: number[] = [];
     const found = await entry.checkBackdrop(
-      { evaluate: async () => state, screenshot: async () => shot },
+      { evaluate: evaluated(page, waits), screenshot: async () => shot },
       { density },
     );
-    expect(found, says).toEqual([
-      {
-        code: "CONFORMANCE:DRAWING",
-        message: expect.stringContaining(says),
-        hint: expect.any(String),
-      },
-    ]);
+    expect(found, says).toEqual(one(says));
+    // The page is waited for 5 s, once: a wrong density asks the page for nothing.
+    expect(waits, says).toEqual(density === 1 ? [5000] : []);
   }
+  // A target that answers no state.
+  const silent = { evaluate: async () => undefined, screenshot: async () => noPng };
+  expect(await entry.checkBackdrop(silent, { density: 1 })).toEqual(one("no state"));
 });
