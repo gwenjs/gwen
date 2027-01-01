@@ -439,11 +439,17 @@ it.runIf(__GWEN_DEV__)("two dev servers", { timeout: TIMEOUT }, async () => {
     node < 22_022_003 ||
     (node >= 24_000_000 && node < 24_011_001) ||
     (node >= 25_000_000 && node < 25_001_000);
-  const notPlayed = `not played: Node ${process.versions.node} is old`;
+  // From these, Node calls `load` before the microtask an old Node needs: none can be played there.
+  const eager = (node >= 24_012_000 && node < 25_000_000) || node >= 25_002_000;
+  const noGood = `not played: Node ${process.versions.node} is old`;
+  const noOld = `not played: Node ${process.versions.node} calls load before a microtask`;
   const said = ["PROBE one", "PROBE two"];
-  const [old, good] = await Promise.all([side(true), realOld ? notPlayed : side(false)]);
+  const [old, good] = await Promise.all([
+    eager ? noOld : side(true),
+    realOld ? noGood : side(false),
+  ]);
   expect({ old, good }).toEqual({
-    old: { told: { registered: expect.any(Number), left: 0 }, said },
-    good: realOld ? notPlayed : { told: { registered: 1, left: 1 }, said },
+    old: eager ? noOld : { told: { registered: expect.any(Number), left: 0 }, said },
+    good: realOld ? noGood : { told: { registered: 1, left: 1 }, said },
   });
 });
