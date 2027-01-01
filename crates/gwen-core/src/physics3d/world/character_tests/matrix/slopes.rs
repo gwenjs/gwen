@@ -24,6 +24,7 @@ fn leaning(half: f32, degrees: f32) -> Checked<(ColliderBuilder, Vector)> {
 fn leans(
     hero: Hero,
     (half, degrees): (f32, f32),
+    limit: f32,
     (start, up): (u16, f32),
     (vx, vz): (f32, f32),
     fall: impl Fn(f32) -> f32,
@@ -37,6 +38,7 @@ fn leans(
     let over = hero.rest() / normal.y + 0.6 * normal.x.abs() + up;
     let y = over - x * normal.x / normal.y;
     hero_with(&mut world, (x, y), (0.35, 0.2), vec![hero.shape()])?;
+    world.add_character_controller(0, 0.35, limit, 0.02, 0.2, true, true)?;
     let (from, mut vy) = (pos(&world, 0), 0.0);
     for frame in 0..120 {
         vy = fall(vy);
@@ -58,7 +60,15 @@ fn a_ball_that_falls_on_a_leaning_mesh_does_not_go_through() -> Checked {
             for start in 0..STARTS {
                 let mut deepest = 0.0_f32;
                 let seen = |_, under: f32, _| deepest = deepest.max(under);
-                leans(Hero::Ball, ground, (start, 3.0), (0.0, 0.0), fall, seen)?;
+                leans(
+                    Hero::Ball,
+                    ground,
+                    46.0,
+                    (start, 3.0),
+                    (0.0, 0.0),
+                    fall,
+                    seen,
+                )?;
                 holds(deepest < 1.0, (ground, start, deepest));
             }
         }
@@ -78,12 +88,46 @@ fn a_round_hero_walks_up_a_leaning_mesh() -> Checked {
                         (deepest, way) = (deepest.max(under), along);
                     }
                 };
-                leans(hero, ground, (start, 0.0), (0.7, 0.31), |_| -3.0, seen)?;
+                leans(
+                    hero,
+                    ground,
+                    46.0,
+                    (start, 0.0),
+                    (0.7, 0.31),
+                    |_| -3.0,
+                    seen,
+                )?;
                 // Half of the 1.4 m that 2 s at 0.7 m/s go.
                 holds(
                     deepest < 0.01 && way > 0.66,
                     (hero, ground, start, deepest, way),
                 );
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Nothing refuses a `slopeLimit` of 90 degrees and over: every face is then one to walk on.
+#[test]
+fn a_slope_limit_of_90_degrees_and_over_lets_no_round_hero_into_a_mesh() -> Checked {
+    for hero in [Hero::Capsule, Hero::Ball, Hero::Compound] {
+        for ground in [(50.0, 0.0), (500.0, 0.0), (50.0, 40.0)] {
+            for limit in [90.0, 120.0] {
+                for start in 0..STARTS {
+                    let mut deepest = 0.0_f32;
+                    let seen = |_, under: f32, _| deepest = deepest.max(under);
+                    leans(
+                        hero,
+                        ground,
+                        limit,
+                        (start, 0.0),
+                        (0.7, 0.31),
+                        |_| -3.0,
+                        seen,
+                    )?;
+                    holds(deepest < 0.01, (hero, ground, limit, start, deepest));
+                }
             }
         }
     }
