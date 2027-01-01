@@ -89,6 +89,15 @@ impl<E: Copy + Default, const N: usize> List<E, N> {
         }
     }
 
+    /// Sorts the entries from `from` on as one group, whatever groups they came in.
+    fn regroup(&mut self, from: usize) {
+        let end = self.len;
+        (self.from, self.len) = (from, from);
+        for at in from..end {
+            self.add(self.keys[at], self.entries[at]);
+        }
+    }
+
     /// An entry that replaces the one of its key, and is never cut.
     fn ground(&mut self, key: Key, entry: E) {
         let at = self.place(key).unwrap_or(self.len.min(N - 1));
@@ -149,7 +158,15 @@ impl Meets {
         }
     }
 
-    /// How far each list goes, to give back to [`Self::cut`].
+    /// What the move hit since `mark` is one group of the pairs, though each cast added its own.
+    /// The bodies stay in the order of the casts.
+    pub(super) fn end_hits(&mut self, (_, mark): (usize, usize)) {
+        if let Some(list) = &mut self.pairs {
+            list.regroup(mark);
+        }
+    }
+
+    /// How far each list goes, to give back to [`Self::cut`] or [`Self::end_hits`].
     pub(super) fn mark(&self) -> (usize, usize) {
         let bodies = self.bodies.as_ref().map_or(0, |list| list.len);
         (bodies, self.pairs.as_ref().map_or(0, |list| list.len))

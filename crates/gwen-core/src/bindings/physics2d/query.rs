@@ -100,8 +100,9 @@ impl Engine {
     /// unit normal x and y toward the hero, `touched`, the bits of the point x and y on the other
     /// one, of its velocity x and y minus `(dx, dy) / dt` (minus nothing when `dt` is 0), and the
     /// side of the hero it is on: 1 top, 2 bottom, 3 left, 4 right, top being +Y with a negative
-    /// `gravity.y` and -Y else. One entry per pair, tiles included. The order and the room are as
-    /// for the bodies: by slot in each group, so tiles are last, and the ground is never cut.
+    /// `gravity.y` and -Y else. One entry per pair, tiles included. First what touches at the
+    /// start, then what the move hits, then `touched` 0: by slot in each of the three, so tiles are
+    /// last in it. Over 32, those of the later casts are cut first, never the ground.
     ///
     /// Errors: `WorldNotInitialized`, `BodyNotFound`, `InvalidQuery`, `ColliderNotFound`.
     pub fn physics_move_character(&mut self, slot: u32) -> Result<*const u32, Physics2DError> {

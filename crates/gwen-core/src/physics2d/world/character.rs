@@ -455,6 +455,7 @@ impl PhysicsWorld {
         if let Some(meets) = &mut meets {
             hero.near(start, TOUCH * hero.gap, true, meets);
         }
+        let hits = meets.as_ref().map(Meets::mark);
         let mut rise = dy * up.y;
         // The carry, before its own move. A jump leaves the platform, and does not see one that
         // rose into the hero. One that rises faster than the jump still lifts it.
@@ -497,6 +498,9 @@ impl PhysicsWorld {
                     ..hit.met()
                 };
                 meets.ground(self, met);
+            }
+            if let Some(hits) = hits {
+                meets.end_hits(hits);
             }
             meets.group();
             hero.near(at, NEAR * hero.gap, false, meets);
