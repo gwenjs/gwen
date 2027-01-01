@@ -11,10 +11,10 @@ export interface BackdropStyle {
   /** The place of the top left corner, in world units. The default is (0, 0). */
   readonly at?: readonly [x: number, y: number];
   /**
-   * How much of the move of the camera it follows, on each axis. The default is [1, 1]: it stands in
-   * the world. At 0.5 it moves half as fast on the screen, at 0 it does not move. The rule, at any
-   * zoom: it is drawn as by a camera at `camera * parallax`. So it is at its place `at` when the
-   * camera is at (0, 0), and the zoom makes it bigger, also at 0.
+   * How fast it moves on the screen when the camera moves, on each axis: 1 as the world, 0.5 half as
+   * fast, 0 not at all. The default is [1, 1]. The rule, at any zoom: it is drawn as by a camera at
+   * `camera * parallax`. So it is at its place `at` when the camera is at (0, 0), and the zoom makes
+   * it bigger, also at 0.
    */
   readonly parallax?: readonly [x: number, y: number];
   /**

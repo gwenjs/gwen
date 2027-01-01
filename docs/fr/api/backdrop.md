@@ -49,7 +49,8 @@ export const LevelScene = defineScene("level", () => {
 - `grid` est lue à l'appel : un changement de `grid.tiles` fait ensuite n'est pas vu.
 - `BuildTilemapPhysicsChunksInput` de `@gwenjs/physics2d` est une `grid`. `at` doit être égal à l'`origin` des collisions.
 - `at` est le coin haut gauche, en unités du monde, (0, 0) par défaut. Sans caméra, (0, 0) est le centre de l'écran au zoom 1.
-- `parallax` est la part du mouvement de la caméra qu'il suit, sur chaque axe. Le défaut est [1, 1] : il est posé dans le monde. À 0.5, il bouge deux fois moins vite.
+- `parallax` est sa vitesse à l'écran quand la caméra bouge, sur chaque axe : 1 comme le monde, 0.5 deux fois moins vite, 0 pas du tout. Le défaut est [1, 1].
+- À tout zoom, il est dessiné comme par une caméra placée en `camera * parallax`.
 - À 0, une couche ne bouge pas, mais le zoom l'agrandit quand même autour du centre.
 - `front` est fixé pour la vie du décor. Faux par défaut : derrière tous les looks de [`#gwen/visual`](/fr/api/visual). Vrai : devant eux tous.
 - `order` est un nombre fini quelconque, 0 par défaut, entre les décors du même côté : un `order` plus grand passe devant. À ordre égal, le décor créé en dernier passe devant. Il n'est pas comparé au `order` d'un look.
