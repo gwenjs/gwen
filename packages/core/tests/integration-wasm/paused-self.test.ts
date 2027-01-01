@@ -258,6 +258,25 @@ describe("a paused pooled actor", () => {
         });
       }
     }
+
+    // The pool marks the slot before it pauses it: a listener of that pause reads a released actor.
+    await withPool(async ({ engine, pool, counts, calls, life, warns }) => {
+      const id = pool.acquire();
+      const { self, scope } = life();
+      scope.onStateChange((state) => {
+        if (state === "dormant") self.release();
+      });
+      self.release();
+      await engine.advance(STEP);
+      const next = pool.acquire();
+      await engine.advance(STEP);
+      expect([next, [...calls], counts(), selfWarns(warns)]).toEqual([
+        id,
+        ["update", "disable", "release", "reset", "enable", "update"],
+        [1, 0],
+        devWarns(1),
+      ]);
+    });
   });
 
   it("stays asleep when the game resumes it", async () => {
