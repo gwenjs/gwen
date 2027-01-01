@@ -227,6 +227,18 @@ it.runIf(__GWEN_DEV__)("failed reload", { timeout: TIMEOUT }, async () => {
       { write: { [refused.config]: `${configSource(config)}export default (;\n` } },
       { restart: true },
     );
+    // The extender of a brought kit throws, once the load itself passed.
+    const extend = `gwen.extendViteConfig(() => {
+      if (existsSync(new URL("./blow", import.meta.url))) throw new Error("c blew");
+      return {};
+    });`;
+    const head = 'import { existsSync } from "node:fs";\n';
+    const extended = game({ ...kits, c: { head, setup: extend } }, config);
+    steps.push(
+      { open: extended.root, restart },
+      { write: { [extended.of("c", "blow")]: "" } },
+      ...saved(extended, extended.entry("c")),
+    );
   }
 
   // A new `gwen()` takes the config that Node holds, and `t` throws on what it finds.
@@ -249,12 +261,14 @@ it.runIf(__GWEN_DEV__)("failed reload", { timeout: TIMEOUT }, async () => {
   const seen = await run(steps);
 
   const both = line(C, "../pkg/t/module.ts");
-  const threwThenRefused = [[], [line(C)], [], [both]];
-  expect(texts(seen)).toEqual([...threwThenRefused, ...threwThenRefused, [], [line(C)]]);
-  expect(seen.map((load) => load.refused)).toEqual(Array(5).fill([false, true]).flat());
-  // The server that keeps running says it: a refused `config-file` restart makes a logger, the
-  // fourth then the sixth, that no server keeps.
-  expect([1, 3, 5, 7, 9].map((at) => seen[at]?.said[0]?.logger)).toEqual([1, 2, 3, 5, 7]);
+  const byRestart = [[], [line(C)], [], [both], [], [line(C)]];
+  expect(texts(seen)).toEqual([...byRestart, ...byRestart, [], [line(C)]]);
+  expect(seen.map((load) => load.refused)).toEqual(Array(7).fill([false, true]).flat());
+  // The server that keeps running says it: each refused `config-file` restart makes a logger that
+  // no server keeps.
+  expect([1, 3, 5, 7, 9, 11, 13].map((at) => seen[at]?.said[0]?.logger)).toEqual([
+    1, 2, 3, 4, 6, 8, 10,
+  ]);
 });
 
 it.runIf(__GWEN_DEV__)("first load and build", { timeout: TIMEOUT }, async () => {
