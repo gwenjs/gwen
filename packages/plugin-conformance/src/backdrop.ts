@@ -1,17 +1,19 @@
 /**
  * Checks a page of `backdropPage` against the rules of `#gwen/backdrop`, on screenshots: the map,
- * its gaps, how it turns with the camera, its parallax, the scenery and a big map. What each pixel
- * must show is computed from the data of the step.
+ * its gaps, how it turns with the camera, its parallax, the scenery, a big map, and how a backdrop
+ * lives with its owner. What each pixel must show is computed from the data of the step.
  */
 import {
   AT,
   FULL,
   GRID,
+  PLAYS,
   SHEET,
   STEPS,
   isStep,
   layerOf,
   shotOf,
+  type Spot,
   type Step,
 } from "./backdrop/steps.js";
 import { DRAWING_VIEWPORT } from "./drawing/cases.js";
@@ -32,7 +34,7 @@ const finding = (message: string, hint: string): ConformanceFinding => ({
 });
 
 /** Waits for the page and asks it for `step`, 5 s at most: "status WxH density". */
-const script = (step: Step): string => `new Promise((done) => {
+const script = (step: Step, phase = 0): string => `new Promise((done) => {
   let asked = false;
   let over = false;
   const reply = (status) => {
@@ -45,7 +47,7 @@ const script = (step: Step): string => `new Promise((done) => {
     const show = globalThis.__gwenBackdrop;
     if (typeof show !== "function") return requestAnimationFrame(ask);
     asked = true;
-    show(${JSON.stringify(step)}).then((known) => reply(known ? "shown" : "unknown"));
+    show(${JSON.stringify(step)}, ${phase}).then((known) => reply(known ? "shown" : "unknown"));
   };
   ask();
 })`;
@@ -80,37 +82,31 @@ function blank({ data }: Picture): boolean {
   return true;
 }
 
-/**
- * The screenshot of the step once its picture shows, taken again for `wait` ms at most: nothing
- * when it still has one colour.
- */
+/** The first screenshot that is `done`, taken again for `wait` ms at most, or the last one. */
 async function shoot(
   target: BackdropTarget,
-  step: Step,
   density: number,
   wait: number,
-): Promise<Picture | ConformanceFinding | undefined> {
-  const wrong = unfit(await target.evaluate(script(step)), step, density);
-  if (wrong) return wrong;
+  done: (shot: Picture) => boolean,
+): Promise<Picture | ConformanceFinding> {
   const hint = "Give a screenshot of the viewport, in device pixels, as a PNG.";
   const { width, height } = DRAWING_VIEWPORT;
   let late = false;
   const timer = setTimeout(() => (late = true), wait);
   try {
-    do {
+    for (;;) {
       const shot = readPng(await target.screenshot());
       if (!shot) return finding("the screenshot is not a PNG that can be read", hint);
       if (shot.width !== width * density || shot.height !== height * density) {
         return finding(`the screenshot is ${shot.width}x${shot.height}`, hint);
       }
-      if (!blank(shot)) return shot;
+      if (done(shot) || late) return shot;
       // A screenshot that answers at once does not hold the timer back.
-      await new Promise((done) => setTimeout(done, 50));
-    } while (!late);
+      await new Promise((next) => setTimeout(next, 50));
+    }
   } finally {
     clearTimeout(timer);
   }
-  return undefined;
 }
 
 type Colour = readonly [number, number, number];
@@ -326,6 +322,54 @@ function notTurned(
   return undefined;
 }
 
+/** The first pixel of `spots` that does not show its tile, or the background. */
+function wrongSpot(
+  step: Step,
+  shot: Picture,
+  sheet: Picture,
+  density: number,
+  spots: readonly Spot[],
+): ConformanceFinding | undefined {
+  // No `owner-*` step draws in the top left corner of the screen.
+  const background = rgbAt(shot, 0, 0);
+  for (const [across, down, tile] of spots) {
+    const [x, y] = [shot.width / 2 + across * density, shot.height / 2 + down * density];
+    const seen = rgbAt(shot, x, y);
+    if (!differs(seen, tile ? shade(sheet, tile, 1, 1) : background)) continue;
+    const should = tile ? `tile ${tile}` : "the background";
+    return finding(
+      `case "owner": at step "${step}", the pixel (${x}, ${y}) is rgb(${seen.join()}), not ${should}`,
+      "A backdrop stands in the world. It leaves with its owner, and is hidden while its owner sleeps or waits in a pool.",
+    );
+  }
+  return undefined;
+}
+
+/**
+ * What is wrong in an `owner-*` step, read again after each thing that happens in it. `end`: the
+ * page cannot be read.
+ */
+async function played(
+  target: BackdropTarget,
+  step: Step,
+  phases: readonly (readonly Spot[])[],
+  sheet: Picture,
+  density: number,
+  wait: number,
+): Promise<{ readonly end: boolean; readonly found: ConformanceFinding } | undefined> {
+  for (const [phase, spots] of phases.entries()) {
+    const unread = unfit(await target.evaluate(script(step, phase)), step, density);
+    if (unread) return { end: true, found: unread };
+    const wrong = (shot: Picture) => wrongSpot(step, shot, sheet, density, spots);
+    // Its pictures were on the first screenshot: a change needs no long wait.
+    const shot = await shoot(target, density, phase ? 1000 : wait, (seen) => !wrong(seen));
+    if ("code" in shot) return { end: true, found: shot };
+    const found = wrong(shot);
+    if (found) return { end: false, found };
+  }
+  return undefined;
+}
+
 /**
  * One finding for each step the page does not show as `#gwen/backdrop` says, or one finding when
  * the page cannot be read or shows no map on its first step.
@@ -344,8 +388,21 @@ export async function checkBackdrop(
   const findings: ConformanceFinding[] = [];
   let wait = 5000;
   for (const [index, step] of Object.keys(STEPS).filter(isStep).entries()) {
-    const shot = await shoot(target, step, density, wait);
-    if (!shot) {
+    const phases = PLAYS[step];
+    if (phases) {
+      const read = await played(target, step, phases, sheet, density, wait);
+      if (!read) continue;
+      if (read.end) return [read.found];
+      findings.push(read.found);
+      // A step that is not right costs the full wait once.
+      wait = 1000;
+      continue;
+    }
+    const unread = unfit(await target.evaluate(script(step)), step, density);
+    if (unread) return [unread];
+    const shot = await shoot(target, density, wait, (seen) => !blank(seen));
+    if ("code" in shot) return [shot];
+    if (blank(shot)) {
       // A page that shows nothing at all is not asked for its other steps.
       if (index === 0) {
         const hint = "useTiles draws the map once its picture is loaded.";
@@ -358,7 +415,6 @@ export async function checkBackdrop(
       wait = 1000;
       continue;
     }
-    if ("code" in shot) return [shot];
     const wrong = step.startsWith("map-")
       ? wrongPixel(step, shot, sheet, density)
       : ((STEPS[step].turn ? notTurned(step, shot, sheet, density) : undefined) ??

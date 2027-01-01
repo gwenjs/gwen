@@ -292,7 +292,7 @@ When the graphics process of the browser stops and starts again, each kept canva
 Limits:
 
 - Firefox: not proved. It is watched as Chromium is, but no loss of its graphics process could be made.
-- A loss while the page is hidden: not proved.
+- A loss while the page is hidden is told when the page is seen again, measured in Chromium; not proved in WebKit.
 - WebKit: the witness is a WebGL context. A page with too many contexts can drop it: it is made again once, when a canvas is next kept. Dropped again before a loss, it says nothing more. The same when the page gives no WebGL.
 
 ### `createCanvasBox()`
