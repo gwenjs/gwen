@@ -1,5 +1,8 @@
 /**
  * @file The hook of Node that speaks only after Node failed, and what stays said of a kit. Node.js only.
+ *
+ * The first copy of `@gwenjs/app` that reads a file installs the hook, and the others share it.
+ * The hook stays for the life of the process.
  */
 
 import { readFileSync, statSync } from "node:fs";
@@ -23,9 +26,8 @@ interface Hooks {
 /** The types of Node 20 in this repository have neither of the two. */
 const node: { registerHooks?: Function; stripTypeScriptTypes?: Function } & object = nodeModule;
 
-/** One read by Node: what it loaded outside `node_modules`, and whether the hook spoke. */
+/** One read by Node: whether the hook spoke. */
 export interface Read {
-  readonly files: Map<string, number | undefined>;
   spoke: boolean;
 }
 
@@ -46,12 +48,16 @@ function standsFor(specifier: string, parent: string): string | undefined {
   return tried.find((each) => stat(new URL(each, parent))?.isFile());
 }
 
+const codeOf = (error: unknown): string =>
+  error instanceof Error && "code" in error ? String(error.code) : "";
+/** The codes of Node for a module it did not find, by `import` and by `require`. */
+const MISS = /^(ERR_MODULE_NOT_FOUND|ERR_UNSUPPORTED_DIR_IMPORT|MODULE_NOT_FOUND)$/;
 const unstrippable = (error: unknown): boolean =>
-  error instanceof Error && "code" in error && error.code === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX";
+  codeOf(error) === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX";
 
 /** A cheap test first: most files cost nothing, and a false hit changes nothing. */
 const SUSPECT =
-  /\b(enum|namespace|module)\s|\bconstructor\b[\s\S]*\b(public|private|protected|readonly|override)\s|\bimport\s+[^\s{*]+\s*=|\bexport\s*=/;
+  /\b(enum|namespace|module)\s|\bconstructor\b[\s\S]*\b(public|private|protected|readonly|override)\s|\bimport\s+[^\s{*]+\s*=|\bexport\s*=|<(?<=(?:[^\w$)\]\s]|^|\b(?:return|default|await|yield|throw|typeof|void|delete|case|else|of|in))\s*<)/;
 
 /** True when Node, which strips only after the hooks, will refuse `source`. */
 function refuses(source: string): boolean {
@@ -77,6 +83,7 @@ function register(reads: Set<Read>): void {
         return next(specifier, context);
       } catch (first) {
         const { parentURL } = context;
+        if (!MISS.test(codeOf(first))) throw first;
         if (!/^\.\.?(\/|$)/.test(specifier) || !parentURL || !own(parentURL)) throw first;
         const found = standsFor(specifier, parentURL);
         if (found === undefined) throw first;
@@ -85,9 +92,7 @@ function register(reads: Set<Read>): void {
       }
     },
     load(url, context, next) {
-      if (!own(url)) return next(url, context);
-      const file = fileURLToPath(url);
-      for (const read of reads) read.files.set(file, stat(file)?.mtimeMs);
+      const file = own(url) ? fileURLToPath(url) : "";
       if (!/\.m?ts$/.test(file)) return next(url, context);
       let source: string;
       try {

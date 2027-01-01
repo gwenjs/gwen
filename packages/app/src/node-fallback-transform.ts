@@ -1,5 +1,8 @@
 /**
  * @file A file Node cannot strip as an ES module: jiti writes CommonJS, Node links it. Node.js only.
+ *
+ * Limit: a template inside a template is read as code. Its text can add a name that is `undefined`,
+ * ask for a package, or be refused. No real export is lost.
  */
 
 import { dirname } from "node:path";
@@ -20,7 +23,7 @@ const NAME = String.raw`[\p{ID_Start}$_][\p{ID_Continue}$\u200c\u200d]*`;
 const TEXT = new RegExp(
   [
     String.raw`\/\/[^\n]*|\/\*[\s\S]*?\*\/`,
-    String.raw`(?<![\w$.])(?:(?:var|const) (?<to>${NAME}) = )?(?:_interopRequire\w+\()?require\("(?<spec>(?:\\.|[^"\\])*)"\)`,
+    String.raw`(?<![\w$.])(?:(?:var|const) (?<to>${NAME}) = )?(?:_interopRequire\w+\()?require\(["'](?<spec>(?:\\.|[^"'\\])*)["']\)`,
     String.raw`Object\.keys\((?<star>${NAME})\)\.forEach\(function \(key\) \{if \(key === "default"`,
     String.raw`Object\.defineProperty\(exports, "(?<got>${NAME})", \{ enumerable: true, get: function \(\) \{return (?<from>${NAME})\.(?<prop>${NAME});\} \}\)`,
     String.raw`(?<![\w$.])exports\.(?<name>${NAME})(?= =(?!=))`,
@@ -42,13 +45,19 @@ function localOf(code: string, name: string): string | undefined {
 const quoted = (spec: string): string =>
   `"${spec}"${spec.endsWith(".json") ? ' with { type: "json" }' : ""}`;
 
+/** The `require` of a name that is no string in the text of jiti: no module is linked for it. */
+const NO_REQUIRE: unique symbol = Symbol.for("gwen:node-fallback:require");
+const shared: NodeJS.Process & { [NO_REQUIRE]?: (path: string, name: unknown) => never } = process;
+
 /** What jiti's text expects, on line 1 so that the lines of the errors stay. */
 const HELPERS =
   'const __gwenNs = (m) => new Proxy({}, { get: (_, k) => k === "__esModule" || m[k], ' +
+  'has: (_, k) => k === "__esModule" || k in m, ' +
   "ownKeys: () => Object.keys(m), getOwnPropertyDescriptor: (_, k) => k in m ? " +
   "{ get: () => m[k], enumerable: true, configurable: true } : undefined }), " +
   'jitiImport = async (s) => __gwenNs(await import(s, s.endsWith(".json") ? { with: { type: "json" } } : undefined)), ' +
-  "jitiESMResolve = (s) => import.meta.resolve(s), exports = {}, require = (s) => __gwenDeps[s], ";
+  "jitiESMResolve = (s) => import.meta.resolve(s), exports = {}, " +
+  'require = (s) => __gwenDeps[s] ?? process[Symbol.for("gwen:node-fallback:require")](__filename, s), ';
 
 /** `gwenLimit` is what is said of a file that neither Node nor jiti reads. */
 function refusal(message: string, gwenLimit?: string): GwenError {
@@ -57,6 +66,10 @@ function refusal(message: string, gwenLimit?: string): GwenError {
 }
 
 export function transformed(file: string, source: string): string {
+  shared[NO_REQUIRE] = (path, name) => {
+    const limit = `${path}: Node cannot link \`require(${JSON.stringify(name)})\`. Write \`import\` in its place.`;
+    throw refusal(limit, limit);
+  };
   const jiti = createJiti(file, { fsCache: false });
   const code = jiti.transform({ source, filename: file, ts: true, async: false });
   // jiti does not throw on a syntax it cannot transform: it writes the reason in its text.
@@ -91,7 +104,7 @@ export function transformed(file: string, source: string): string {
   const head = [
     ...specs.map((spec, at) => `import * as __gwen${at} from ${quoted(spec)};`),
     ...stars.map((star) => `export * from ${specOf(star)};`),
-    `${HELPERS}__gwenDeps = {${specs.map((spec, at) => `"${spec}": __gwenNs(__gwen${at})`).join()}}, `,
+    `${HELPERS}__gwenDeps = {__proto__: null, ${specs.map((spec, at) => `"${spec}": __gwenNs(__gwen${at})`).join()}}, `,
     `__filename = ${JSON.stringify(file)}, __dirname = ${JSON.stringify(dirname(file))};`,
   ];
   const exported = [...names]
