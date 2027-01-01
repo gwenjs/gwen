@@ -58,6 +58,15 @@ Le jeu déclare le module du kit :
 - Ce qu'il n'importe pas n'est pas dans son bundle.
 - Les types du kit : un mauvais usage ne compile pas.
 
+## L'avertissement dans un jeu {#not-compiled}
+
+Le build d'un jeu et `gwen dev` avertissent une fois pour chaque paquet installé qui n'est pas compilé (`VITE:PACKAGE_NOT_COMPILED`). Le jeu se construit quand même. Mais il peut perdre un nom dans les messages, les acteurs dont un acteur a besoin, et un composable après `await`.
+
+- **Vous faites un jeu.** Mettez le paquet à jour. Si l'avertissement reste, prévenez son auteur et envoyez-lui cette page.
+- **Vous faites un kit.** Construisez-le avec `gwenLibrary()` ([la config](#config)), [vérifiez-le](#check), puis publiez une nouvelle version.
+
+Ni les paquets `@gwenjs/*` ni un paquet lié depuis l'extérieur de `node_modules` ne sont vérifiés.
+
 ## Les versions {#versions}
 
 Les noms que le code compilé importe de GWEN sont la version de la construction : il n'y a aucun tampon. Un kit construit aujourd'hui n'importe que des noms qui gardent leur forme jusqu'à la prochaine majeure. Une nouvelle forme prend un nouveau nom.

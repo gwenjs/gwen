@@ -194,6 +194,9 @@ export interface DiscoverablePlugin extends GwenPlugin {
 
 // ─── defineSystem ─────────────────────────────────────────────────────────────
 
+/** Dev only: a run says one nameless system, not each. */
+let namelessSaid = false;
+
 /** Stands in for the setup of a named system defined without one. Throws when the system is set up. */
 function missingSetup(): never {
   throw new GwenError(
@@ -288,11 +291,14 @@ export function defineSystem<Args extends unknown[]>(
   const systemName = named ? nameOrSetup : nameOrSetup.name || "";
   const setupTemplate = named ? (maybeSetup ?? missingSetup) : nameOrSetup;
 
-  if (!systemName) {
+  // Dev only, once: a package that is not compiled can define hundreds of them.
+  if (__GWEN_DEV__ ? !systemName && !namelessSaid : false) {
+    namelessSaid = true;
     // eslint-disable-next-line no-console
     console.warn(
       "[GWEN] defineSystem() called without a name. " +
-        "Pass a name as first argument: defineSystem('mySystem', () => { ... })",
+        "Pass a name as first argument: defineSystem('mySystem', () => { ... }). " +
+        "This line is said once.",
     );
   }
 

@@ -58,6 +58,15 @@ The game lists the module of the kit:
 - What it does not import is not in its bundle.
 - The types of the kit: a wrong use does not compile.
 
+## The warning in a game {#not-compiled}
+
+A game build and `gwen dev` warn once for each installed package that is not compiled (`VITE:PACKAGE_NOT_COMPILED`). The game still builds. But it can lose a name in messages, the actors an actor needs, and a composable after `await`.
+
+- **You make a game.** Update the package. If the warning stays, tell its author and send this page.
+- **You make a kit.** Build it with `gwenLibrary()` ([the config](#config)), [check it](#check), then publish a new version.
+
+Neither the `@gwenjs/*` packages nor a package linked from outside `node_modules` is checked.
+
 ## Versions {#versions}
 
 The names that the compiled code imports from GWEN are the version of the build: there is no stamp. A kit built today imports only names that keep their shape until the next major. A new shape takes a new name.
