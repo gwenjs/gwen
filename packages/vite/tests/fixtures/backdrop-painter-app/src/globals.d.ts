@@ -1,7 +1,29 @@
 /** What the backdrop painter fixture gives its page. */
 declare global {
-  /** One picture for each zoom: the colours of all its pixels, sorted. */
-  var __drawBackdrop: ((zooms: readonly number[]) => Promise<string[][]>) | undefined;
+  /** One straight picture of the map. */
+  interface Straight {
+    /** The colours of all its pixels, sorted. */
+    readonly colours: string[];
+    /** The pixels that are half of each of two tiles side by side, at their place. */
+    readonly mixed: number;
+    /** The pixels that are neither that nor a tile at their place. */
+    readonly wrong: number;
+  }
+  /** One picture of the map for a camera that turns. */
+  interface Turned {
+    readonly colours: string[];
+    /** Enough tiles have their middle on the screen to say something. */
+    readonly several: boolean;
+    /** The tiles whose middle shows something else. */
+    readonly misplaced: number;
+  }
+  /** One picture for each zoom. */
+  var __drawBackdrop: ((zooms: readonly number[]) => Promise<Straight[]>) | undefined;
+  var __turnBackdrop:
+    | ((turns: readonly (readonly [angle: number, zoom: number])[]) => Promise<Turned[]>)
+    | undefined;
+  /** The colours of one picture for each zoom. */
+  var __repeatBackdrop: ((zooms: readonly number[]) => Promise<string[][]>) | undefined;
 }
 
 export {};
