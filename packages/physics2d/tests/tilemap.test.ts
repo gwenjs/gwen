@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildTilemapPhysicsChunks, patchTilemapPhysicsChunk } from "../src/helpers/tilemap";
-import { TILEMAP_PHYSICS_CHUNK_FORMAT_VERSION } from "../src/types/index";
+import {
+  TILEMAP_PHYSICS_CHUNK_FORMAT_VERSION,
+  type TilemapPhysicsChunkMap,
+} from "../src/types/index";
 
 describe("buildTilemapPhysicsChunks", () => {
   it("bakes deterministic chunks with versioned format + checksum", () => {
@@ -69,5 +72,39 @@ describe("buildTilemapPhysicsChunks", () => {
     const old10 = full.chunks.find((c) => c.chunkX === 1 && c.chunkY === 0)!;
     const new10 = patched.chunks.find((c) => c.chunkX === 1 && c.chunkY === 0)!;
     expect(new10).toEqual(old10);
+  });
+});
+
+describe("a named tilemap", () => {
+  const size = { mapWidthTiles: 2, mapHeightTiles: 1, chunkSizeTiles: 1, tileSizePx: 16 };
+  const source = { tiles: [1, 1], ...size };
+  const read = (map: TilemapPhysicsChunkMap) => [map.name, map.chunks.map((c) => c.key)];
+
+  it("a map name goes in the key", () => {
+    const named = buildTilemapPhysicsChunks({ ...source, name: "lvl" });
+    const revived: TilemapPhysicsChunkMap = JSON.parse(JSON.stringify(named));
+
+    expect(read(revived)).toEqual(["lvl", ["lvl/0:0", "lvl/1:0"]]);
+    for (const plain of [source, { ...source, name: "" }]) {
+      const map = buildTilemapPhysicsChunks(plain);
+      expect(read(map)).toEqual([undefined, ["0:0", "1:0"]]);
+      expect(map).not.toHaveProperty("name");
+    }
+  });
+
+  it("a patch keeps the map name", () => {
+    const at = { chunkX: 0, chunkY: 0 };
+    const previous = buildTilemapPhysicsChunks({ ...source, name: "lvl" });
+    const named = patchTilemapPhysicsChunk({ source, ...at, previous });
+    const unnamed = patchTilemapPhysicsChunk({
+      source: { ...source, name: "other" },
+      ...at,
+      previous: buildTilemapPhysicsChunks(source),
+    });
+
+    expect([read(named), read(unnamed)]).toEqual([
+      ["lvl", ["lvl/0:0", "lvl/1:0"]],
+      [undefined, ["0:0", "1:0"]],
+    ]);
   });
 });
