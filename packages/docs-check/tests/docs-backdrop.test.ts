@@ -136,8 +136,64 @@ describe("docs #gwen/backdrop", () => {
     expect(commentOver("readonly parallax?:")).toContain(
       "How fast it moves on the screen when the camera moves, on each axis: 1 as the world, 0.5 half as fast, 0 not at all.",
     );
-    // No renderer throws it yet.
-    expect(`${read(EN)}${read(FR)}`).not.toContain("TILES_INVALID");
+    // The shared check of renderer-core gives it to every renderer.
+    expect(unwritten([["`RENDERER:TILES_INVALID`", "`RENDERER:TILES_INVALID`"]])).toEqual([]);
+  });
+
+  it("the wrong map code has its pages", () => {
+    expect(
+      absent([
+        ["packages/renderer-core/errors.table.json", '"name": "TILES_INVALID"'],
+        [
+          "packages/renderer-core/src/errors.generated.ts",
+          'TILES_INVALID: "RENDERER:TILES_INVALID",',
+        ],
+      ]),
+    ).toEqual([]);
+    const heading = "### RENDERER:TILES_INVALID {#renderer-tiles-invalid}";
+    for (const page of ["docs/api/errors.md", "docs/fr/api/errors.md"]) {
+      const entry = read(page).split(`${heading}\n\n`)[1]?.split("\n### ")[0] ?? "";
+      expect(entry, page).toContain("Cause. ");
+      expect(entry, page).toContain("Fix. ");
+    }
+  });
+
+  it("pages name the backdrop rules", () => {
+    const wrongMap: readonly (readonly [file: string, title: string])[] = [
+      [EN, "## A wrong map"],
+      [FR, "## Une carte fausse"],
+    ];
+    for (const [file, title] of wrongMap) {
+      expect(read(file).split(title)[1] ?? "", file).toContain("`RENDERER:TILES_INVALID`");
+    }
+
+    const rules = [
+      "#gwen/backdrop",
+      "writeBackdropOrigin",
+      "getBackdropEdge",
+      "writeBackdropCells",
+      "getTileGridFault",
+      "getBackdropTile",
+    ];
+    for (const file of ["docs/api/renderer-core.md", "docs/fr/api/renderer-core.md"]) {
+      // The section that follows the one of `writeViewportRect`.
+      const after = read(file).split("### `writeViewportRect()`")[1] ?? "";
+      const section = after.split(/^### /m)[1] ?? "";
+      expect(
+        rules.filter((name) => !section.includes(name)),
+        file,
+      ).toEqual([]);
+      expect(section, file).not.toContain("```ts");
+    }
+
+    expect(
+      absent([
+        ["docs/kit/custom-module.md", "(`visual`, `hud`, `backdrop`)"],
+        ["docs/fr/kit/custom-module.md", "(`visual`, `hud`, `backdrop`)"],
+        ["docs/kit/leaving-core.md", "`#gwen/visual`, `#gwen/hud` and `#gwen/backdrop`"],
+        ["docs/fr/kit/leaving-core.md", "`#gwen/visual`, `#gwen/hud` et `#gwen/backdrop`"],
+      ]),
+    ).toEqual([]);
   });
 
   it("the example compiles and places both alike", () => {
