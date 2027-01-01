@@ -314,7 +314,12 @@ describe("gwen:features — options a package passes on", { timeout: 60_000 }, (
         kit: `${CORE}const make = ${fn()};\nexport { make as defineLevel, make as defineBoss };\n`,
         definers: [LEVEL, BOSS],
       },
-      twoPositions: { definers: [LEVEL, { ...LEVEL, optionsAt: 0 }] },
+      // Both positions can be read at this call, and the parameter passed on is one of them.
+      twoPositions: {
+        kit: `${CORE}export const defineLevel = (level) => defineScene(level.name, () => 1, level);\n`,
+        main: `${IMPORT}export const A = defineLevel({ name: "Cave" });\n`,
+        definers: [LEVEL, { ...LEVEL, optionsAt: 0 }],
+      },
     });
   });
 
