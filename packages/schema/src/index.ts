@@ -238,6 +238,15 @@ export type {
   VisualHandle,
   VisualStyle,
 } from "./visual";
+export type {
+  BackdropEntry,
+  BackdropHandle,
+  BackdropStyle,
+  SceneryLook,
+  TileGrid,
+  TilesHandle,
+  TilesLook,
+} from "./backdrop";
 export type { GwenContractEntries, GwenImplements } from "./contract-entries";
 
 // ─── Save storage ────────────────────────────────────────────────────────────

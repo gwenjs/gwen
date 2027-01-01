@@ -53,7 +53,7 @@ export default defineConfig({
 |---|---|---|---|
 | `mainScene` | `GwenSceneName` | premier fichier de scène | Nom de la scène initiale (doit correspondre au premier argument d'un appel `defineScene()`). Par défaut le framework choisit le premier fichier de scène alphabétiquement — définissez explicitement quand votre scène initiale n'est pas la première. |
 | `modules` | `GwenModuleEntry[]` | `[]` | Modules à activer. Chaque entrée est un module importé depuis `<paquet>/module` et appelé avec ses options (ex. `physics2d({ pixelsPerMeter: 50 })`). |
-| `contracts` | `{ visual?: string, hud?: string }` | — | Le module derrière chaque entrée de contrat `#gwen/<entry>`, par son `meta.name`. Nécessaire quand deux modules implémentent la même entrée et que quelque chose l'importe : sans choix, cet import échoue avec `APP:CONFIG_INVALID`. Lu par le build seul : le navigateur ne la reçoit pas. Voir [Entrées de contrat](/fr/kit/custom-module#contract-entries). |
+| `contracts` | `{ visual?: string, hud?: string, backdrop?: string }` | — | Le module derrière chaque entrée de contrat `#gwen/<entry>`, par son `meta.name`. Nécessaire quand deux modules implémentent la même entrée et que quelque chose l'importe : sans choix, cet import échoue avec `APP:CONFIG_INVALID`. Lu par le build seul : le navigateur ne la reçoit pas. Voir [Entrées de contrat](/fr/kit/custom-module#contract-entries). |
 | `engine.maxEntities` | `number` | `10_000` | Nombre maximum d'entités simultanées. Entier de `1` à `2_000_000`. Voir [Dimensionnement](/fr/essentials/engine#dimensionnement). |
 | `engine.targetFPS` | `number` | `0`, ou `60` avec `loop: 'external'` | Limite d'images par seconde, dans la boucle variable et la boucle fixe. `0` = pas de limite. |
 | `engine.variant` | `'light' \| 'physics2d' \| 'physics3d'` | le build du noyau que les modules déclarent, sinon `'light'` | Variante WASM à charger. Un module déclare son build du noyau dans `meta.coreBuild.id` ; `GwenApp.setupModules` règle ce champ sur ce build. Écrit explicitement, il doit correspondre au build du noyau déclaré. |
@@ -155,7 +155,7 @@ export default defineConfig({
 
 `GwenApp.prepare(rootDir, options)` écrit `.gwen/types/` (`packages/app/src/app.ts:269`). `options.sceneNames` est la liste écrite dans `.gwen/types/scenes.d.ts` (`packages/app/src/app.ts:271`). Une liste omise écrit un registre vide (`packages/app/src/app.ts:285`). Un fichier inchangé garde son mtime (`packages/app/src/scenes-dts.ts:15`).
 
-Il écrit `.gwen/types/contracts.d.ts`, les types des entrées de contrat : `#gwen/visual`, `#gwen/hud`, et chaque autre entrée qu'un module du projet implémente. `visual` et `hud` y sont aussi sans module. Chaque type est le membre de `GwenContractEntries`, que `@gwenjs/app` exporte : changer de module ne change pas les types d'un jeu.
+Il écrit `.gwen/types/contracts.d.ts`, les types des entrées de contrat : `#gwen/visual`, `#gwen/hud`, `#gwen/backdrop`, et chaque autre entrée qu'un module du projet implémente. `visual`, `hud` et `backdrop` y sont aussi sans module. Chaque type est le membre de `GwenContractEntries`, que `@gwenjs/app` exporte : changer de module ne change pas les types d'un jeu.
 
 ## `generateScenesDts`
 

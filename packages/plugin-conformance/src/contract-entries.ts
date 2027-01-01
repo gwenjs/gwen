@@ -7,6 +7,7 @@ import type { ConformanceFinding } from "./types.js";
 export const CONTRACT_ENTRY_NAMES = {
   visual: { useBox: true, useImage: true, preloadImage: true },
   hud: { useHudText: true },
+  backdrop: { useTiles: true, useScenery: true },
 } as const satisfies {
   readonly [Entry in keyof GwenContractEntries]-?: {
     readonly [Name in keyof GwenContractEntries[Entry]]-?: true;

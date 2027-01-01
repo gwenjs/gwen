@@ -53,7 +53,7 @@ export default defineConfig({
 |---|---|---|---|
 | `mainScene` | `GwenSceneName` | first scene file | Name of the initial scene (must match the first argument of a `defineScene()` call). By default the framework picks the first scene file alphabetically — set this explicitly when your initial scene is not the first one. |
 | `modules` | `GwenModuleEntry[]` | `[]` | Modules to activate. Each entry is a module call, or a module value with no options. Import the module from `<pkg>/module` and pass its options in the call (e.g. `physics2d({ pixelsPerMeter: 50 })`). |
-| `contracts` | `{ visual?: string, hud?: string }` | — | The module behind each contract entry `#gwen/<entry>`, by its `meta.name`. Needed when two modules implement one entry and something imports it: without it that import fails `APP:CONFIG_INVALID`. Read by the build only: the browser does not get it. See [Contract Entries](/kit/custom-module#contract-entries). |
+| `contracts` | `{ visual?: string, hud?: string, backdrop?: string }` | — | The module behind each contract entry `#gwen/<entry>`, by its `meta.name`. Needed when two modules implement one entry and something imports it: without it that import fails `APP:CONFIG_INVALID`. Read by the build only: the browser does not get it. See [Contract Entries](/kit/custom-module#contract-entries). |
 | `engine.maxEntities` | `number` | `10_000` | Max simultaneous entities. Integer from `1` to `2_000_000`. See [Sizing](/essentials/engine#sizing). |
 | `engine.targetFPS` | `number` | `0`, or `60` with `loop: 'external'` | Limit of pictures per second, in the variable and the fixed loop. `0` = no limit. |
 | `engine.variant` | `'light' \| 'physics2d' \| 'physics3d'` | the core build the modules declare, else `'light'` | WASM core variant to load. A module declares its core build in `meta.coreBuild.id`; `GwenApp.setupModules` sets this field to it. Written explicitly, it must match the declared core build. |
@@ -155,7 +155,7 @@ export default defineConfig({
 
 `GwenApp.prepare(rootDir, options)` writes `.gwen/types/` (`packages/app/src/app.ts:269`). `options.sceneNames` is the list written into `.gwen/types/scenes.d.ts` (`packages/app/src/app.ts:271`). An omitted list writes an empty registry (`packages/app/src/app.ts:285`). Unchanged files keep their mtime (`packages/app/src/scenes-dts.ts:15`).
 
-It writes `.gwen/types/contracts.d.ts`, the types of the contract entries: `#gwen/visual`, `#gwen/hud`, and each other entry a module of the project implements. `visual` and `hud` are there with no module too. Each type is the member of `GwenContractEntries`, which `@gwenjs/app` exports, so a change of module does not change the types of a game.
+It writes `.gwen/types/contracts.d.ts`, the types of the contract entries: `#gwen/visual`, `#gwen/hud`, `#gwen/backdrop`, and each other entry a module of the project implements. `visual`, `hud` and `backdrop` are there with no module too. Each type is the member of `GwenContractEntries`, which `@gwenjs/app` exports, so a change of module does not change the types of a game.
 
 ## `generateScenesDts`
 
