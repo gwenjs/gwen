@@ -141,8 +141,8 @@ const jobs = {
   async "dependency made"() {
     const first = (await settle(async () => import(at("late.ts")))).code;
     await write("dep.ts", "export const x: number = 4;\n");
-    const then = await settle(async () => (await import(at("late.ts"))).v);
-    return { first, then: then.code ?? then };
+    const second = await settle(async () => (await import(at("late.ts"))).v);
+    return { first, second: second.code ?? second };
   },
   async changed() {
     const fails = (file) => settle(async () => require(file)).then((told) => told.message !== "");

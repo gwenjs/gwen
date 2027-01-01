@@ -5,7 +5,7 @@
  * Node reads it first, and jiti after any error of Node. Node alone cannot read an import with no
  * extension, `./x.js` written for `x.ts`, or an enum. jiti alone would give a linked `.ts` kit two
  * copies: it hands an ESM `.js` file to Node, which then reads the kit that file brings.
- * The hook of `node-fallback.ts` reads those three for Node.
+ * The hooks of `node-fallback.ts` read those three for Node.
  *
  * A reload reads again what jiti read outside `node_modules`, and what imports it. Node keeps what
  * it read for the life of the process: no reload reads that again.
@@ -62,7 +62,7 @@ const SPECIFIER = /\b(?:from|import|require)\s*\(?\s*["'](?!@gwenjs\/|node:)([^"
 
 /**
  * `noted`, and the files that `file` and they name in their text, outside `node_modules`: Node asks
- * its hooks nothing for a module it already holds. The time a hook noted at the load is kept.
+ * its hooks nothing for what a module it already holds imports. The time the hook noted is kept.
  * A file of `framework` keeps its time, and its text is not read.
  */
 function withNamed(file: string, { files: noted, framework }: Read): Read["files"] {

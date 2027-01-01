@@ -552,6 +552,28 @@ jobs:
       - name: Test WASM
         if: needs.ts-plan.outputs.full == 'true' || needs.ts-plan.outputs.core == 'true' || needs.ts-plan.outputs.physics == 'true' || needs.changes.outputs.rust == 'true'
         run: pnpm test:wasm
+      # Node's module hooks differ from one version to another: the tests of the hooks of
+      # @gwenjs/app run again on the lowest Node of its `engines`. Last: it changes the Node.
+      - name: Read the lowest Node of @gwenjs/app
+        id: lowest
+        run: |
+          range="$(node -p 'require("./packages/app/package.json").engines.node')"
+          lowest="$(grep -oE '[0-9]+(\.[0-9]+){2}' <<< "$range" | sort -V | head -n 1)"
+          echo "version=$lowest" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ steps.lowest.outputs.version }}
+      - name: Test the hooks of Node on the lowest Node
+        env:
+          LOWEST: ${{ steps.lowest.outputs.version }}
+        run: |
+          version="$(pnpm exec node --version)"
+          if [ -z "$LOWEST" ] || [ "$version" != "v$LOWEST" ]; then
+            echo "::error::The lowest Node of @gwenjs/app is $LOWEST, and this one is $version"
+            exit 1
+          fi
+          pnpm --filter @gwenjs/app exec vitest run tests/node-fallback --project dev
+          pnpm --filter @gwenjs/vite exec vitest run tests/node-fallback --project dev
 
   typescript-tests:
     name: TypeScript tests (${{ matrix.shard }})
