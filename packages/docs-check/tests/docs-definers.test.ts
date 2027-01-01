@@ -1,6 +1,6 @@
 /**
  * The types of `definers` are public. Their JSDoc states the rule of each field, and their JSDoc
- * and API pages say that `gwen()` does not read them yet.
+ * and API pages say that `gwen()` gives them to the build.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -94,21 +94,25 @@ describe("definers", () => {
     expect(compiles(WRONG_FIELDS)).toBeNull();
   });
 
-  it("JSDoc says definers are not read yet", () => {
-    expect(memberDoc(MODULE, "GwenModuleDefinition", "definers")).toContain(
-      "`gwen()` does not read `definers` yet",
-    );
+  it("pages say gwen reads definers", () => {
+    const english = "`gwen()` gives `definers` to the build";
+    const jsdoc = memberDoc(MODULE, "GwenModuleDefinition", "definers");
+    expect(jsdoc).toContain(english);
+    expect(jsdoc).not.toContain("the next part");
+    for (const [dir, sentence] of [
+      ["docs/api", english],
+      ["docs/fr/api", "`gwen()` donne `definers` au build"],
+    ] as const) {
+      expect(section(text(`${dir}/schema.md`), "{#definers}"), dir).toContain(sentence);
+    }
   });
 
   it("API pages document definers", () => {
     const words = ["GwenDefiner", "`call`", "`from`", "`makes`", "`takesName`", "`optionsAt`"];
     const fence = "definers?: readonly import('@gwenjs/schema').GwenDefiner[]";
-    for (const [dir, notice] of [
-      ["docs/api", "`gwen()` does not read `definers` yet"],
-      ["docs/fr/api", "`gwen()` ne lit pas encore `definers`"],
-    ] as const) {
+    for (const dir of ["docs/api", "docs/fr/api"]) {
       const definers = section(text(`${dir}/schema.md`), "{#definers}");
-      for (const word of [notice, '"zone"', ...words]) expect(definers, dir).toContain(word);
+      for (const word of ['"zone"', ...words]) expect(definers, dir).toContain(word);
       expect(text(`${dir}/kit.md`), dir).toContain(fence);
     }
   });
