@@ -94,8 +94,8 @@ export interface FeatureUse {
   readonly tie?: Tie;
   /** Only when the caller of the scan asks for marks. */
   readonly held?: Held;
-  /** A doubt on a take of a definer's function: dropped at the end of the scan once it is tied. */
-  readonly via?: GwenDefiner;
+  /** A doubt on a take of a definer's function. `passes`: the module passes the function on. */
+  readonly via?: { readonly definer: GwenDefiner; readonly passes: boolean };
 }
 
 const SCENE_FEATURES = [

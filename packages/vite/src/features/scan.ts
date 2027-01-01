@@ -573,7 +573,7 @@ export function scanProgram(
     const mark =
       (tie ? `:${tie.binding}:${tie.index}:${tie.tied}` : "") +
       (held ? `:${held.binding}:${held.nth}` : "") +
-      (via ? `:${via.from}:${via.call}` : "");
+      (via ? `:${via.definer.from}:${via.definer.call}:${via.passes}` : "");
     const own = `${feature}:${line}:${place?.unit ?? ""}${mark}`;
     // Beside a doubt of a rule alone, one the scan could not read is kept too: only it has a note.
     const beside = uses.get(own)?.quiet === true && doubt && quiet !== true;
