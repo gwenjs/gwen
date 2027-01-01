@@ -45,16 +45,30 @@ const squares = COLOURS.flatMap((row, y) =>
       `<rect x="${x * 10}" y="${y * 10}" width="10" height="10" fill="rgb(${rgb.join()})"/>`,
   ),
 );
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" shape-rendering="crispEdges">${squares.join("")}</svg>`;
-/** The squares of `SHEET` as an SVG that says no size: a `viewBox` of 40 by 20 alone. */
-export const SVG_SHEET: Sheet = {
+/** The squares of `SHEET` as an SVG file, with `root` in its root. */
+const svgSheet = (key: string, root: string): Sheet => ({
   kind: "image",
-  key: "drawing-svg",
+  key,
   block: 10,
-  url: `data:image/svg+xml,${encodeURIComponent(svg)}`,
+  url: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" ${root} shape-rendering="crispEdges">${squares.join("")}</svg>`)}`,
   reference: SHEET,
-};
-export const PICTURES: readonly Sheet[] = [TINY, SHEET, SVG_SHEET];
+});
+/** An SVG that says no size: a `viewBox` of 40 by 20 alone. */
+export const SVG_SHEET = svgSheet("drawing-svg", 'viewBox="0 0 40 20"');
+/** An SVG that says its size. */
+export const SVG_SIZED = svgSheet(
+  "drawing-svg-sized",
+  'width="40" height="20" viewBox="0 0 40 20"',
+);
+/**
+ * An SVG whose `viewBox` has not the ratio of its size: the file keeps 10 pixels on each side of
+ * it, with their squares. A file rewritten with `preserveAspectRatio="none"` loses them.
+ */
+export const SVG_BANDS = svgSheet(
+  "drawing-svg-bands",
+  'width="40" height="20" viewBox="10 0 20 20"',
+);
+export const PICTURES: readonly Sheet[] = [TINY, SHEET, SVG_SHEET, SVG_SIZED, SVG_BANDS];
 
 type Frame = readonly [x: number, y: number, w: number, h: number];
 
