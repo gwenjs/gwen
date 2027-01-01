@@ -170,3 +170,8 @@ jobs:
           else
             echo "No stack-manifest.json: the stack was not downloaded." >> "$GITHUB_STEP_SUMMARY"
           fi
+      # Last, so that the tests have their result too. Not in the matrix of ci.yml, which sets
+      # `repository`: a red there would be in a pull request of gwen (#2364).
+      - name: Check the registry entry
+        if: ${{ !cancelled() && inputs.stack && inputs.repository == '' }}
+        run: node .gwen-stack/scripts/stack/registry-entry.mjs --dir "$WORKDIR"
