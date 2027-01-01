@@ -12,7 +12,8 @@ const at = (file) => pathToFileURL(join(job.root, file)).href;
 let registered = 0;
 const register = module.registerHooks;
 module.registerHooks = (hooks) => {
-  registered += 1;
+  // The `load` hook comes and goes with each refused file: one `resolve` hook says one reader.
+  if (hooks.resolve) registered += 1;
   return register(hooks);
 };
 syncBuiltinESMExports();
