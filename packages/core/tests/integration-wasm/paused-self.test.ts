@@ -35,7 +35,7 @@ interface Life {
   readonly scope: IGwenScope;
 }
 
-type Moment = "factory" | "reset" | "enable";
+type Moment = "factory" | "reset" | "enable" | "disable" | "release";
 
 /** What `useSelf()` and the current scope give the factory that runs. */
 function lifeOfFactory(): Life {
@@ -60,8 +60,8 @@ function actorKit(name: string, over: PrefabDefinition<readonly ComponentDef[]> 
     onReset(note("reset", "reset"));
     onEnable(note("enable", "enable"));
     onUpdate(note("update"));
-    onDisable(note("disable"));
-    onRelease(note("release"));
+    onDisable(note("disable", "disable"));
+    onRelease(note("release", "release"));
     onDestroy(() => void calls.push(`destroy ${life.scope.state}`));
     on.factory?.(life);
   });
@@ -231,6 +231,34 @@ describe("a paused pooled actor", () => {
       await engine.advance(STEP);
       expect([[...calls], counts(), selfWarns(warns)]).toEqual([["disable", "release"], [0, 1], 0]);
     }));
+
+  it("drops a release made while the pool takes it back", async () => {
+    for (const at of ["disable", "release"] as const) {
+      for (const paused of [false, true]) {
+        await withPool(async ({ engine, pool, counts, calls, on, life, warns }) => {
+          on[at] = ({ self }) => self.release();
+          const id = pool.acquire();
+          if (paused) life().scope.pause();
+          life().self.release();
+          await engine.advance(STEP);
+          expect([at, paused, counts()]).toEqual([at, paused, [0, 1]]);
+          delete on[at];
+          // The frame of that flush: the next one would take a release still queued.
+          const next = pool.acquire();
+          await engine.advance(STEP);
+          const first = paused ? [] : ["update"];
+          expect([at, paused, next, [...calls], counts(), selfWarns(warns)]).toEqual([
+            at,
+            paused,
+            id,
+            [...first, "disable", "release", "reset", "enable", "update"],
+            [1, 0],
+            0,
+          ]);
+        });
+      }
+    }
+  });
 
   it("stays asleep when the game resumes it", async () => {
     for (const by of ["self", "pool"] as const) {
