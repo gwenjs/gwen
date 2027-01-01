@@ -25,7 +25,15 @@ function parses(code: string, rule: DeclaredRule): number {
 
 describe("gwen:features — a method rule and the parse", () => {
   it("parsed for a method rule", () => {
-    const unread = ["handlers[type](1, e);", "handlers[type]?.(1, e);", "(handlers[type])(1, e);"];
+    const unread = [
+      "handlers[type](1, e);",
+      "handlers[type]?.(1, e);",
+      "(handlers[type])(1, e);",
+      "handlers[type] /* c */ (1, e);",
+      "handlers[type] // c\n(1, e);",
+      // Any white space of the language, not the ASCII one alone
+      "handlers[type]\u00a0(1, e);",
+    ];
     for (const code of unread) {
       expect([code, parses(code, METHOD)]).toEqual([code, 1]);
       expect([code, parses(code, OTHER)]).toEqual([code, 0]);
