@@ -1105,11 +1105,54 @@ const THIN: f32 = 0.1;
 /// Where a wall starts, so that a result does not hang on one place.
 const OFFSETS: [f32; 5] = [0.0, 0.007, 0.014, 0.021, 0.028];
 
+/// What the collider of a wall is: its box, the closed mesh of that box, or one sheet of mesh on
+/// its face toward +x, turned away from it.
+#[derive(Clone, Copy)]
+enum Form {
+    Box,
+    Mesh,
+    Sheet,
+}
+
+/// A closed mesh of each box `(centre, half sizes)`, all in one collider, its faces turned
+/// outward. The two triangles of the face toward +x come first.
+fn mesh_of(boxes: &[(Vector, Vector)]) -> Checked<ColliderBuilder> {
+    // A corner is numbered by its side along x (1), y (2) and z (4).
+    const FACES: [[u32; 4]; 6] = [
+        [1, 3, 7, 5],
+        [0, 4, 6, 2],
+        [0, 1, 5, 4],
+        [2, 6, 7, 3],
+        [0, 2, 3, 1],
+        [4, 5, 7, 6],
+    ];
+    let (mut points, mut triangles) = (Vec::new(), Vec::new());
+    for (n, &(centre, half)) in (0..).zip(boxes) {
+        for corner in 0..8 {
+            let side = |bit| if corner & bit == 0 { -1.0 } else { 1.0 };
+            let at = centre + half * Vector::new(side(1), side(2), side(4));
+            points.extend(at.to_array());
+        }
+        for [a, b, c, d] in FACES {
+            triangles.extend([a, b, c, a, c, d].map(|i| 8 * n + i));
+        }
+    }
+    trimesh_builder(&points, &triangles)
+}
+
+/// The face toward +x of a box of half sizes `half` centred on `centre`, turned to -x.
+fn sheet(centre: Vector, half: Vector) -> Checked<ColliderBuilder> {
+    let at = |y: f32, z: f32| (centre + half * Vector::new(1.0, y, z)).to_array();
+    let points = [at(-1.0, -1.0), at(1.0, -1.0), at(1.0, 1.0), at(-1.0, 1.0)].concat();
+    trimesh_builder(&points, &[0, 2, 1, 0, 3, 2])
+}
+
 /// A wall 2 m high, on the body of `entity`.
 #[derive(Clone, Copy)]
 struct Wall {
     entity: u32,
     kind: u8,
+    form: Form,
     x: f32,
     z: f32,
     half: (f32, f32),
@@ -1123,6 +1166,7 @@ fn wall(entity: u32, kind: u8, x: f32) -> Wall {
     Wall {
         entity,
         kind,
+        form: Form::Box,
         x,
         z: 0.0,
         half: (THIN, 10.0),
@@ -1175,8 +1219,13 @@ impl Room {
             let handle = world.entity_handles[&wall.entity];
             world.rigid_body_set[handle].set_position(pose, true);
             let offset = turn.inverse() * (Vector::X * wall.reach);
-            let shape = ColliderBuilder::cuboid(wall.half.0, 1.0, wall.half.1).translation(offset);
-            attach(&mut world, wall.entity, shape);
+            let half = Vector::new(wall.half.0, 1.0, wall.half.1);
+            let shape = match wall.form {
+                Form::Box => ColliderBuilder::cuboid(half.x, half.y, half.z),
+                Form::Mesh => mesh_of(&[(Vector::ZERO, half)])?,
+                Form::Sheet => sheet(Vector::ZERO, half)?,
+            };
+            attach(&mut world, wall.entity, shape.translation(offset));
         }
         body(&mut world, 0, KINEMATIC, x0, REST);
         attach(&mut world, 0, shape);
@@ -2235,13 +2284,13 @@ struct Stand {
     walk: f32,
 }
 
-/// Crushes a still hero between a door that comes and a thin wall behind them, of the body `kind`,
-/// and counts the runs where they end past the middle of it. The collider of the hero is `shape`,
+/// Crushes a still hero between a door that comes and a thin wall behind them, of the body `kind`
+/// and of the collider `form`, and counts the runs where they end past the middle of it. The collider of the hero is `shape`,
 /// `aside` metres along x from their body.
 fn ends_behind(
     shape: &ColliderBuilder,
     aside: f32,
-    kind: u8,
+    (kind, form): (u8, Form),
     stand: Stand,
 ) -> Checked<(usize, usize)> {
     let cases = RATES.into_iter().flat_map(|hz| {
@@ -2262,6 +2311,7 @@ fn ends_behind(
         // The face of the wall that looks at the hero.
         let face = aside - 0.3 - gap;
         let back = Wall {
+            form,
             half: (half, 10.0),
             ..wall(3, kind, face - half)
         };
@@ -2297,8 +2347,8 @@ fn ends_behind_on_a_floor(shape: &ColliderBuilder, aside: f32) -> Checked<[(usiz
         walk: 0.0,
     };
     Ok([
-        ends_behind(shape, aside, FIXED, stand(false))?,
-        ends_behind(shape, aside, FIXED, stand(true))?,
+        ends_behind(shape, aside, (FIXED, Form::Box), stand(false))?,
+        ends_behind(shape, aside, (FIXED, Form::Box), stand(true))?,
     ])
 }
 
@@ -2341,7 +2391,7 @@ fn a_door_never_pushes_a_still_hero_on_a_kinematic_floor_through_a_thin_wall() -
                     gravity,
                     walk,
                 };
-                seen.push(ends_behind(&shape, 0.0, FIXED, stand)?);
+                seen.push(ends_behind(&shape, 0.0, (FIXED, Form::Box), stand)?);
             }
         }
     }
@@ -2358,7 +2408,7 @@ fn a_kinematic_wall_does_not_hold_a_still_hero() -> Checked {
             gravity: false,
             walk: 0.0,
         };
-        let (behind, _) = ends_behind(&capsule(), 0.0, KINEMATIC, stand)?;
+        let (behind, _) = ends_behind(&capsule(), 0.0, (KINEMATIC, Form::Box), stand)?;
         holds(behind > 0, (carried, behind));
     }
     Ok(())
@@ -2415,5 +2465,71 @@ fn a_hero_pushed_out_of_a_wall_stops_at_the_next_one() -> Checked {
         let seen = pos(&world, 0);
         holds(seen.x * dir < 0.31, seen);
     }
+    Ok(())
+}
+
+/// A mesh holds no point for parry: the way out of it is free all the same.
+#[test]
+fn a_still_hero_that_starts_inside_a_static_mesh_wall_is_pushed_out() -> Checked {
+    let mut stuck = Vec::new();
+    for dir in DIRS {
+        for half in [0.05, 0.1] {
+            // How far the centre of the hero is behind the face of the wall.
+            for depth in [0.01, 0.05, 0.09] {
+                let mut world = floored();
+                let middle = (depth - half) * dir;
+                let centre = Vector::new(middle, 1.0, 0.0);
+                solid(
+                    &mut world,
+                    mesh_of(&[(centre, Vector::new(half, 1.0, 5.0))])?,
+                );
+                hero(&mut world, 0.0, REST)?;
+                run(&mut world, 0.0, 0.0, 21)?;
+                let seen = pos(&world, 0);
+                if (seen.x - middle).abs() < half + 0.3 {
+                    stuck.push((dir, half, depth, seen.x));
+                }
+            }
+        }
+    }
+    holds(stuck.is_empty(), (stuck.len(), stuck.first()));
+    Ok(())
+}
+
+/// As with two colliders, when both walls are of one mesh.
+#[test]
+fn a_hero_pushed_out_of_a_mesh_wall_stops_at_the_next_one_of_that_mesh() -> Checked {
+    for dir in DIRS {
+        let mut world = floored();
+        // The hero starts in a wall 0.1 m thick. The next one is from 0.09 to 0.1 m.
+        let walls = [
+            (Vector::Y, Vector::new(0.05, 1.0, 5.0)),
+            (
+                Vector::new(0.095 * dir, 1.0, 0.0),
+                Vector::new(0.005, 1.0, 5.0),
+            ),
+        ];
+        solid(&mut world, mesh_of(&walls)?);
+        hero(&mut world, 0.0, REST)?;
+        run(&mut world, 0.0, 0.0, 21)?;
+        let seen = pos(&world, 0);
+        holds(seen.x * dir < 0.09, seen);
+    }
+    Ok(())
+}
+
+/// A closed mesh and a sheet hold a still hero as a box does.
+#[test]
+fn a_door_never_pushes_a_still_hero_through_a_thin_mesh_wall() -> Checked {
+    let stand = Stand {
+        carried: false,
+        gravity: false,
+        walk: 0.0,
+    };
+    let mut seen = Vec::new();
+    for form in [Form::Mesh, Form::Sheet] {
+        seen.push(ends_behind(&capsule(), 0.0, (FIXED, form), stand)?);
+    }
+    assert_eq!(seen, [(0, 640); 2]);
     Ok(())
 }
