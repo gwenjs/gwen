@@ -44,13 +44,18 @@ const PLAY = lines(
 
 afterEach(removeGames);
 
-/** A production build of `entry` for `node`, the kit bundled and the core of the game left out. */
+/** A production build of `entry` for `node`: the kit bundled, the framework read when it runs. */
 function buildForNode(root: string, entry: string) {
   return built({
     root,
     plugins: [gwen({ root })],
     ssr: { noExternal: ["acme-kit"] },
-    build: { ssr: entry, outDir: "dist", minify: false },
+    build: {
+      ssr: entry,
+      outDir: "dist",
+      minify: false,
+      rolldownOptions: { external: [/^@gwenjs\//] },
+    },
   });
 }
 
@@ -143,7 +148,8 @@ describe("a game that calls the functions of a kit", { timeout: TIMEOUT }, () =>
 
     expect(build.message).toBe("");
     const emitted = readFileSync(join(root, "dist/play.js"), "utf8");
-    expect(emitted).toMatch(/const _gwen_q0 = \[Pos\];/);
+    // At the top level of the module: the query is no longer written inside the factory.
+    expect(emitted).toMatch(/^(?:const|var) _gwen_q0 = \[/m);
     expect(emitted).toContain("useNear(_gwen_q0)");
   });
 

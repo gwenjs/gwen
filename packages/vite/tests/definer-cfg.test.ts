@@ -180,6 +180,8 @@ describe("definers of a game", { timeout: TIMEOUT }, () => {
       try {
         const { server, code } = await served(root, options);
         const scene = await code("src/scenes/cave.ts");
+        // The optimizer writes beside the requests: the cache is there once the file is.
+        await expect.poll(() => existsSync(join(cacheDir, "deps/acme-kit.js"))).toBe(true);
         await server.close();
         return { failure: "", prebundled: scene.includes("/.vite/deps/acme-kit.js") };
       } catch (error) {
@@ -189,7 +191,6 @@ describe("definers of a game", { timeout: TIMEOUT }, () => {
 
     expect(existsSync(cacheDir)).toBe(false);
     const cold = await visit();
-    expect(existsSync(join(cacheDir, "deps"))).toBe(cold.failure === "");
     const warm = await visit();
 
     expect({ cold, warm }).toEqual({
