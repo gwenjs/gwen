@@ -243,13 +243,18 @@ The three renderers of `#gwen/backdrop` share these functions, so that they draw
 
 `writeBackdropOrigin`, `getBackdropEdge`, `writeBackdropCells` and `getBackdropTile` allocate nothing.
 
-`createBackdropPainter()` draws backdrops on a 2D canvas, so that canvas renderers draw alike. It knows no engine, no actor and no renderer: a renderer gives it each `Backdrop`. It does not turn a map yet: `view.angle` is ignored, and a turned view is drawn straight.
+`createBackdropPainter()` draws backdrops on a 2D canvas, so that canvas renderers draw alike. It knows no engine, no actor and no renderer: a renderer gives it each `Backdrop`.
 
-- `painter.chunksOf(grid, sheet, picture)` gives the cells of a map, drawn in chunks, each made the first time it is seen. With no 2D canvas, `fail` gets `RENDERER:CANVAS_UNAVAILABLE`.
+A turned view is drawn straight on a canvas of its own, then turned in one piece. Backdrops that follow each other with the same `smooth` are turned together. That canvas is 4096 pixels on a side at most: a larger view is drawn smaller, then made larger.
+
+- `painter.chunksOf(grid, sheet, picture)` gives the cells of a map, drawn in chunks, each made the first time it is seen. With no 2D canvas, `fail` gets `RENDERER:CANVAS_UNAVAILABLE`, and so it does for a turned view.
+- `painter.copiesOf(picture, repeat)` gives the cells of a picture of the scenery. On an axis named by `repeat` (`'x'`, `'y'`, `'both'`) it has no first and no last copy. A small picture that repeats is held several times on one canvas. With no 2D canvas, the call throws `RENDERER:CANVAS_UNAVAILABLE`.
+- Call `chunksOf` and `copiesOf` once the picture is loaded. Before that, a chunk once seen stays empty, and the copies of `copiesOf` are never drawn.
 - `painter.sort(backdrops)` sorts them in place, back to front: `order`, then `rank`. Call it when one is added and when an `order` changes.
-- `painter.beginPicture()`: call it once before each picture. Past its memory limit, it gives back the chunks seen the longest ago, never one of the last picture.
-- `painter.draw(context, view, backdrops)` draws them, the first one at the back.
-- `cells.free()` gives back the chunks of a map. Call it when its backdrop leaves.
+- `painter.beginPicture()`: call it once before each picture. Past its memory limit, it gives back the chunks seen the longest ago, never one of the last picture. Once the camera turns no more, it also gives back the canvas of the turned view.
+- `painter.draw(context, view, backdrops)` draws them, the first one at the back. `fail` can be called at each picture while the browser refuses: tell the failure once.
+- `cells.free()` gives back the chunks of a map, or the canvas of `copiesOf`. Call it when its backdrop leaves.
+- Call `painter.end()` when the renderer stops: it gives back the chunks of every map and the canvas of a camera that turns. The cells of `copiesOf` still need `free()`.
 
 ### A renderer that uses the painter
 
@@ -268,7 +273,7 @@ export function mapRenderer(context: CanvasRenderingContext2D, grid: TileGrid, s
     painter.beginPicture()
     painter.draw(context, view, backdrops)
   }
-  return { render, stop: () => cells.free() }
+  return { render, stop: () => painter.end() }
 }
 ```
 
