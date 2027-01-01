@@ -4,22 +4,10 @@
  */
 import { vi } from "vitest";
 
-/** One context that a canvas was asked for, and its size at that time. */
-export interface Asked {
-  readonly canvas: HTMLCanvasElement;
-  readonly type: string;
-  readonly width: number;
-  readonly height: number;
-}
-
 export type FakeBrowser = ReturnType<typeof fakeBrowser>;
 
-export interface FakeOptions {
-  /** `isContextLost` is there on a 2D context. */
-  readonly lossEvents: boolean;
-  /** A 2D context has `fillRect`, and a WebGL one `getExtension`. */
-  readonly bare?: boolean;
-}
+/** `lossEvents`: `isContextLost` is there. `bare`: no `fillRect` and no `getExtension`. */
+type FakeOptions = { lossEvents: boolean; bare?: boolean };
 
 const real = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext");
 
@@ -30,7 +18,7 @@ export function closeBrowser(): void {
 }
 
 export function fakeBrowser({ lossEvents, bare = false }: FakeOptions) {
-  const asked: Asked[] = [];
+  const asked: { canvas: HTMLCanvasElement; type: string; width: number; height: number }[] = [];
   const filled: HTMLCanvasElement[] = [];
   const givenBack: HTMLCanvasElement[] = [];
   const work: string[] = [];
