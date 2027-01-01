@@ -2,6 +2,10 @@
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Plugin } from "vite";
+import type { LinkedModule } from "../../src/features/asks.js";
+import type { SceneDefiner } from "../../src/features/definer.js";
+import type { Take } from "../../src/features/takes.js";
+import { tieOf } from "../../src/features/tie.js";
 import type { GwenDefiner } from "../../src/pipeline/types.js";
 import { gwenFeaturesPlugin } from "../../src/plugins/features.js";
 import { build } from "../isolated-server.js";
@@ -408,5 +412,127 @@ describe("gwen:features — options a package passes on", { timeout: 60_000 }, (
       other: expected,
       control: { on: [], doubts: [], notes: [] },
     });
+  });
+
+  it("an ambiguous name counts as a use", async () => {
+    // Two stars give `defineLevel`, from two bindings: it is not known not to be the function.
+    const files = {
+      "index.js": `export { defineLevel } from "./level.js";\n`,
+      "level.js": kit(),
+      "mine.js": `export const defineLevel = () => 1;\n`,
+      "both.js": `export * from "./level.js";\nexport * from "./mine.js";\n`,
+    };
+    const main = `${call()}import * as all from "my-kit/both.js";\nglobalThis.all = all;\n`;
+    await expectOn(ALL, { namespace: { kit: files, main } });
+  });
+});
+
+/** The reads of the maps a tie gets. */
+let reads = 0;
+class Counted<K, V> extends Map<K, V> {
+  override get(key: K): V | undefined {
+    reads += 1;
+    return super.get(key);
+  }
+  override has(key: K): boolean {
+    reads += 1;
+    return super.has(key);
+  }
+}
+
+interface Linking {
+  readonly takes?: readonly Take[];
+  readonly stars?: readonly string[];
+  /** Source and the module it is. */
+  readonly targets?: readonly (readonly [string, string])[];
+  /** The bindings it declares and exports. */
+  readonly names?: readonly string[];
+}
+
+const linked = ({ takes = [], stars = [], targets = [], names = [] }: Linking): LinkedModule => ({
+  reach: undefined,
+  takes: { takes, stars },
+  targets: new Counted(targets),
+  exports: { names: new Counted(names.map((name) => [name, name])), used: new Set() },
+});
+
+const taking = (source: string, name: string | null, local: string): Take => ({
+  source,
+  name,
+  local,
+  reach: undefined,
+  at: 0,
+});
+
+type Graph = Counted<string, LinkedModule>;
+
+/** `a0` to `a<depth>`: each one gives the next by two `export *`. The last one declares `x`. */
+function diamonds(depth: number): Graph {
+  const modules: Graph = new Counted();
+  for (let at = 0; at < depth; at += 1) {
+    const sides = [`l${at}`, `r${at}`];
+    const targets = sides.map((side) => [side, side] as const);
+    modules.set(`a${at}`, linked({ stars: sides, targets }));
+    for (const side of sides) {
+      modules.set(side, linked({ stars: ["n"], targets: [["n", `a${at + 1}`]] }));
+    }
+  }
+  return modules.set(`a${depth}`, linked({ names: ["x"] }));
+}
+
+/**
+ * The definer `call` of the file `from`, whose function is the binding `call` of `at`, and a game
+ * that takes it. What the tie says of that function, and the reads it costs.
+ */
+function tie(modules: Graph, from: string, call: string, at = from) {
+  const definer: SceneDefiner = { call, from, makes: "scene", optionsAt: 1 };
+  const game = { takes: [taking(from, call, call)], targets: [[from, from] as const] };
+  modules.set("game.js", linked(game));
+  reads = 0;
+  const counts = tieOf(modules, new Set(["game.js"]), new Counted([[definer, from]]));
+  const use = { feature: "sceneStack", what: "", file: at, line: 1, doubt: false };
+  const tied = counts(at, {
+    ...use,
+    tie: { kind: "options", binding: call, index: 1, tied: true },
+  });
+  return { tied, reads };
+}
+
+/** A barrel of `size` files of 3 names each, and one `import *` of it for 5 files. */
+function barrel(size: number) {
+  const modules: Graph = new Counted();
+  const files = [...Array.from({ length: size }).keys()];
+  for (const at of files) modules.set(`f${at}`, linked({ names: [`A${at}`, `B${at}`, `C${at}`] }));
+  const targets = files.map((at) => [`f${at}`, `f${at}`] as const);
+  modules.set("lib", linked({ stars: targets.map(([source]) => source), targets }));
+  for (let at = 0; at < size / 5; at += 1) {
+    const namespace = { takes: [taking("lib", null, "L")], targets: [["lib", "lib"] as const] };
+    modules.set(`g${at}`, linked(namespace));
+  }
+  modules.set("kit.js", linked({ names: ["defineLevel"] }));
+  return tie(modules, "kit.js", "defineLevel");
+}
+
+/** The diamonds beside the function: a module takes their name. */
+function beside(depth: number) {
+  const modules = diamonds(depth);
+  modules.set("u", linked({ takes: [taking("a0", "x", "x")], targets: [["a0", "a0"]] }));
+  modules.set("kit.js", linked({ names: ["defineLevel"] }));
+  return tie(modules, "kit.js", "defineLevel");
+}
+
+describe("gwen:features — the cost of a tie", () => {
+  it("grows as the links do", () => {
+    const shapes = {
+      barrel: [barrel(30), barrel(60)],
+      beside: [beside(6), beside(12)],
+      // The diamonds between the definer and its function.
+      onTheWay: [tie(diamonds(6), "a0", "x", "a6"), tie(diamonds(12), "a0", "x", "a12")],
+    };
+    for (const [shape, [small, large]] of Object.entries(shapes)) {
+      expect({ shape, tied: [small?.tied, large?.tied] }).toEqual({ shape, tied: [true, true] });
+      // Twice the links, about twice the reads.
+      expect((large?.reads ?? 0) / (small?.reads ?? 1), shape).toBeLessThan(2.5);
+    }
   });
 });
