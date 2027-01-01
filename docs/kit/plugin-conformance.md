@@ -390,13 +390,15 @@ A renderer of `#gwen/backdrop` runs this suite. `checkBackdrop` compares its scr
 
 Make a test app like that of the drawing suite, in its own folder, with no `under.ts` and no `cover.ts`. Its config brings the module that implements `backdrop`. In `src/scenes/main.ts`, the content of the main scene is `backdropPage(backdrop)`: `backdrop` is `import * as backdrop from "#gwen/backdrop"`, and `backdropPage` comes from `@gwenjs/plugin-conformance/backdrop-page`.
 
-In the page, `globalThis.__gwenBackdrop(name)` shows one step: `map-0.75`, `map-1`, `map-1.5` or `map-2`, named after its zoom. Each draws the same map of tiles with `useTiles`, hard pixels, and writes a camera at a whole place at each step of the game. It answers `true` once the camera has been through two steps and a frame is drawn, and `false` for another name. It also answers `false` when the scene leaves before those two steps. It does not wait for the picture of the map.
+In the page, `globalThis.__gwenBackdrop(name)` shows one step, named after its zoom: `map-0.75`, `map-1`, `map-1.5`, `map-2`, `gap-1.5`, `gap-3.7`, `gap-0.9`, `turn-1` or `turn-1.5`. Each draws a map of tiles with `useTiles`, hard pixels, and writes a camera at each step of the game. The camera of a `map-*` step is at a whole place. On the other steps it is off whole device pixels and the map has no hole. `turn-1` turns the camera by 30 degrees and `turn-1.5` by 50, in `worldTransform.rotation.z`. The page answers `true` once the camera has been through two steps and a frame is drawn, and `false` for another name. It also answers `false` when the scene leaves before those two steps. It does not wait for the picture of the map.
 
 The test expects `[]` from `checkBackdrop(page, { density })`, of `@gwenjs/plugin-conformance/backdrop`, at density 1 and 2. The viewport is `DRAWING_VIEWPORT`, of the same entry, and `deviceScaleFactor` is the density. Give the page a black background, and give this test a longer limit: `test.setTimeout(90_000);`. Run it in Chromium and in WebKit.
 
 The check takes a screenshot of a step again until the map shows, 5 s at most. Each finding has the code `CONFORMANCE:DRAWING`. It names a case and a step, and gives the first wrong pixel. A finding with no case says why the page was not read. A channel of a pixel may differ by 24 of 255.
 
 - `map`: each pixel off a line has the colour of its quarter of a tile, and a hole shows no tile. The edges of the quarters are lines too, and out of the map is as a hole.
+- `gap`: inside of the map, each pixel holds the tile of its place. Within one device pixel of the edge of a quarter, it holds one of what touches there, or a mix. The background is a finding, and so is a tile that does not touch this place. The outer edge of the map is not read.
+- `turn`: the map turns with the camera around the centre of the view: for `rotation.z`, as a canvas does with `rotate(-rotation.z)`. A few tiles far from the centre are read first at their turned place, then the gaps as for `gap`. Draw a turned map straight, then turn it in one piece.
 
 ## Errors {#errors}
 

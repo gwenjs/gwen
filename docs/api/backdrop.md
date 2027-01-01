@@ -71,6 +71,7 @@ Every fault has one code, `RENDERER:TILES_INVALID`: the message names the first 
 | A tile number is negative or not whole | throws at the call | this tile is empty |
 | A tile number is above the number of tiles of the picture | one error on `engine.errors` when the picture is loaded | this tile is empty |
 | A side of the picture is not a multiple of `tileSizePx` | one error on `engine.errors` when the picture is loaded | the part of a tile at the right and at the bottom is ignored |
+| A map has too many tiles for the graphics card (three.js) | one error on `engine.errors`, nothing is drawn | one error on `engine.errors`, nothing is drawn |
 
 An error on `engine.errors` is told once for each map, not for each tile.
 

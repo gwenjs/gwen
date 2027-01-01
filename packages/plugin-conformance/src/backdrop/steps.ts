@@ -24,15 +24,29 @@ export const GRID: TileGrid = {
   tileSizePx: SIDE,
 };
 
+/** `GRID` with a tile in each hole, for the steps that read the gaps. */
+export const FULL: TileGrid = {
+  ...GRID,
+  tiles: Array.from(GRID.tiles, (tile, at) => tile || 1 + (at % 8)),
+};
+
 /** The top left corner of the map: its centre is at (0, 0). */
 export const AT = [(-COLUMNS * SIDE) / 2, (-ROWS * SIDE) / 2] as const;
 
-/** The camera of each step: a whole place, and a zoom. */
+/**
+ * The camera of each step: a place, a zoom, and a turn in radians. The place is whole on `map-*`,
+ * and off whole device pixels on the others.
+ */
 export const STEPS = {
-  "map-0.75": { x: 0, y: 0, zoom: 0.75 },
-  "map-1": { x: 16, y: -8, zoom: 1 },
-  "map-1.5": { x: -35, y: 27, zoom: 1.5 },
-  "map-2": { x: 101, y: -53, zoom: 2 },
+  "map-0.75": { x: 0, y: 0, zoom: 0.75, turn: 0 },
+  "map-1": { x: 16, y: -8, zoom: 1, turn: 0 },
+  "map-1.5": { x: -35, y: 27, zoom: 1.5, turn: 0 },
+  "map-2": { x: 101, y: -53, zoom: 2, turn: 0 },
+  "gap-1.5": { x: 0.4, y: -0.3, zoom: 1.5, turn: 0 },
+  "gap-3.7": { x: 0.35, y: 0.45, zoom: 3.7, turn: 0 },
+  "gap-0.9": { x: 0.3, y: -0.4, zoom: 0.9, turn: 0 },
+  "turn-1": { x: 0.3, y: -0.3, zoom: 1, turn: (30 * Math.PI) / 180 },
+  "turn-1.5": { x: 0.4, y: -0.3, zoom: 1.5, turn: (50 * Math.PI) / 180 },
 } as const;
 
 export type Step = keyof typeof STEPS;

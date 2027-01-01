@@ -71,6 +71,7 @@ Toutes les fautes ont un seul code, `RENDERER:TILES_INVALID` : le message nomme 
 | Un numéro de tuile est négatif ou pas entier | lève à l'appel | cette tuile est vide |
 | Un numéro de tuile dépasse le nombre de tuiles de l'image | une erreur sur `engine.errors` quand l'image est chargée | cette tuile est vide |
 | Un côté de l'image n'est pas un multiple de `tileSizePx` | une erreur sur `engine.errors` quand l'image est chargée | le bout de tuile à droite et en bas est ignoré |
+| Une carte a trop de tuiles pour la carte graphique (three.js) | une erreur sur `engine.errors`, rien n'est dessiné | une erreur sur `engine.errors`, rien n'est dessiné |
 
 Une erreur sur `engine.errors` est dite une fois par carte, pas par tuile.
 

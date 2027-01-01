@@ -1,8 +1,9 @@
 /**
- * Checks a page of `backdropPage` against the rules of `#gwen/backdrop`, on screenshots. What each
- * pixel must show is computed from the data of the step.
+ * Checks a page of `backdropPage` against the rules of `#gwen/backdrop`, on screenshots: the map,
+ * its gaps and how it turns with the camera. What each pixel must show is computed from the data of
+ * the step.
  */
-import { AT, GRID, SHEET, STEPS, isStep, type Step } from "./backdrop/steps.js";
+import { AT, FULL, GRID, SHEET, STEPS, isStep, type Step } from "./backdrop/steps.js";
 import { DRAWING_VIEWPORT } from "./drawing/cases.js";
 import { differs, readPng, rgbAt, type Picture } from "./drawing/png.js";
 import type { CheckDrawingOptions, DrawingTarget } from "./drawing.js";
@@ -118,6 +119,19 @@ function quarters(pixels: number, from: number, scale: number): readonly (number
   });
 }
 
+/** The colour of a quarter of a tile, from 1. */
+const shade = (sheet: Picture, tile: number, right: number, down: number): Colour =>
+  rgbAt(sheet, ((tile - 1) % 4) * 16 + right * 8, Math.floor((tile - 1) / 4) * 16 + down * 8);
+
+/** The tile, from 1, that has this colour. */
+function tileOf(sheet: Picture, colour: Colour): number | undefined {
+  for (let tile = 1; tile <= 8; tile++) {
+    const [half, full] = [shade(sheet, tile, 0, 0), shade(sheet, tile, 1, 1)];
+    if (!differs(colour, half) || !differs(colour, full)) return tile;
+  }
+  return undefined;
+}
+
 /** The first pixel off the lines that is not what the data of the step says, row by row. */
 function wrongPixel(
   step: Step,
@@ -129,15 +143,6 @@ function wrongPixel(
   const { tiles, mapWidthTiles, mapHeightTiles } = GRID;
   const columns = quarters(shot.width, cameraX - AT[0], zoom * density);
   const rows = quarters(shot.height, cameraY - AT[1], zoom * density);
-  const shade = (tile: number, right: number, down: number): Colour =>
-    rgbAt(sheet, ((tile - 1) % 4) * 16 + right * 8, Math.floor((tile - 1) / 4) * 16 + down * 8);
-  /** The tile, from 1, that has this colour. */
-  const tileOf = (colour: Colour): number | undefined => {
-    for (let tile = 1; tile <= 8; tile++) {
-      if (!differs(colour, shade(tile, 0, 0)) || !differs(colour, shade(tile, 1, 1))) return tile;
-    }
-    return undefined;
-  };
   for (const [y, row] of rows.entries()) {
     if (row === undefined) continue;
     for (const [x, column] of columns.entries()) {
@@ -147,16 +152,121 @@ function wrongPixel(
       // Out of the map is as a hole.
       const tile = inside ? (tiles[(row >> 1) * mapWidthTiles + (column >> 1)] ?? 0) : 0;
       const seen = rgbAt(shot, x, y);
-      const right = tile === 0 ? undefined : shade(tile, column & 1, row & 1);
-      if (right ? !differs(seen, right) : tileOf(seen) === undefined) continue;
+      const right = tile === 0 ? undefined : shade(sheet, tile, column & 1, row & 1);
+      if (right ? !differs(seen, right) : tileOf(sheet, seen) === undefined) continue;
       const should = right
         ? `not rgb(${right.join()}) of tile ${tile}`
-        : `the colour of tile ${tileOf(seen)}, in a hole`;
+        : `the colour of tile ${tileOf(sheet, seen)}, in a hole`;
       return finding(
         `case "map": at step "${step}", the pixel (${x}, ${y}) is rgb(${seen.join()}), ${should}`,
         "Each pixel of the map is the one of its tile, with hard pixels. A hole shows no tile.",
       );
     }
+  }
+  return undefined;
+}
+
+/** `seen` is one of `colours` or a mix of them: the nearest mix, one colour at a time. */
+function mixes(seen: Colour, colours: readonly Colour[]): boolean {
+  let [r, g, b] = colours[0] ?? seen;
+  for (let round = 0; round < 64 && differs(seen, [r, g, b]); round++) {
+    const toward = ([x, y, z]: Colour): number =>
+      (x - r) * (seen[0] - r) + (y - g) * (seen[1] - g) + (z - b) * (seen[2] - b);
+    const best = colours.reduce((one, other) => (toward(other) > toward(one) ? other : one));
+    const [x, y, z] = [best[0] - r, best[1] - g, best[2] - b];
+    const part = Math.min(1, Math.max(0, toward(best) / (x * x + y * y + z * z || 1)));
+    [r, g, b] = [r + x * part, g + y * part, b + z * part];
+  }
+  return !differs(seen, [r, g, b]);
+}
+
+/**
+ * The first pixel inside of the map that does not hold what is at its place. Within one device pixel
+ * of a line between two quarters, a mix of what touches there is right.
+ */
+function wrongAround(
+  step: Step,
+  shot: Picture,
+  sheet: Picture,
+  density: number,
+): ConformanceFinding | undefined {
+  const { x: cameraX, y: cameraY, zoom, turn } = STEPS[step];
+  const { tiles, mapWidthTiles, mapHeightTiles } = FULL;
+  const scale = zoom * density;
+  const [cos, sin, reach] = [Math.cos(turn), Math.sin(turn), 1 / scale];
+  const tileAt = (column: number, row: number): number =>
+    tiles[(row >> 1) * mapWidthTiles + (column >> 1)] ?? 0;
+  for (let y = 0; y < shot.height; y++) {
+    const down = (y + 0.5 - shot.height / 2) / scale;
+    for (let x = 0; x < shot.width; x++) {
+      const across = (x + 0.5 - shot.width / 2) / scale;
+      // The pixel in the world, from the corner of the map.
+      const worldX = cameraX + across * cos - down * sin - AT[0];
+      const worldY = cameraY + across * sin + down * cos - AT[1];
+      const left = Math.floor((worldX - reach) / QUARTER);
+      const right = Math.floor((worldX + reach) / QUARTER);
+      const top = Math.floor((worldY - reach) / QUARTER);
+      const bottom = Math.floor((worldY + reach) / QUARTER);
+      // The outer edge of the map and what is out of it are not read.
+      if (left < 0 || right >= 2 * mapWidthTiles || top < 0 || bottom >= 2 * mapHeightTiles) {
+        continue;
+      }
+      const seen = rgbAt(shot, x, y);
+      const first = shade(sheet, tileAt(left, top), left & 1, top & 1);
+      if (!differs(seen, first)) continue;
+      const colours: Colour[] = [];
+      const near = new Set<number | undefined>();
+      for (let row = top; row <= bottom; row++) {
+        for (let column = left; column <= right; column++) {
+          near.add(tileAt(column, row));
+          colours.push(shade(sheet, tileAt(column, row), column & 1, row & 1));
+        }
+      }
+      if (mixes(seen, colours)) continue;
+      const other = tileOf(sheet, seen);
+      const what =
+        other === undefined || near.has(other)
+          ? "the background inside of the map"
+          : "a tile that does not touch this place";
+      return finding(
+        `case "${step.split("-")[0]}": at step "${step}", the pixel (${x}, ${y}) is rgb(${seen.join()}), ${what}`,
+        "Round each line to a whole device pixel. Draw a turned map straight, then turn it in one piece.",
+      );
+    }
+  }
+  return undefined;
+}
+
+/** Tiles far from the centre of the view, by column and row. */
+const FAR = [
+  [29, 21],
+  [10, 21],
+  [17, 4],
+] as const;
+
+/** The first tile of `FAR` that is not at its turned place. */
+function notTurned(
+  step: Step,
+  shot: Picture,
+  sheet: Picture,
+  density: number,
+): ConformanceFinding | undefined {
+  const { x: cameraX, y: cameraY, zoom, turn } = STEPS[step];
+  const { tiles, mapWidthTiles, tileSizePx: size = 16 } = FULL;
+  const [cos, sin, scale] = [Math.cos(turn), Math.sin(turn), zoom * density];
+  for (const [column, row] of FAR) {
+    // The middle of its bottom right quarter, from the camera.
+    const across = AT[0] + column * size + 12 - cameraX;
+    const down = AT[1] + row * size + 12 - cameraY;
+    const x = Math.floor(shot.width / 2 + (across * cos + down * sin) * scale);
+    const y = Math.floor(shot.height / 2 + (down * cos - across * sin) * scale);
+    const tile = tiles[row * mapWidthTiles + column] ?? 0;
+    const [seen, right] = [rgbAt(shot, x, y), shade(sheet, tile, 1, 1)];
+    if (!differs(seen, right)) continue;
+    return finding(
+      `case "turn": at step "${step}", the pixel (${x}, ${y}) is rgb(${seen.join()}), not rgb(${right.join()}) of tile ${tile}, the map does not turn with the camera`,
+      "Turn the map by -rotation.z of the camera, around the centre of the view.",
+    );
   }
   return undefined;
 }
@@ -180,7 +290,10 @@ export async function checkBackdrop(
   for (const step of Object.keys(STEPS).filter(isStep)) {
     const shot = await shoot(target, step, density);
     if ("code" in shot) return [shot];
-    const wrong = wrongPixel(step, shot, sheet, density);
+    const wrong = step.startsWith("map-")
+      ? wrongPixel(step, shot, sheet, density)
+      : ((STEPS[step].turn ? notTurned(step, shot, sheet, density) : undefined) ??
+        wrongAround(step, shot, sheet, density));
     if (wrong) findings.push(wrong);
   }
   return findings;

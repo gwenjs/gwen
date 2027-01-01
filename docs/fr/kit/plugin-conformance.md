@@ -390,13 +390,15 @@ Un renderer de `#gwen/backdrop` lance cette suite. `checkBackdrop` compare ses c
 
 Faites une application de test comme celle de la suite de dessin, dans son propre dossier, sans `under.ts` ni `cover.ts`. Sa config apporte le module qui implémente `backdrop`. Dans `src/scenes/main.ts`, le contenu de la scène principale est `backdropPage(backdrop)` : `backdrop` est `import * as backdrop from "#gwen/backdrop"`, et `backdropPage` vient de `@gwenjs/plugin-conformance/backdrop-page`.
 
-Dans la page, `globalThis.__gwenBackdrop(name)` montre une étape : `map-0.75`, `map-1`, `map-1.5` ou `map-2`, nommée d'après son zoom. Chacune dessine la même carte de tuiles avec `useTiles`, à pixels nets, et écrit une caméra à une place entière à chaque pas du jeu. La réponse est `true` quand la caméra a passé deux pas et qu'une image est dessinée, et `false` pour un autre nom. La réponse est aussi `false` quand la scène est quittée avant ces deux pas. La page n'attend pas l'image de la carte.
+Dans la page, `globalThis.__gwenBackdrop(name)` montre une étape, nommée d'après son zoom : `map-0.75`, `map-1`, `map-1.5`, `map-2`, `gap-1.5`, `gap-3.7`, `gap-0.9`, `turn-1` ou `turn-1.5`. Chacune dessine une carte de tuiles avec `useTiles`, à pixels nets, et écrit une caméra à chaque pas du jeu. La caméra d'une étape `map-*` est à une place entière. Aux autres étapes, elle est entre deux pixels de l'appareil et la carte n'a aucun trou. `turn-1` tourne la caméra de 30 degrés et `turn-1.5` de 50, dans `worldTransform.rotation.z`. La réponse est `true` quand la caméra a passé deux pas et qu'une image est dessinée, et `false` pour un autre nom. La réponse est aussi `false` quand la scène est quittée avant ces deux pas. La page n'attend pas l'image de la carte.
 
 Le test attend `[]` de `checkBackdrop(page, { density })`, de `@gwenjs/plugin-conformance/backdrop`, à la densité 1 et 2. La fenêtre est `DRAWING_VIEWPORT`, de la même entrée, et `deviceScaleFactor` est la densité. Donnez à la page un fond noir, et à ce test une limite plus longue : `test.setTimeout(90_000);`. Lancez-le dans Chromium et dans WebKit.
 
 La vérification reprend la capture d'une étape jusqu'à ce que la carte apparaisse, 5 s au plus. Chaque constat a le code `CONFORMANCE:DRAWING`. Il nomme un cas et une étape, et donne le premier pixel faux. Un constat sans cas dit pourquoi la page n'a pas été lue. Un canal d'un pixel peut différer de 24 sur 255.
 
 - `map` : chaque pixel hors d'une ligne a la couleur de son quart de tuile, et un trou ne montre aucune tuile. Les bords des quarts sont aussi des lignes, et hors de la carte est comme un trou.
+- `gap` : dans la carte, chaque pixel porte la tuile de sa place. À un pixel de l'appareil du bord d'un quart, il porte une des couleurs qui s'y touchent, ou un mélange. Le fond est un constat, et une tuile qui ne touche pas cette place aussi. Le bord extérieur de la carte n'est pas lu.
+- `turn` : la carte tourne avec la caméra autour du centre de la vue : pour `rotation.z`, comme le fait un canvas avec `rotate(-rotation.z)`. Quelques tuiles loin du centre sont d'abord lues à leur place tournée, puis les joints comme pour `gap`. Dessinez droite une carte tournée, puis tournez-la d'une pièce.
 
 ## Erreurs {#errors}
 
