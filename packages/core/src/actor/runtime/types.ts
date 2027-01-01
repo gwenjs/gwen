@@ -119,6 +119,12 @@ export interface ActorInstance<PublicAPI> {
    * @internal
    */
   _scope: ScopedHookable;
+  /**
+   * On a pooled instance only: `true` while it sleeps in its pool. A pause of the game or of the
+   * actor does not set it.
+   * @internal
+   */
+  _asleep?: boolean;
   /** Callbacks registered via `onDestroy()` — fired once immediately before despawn. */
   _destroy: VoidFn[];
   /**

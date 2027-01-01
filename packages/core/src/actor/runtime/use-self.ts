@@ -45,8 +45,8 @@ export function useSelf(): ActorSelf {
     // A stopped engine has nothing left to end.
     if ("closed" in engine.disposables && engine.disposables.closed) return;
     const pool = _poolOf.get(instance);
-    // A pool keeps the instance of a sleeping slot, its scope paused.
-    if (hasEnded(instance) || (pool !== undefined && instance._scope.pausedOnItsOwn)) {
+    // A pool keeps the instance of a sleeping slot, marked: a pause alone ends no life.
+    if (hasEnded(instance) || instance._asleep) {
       if (__GWEN_DEV__) {
         if (endedAt.get(instance) === engine.frameCount) return;
         engine.logger

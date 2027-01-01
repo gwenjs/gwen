@@ -18,13 +18,13 @@ export function createReleaseRequest(
   isActive: (id: EntityId) => boolean,
   engineOf: () => GwenPluginEngine | null,
 ) {
-  // An actor that is not active yet is starting, unless a pool paused its scope: a sleeping one is
-  // paused, and a dead one has left the tables. One that is not of this pool is queued too: the
-  // flush drops it, since it is never active here.
+  // An actor that is not active yet is starting, unless it sleeps in a pool, which marks it, paused
+  // or not: a dead one has left the tables, and one with no pool has no mark. One of another pool is
+  // queued too: the flush drops it, since it is never active here.
   function isStarting(id: EntityId): boolean {
     const engine = engineOf();
     if (engine === null) return false;
-    return actorTablesFor(engine).instances.get(id)?._scope.pausedOnItsOwn === false;
+    return actorTablesFor(engine).instances.get(id)?._asleep === false;
   }
 
   function release(id: EntityId): void {

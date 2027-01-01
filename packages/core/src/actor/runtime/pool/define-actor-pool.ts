@@ -12,7 +12,7 @@ import { createPoolHookBus } from "./pool-hook-bus";
 import { DeferredReleaseQueue } from "./release-queue";
 import { createReleaseRequest } from "./release-request";
 import { selfReleases } from "./pool-owners";
-import { createPoolReuse, undoReuse } from "./pool-reuse";
+import { createPoolReuse, sleepSlot, undoReuse, wakeSlot } from "./pool-reuse";
 import { useHook } from "../../../hooks/use-hook";
 import { afterPendingEntityOps } from "../../../engine/engine-entities";
 import { actorTablesFor } from "../define-actor";
@@ -292,7 +292,7 @@ export function createPoolRuntime<Props, PublicAPI>(
         if (!reuse.write(engine, candidate, run, place)) continue;
         // Dev only: a hot swap runs the new factory with the props of the last acquire.
         if (__GWEN_DEV__) inst._props = props;
-        inst._scope.resume();
+        wakeSlot(inst);
         // The actor follows the scene that acquires it now: its owner, level, clock and tracking change.
         lateFollow.adopt?.(_actorScopes.get(inst));
         for (let i = 0; i < inst._reset.length && !hasEnded(inst); i += 1) {
@@ -382,8 +382,7 @@ export function createPoolRuntime<Props, PublicAPI>(
       return;
     }
 
-    inst._scope.forgetIsolation();
-    inst._scope.pause();
+    sleepSlot(inst);
 
     // A live entity with no component row cannot be marked dormant. A dead one is not warned.
     const dormant = setEntityDormant(_engine, id, true);
