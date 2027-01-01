@@ -112,11 +112,13 @@ const jobs = {
   async "only resolved"() {
     import.meta.resolve(at("h1.ts"));
     require.resolve("./h2.ts");
+    await turn();
+    const resolved = left;
     const given = (await settle(async () => import(at("up.ts")))).code;
     await turn();
     const idle = left;
     const read = [(await import(at("h1.ts"))).v, require("./h2.ts").v, ...(await values("h3.ts"))];
-    return { given, idle, read };
+    return { resolved, given, idle, read };
   },
   async twice() {
     const read = await values("h1.ts");
@@ -124,7 +126,12 @@ const jobs = {
     read.push(...(await values("h1.ts")));
     const imported = registered - first;
     read.push(require("./h1.ts").v);
-    return { read, imported, required: registered - first - imported };
+    const required = registered - first - imported;
+    // Read first by a `require`: its code ran, so its `import()` adds no hook.
+    require("./h2.ts");
+    const before = registered;
+    read.push(...(await values("h2.ts")));
+    return { read, imported, required, afterRequire: registered - before };
   },
   async query() {
     const atOnce = await values("q.ts?a", "q.ts?b");
