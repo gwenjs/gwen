@@ -10,6 +10,33 @@ export const SVG = /^data:image\/svg\+xml|^(?!data:)[^?#]*\.svg(?=[?#]|$)/i;
 const LENGTH = /^\s*\+?(\d*\.)?\d+(e[+-]?\d+)?[a-z]*\s*$/i;
 
 /**
+ * Says if a loaded picture is an SVG.
+ *
+ * - `true`: an address that ends in `.svg`, in any case, before `?` or `#`, and a
+ *   `data:image/svg+xml` url.
+ * - `true` too for an address with no extension whose file the browser says is `image/svg+xml`, in
+ *   its `performance` entries.
+ * - `false`: a bitmap address, another `data:` url, a `blob:` url even of an SVG, and a file whose
+ *   kind the browser does not say or says to be another one.
+ *
+ * Safari never gives the `contentType` of a file: there, an address with no extension gives `false`.
+ * Ask it once the picture is loaded. It keeps nothing: a caller that asks at each frame keeps the
+ * answer. It reads the `src` of the image: after `pictureOf` has given an SVG a size, that is a
+ * `data:` url. After 250 files (the default of `performance`), the browser may no longer say the
+ * kind of a new one.
+ */
+export function isSvgPicture({ src }: HTMLImageElement): boolean {
+  if (BITMAP.test(src)) return false;
+  if (SVG.test(src)) return true;
+  // Chromium and Firefox name an entry with the hash; a file loaded before keeps the name without.
+  return [src, src.replace(/#.*/, "")].some((name) =>
+    performance
+      .getEntriesByName(name, "resource")
+      .some((entry) => "contentType" in entry && entry.contentType === "image/svg+xml"),
+  );
+}
+
+/**
  * `bytes` as text: UTF-8 when they are, else as the prolog names them, else as `type` does. Browsers
  * do not agree on which of the two wins. A prolog that says UTF-8 is then false.
  */

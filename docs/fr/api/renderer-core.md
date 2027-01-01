@@ -301,6 +301,32 @@ L'url d'un `AssetRef<'image'>`, assez courte pour le message d'un renderer. L'ex
 - La même url a le même nom à chaque démarrage et dans chaque navigateur. C'est un nom à lire, pas une clé : deux urls peuvent avoir les mêmes six chiffres.
 - Il ne demande ni moteur ni DOM, et ne lève rien.
 
+## `isSvgPicture(image)`
+
+Dit si une image chargée est un SVG, pour un renderer qui le traite à part : il ne recopie aucune règle sur les urls.
+
+```ts check
+import { isSvgPicture, pictureOf } from '@gwenjs/renderer-core'
+import type { AssetRef, GwenPluginEngine } from '@gwenjs/schema'
+
+declare const engine: GwenPluginEngine
+declare const ref: AssetRef<'image'>
+
+export async function isVector(): Promise<boolean> {
+  const picture = pictureOf(engine, ref)
+  await picture.ready
+  return picture.source !== undefined && isSvgPicture(picture.source)
+}
+```
+
+- `true` : une adresse qui finit par `.svg`, quelle que soit la casse, avant `?` ou `#`, et une url `data:image/svg+xml`.
+- `true` aussi pour une adresse sans extension dont le navigateur dit, dans ses entrées `performance`, que le fichier est `image/svg+xml`.
+- `false` : une adresse de bitmap, une autre url `data:`, une url `blob:` même d'un SVG, et un fichier dont le navigateur ne dit pas le type ou en dit un autre.
+- Safari ne donne jamais le `contentType` d'un fichier : là, une adresse sans extension donne `false`.
+- Appelez-la une fois l'image chargée. Elle ne garde rien : qui l'appelle à chaque frame garde la réponse.
+- Elle lit le `src` de l'image : après que `pictureOf` a donné une taille à un SVG, c'est une url `data:`.
+- Après 250 fichiers (le défaut de `performance`), le navigateur peut ne plus dire le type d'un nouveau.
+
 ## `forgetPicture(engine, ref)`
 
 Le moteur retire l'url de `ref`, pour un plugin qui libère des images : le `pictureOf` suivant est un nouvel objet et un nouveau chargement.

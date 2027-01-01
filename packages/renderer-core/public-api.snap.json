@@ -30,6 +30,7 @@
       "getPictureName",
       "getTileGridFault",
       "indexedDbStorage",
+      "isSvgPicture",
       "pictureOf",
       "readCameraPose",
       "screenToRay",
