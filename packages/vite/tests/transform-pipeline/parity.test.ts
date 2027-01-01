@@ -4,6 +4,7 @@
  * (`packages/vite/tests/dev-flag.test.ts:64`).
  */
 
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, PluginOption, ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
@@ -137,7 +138,16 @@ describe("gwen:transform-pipeline parity", () => {
         configFile: false,
         root: fixtureRoot,
         plugins: stack(buildCapture),
-        build: { write: false, minify: false },
+        build: {
+          write: false,
+          minify: false,
+          // Only this module is compared: starting from `index.html` would also bundle the game and
+          // the engine, and the test would run close to its time limit (#2466).
+          rolldownOptions: {
+            input: join(fixtureRoot, "src/systems/score.ts"),
+            external: /^@gwenjs\//,
+          },
+        },
         logLevel: "silent",
       });
     } finally {
