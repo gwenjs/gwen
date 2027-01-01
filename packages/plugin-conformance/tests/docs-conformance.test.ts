@@ -1052,4 +1052,37 @@ describe("plugin conformance docs", () => {
       ).toEqual([]);
     }
   });
+
+  it("the pages name the unseen calls", () => {
+    const unseen: ReadonlyArray<readonly [string, readonly string[]]> = [
+      [
+        EN,
+        [
+          "a method of an object",
+          "`new Foo()`",
+          "`(0, f)()`",
+          "a tagged template",
+          "`var` in a nested block",
+        ],
+      ],
+      [
+        FR,
+        [
+          "une méthode d'objet",
+          "`new Foo()`",
+          "`(0, f)()`",
+          "un gabarit étiqueté",
+          "`var` dans un bloc imbriqué",
+        ],
+      ],
+    ];
+    for (const [page, calls] of unseen) {
+      // One sentence for all of them
+      const sentence =
+        text(page)
+          .split(/(?<=\.)\s/)
+          .find((each) => each.includes("`(0, f)()`")) ?? "";
+      for (const call of calls) expect(sentence, page).toContain(call);
+    }
+  });
 });
