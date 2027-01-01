@@ -57,15 +57,22 @@ function exportOf(rule: ExportRule["rule"]): string {
  * For a `method` rule it names the method, or calls a computed member.
  */
 export function ruleMayMatch(code: string, rule: DeclaredRule["rule"]): boolean {
-  if (rule.method !== undefined) return code.includes(rule.method) || COMPUTED_CALL.test(code);
+  if (rule.method !== undefined) return code.includes(rule.method) || mayCallComputed(code);
   if ("service" in rule) {
     return code.includes(rule.service) || [...KEY_CALLS.keys()].some((name) => code.includes(name));
   }
   return code.includes(exportOf(rule)) || code.includes(rule.from);
 }
 
-/** `x[name](`, `x[name]?.(` or `(x[name])(`, in the text. */
-const COMPUTED_CALL = /\][\s)]*(?:\?\.\s*)?\(/;
+/** True when the text holds a `]` then `(`, past `)`, `?.` and spaces: maybe `x[name](…)`. */
+function mayCallComputed(code: string): boolean {
+  for (let at = code.indexOf("]"); at !== -1; at = code.indexOf("]", at + 1)) {
+    let next = at + 1;
+    while (next < code.length && " \t\r\n)?.".includes(code.charAt(next))) next += 1;
+    if (code.charAt(next) === "(") return true;
+  }
+  return false;
+}
 
 /** An engine rule that reads the call of an `import` rule. */
 function isEngineCall({ noPrefab, place }: DeclaredRule): boolean {
