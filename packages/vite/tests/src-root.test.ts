@@ -125,6 +125,20 @@ function reasonOf(payload: HotPayload): string {
   return typeof data.reason === "string" ? data.reason : "";
 }
 
+/** Holds every reload reason of a server. A restart gives it a new `ws`: each one is wrapped. */
+function hearing(reasons: string[]): Plugin {
+  return {
+    name: "test:reload-reasons",
+    configureServer(server) {
+      const send = server.ws.send.bind(server.ws);
+      server.ws.send = (payload: HotPayload) => {
+        reasons.push(reasonOf(payload));
+        send(payload);
+      };
+    },
+  };
+}
+
 const load = async (server: ViteDevServer, id: string): Promise<string> =>
   textOf(await server.pluginContainer.load(id));
 
@@ -451,13 +465,8 @@ export const hooks = defineHooks<{ "game:over": () => void }>();
 
   it("reload names src", async () => {
     const root = game({ "src/modules/local.ts": localModule(0) });
-    const { server } = await open(root, [], WATCHED);
     const reasons: string[] = [];
-    const send = server.ws.send.bind(server.ws);
-    server.ws.send = (payload: HotPayload) => {
-      reasons.push(reasonOf(payload));
-      send(payload);
-    };
+    await open(root, [hearing(reasons)], WATCHED);
 
     write(root, "src/plugins/late.ts", 'export default () => ({ name: "late" });\n');
     await vi.waitFor(() => {
@@ -472,13 +481,8 @@ export const hooks = defineHooks<{ "game:over": () => void }>();
 
   it("reload names src after a restart", async () => {
     const root = game({ "src/modules/local.ts": localModule(0) });
-    const { server, logs } = await open(root, [], WATCHED);
     const reasons: string[] = [];
-    const send = server.ws.send.bind(server.ws);
-    server.ws.send = (payload: HotPayload) => {
-      reasons.push(reasonOf(payload));
-      send(payload);
-    };
+    const { logs } = await open(root, [hearing(reasons)], WATCHED);
 
     // The watcher may not be ready at the first write: each try writes a new text
     let saved = 0;

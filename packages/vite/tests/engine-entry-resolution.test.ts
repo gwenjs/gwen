@@ -65,7 +65,8 @@ async function devRun(
     plugins: [gwen()],
     server: { middlewareMode: true, hmr: false, watch: null },
     // The test config makes the plugin non-external in the dev `ssr` environment: Node would
-    // load an external plugin natively and fail on `#gwen/system`. Core stays external.
+    // load an external plugin natively and fail on `#gwen/system`. Core is not external here, the
+    // server transforms it: with `ssr.external: ["@gwenjs/core"]` two copies of core are loaded.
     ssr: {
       ...(handNoExternal ? { noExternal: [PLUGIN] } : {}),
       optimizeDeps: { [optimize]: [PLUGIN] },
@@ -85,13 +86,15 @@ async function devRun(
 }
 
 describe("engine entry resolution", () => {
-  it("dev server runs the plugin system through #gwen/system, pre-bundled and excluded", async () => {
+  it("dev server runs the plugin system through #gwen/system, pre-bundled", async () => {
     const included = await devRun("include");
     expect(included.ran.counter).toBe(3);
     expect(included.ran.engines).toHaveLength(3);
     for (const seen of included.ran.engines) expect(seen).toBe(included.ran.engine);
     expect(included.deps.some((file) => file.startsWith(PLUGIN))).toBe(true);
+  });
 
+  it("dev server runs the plugin system through #gwen/system, excluded", async () => {
     const excluded = await devRun("exclude");
     expect(excluded.ran.counter).toBe(3);
     expect(excluded.ran.engines).toHaveLength(3);
@@ -147,12 +150,16 @@ describe("engine entry resolution", () => {
     }
   });
 
-  it("dev server runs the plugin system through #gwen/system with no ssr.noExternal in the project config", async () => {
-    for (const optimize of ["include", "exclude"] as const) {
-      const { ran } = await devRun(optimize, false);
-      expect([optimize, ran.counter, ran.engines.length]).toEqual([optimize, 3, 3]);
-      for (const seen of ran.engines) expect(seen).toBe(ran.engine);
-    }
+  it("dev server runs the plugin system through #gwen/system with no ssr.noExternal in the project config, pre-bundled", async () => {
+    const { ran } = await devRun("include", false);
+    expect(["include", ran.counter, ran.engines.length]).toEqual(["include", 3, 3]);
+    for (const seen of ran.engines) expect(seen).toBe(ran.engine);
+  });
+
+  it("dev server runs the plugin system through #gwen/system with no ssr.noExternal in the project config, excluded", async () => {
+    const { ran } = await devRun("exclude", false);
+    expect(["exclude", ran.counter, ran.engines.length]).toEqual(["exclude", 3, 3]);
+    for (const seen of ran.engines) expect(seen).toBe(ran.engine);
   });
 
   it("SSR build runs the plugin system through #gwen/system with no ssr.noExternal in the project config", async () => {
