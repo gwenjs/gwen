@@ -6,7 +6,7 @@ use rapier2d::parry::bounding_volume::Aabb;
 
 /// The side that `toward` leans to: 1 top, 2 bottom, 3 left, 4 right, a vertical one on a tie.
 /// `top` is the y of the top side, [`PhysicsWorld::top`].
-fn side_of(toward: Vector, top: f32) -> u8 {
+pub(super) fn side_of(toward: Vector, top: f32) -> u8 {
     if toward.x.abs() > toward.y.abs() {
         if toward.x < 0.0 {
             3
@@ -21,15 +21,19 @@ fn side_of(toward: Vector, top: f32) -> u8 {
 }
 
 /// The velocity of the body of `collider` at `at`, zero with no body.
-fn velocity_at(bodies: &RigidBodySet, collider: &Collider, at: Vector) -> Vector {
+pub(super) fn velocity_at(bodies: &RigidBodySet, collider: &Collider, at: Vector) -> Vector {
     let body = collider.parent().and_then(|handle| bodies.get(handle));
     body.map_or(Vector::ZERO, |body| body.velocity_at_point(at))
 }
 
 /// The way from `first` to `second` by their boxes: along the axis on which neither holds the
-/// other, else the one on which the middles are farther apart for their size. With level middles
-/// on it, the side `second` comes from by `velocity`, its own minus that of `first`, then top.
+/// other, else the one on which the middles are farther apart for their size, or, with level
+/// middles on both, the one of the larger `velocity`, vertical on a tie. With level middles on
+/// that axis, the side `second` comes from by `velocity`, its own minus that of `first`, then top.
 /// The shortest way out would call a target in the middle of a long thin box "under" it.
+///
+/// The side of a sensor pair is read from the boxes of the step that starts it: with one box
+/// that holds the other on each axis, it depends on the frame.
 fn way_between(first: &Aabb, second: &Aabb, velocity: Vector, top: f32) -> Vector {
     let apart = second.center() - first.center();
     let reach = first.half_extents() + second.half_extents();
@@ -42,6 +46,7 @@ fn way_between(first: &Aabb, second: &Aabb, velocity: Vector, top: f32) -> Vecto
     let sideways = match (within(0), within(1)) {
         (false, true) => true,
         (true, false) => false,
+        _ if apart == Vector::ZERO => velocity.x.abs() > velocity.y.abs(),
         _ => apart.x.abs() / reach.x > apart.y.abs() / reach.y,
     };
     let axis = if sideways { Vector::X } else { Vector::Y };

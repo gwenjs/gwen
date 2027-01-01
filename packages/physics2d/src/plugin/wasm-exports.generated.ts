@@ -284,6 +284,15 @@ export interface Physics2DWasmBridge {
    */
   physics_change_joint(id: number, change: number): boolean;
   /**
+   * Whether no solid overlaps the first collider `collider_id` of `slot`, on or off, at the
+   * pose its body has now. A sensor, a one-way collider, the body of `slot`, what is off and
+   * what the groups leave out do not count, nor an overlap shallower than 0.01 metres. It
+   * sees the colliders of the last step: one added since is not seen.
+   *
+   * `WorldNotInitialized`, `BodyNotFound`, `ColliderNotFound`.
+   */
+  physics_collider_fits(slot: number, collider_id: number): boolean;
+  /**
    * Returns `[0, 0, refused, merged]` and resets both. `refused` is the number of events the
    * full collision event buffer refused since the last call. Rust ranks no event, so it is in
    * the non-critical slot. `merged` is `1` when an event was merged since the last call.
@@ -369,15 +378,23 @@ export interface Physics2DWasmBridge {
    * `slope_limit`, `step_height`, `snap`, `was_grounded`. Answers 6 words: grounded, ground
    * slot, then the bits of the ground normal and of the real move.
    *
-   * `was_grounded` is 0, 1, 2 or 3: bit 1 is word 0 of the last answer, bit 2 asks for the list
-   * of the bodies met. With bit 2, word 6 is the number of entries and word 7 the address of the
-   * list, at most 16 entries of 6 words: slot, collider id, own collider id, the `f32` bits of
-   * the unit normal x and y toward the hero, `touched`. One entry per entity, no sensor, no
-   * tilemap chunk. `touched` 1: within about 1.2 gaps at the start of the move or where a cast
-   * stops it, hit by a cast of the move, or the ground. `touched` 0: within 13 gaps at its end. A
-   * one-way collider is listed only when the move lands on it or ends on it. The gap is 1% of
-   * the size of the hero. In order: at the start by slot, hit, then `touched` 0 by slot; over
-   * 16 the last are cut, never the ground.
+   * `was_grounded` is 0 to 7: bit value 1 is word 0 of the last answer, 2 asks for the list of
+   * the bodies met, 4 for the list of the pairs of colliders. With bit value 2, word 6 is the
+   * number of entries and word 7 the address of the list, at most 16 entries of 6 words: slot,
+   * collider id, own collider id, the `f32` bits of the unit normal x and y toward the hero,
+   * `touched`. One entry per entity, no sensor, no tilemap chunk. `touched` 1: within about 1.2
+   * gaps at the start of the move or where a cast stops it, hit by a cast of the move, or the
+   * ground. `touched` 0: within 13 gaps at its end. A one-way collider is listed only when the
+   * move lands on it or ends on it. The gap is 1% of the size of the hero. In order: at the
+   * start by slot, hit, then `touched` 0 by slot; over 16 the last are cut, never the ground.
+   *
+   * With bit value 4, word 8 is the number of pairs and word 9 their address: at most 32 of 11
+   * words, slot (bit 31: a tilemap chunk), collider id, own collider id, the `f32` bits of the
+   * unit normal x and y toward the hero, `touched`, the bits of the point x and y on the other
+   * one, of its velocity x and y minus `(dx, dy) / dt` (minus nothing when `dt` is 0), and the
+   * side of the hero it is on: 1 top, 2 bottom, 3 left, 4 right, top being +Y with a negative
+   * `gravity.y` and -Y else. One entry per pair, tiles included. The order and the room are as
+   * for the bodies: by slot in each group, so tiles are last, and the ground is never cut.
    *
    * Errors: `WorldNotInitialized`, `BodyNotFound`, `InvalidQuery`, `ColliderNotFound`.
    */
@@ -496,6 +513,14 @@ export interface Physics2DWasmBridge {
     friction: number,
     restitution: number,
   ): void;
+  /**
+   * Moves the first collider `collider_id` of `slot` to `(x, y)` from its body, in world
+   * units, from the next step. The mass is counted again.
+   *
+   * `WorldNotInitialized`, then `InvalidCollider` for a number that is not finite, then
+   * `BodyNotFound`, `ColliderNotFound`.
+   */
+  physics_set_collider_offset(slot: number, collider_id: number, x: number, y: number): void;
   /**
    * Make the first collider `collider_id` of the body of `slot` a sensor, or solid again.
    *

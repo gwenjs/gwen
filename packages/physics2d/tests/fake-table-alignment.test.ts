@@ -202,6 +202,11 @@ function gravityExportNames(): readonly string[] {
   return new Map(Object.entries(exportNames)).get("PHYSICS2D_GRAVITY_EXPORTS") ?? [];
 }
 
+/** The exports of one live collider; empty when the list is absent. */
+function fitExportNames(): readonly string[] {
+  return new Map(Object.entries(exportNames)).get("PHYSICS2D_FIT_EXPORTS") ?? [];
+}
+
 /** The export names a bundle keeps only when something uses them; empty when the list is absent. */
 function castExportNames(): readonly string[] {
   return new Map(Object.entries(exportNames)).get("PHYSICS2D_CAST_EXPORTS") ?? [];
@@ -274,8 +279,9 @@ describe("fake table lock (physics2d)", () => {
   it("member list and parameter count equal the lock", () => {
     const own = interfaceParamCounts();
     const listed = [...PHYSICS2D_WASM_EXPORTS, ...castExportNames(), ...gravityExportNames()];
+    listed.push(...fitExportNames());
     expect([...own.keys()].sort()).toEqual([...listed, "physics_is_body_sleeping"].sort());
-    expect(own.size).toBe(56);
+    expect(own.size).toBe(58);
     const lock = lockDtsParamCounts();
     expect(countMismatches(own, lock)).toEqual([]);
     // The comparison bites: one changed count in the lock data is reported.

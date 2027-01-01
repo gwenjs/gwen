@@ -1,6 +1,6 @@
 //! `physics_move_character`: the colliders of one kinematic body, cast as one through the world.
 
-use super::character_meets::Meets;
+use super::character_meets::{Meets, Met};
 use super::queries::CHUNK_SLOT_BIT;
 use super::step::holds;
 use super::*;
@@ -25,6 +25,19 @@ struct Hit<'a> {
     normal: Vector,
     point: Vector,
     end: Vector,
+}
+
+impl<'a> Hit<'a> {
+    fn met(&self) -> Met<'a> {
+        let (other, own) = (self.collider, self.own);
+        let (normal, point) = (self.normal, self.point);
+        Met {
+            other,
+            own,
+            normal,
+            point,
+        }
+    }
 }
 
 /// Where a slide ends, and the ground of a fall or the wall of a walk with the way left across.
@@ -123,8 +136,14 @@ impl<'a> Hero<'a> {
     /// Lists the colliders `around` the hero at `at`.
     fn near(&self, at: Vector, reach: f32, touched: bool, meets: &mut Meets) {
         self.around(at, reach, &mut |other, own, pose| {
-            if let Some((normal, ..)) = self.apart(other, own, pose, reach) {
-                meets.add(other, own, normal, touched);
+            if let Some((normal, point, _)) = self.apart(other, own, pose, reach) {
+                let met = Met {
+                    other,
+                    own,
+                    normal,
+                    point,
+                };
+                meets.add(self.world, met, touched);
             }
         });
     }
@@ -141,12 +160,12 @@ impl<'a> Hero<'a> {
         let (mut at, blocked) = self.slide(from, across, true, meets.as_deref_mut());
         if let Some((_, across)) = blocked.filter(|_| climbs) {
             // What a climb not taken hit is not met.
-            let listed = meets.as_ref().map_or(0, |meets| meets.len);
+            let listed = meets.as_ref().map(|meets| meets.mark());
             match self.climb(at, across, meets.as_deref_mut()) {
                 Some(over) => at = over,
                 None => {
-                    if let Some(meets) = meets.as_deref_mut() {
-                        meets.len = listed;
+                    if let (Some(meets), Some(listed)) = (meets.as_deref_mut(), listed) {
+                        meets.cut(listed);
                     }
                 }
             }
@@ -160,7 +179,7 @@ impl<'a> Hero<'a> {
             return;
         };
         meets.group();
-        meets.add(hit.collider, hit.own, hit.normal, true);
+        meets.add(self.world, hit.met(), true);
         self.near(hit.end, TOUCH * self.gap, true, meets);
     }
 
@@ -354,7 +373,7 @@ impl<'a> Hero<'a> {
         let raised = (land.end - at).dot(self.up) > self.gap;
         if let (Some(hit), Some(meets), true) = (&hit, meets.as_deref_mut(), raised) {
             meets.group();
-            meets.add(hit.collider, hit.own, hit.normal, true);
+            meets.add(self.world, hit.met(), true);
         }
         self.stop(&land, meets);
         // There was room to go over it: a low ceiling leaves the hero where it was.
@@ -367,8 +386,8 @@ impl<'a> Hero<'a> {
     }
 }
 
-/// The 6 words of `physics_move_character`, where a kinematic body goes next, and the list of the
-/// bodies met when word 6 asks for it.
+/// The 6 words of `physics_move_character`, where a kinematic body goes next, and the lists that
+/// word 6 asks for.
 type CharacterMove = ([u32; 6], Option<Vector>, Option<Meets>);
 
 impl PhysicsWorld {
@@ -381,8 +400,8 @@ impl PhysicsWorld {
     ) -> Result<CharacterMove, Physics2DError> {
         for (index, &value) in numbers.iter().enumerate() {
             let refused = !value.is_finite() || value.abs() > MAX_WORLD_EXTENT;
-            // Word 6 is two bits kept as a number.
-            let bits = index == 6 && (value > 3.0 || value.fract() != 0.0);
+            // Word 6 is three bits kept as a number.
+            let bits = index == 6 && (value > 7.0 || value.fract() != 0.0);
             if refused || bits || (index > 1 && value < 0.0) {
                 let field = FIELDS[index];
                 return Err(Physics2DError::InvalidQuery { field, value });
@@ -393,14 +412,15 @@ impl PhysicsWorld {
         let body = own.and_then(|handle| self.rigid_body_set.get(handle));
         let body = body.ok_or(Physics2DError::BodyNotFound { slot })?;
         let was = was_grounded as u32;
-        let listing = was & 2 != 0;
-        let mut meets = Meets::new();
+        // A pause takes nothing from the velocities of the pairs.
+        let velocity = if dt > 0.0 {
+            Vector::new(dx, dy) / dt
+        } else {
+            Vector::ZERO
+        };
+        let mut meets = Meets::new(was, velocity, self.top());
         if !body.is_kinematic() {
-            return Ok((
-                [0, COLLIDER_ID_ABSENT, 0, 0, 0, 0],
-                None,
-                listing.then_some(meets),
-            ));
+            return Ok(([0, COLLIDER_ID_ABSENT, 0, 0, 0, 0], None, meets));
         }
         let start = Vector::new(x, y);
         let up = self.up();
@@ -432,8 +452,8 @@ impl PhysicsWorld {
         hero.feet = bounds.mins.dot(up).min(bounds.maxs.dot(up)) - start.dot(up);
         hero.mid = bounds.center() - start;
         hero.gap = size * 0.01;
-        if listing {
-            hero.near(start, TOUCH * hero.gap, true, &mut meets);
+        if let Some(meets) = &mut meets {
+            hero.near(start, TOUCH * hero.gap, true, meets);
         }
         let mut rise = dy * up.y;
         // The carry, before its own move. A jump leaves the platform, and does not see one that
@@ -445,9 +465,7 @@ impl PhysicsWorld {
         if let Some((platform, by)) = carrier {
             if rise <= 0.0 {
                 hero.skip = Some(platform);
-                from = hero
-                    .slide(start, by, false, listing.then_some(&mut meets))
-                    .0;
+                from = hero.slide(start, by, false, meets.as_mut()).0;
                 hero.skip = own;
             } else if by.dot(up) > 0.0 {
                 hero.skip = Some(platform);
@@ -459,25 +477,29 @@ impl PhysicsWorld {
         let stood = hero.under(from, 2.0 * hero.gap).1.is_some();
         let (walk, rise_by) = (Vector::new(dx, 0.0), up * rise);
         let climbs = stood && rise <= 0.0;
-        let mut at = hero.go(from, walk, rise_by, climbs, listing.then_some(&mut meets));
+        let mut at = hero.go(from, walk, rise_by, climbs, meets.as_mut());
         let rose = (at - from).dot(up);
-        at = hero.push(at, size, climbs, listing.then_some(&mut meets));
+        at = hero.push(at, size, climbs, meets.as_mut());
         // Down onto the ground: a snap, or back from a walk up the edge of a step.
-        let listed = meets.len;
+        let listed = meets.as_ref().map(Meets::mark);
         let reach = up * -snap.max(rose);
-        let (down, met) = hero.slide(at, reach, false, listing.then_some(&mut meets));
+        let (down, met) = hero.slide(at, reach, false, meets.as_mut());
         if stood && rise <= 0.0 && met.is_some() {
             at = down;
-        } else {
-            meets.len = listed;
+        } else if let (Some(meets), Some(listed)) = (&mut meets, listed) {
+            meets.cut(listed);
         }
         let ground = hero.under(at, 2.0 * hero.gap).1.filter(|_| rise <= 0.0);
-        if listing {
+        if let Some(meets) = &mut meets {
             if let Some((hit, normal)) = &ground {
-                meets.ground(hit.collider, hit.own, *normal);
+                let met = Met {
+                    normal: *normal,
+                    ..hit.met()
+                };
+                meets.ground(self, met);
             }
             meets.group();
-            hero.near(at, NEAR * hero.gap, false, &mut meets);
+            hero.near(at, NEAR * hero.gap, false, meets);
         }
         let (entity, normal) = ground
             .as_ref()
@@ -489,10 +511,6 @@ impl PhysicsWorld {
         let numbers = [normal.x, normal.y, at.x - start.x, at.y - start.y];
         let [nx, ny, mx, my] = numbers.map(f32::to_bits);
         let grounded = u32::from(ground.is_some());
-        Ok((
-            [grounded, slot, nx, ny, mx, my],
-            Some(at),
-            listing.then_some(meets),
-        ))
+        Ok(([grounded, slot, nx, ny, mx, my], Some(at), meets))
     }
 }
