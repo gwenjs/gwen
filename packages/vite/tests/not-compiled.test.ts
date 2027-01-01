@@ -275,6 +275,9 @@ export const lazy = () => import("./lazy.js");
         "await load();\n    spawnAll();",
         "function place() {}\n    await load();\n    place();",
         "await load();\n    items.forEach(() => spawnAll());",
+        // A `var` of the same name elsewhere hides neither an import nor a local.
+        "function other() { var spawnAll = 1; return spawnAll; }\n    await event.load();\n    spawnAll();",
+        "var place = () => useActor(Drop);\n    await event.load();\n    place();",
       ],
       [
         "await load();\n    event.progress();",
@@ -292,6 +295,9 @@ export const lazy = () => import("./lazy.js");
         "for (; open(); ) await load();",
         "while (open()) await load();",
         "do { spawnAll(); await load(); } while (event.more);",
+        // No test: the update still runs after the body. A method is awaited, so only it is found.
+        "for (;; spawnAll()) await event.load();",
+        "for (;; spawnAll()) { await event.load(); if (event.done) break; }",
       ],
       [
         "for (const item of open()) await event.load(item);",
