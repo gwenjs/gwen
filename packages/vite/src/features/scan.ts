@@ -24,11 +24,14 @@ import { isScriptModule, lineColumn, parseModule, pathWithoutQuery } from "../pi
 import { declaredUses, ruleMayMatch } from "./declared.js";
 import { definerUses, type ModuleDefiners } from "./definer.js";
 import { importReferences, type ImportReference } from "./import-references.js";
-import type { DeclaredRule, FeatureUse } from "./names.js";
-import { passedOn } from "./pass-on.js";
+import type { DeclaredRule, FeatureUse, Held, Tie } from "./names.js";
+import { heldBy, passedOn } from "./pass-on.js";
 import { mayPlace, placeUses } from "./place-3d.js";
 import type { ReachAt } from "./reach.js";
 import { literalKey, sceneOptionUses, type Found } from "./scene-options.js";
+
+/** What the scan marks in a module: see `scanProgram`. */
+export type Marks = boolean | "held";
 
 type Api =
   | "defineScene"
@@ -253,6 +256,8 @@ class Scan {
   private guessing = false;
   /** Names that hold the scene navigator. */
   private readonly navigators = new Set<string>();
+  /** The `defineScene` calls numbered in their function, for `engine.debug`. */
+  private readonly calls = new Map<Node, Held>();
   /** Names waiting for a pass over their references. */
   private readonly queue: string[] = [];
 
@@ -261,7 +266,7 @@ class Scan {
     private readonly facts: ModuleFacts,
     private readonly importAt: (start: number) => ImportReference,
     /** A `defineScene` that passes on the options of its caller is marked: `pass-on.ts`. */
-    private readonly marks: boolean,
+    private readonly marks: Marks,
   ) {}
 
   run(): void {
@@ -451,15 +456,19 @@ class Scan {
   /** The options of one `defineScene`, read twice when they pass on the ones of the caller. */
   private readOptions(call: Node): void {
     const passed = this.marks ? passedOn(call, this.facts.parents) : undefined;
-    if (passed === undefined) {
-      for (const one of sceneOptionUses(call)) this.record(one);
+    const held =
+      this.marks === "held" ? heldBy(call, this.facts.parents, this.calls, passed) : undefined;
+    const record = (one: Found, tie?: Tie): void =>
+      this.record({ ...one, ...(tie && { tie }), ...(one.doubt && held && { held }) });
+    if (passed === undefined || passed.copy !== undefined) {
+      for (const one of sceneOptionUses(call)) record(one);
       return;
     }
     const { binding, index, skips } = passed;
     for (const tied of [false, true]) {
       const tie = { kind: "options", binding, index, tied } as const;
       const uses = sceneOptionUses(call, 2, "defineScene", tied ? skips : undefined);
-      for (const one of uses) this.record({ ...one, tie });
+      for (const one of uses) record(one, tie);
     }
   }
 
@@ -531,7 +540,8 @@ class Scan {
  * two when a doubt of a rule alone comes before one the scan could not read.
  * `rules` are the rules the modules declare, already narrowed to this module. `reachAt`, for a
  * package module, gives each use its reach: two units of a line then keep a use each.
- * `marks`: the module is of a package and a definer says where its options are.
+ * `marks`: the module is of a package and a definer says where its options are. `"held"`
+ * (`engine.debug`): each doubt of a `defineScene` says which function holds it too.
  */
 export function scanProgram(
   program: Program,
@@ -540,7 +550,7 @@ export function scanProgram(
   rules: readonly DeclaredRule[] = [],
   reachAt?: ReachAt,
   definers?: ModuleDefiners,
-  marks = false,
+  marks: Marks = false,
 ): FeatureUse[] {
   const importAt = importReferences(program);
   const facts = collect(program);
@@ -555,11 +565,15 @@ export function scanProgram(
     ...(place === undefined ? [] : placeUses(program, facts, place.feature)),
   ];
   const uses = new Map<string, FeatureUse & { readonly guess: boolean }>();
-  for (const { feature, at, what, doubt, guess, quiet, tie } of found.sort((a, b) => a.at - b.at)) {
+  for (const one of found.sort((a, b) => a.at - b.at)) {
+    const { feature, at, what, doubt, guess, quiet, tie, held, via } = one;
     const line = lineColumn(code, at).line;
     const place = reachAt?.(at);
     // A marked use never stands for one of another mark, or with none.
-    const mark = tie ? `:${tie.binding}:${tie.index}:${tie.tied}` : "";
+    const mark =
+      (tie ? `:${tie.binding}:${tie.index}:${tie.tied}` : "") +
+      (held ? `:${held.binding}:${held.nth}` : "") +
+      (via ? `:${via.from}:${via.call}` : "");
     const own = `${feature}:${line}:${place?.unit ?? ""}${mark}`;
     // Beside a doubt of a rule alone, one the scan could not read is kept too: only it has a note.
     const beside = uses.get(own)?.quiet === true && doubt && quiet !== true;
@@ -571,6 +585,8 @@ export function scanProgram(
       ...(quiet && { quiet }),
       ...(place && { reach: place.reach }),
       ...(tie && { tie }),
+      ...(held && { held }),
+      ...(via && { via }),
     };
     uses.set(key, { feature, what, file, line, doubt, guess: guess === true, ...rest });
   }
@@ -605,7 +621,7 @@ export function featureUsesIn(
   parse: (path: string) => Program = (path) => parseModule(path, code).program,
   reachAt?: ReachAt,
   definers?: ModuleDefiners,
-  marks = false,
+  marks: Marks = false,
 ): FeatureUse[] {
   if ((owner !== undefined && ENGINE_PACKAGES.has(owner)) || !isScriptModule(id)) return [];
   const active = rules.filter(

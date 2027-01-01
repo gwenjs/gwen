@@ -16,8 +16,9 @@ export type GwenDefiner = {
    */
   readonly from: string;
   /**
-   * The function takes a name, written as the FIRST argument, for every kind. Without this field,
-   * nothing is added to the call.
+   * The function takes a name, written as the FIRST argument. The build writes it for an actor, a
+   * system and a prefab only. The game names the other kinds. Without this field, nothing is added
+   * to the call.
    */
   readonly takesName?: true;
 } & (

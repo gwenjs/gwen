@@ -86,8 +86,10 @@ export function definerUses(
 ): Found[] {
   const found: Found[] = [];
   const held = new Map<string, Held[]>();
-  const doubt = (start: number, { call }: SceneDefiner): void => {
-    found.push(...doubts({ start }, `\`${call}\` used in a way the scan cannot read`));
+  /** `taken`: a take of the function, which the tie of the definer can account for. */
+  const doubt = (start: number, definer: SceneDefiner, taken?: true): void => {
+    const all = doubts({ start }, `\`${definer.call}\` used in a way the scan cannot read`);
+    found.push(...(taken ? all.map((one) => ({ ...one, via: definer })) : all));
   };
 
   for (const { source, name, local, at } of takes.takes) {
@@ -95,7 +97,7 @@ export function definerUses(
       if (name !== null && name !== definer.call) continue;
       if (read && local !== undefined) {
         held.set(local, [...(held.get(local) ?? []), { definer, namespace: name === null }]);
-      } else doubt(at, definer);
+      } else doubt(at, definer, true);
     }
   }
 
@@ -132,12 +134,13 @@ export function definerUses(
   for (const statement of program.body) {
     if (statement.type === "ExportAllDeclaration" && statement.exported === null) {
       for (const { definer } of sources.get(statement.source.value) ?? []) {
-        doubt(statement.start, definer);
+        doubt(statement.start, definer, true);
       }
     } else if (statement.type === "ExportNamedDeclaration" && statement.source === null) {
       // An import of the function, exported again.
       for (const spec of statement.specifiers) {
-        for (const { definer } of held.get(specName(spec.local)) ?? []) doubt(spec.start, definer);
+        const list = held.get(specName(spec.local)) ?? [];
+        for (const { definer } of list) doubt(spec.start, definer, true);
       }
     }
   }

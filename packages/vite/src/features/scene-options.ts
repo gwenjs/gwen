@@ -4,7 +4,8 @@
  * An argument the scan cannot read turns every option flag on, marked `doubt`.
  */
 import type { Node } from "oxc-parser";
-import type { Tie } from "./names.js";
+import type { GwenDefiner } from "../pipeline/types.js";
+import type { Held, Tie } from "./names.js";
 
 /** The four scene options a `defineScene` call can turn on. */
 export const SCENE_OPTION_FEATURES: readonly string[] = [
@@ -26,6 +27,10 @@ export interface Found {
   readonly guess?: boolean;
   /** See `FeatureUse.tie`. */
   readonly tie?: Tie;
+  /** See `FeatureUse.held`. */
+  readonly held?: Held;
+  /** See `FeatureUse.via`. */
+  readonly via?: GwenDefiner;
 }
 
 /** The text of a string literal or of a template with no expression. Null for anything else. */

@@ -1,7 +1,7 @@
 /**
  * At the end of the scan: is a function that passes its options to `defineScene` the one a definer
  * names, with no use the scan did not read? Found through the links between modules, never by name.
- * Then the calls of the definer say what is used, and the uses of that `defineScene` are dropped.
+ * Then the calls of the definer say what is used; that `defineScene` and the takes do not count.
  * In any doubt the function is not tied, and everything counts.
  */
 import type { Node, Program } from "oxc-parser";
@@ -10,10 +10,11 @@ import { createScopeIndex } from "../pipeline/scope-index.js";
 import type { LinkedModule } from "./asks.js";
 import type { DefinerFiles, SceneDefiner } from "./definer.js";
 import { looseDeclarations } from "./import-references.js";
-import type { FeatureUse } from "./names.js";
+import type { GwenDefiner } from "../pipeline/types.js";
+import type { FeatureUse, Held } from "./names.js";
 import { isNameOnly, namesOf, specName } from "./reach.js";
 import { calledName, unwrapped } from "./scene-options.js";
-import type { Take } from "./takes.js";
+import type { Take, Takes } from "./takes.js";
 
 /** What one module exports by name, for a build with definers. */
 export interface Exports {
@@ -21,6 +22,8 @@ export interface Exports {
   readonly names: ReadonlyMap<string, string | number>;
   /** The bindings read outside the exports. `undefined`: not told, by an `eval` or an unread module. */
   readonly used: ReadonlySet<string> | undefined;
+  /** `used` comes from a walk of the module. */
+  readonly walked?: true;
 }
 
 /** The names a declaration declares. */
@@ -79,9 +82,25 @@ function usedOf(program: Program): ReadonlySet<string> | undefined {
   return evaluated ? undefined : used;
 }
 
-/** `read`: the scan reads the calls of the definers in this module. */
-export function exportsOf(program: Program, read: boolean): Exports {
-  return { names: exportedNames(program), used: read ? usedOf(program) : undefined };
+/**
+ * `read`: the scan reads the calls of the definers in this module. Its names are walked only on
+ * the way to a function (`marked`: a use with a mark; or an export of an imported name), or where
+ * the text may hold a direct `eval`. Elsewhere none counts.
+ */
+export function exportsOf(
+  program: Program,
+  read: boolean,
+  { code, takes, marked }: { code: string; takes: Takes; marked: boolean },
+): Exports {
+  const names = exportedNames(program);
+  if (!read) return { names, used: undefined };
+  const imported = new Set(takes.takes.map((take) => take.local));
+  const needed =
+    marked ||
+    code.includes("eval") ||
+    code.includes("\\u") ||
+    [...names.values()].some((to) => typeof to === "string" && imported.has(to));
+  return needed ? { names, used: usedOf(program), walked: true } : { names, used: new Set() };
 }
 
 type Modules = ReadonlyMap<string, LinkedModule>;
@@ -185,32 +204,94 @@ function isTied(
   return true;
 }
 
+/** Why a `defineScene` of the function of a definer keeps the doubt. */
+export interface Why {
+  readonly fn: string;
+  readonly ending: string;
+}
+
+/** One function the definers name, in the order declared, and all their ways to it. */
+interface Defined {
+  readonly first: SceneDefiner;
+  readonly named: SceneDefiner[];
+  readonly end: Named;
+  readonly way: Named[];
+}
+
+/** By module and binding, the functions the definers name. */
+function definedBy(files: DefinerFiles, { down }: ReturnType<typeof linksOf>) {
+  const functions = new Map<string, Defined>();
+  for (const [definer, file] of files) {
+    const way = reached([file, definer.call], down);
+    const [end, other] = way.filter(([, name]) => name.startsWith("\0"));
+    // Two bindings: the name is ambiguous.
+    if (!end || other) continue;
+    const at = key(end[0], end[1].slice(1));
+    const found = functions.get(at) ?? { first: definer, named: [], end, way: [] };
+    found.named.push(definer);
+    found.way.push(...way);
+    functions.set(at, found);
+  }
+  return functions;
+}
+
+/** The end of the line for a function that is not tied, `undefined` for one that is. */
+function refusal({ first: { call }, named }: Defined, tied: () => boolean): string | undefined {
+  if (new Set(named.map((one) => one.optionsAt)).size > 1) {
+    return `Two definers give \`${call}\` two \`optionsAt\`.`;
+  }
+  if (new Set(named.map((one) => one.from)).size < named.length) {
+    return "Two definers name one function from one `from`.";
+  }
+  return tied() ? undefined : `The scan did not read every use of \`${call}\`.`;
+}
+
+/** The end of the line for a call of a tied function, or of one a copy alone would tie. */
+function unpassed({ copy }: Held, place: number, what: string): string {
+  if (copy?.index !== place) return `The scan did not read: ${what}.`;
+  const { name } = copy;
+  return `Write \`{ ...${name} }\` in place of \`${name}\`: the package uses \`${name}\` another way.`;
+}
+
 /**
  * Whether a use of the module `id` counts. `entries`: the modules the outside can import.
- * `files`: the file of the `from` of each definer.
+ * `files`: the file of the `from` of each definer. `why` is given, for a use that counts and that
+ * the function of a definer holds, the reason it does.
  */
 export function tieOf(
   modules: Modules,
   entries: ReadonlySet<string>,
   files: DefinerFiles,
+  why?: Map<FeatureUse, Why>,
 ): (id: string, use: FeatureUse) => boolean {
   const definers = [...files.keys()];
   const links = linksOf(modules);
-  const chains = [...files].flatMap(([definer, file]) => {
-    const way = reached([file, definer.call], links.down);
-    const [end, other] = way.filter(([, name]) => name.startsWith("\0"));
-    // Two bindings: the name is ambiguous.
-    return end && !other ? [{ definer, way, end, binding: key(...end) }] : [];
-  });
-  /** By tied binding, the place of the parameter its definer reads. */
+  const functions = definedBy(files, links);
+  /** By tied binding, the place of the parameter its definers read. */
   const tied = new Map<string, number>();
-  for (const { definer, way, end, binding } of chains) {
-    // Two definers of one function: the doubt stays.
-    if (chains.some((one) => one.way !== way && one.binding === binding)) continue;
-    if (isTied(modules, entries, definers, links, way, end)) {
-      tied.set(key(end[0], end[1].slice(1)), definer.optionsAt);
+  /** The definers of the tied functions: their takes are accounted for. */
+  const accounted = new Set<GwenDefiner>();
+  const refused = new Map<string, string>();
+  for (const [at, one] of functions) {
+    const { first, named, way, end } = one;
+    const ending = refusal(one, () => isTied(modules, entries, definers, links, way, end));
+    if (ending !== undefined) refused.set(at, ending);
+    else {
+      tied.set(at, first.optionsAt);
+      for (const definer of named) accounted.add(definer);
     }
   }
-  return (id, { tie }) =>
-    tie === undefined || (tied.get(key(id, tie.binding)) === tie.index) === tie.tied;
+  return (id, use) => {
+    const { tie, held, via, what } = use;
+    if (via !== undefined) return !accounted.has(via);
+    if (tie && (tied.get(key(id, tie.binding)) === tie.index) !== tie.tied) return false;
+    if (held === undefined) return true;
+    const at = key(id, held.binding);
+    const first = functions.get(at)?.first;
+    if (first) {
+      const ending = refused.get(at) ?? unpassed(held, first.optionsAt, what);
+      why?.set(use, { fn: first.call, ending });
+    }
+    return true;
+  };
 }

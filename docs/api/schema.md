@@ -163,7 +163,7 @@ A module says in `definers` that a function of its package makes what a function
 | `call` | `string` | The name exported. |
 | `from` | `string` | The import source, compared letter for letter: a package that exports the function from two paths declares both. |
 | `makes` | `"scene" \| "actor" \| "system" \| "prefab" \| "query" \| "component" \| "layout" \| "zone"` | What the call makes. |
-| `takesName` | `true` | The name is written as the first argument, for every kind. Without it, nothing is added to the call. Optional. |
+| `takesName` | `true` | The name is written as the first argument. The build writes it for an actor, a system and a prefab only. The game names the other kinds. Without it, nothing is added to the call. Optional. |
 | `optionsAt` | `number` | For `"scene"` only: position, from 0, of the argument that holds the options of the scene. That object is given to `defineScene` as it is, same key, same meaning. A package that renames or computes an option does not set it. Optional. |
 
 ## Assets contract

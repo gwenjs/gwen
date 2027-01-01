@@ -3,6 +3,7 @@
  * one reads at runtime. A module cannot add a row here.
  */
 import type { GwenFeatureRule } from "@gwenjs/schema";
+import type { GwenDefiner } from "../pipeline/types.js";
 import { ACTOR_SOURCES } from "./no-prefab.js";
 import { PLACE_EXPORT, PLACE_WHAT } from "./place-3d.js";
 import type { Reach } from "./reach.js";
@@ -66,6 +67,15 @@ export interface Tie {
   readonly tied: boolean;
 }
 
+/** On a doubt of a `defineScene` held by the top-level function `binding`: see `engine.debug`. */
+export interface Held {
+  readonly binding: string;
+  /** The rank of the call among those of the function: the same in the source and compiled. */
+  readonly nth: number;
+  /** The parameter given itself and used another way: a copy of it would be passed on. */
+  readonly copy?: { readonly name: string; readonly index: number };
+}
+
 /** One use of a feature in a module. */
 export interface FeatureUse {
   readonly feature: string;
@@ -82,6 +92,10 @@ export interface FeatureUse {
   readonly reach?: Reach;
   /** Only when the caller of the scan asks for marks. */
   readonly tie?: Tie;
+  /** Only when the caller of the scan asks for marks. */
+  readonly held?: Held;
+  /** A doubt on a take of a definer's function: dropped at the end of the scan once it is tied. */
+  readonly via?: GwenDefiner;
 }
 
 const SCENE_FEATURES = [
