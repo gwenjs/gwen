@@ -1,0 +1,21 @@
+// Built by gwenLibrary() of the branch that added the check `compiled`. Never write it again.
+import { asyncContext } from "@gwenjs/core/bootstrap";
+import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
+import { defineScene, onEnter } from "@gwenjs/core/scene";
+import { defineSystem } from "@gwenjs/core/system";
+var Body = definePrefab([], { name: "Body" });
+var Drop = defineActor("Drop", Body, () => ({}));
+var Cloud = defineActor("Cloud", Body, () => ({ drops: useActor(Drop) }), { deps: [Drop] });
+var Falling = defineSystem("Falling", () => {});
+var Rain = defineScene("drops:rain", () => {
+  onEnter(async () => {
+    const [__wait, __resume, __leave] = asyncContext();
+    try {
+      __resume(await __wait(() => Promise.resolve()));
+      useActor(Drop).spawn();
+    } finally {
+      __leave();
+    }
+  });
+});
+export { Cloud, Drop, Falling, Rain };

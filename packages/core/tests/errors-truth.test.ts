@@ -211,7 +211,7 @@ describe("error codes match what can be emitted", () => {
       expect(doc, `${rel} ${signature}`).toMatch(/@throws[^\n]*CORE:ACTOR_SPAWN_AFTER_SCOPE_END/);
     }
   });
-  it("the scene router codes are gone and each page has 303 anchors", () => {
+  it("the scene router codes are gone and each page has 304 anchors", () => {
     const schemaValues = Object.values(schema).filter((value) => typeof value === "object");
     for (const rel of PAGES) {
       const page = readText(rel);
@@ -219,9 +219,12 @@ describe("error codes match what can be emitted", () => {
         expect(page.includes(code), `${rel} ${code}`).toBe(false);
         expect(page.includes(`{#${anchor}}`), `${rel} ${anchor}`).toBe(false);
       }
-      // The measured count is 303: 302 before PHYSICS:MADE_IN_STATE, 301 before CONFORMANCE:DRAWING, 300 before CORE:ACTOR_NAME_DUPLICATE, 299 before CONFORMANCE:KIT_NAME, 300 before PHYSICS:SECOND_COLLISION_TABLE left, 299 before CONFORMANCE:KIT_ENTRY, 298 before VITE:MODULE_NOT_LISTED, 297 before APP:PACKAGE_ISSUES, 296 before CAMERA:BOUNDS_NO_VIEW_SIZE, 295 before VITE:PLUGIN_FILE_NOT_FOUND, 294 before RENDERER:ROOT_NO_SIZE, 293 before CONFORMANCE:MODULE_TYPES, 292 before PHYSICS2D:INVALID_GRAVITY, 290 before KIT:VITE_PLUGIN_INVALID and VITE:PROJECT_ROOT_MISMATCH, 289 before CONFORMANCE:SIDE_EFFECTS, 288 before PHYSICS3D:DENSITY_IGNORED, 287 before VITE:CONTRACT_ENTRY_MISSING, 285 before RENDERER:IMAGE_LOAD_FAILED and RENDERER:COLOR_INVALID, 289 before the four PHYSICS2D and PHYSICS3D layer codes left, 288 before PHYSICS:CONTACT_EXPIRED, 286 before PHYSICS:GROUP_AND_LAYER and PHYSICS:SECOND_COLLISION_TABLE, 285 before PHYSICS:INVALID_COLLISION_GROUPS, 284 before PHYSICS3D:BODY_WITHOUT_COLLIDER, 283 before PHYSICS2D:BODY_WITHOUT_COLLIDER, 282 before PHYSICS3D:INVALID_BODY_RECORD, 281 before PHYSICS3D:COLLISION_EVENTS_DROPPED, 280 before PHYSICS2D:INVALID_BODY_RECORD, 279 before VITE:CHUNK_LOOP_NOT_HOISTED, 278 before PHYSICS2D:COLLIDER_NOT_FOUND, 276 before SPAWN_POSE_3D_UNAVAILABLE, 277 before INVALID_PREFAB_EXTENSION left, 271 before the two frame-loop rows, 272 before the vite row VITE:HMR_ROUTER_CHANGED left, 273 before SCENE_SPAWN_IN_FACTORY, 274 before the three P3 spawn rows, 277 before PHYSICS2D:COLLISION_EVENTS_DROPPED.
-      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(303);
+      // The measured count is 304: 303 before CONFORMANCE:NOT_COMPILED, 302 before PHYSICS:MADE_IN_STATE, 301 before CONFORMANCE:DRAWING, 300 before CORE:ACTOR_NAME_DUPLICATE, 299 before CONFORMANCE:KIT_NAME, 300 before PHYSICS:SECOND_COLLISION_TABLE left, 299 before CONFORMANCE:KIT_ENTRY, 298 before VITE:MODULE_NOT_LISTED, 297 before APP:PACKAGE_ISSUES, 296 before CAMERA:BOUNDS_NO_VIEW_SIZE, 295 before VITE:PLUGIN_FILE_NOT_FOUND, 294 before RENDERER:ROOT_NO_SIZE, 293 before CONFORMANCE:MODULE_TYPES, 292 before PHYSICS2D:INVALID_GRAVITY, 290 before KIT:VITE_PLUGIN_INVALID and VITE:PROJECT_ROOT_MISMATCH, 289 before CONFORMANCE:SIDE_EFFECTS, 288 before PHYSICS3D:DENSITY_IGNORED, 287 before VITE:CONTRACT_ENTRY_MISSING, 285 before RENDERER:IMAGE_LOAD_FAILED and RENDERER:COLOR_INVALID, 289 before the four PHYSICS2D and PHYSICS3D layer codes left, 288 before PHYSICS:CONTACT_EXPIRED, 286 before PHYSICS:GROUP_AND_LAYER and PHYSICS:SECOND_COLLISION_TABLE, 285 before PHYSICS:INVALID_COLLISION_GROUPS, 284 before PHYSICS3D:BODY_WITHOUT_COLLIDER, 283 before PHYSICS2D:BODY_WITHOUT_COLLIDER, 282 before PHYSICS3D:INVALID_BODY_RECORD, 281 before PHYSICS3D:COLLISION_EVENTS_DROPPED, 280 before PHYSICS2D:INVALID_BODY_RECORD, 279 before VITE:CHUNK_LOOP_NOT_HOISTED, 278 before PHYSICS2D:COLLIDER_NOT_FOUND, 276 before SPAWN_POSE_3D_UNAVAILABLE, 277 before INVALID_PREFAB_EXTENSION left, 271 before the two frame-loop rows, 272 before the vite row VITE:HMR_ROUTER_CHANGED left, 273 before SCENE_SPAWN_IN_FACTORY, 274 before the three P3 spawn rows, 277 before PHYSICS2D:COLLISION_EVENTS_DROPPED.
+      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(304);
       expect(section(page, "conformance-drawing"), rel).toContain("### CONFORMANCE:DRAWING ");
+      expect(section(page, "conformance-not-compiled"), rel).toContain(
+        "### CONFORMANCE:NOT_COMPILED ",
+      );
       const twice = section(page, "physics2d-body-already-exists");
       const [both, keep] = rel.startsWith("docs/fr/")
         ? ["deux composables de corps dans un même acteur", "Gardez un seul composable de corps"]
