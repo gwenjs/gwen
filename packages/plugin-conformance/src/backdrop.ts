@@ -1,9 +1,19 @@
 /**
  * Checks a page of `backdropPage` against the rules of `#gwen/backdrop`, on screenshots: the map,
- * its gaps and how it turns with the camera. What each pixel must show is computed from the data of
- * the step.
+ * its gaps, how it turns with the camera, its parallax, the scenery and a big map. What each pixel
+ * must show is computed from the data of the step.
  */
-import { AT, FULL, GRID, SHEET, STEPS, isStep, type Step } from "./backdrop/steps.js";
+import {
+  AT,
+  FULL,
+  GRID,
+  SHEET,
+  STEPS,
+  isStep,
+  layerOf,
+  shotOf,
+  type Step,
+} from "./backdrop/steps.js";
 import { DRAWING_VIEWPORT } from "./drawing/cases.js";
 import { differs, readPng, rgbAt, type Picture } from "./drawing/png.js";
 import type { CheckDrawingOptions, DrawingTarget } from "./drawing.js";
@@ -70,12 +80,15 @@ function blank({ data }: Picture): boolean {
   return true;
 }
 
-/** The screenshot of the step once its map shows, taken again for 5 s at most. */
+/**
+ * The screenshot of the step once its picture shows, taken again for 5 s at most: nothing when it
+ * still has one colour.
+ */
 async function shoot(
   target: BackdropTarget,
   step: Step,
   density: number,
-): Promise<Picture | ConformanceFinding> {
+): Promise<Picture | ConformanceFinding | undefined> {
   const wrong = unfit(await target.evaluate(script(step)), step, density);
   if (wrong) return wrong;
   const hint = "Give a screenshot of the viewport, in device pixels, as a PNG.";
@@ -96,10 +109,7 @@ async function shoot(
   } finally {
     clearTimeout(timer);
   }
-  return finding(
-    `case "map": at step "${step}", no map shows after 5 s`,
-    "useTiles draws the map once its picture is loaded.",
-  );
+  return undefined;
 }
 
 type Colour = readonly [number, number, number];
@@ -191,9 +201,20 @@ function faultOf(sheet: Picture, seen: Colour, near: ReadonlySet<number>): strin
   return exact ? "a part of a tile that is not at this place" : "the background inside of the map";
 }
 
+/** What to do about a wrong pixel, by the first word of the step. */
+const HINTS: Readonly<Record<string, string>> = {
+  parallax: "Draw a backdrop as by a camera at camera * parallax, at any zoom.",
+  scenery: "Repeat a picture without end on the axes of `repeat`, and on no other one.",
+};
+
+/** The quarter of the grid that is at `i`, on an axis that repeats without end or not. */
+const quarterAt = (i: number, count: number, repeats: boolean): number =>
+  repeats ? ((i % count) + count) % count : i;
+
 /**
- * The first pixel inside of the map that does not hold what is at its place. Within one device pixel
- * of a line between two quarters, a mix of what touches there is right.
+ * The first pixel inside of the map or of the picture that does not hold what is at its place.
+ * Within one device pixel of a line between two quarters, a mix of what touches there is right.
+ * Out of a picture of the scenery, no pixel holds a colour of the sheet.
  */
 function wrongAround(
   step: Step,
@@ -201,43 +222,70 @@ function wrongAround(
   sheet: Picture,
   density: number,
 ): ConformanceFinding | undefined {
-  const { x: cameraX, y: cameraY, zoom, turn } = STEPS[step];
-  const { tiles, mapWidthTiles, mapHeightTiles } = FULL;
+  const { x: placeX, y: placeY, zoom, turn, parallax: [byX, byY] = [1, 1], repeat } = shotOf(step);
+  const { grid, at } = layerOf(step);
+  const { tiles, mapWidthTiles, mapHeightTiles } = grid;
+  const [columnCount, rowCount] = [2 * mapWidthTiles, 2 * mapHeightTiles];
+  const [kind = ""] = step.split("-");
+  const scenery = kind === "scenery";
+  const [endlessX, endlessY] = [
+    repeat === "x" || repeat === "both",
+    repeat === "y" || repeat === "both",
+  ];
+  // A backdrop is drawn as by a camera at `camera * parallax`.
+  const [cameraX, cameraY] = [placeX * byX, placeY * byY];
   const scale = zoom * density;
   const [cos, sin, reach] = [Math.cos(turn), Math.sin(turn), 1 / scale];
   const tileAt = (column: number, row: number): number =>
     tiles[(row >> 1) * mapWidthTiles + (column >> 1)] ?? 0;
+  const wrong = (x: number, y: number, seen: Colour, fault: string): ConformanceFinding =>
+    finding(
+      `case "${kind}": at step "${step}", the pixel (${x}, ${y}) is rgb(${seen.join()}), ${fault}`,
+      HINTS[kind] ??
+        "Round each line to a whole device pixel. Draw a turned map straight, then turn it in one piece.",
+    );
   for (let y = 0; y < shot.height; y++) {
     const down = (y + 0.5 - shot.height / 2) / scale;
     for (let x = 0; x < shot.width; x++) {
       const across = (x + 0.5 - shot.width / 2) / scale;
       // The pixel in the world, from the corner of the map.
-      const worldX = cameraX + across * cos - down * sin - AT[0];
-      const worldY = cameraY + across * sin + down * cos - AT[1];
+      const worldX = cameraX + across * cos - down * sin - at[0];
+      const worldY = cameraY + across * sin + down * cos - at[1];
       const left = Math.floor((worldX - reach) / QUARTER);
       const right = Math.floor((worldX + reach) / QUARTER);
       const top = Math.floor((worldY - reach) / QUARTER);
       const bottom = Math.floor((worldY + reach) / QUARTER);
-      // The outer edge of the map and what is out of it are not read.
-      if (left < 0 || right >= 2 * mapWidthTiles || top < 0 || bottom >= 2 * mapHeightTiles) {
-        continue;
+      const outX = !endlessX && (left < 0 || right >= columnCount);
+      const outY = !endlessY && (top < 0 || bottom >= rowCount);
+      // The outer edge of a map and what is out of it are not read, nor the edge of a picture.
+      if (outX || outY) {
+        const away =
+          (!endlessX && (right < 0 || left >= columnCount)) ||
+          (!endlessY && (bottom < 0 || top >= rowCount));
+        if (!scenery || !away) continue;
+        const seen = rgbAt(shot, x, y);
+        if (tileOf(sheet, seen) === undefined) continue;
+        return wrong(x, y, seen, "a colour of the sheet out of the picture");
       }
+      // A repeated axis has its quarters again: their count is even, so their halves too.
+      const column = quarterAt(left, columnCount, endlessX);
+      const row = quarterAt(top, rowCount, endlessY);
       const seen = rgbAt(shot, x, y);
-      const first = shade(sheet, tileAt(left, top), left & 1, top & 1);
+      const first = shade(sheet, tileAt(column, row), column & 1, row & 1);
       if (!differs(seen, first)) continue;
       const colours: Colour[] = [];
       const near = new Set<number>();
-      for (let row = top; row <= bottom; row++) {
-        for (let column = left; column <= right; column++) {
+      for (let lower = top; lower <= bottom; lower++) {
+        for (let further = left; further <= right; further++) {
+          const column = quarterAt(further, columnCount, endlessX);
+          const row = quarterAt(lower, rowCount, endlessY);
           near.add(tileAt(column, row));
           colours.push(shade(sheet, tileAt(column, row), column & 1, row & 1));
         }
       }
       if (mixes(seen, colours)) continue;
-      return finding(
-        `case "${step.split("-")[0]}": at step "${step}", the pixel (${x}, ${y}) is rgb(${seen.join()}), ${faultOf(sheet, seen, near)}`,
-        "Round each line to a whole device pixel. Draw a turned map straight, then turn it in one piece.",
-      );
+      const fault = faultOf(sheet, seen, near);
+      return wrong(x, y, seen, scenery ? fault.replace("of the map", "of the picture") : fault);
     }
   }
   return undefined;
@@ -279,7 +327,7 @@ function notTurned(
 
 /**
  * One finding for each step the page does not show as `#gwen/backdrop` says, or one finding when
- * the page cannot be read or shows no map.
+ * the page cannot be read or shows no map on its first step.
  * @param target - A page that runs `backdropPage`, its viewport at `DRAWING_VIEWPORT`.
  */
 export async function checkBackdrop(
@@ -293,8 +341,19 @@ export async function checkBackdrop(
   const sheet = readPng(Buffer.from(SHEET.url?.split(",")[1] ?? "", "base64"));
   if (!sheet) return [finding("the sheet of the suite cannot be read", "Install it again.")];
   const findings: ConformanceFinding[] = [];
-  for (const step of Object.keys(STEPS).filter(isStep)) {
+  for (const [index, step] of Object.keys(STEPS).filter(isStep).entries()) {
     const shot = await shoot(target, step, density);
+    if (!shot) {
+      // A page that shows nothing at all is not asked for its other steps.
+      if (index === 0) {
+        const hint = "useTiles draws the map once its picture is loaded.";
+        return [finding(`case "map": at step "${step}", no map shows after 5 s`, hint)];
+      }
+      const hint = "Draw a backdrop at its place wherever the camera is.";
+      const [kind] = step.split("-");
+      findings.push(finding(`case "${kind}": at step "${step}", no picture shows after 5 s`, hint));
+      continue;
+    }
     if ("code" in shot) return [shot];
     const wrong = step.startsWith("map-")
       ? wrongPixel(step, shot, sheet, density)

@@ -115,7 +115,7 @@ In Node, `checkClock(page, { density })` (`@gwenjs/plugin-conformance/clock`) ch
 
 `backdropPage(backdrop)` (`@gwenjs/plugin-conformance/backdrop-page`, in the browser) is the content of a main scene that draws the map of a `#gwen/backdrop` renderer with `useTiles`. In the page, `globalThis.__gwenBackdrop(name)` shows the step `map-0.75`, `map-1`, `map-1.5`, `map-2`, `gap-1.5`, `gap-3.7`, `gap-0.9`, `turn-1` or `turn-1.5`, named after its zoom, and writes its camera at each step of the game. It answers `true` once the camera has been through two steps and a frame is drawn, and `false` for another name, or when the scene leaves before those two steps. It does not wait for the picture of the map.
 
-In Node, `checkBackdrop(page, { density })` (`@gwenjs/plugin-conformance/backdrop`) checks on screenshots the map, its gaps and how it turns with the camera: one `CONFORMANCE:DRAWING` finding for each step that fails.
+In Node, `checkBackdrop(page, { density })` (`@gwenjs/plugin-conformance/backdrop`) checks on screenshots the map, its gaps, how it turns with the camera, its parallax, the scenery and a big map: one `CONFORMANCE:DRAWING` finding for each step that fails.
 
 ## Public exports
 
