@@ -15,6 +15,7 @@ mod records;
 mod rows;
 mod run;
 mod scenes;
+mod slopes;
 mod whole;
 
 use super::*;
