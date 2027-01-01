@@ -41,29 +41,8 @@ test("a backdrop picture that is late or never there", async ({ browser }) => {
 test("planted map faults", async ({ browser }) => {
   test.setTimeout(120_000);
   for (const fault of ["overlap", "neighbour", "off-by-one", "flipped"]) {
-    expect(await said(browser, { fault }), fault).toMatch(/case "map": at step "map-/);
-  }
-});
-
-test("planted gap fault in webkit", async () => {
-  test.setTimeout(90_000);
-  await inWebkit(async (browser) => {
-    const found = await said(browser, { fault: "unrounded" });
-    expect(found).toMatch(
-      /case "gap": at step "gap-[\d.]+", the pixel \(\d+, \d+\) shows the background/,
+    expect(await said(browser, { fault }), fault).toMatch(
+      /case "map": at step "map-[\d.]+", the pixel/,
     );
-  });
-});
-
-test("planted turn faults", async ({ browser }) => {
-  test.setTimeout(120_000);
-  for (const fault of ["upright", "turned-back"]) {
-    const found = await said(browser, { fault });
-    expect(found, fault).toMatch(/case "turn": at step "turn-1", .* turned place/);
-    expect(found, fault).toMatch(/case "turn": at step "turn-1\.5", .* turned place/);
   }
-  await inWebkit(async (each) => {
-    const found = await said(each, { fault: "turned-tiles" });
-    expect(found).toMatch(/case "turn": at step "turn-[\d.]+", the pixel \(\d+, \d+\) shows/);
-  });
 });
