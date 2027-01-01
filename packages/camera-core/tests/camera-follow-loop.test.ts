@@ -315,7 +315,7 @@ describe("a follow target made or destroyed in an open chunk loop", () => {
     );
   });
 
-  it("a held reader asks nothing new of an engine that is stopping", async () => {
+  it("a held reader reads Pending in a loop, and asks nothing new once the engine stops", async () => {
     const engine = await createEngine({ maxEntities: 10 });
     try {
       let readWhileStopping = (): void => {};
@@ -325,6 +325,12 @@ describe("a follow target made or destroyed in an open chunk loop", () => {
       const { index, generation } = unpackEntityId(engine.createEntity());
       const reader = readerOf(engine);
       reader.read2D(index, generation, sample2D());
+      addCamera(engine);
+      const there = inLoop(engine, () => {
+        const made = unpackEntityId(engine.createEntity());
+        return reader.read2D(made.index, made.generation, sample2D());
+      });
+      expect(there).toBe(statuses().Pending);
       const seen: number[] = [];
       readWhileStopping = () => {
         seen.push(reader.read2D(index, generation, sample2D()));
