@@ -52,7 +52,10 @@ it("backdrop check error text", () => {
   const texts =
     read("errors.table.json").split('"name": "DRAWING",')[1]?.split("\n").slice(1, 3) ?? [];
   expect(texts).toHaveLength(2);
-  for (const text of texts) expect(text).toContain(`\`checkBackdrop\` of \`${ENTRY}\``);
+  // "of" in English, "de" in French.
+  for (const [at, text] of texts.entries()) {
+    expect(text).toContain(`\`checkBackdrop\` ${at === 0 ? "of" : "de"} \`${ENTRY}\``);
+  }
 });
 
 it("backdrop check unread page", async () => {
