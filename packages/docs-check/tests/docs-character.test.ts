@@ -388,6 +388,7 @@ const SAID_CLIMB = [
     [
       "A step up to `stepHeight` is climbed, unless it is a dynamic body: that one is pushed.",
       "- A jump must clear the ledge: a hero in the air is not lifted onto a ledge it touches.",
+      "A hero stands on an edge that is under its round bottom at less than `slopeLimit`: with a radius of 0.3 and the default options, a jump can still end on the ledge when the feet are at most 0.07 m under its top.",
       "The height of a step counts from the ground that carries the hero, not from the floor below it.",
       "it has no smallest tread: capsules climbed stairs with treads of 0.15 to 0.6 m in all of 43,200 runs.",
       "There must be room for the hero on top of the step.",
@@ -404,6 +405,7 @@ const SAID_CLIMB = [
     [
       "Une marche jusqu'à `stepHeight` est franchie, sauf si c'est un corps dynamique : celui-là est poussé.",
       "- Un saut doit passer le rebord : un héros en l'air n'est pas hissé sur un rebord qu'il touche.",
+      "Un héros tient sur une arête qui est sous son bas arrondi à moins de `slopeLimit` : avec un rayon de 0.3 et les options par défaut, un saut peut encore finir sur le rebord quand les pieds sont à 0.07 m au plus sous son haut.",
       "La hauteur d'une marche se compte depuis le sol qui porte le héros, pas depuis le sol en dessous.",
       "sans profondeur minimale : des capsules ont monté des escaliers de 0.15 à 0.6 m de profondeur de marche dans la totalité de 43 200 essais.",
       "Il faut de la place pour le héros en haut de la marche.",
