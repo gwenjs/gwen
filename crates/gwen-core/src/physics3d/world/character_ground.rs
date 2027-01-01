@@ -119,26 +119,39 @@ pub(super) fn ground_under(
 }
 
 /// How far a round `shape` that ends a move at `pose` is to go up, out of a static ground that is no
-/// box: parry's casts miss a big triangle, and its rays do not. What is straight under the centre of
-/// the round bottom of a part is never nearer than its radius and `skin`. Under `least`, nothing.
+/// box: parry's casts miss a big triangle, and its rays do not. Over a ground that `cc` can walk, the
+/// centre of the round bottom of a part is no nearer than its radius and skin, measured along the
+/// face; under `least`, nothing. Nor does that centre go through a ground along `moved`, its way.
 pub(super) fn sunk(
     queries: &QueryPipeline,
     shape: &dyn Shape,
     pose: &Pose,
-    (skin, least): (f32, f32),
+    moved: Vector,
+    (cc, least): (&KinematicCharacterController, f32),
 ) -> f32 {
+    let (skin, walkable) = (length(cc.offset), cc.max_slope_climb_angle.cos());
     let curved = |_, c: &Collider| c.shape().as_cuboid().is_none();
     let mut grounds = QueryPipeline {
         filter: queries.filter.predicate(&curved),
         ..*queries
     };
     grounds.filter.flags |= QueryFilterFlags::ONLY_FIXED;
+    let hit = |from: Vector, way: Vector, far: f32| {
+        let ray = rapier3d::parry::query::Ray::new(from, way);
+        let hit = grounds.cast_ray_and_get_normal(&ray, far, true);
+        hit.map(|(_, hit)| hit)
+            .filter(|hit| hit.time_of_impact > 0.0)
+    };
     bottoms(shape, pose).fold(0.0, |most, (centre, radius)| {
         let rest = radius + skin;
-        let down = rapier3d::parry::query::Ray::new(centre, -Vector::Y);
-        let under = grounds.cast_ray_and_get_normal(&down, rest - least, true);
-        let under = under.filter(|(_, hit)| hit.time_of_impact > 0.0);
-        most.max(under.map_or(0.0, |(_, hit)| rest - hit.time_of_impact))
+        let under = hit(centre, -Vector::Y, rest / walkable - least);
+        let up = under.map_or(0.0, |under| {
+            let lean = under.normal.y;
+            rest / if lean >= walkable { lean } else { 1.0 } - under.time_of_impact
+        });
+        let through = hit(centre - moved, moved, 1.0).filter(|hit| hit.normal.y > 1.0e-3);
+        let back = through.map_or(0.0, |hit| rest - moved.y * (1.0 - hit.time_of_impact));
+        most.max(if up > least { up } else { 0.0 }).max(back)
     })
 }
 
