@@ -146,4 +146,11 @@ it("calls in a signal", () => {
   send(witness, "contextrestored");
   expect(said).toEqual(["first", "thrower", "last", "later"]);
   expect(browser.witnesses()).toHaveLength(1);
+  // No `reportError`: the console gets the error, and the others are told still.
+  vi.stubGlobal("reportError", undefined);
+  vi.stubGlobal("console", { error: (error: unknown) => reported.push(error) });
+  said.length = 0;
+  expect(() => send(witness, "contextrestored")).not.toThrow();
+  for (const one of watches) one.stop();
+  expect([said.length, reported.length, witness?.width]).toEqual([4, 3, 0]);
 });

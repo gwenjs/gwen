@@ -144,6 +144,13 @@ it("one witness, while kept", () => {
   turning.paint({}, backdrop(sky));
   turning.paint({}, backdrop(sky));
   expect(live()).toBe(0);
+  // A signal releases the turned canvas: a picture later, nothing is kept.
+  turning.paint({ angle: 1 }, backdrop(sky));
+  send(witness(), "contextrestored");
+  turning.paint({}, backdrop(sky));
+  expect(live()).toBe(1);
+  turning.paint({}, backdrop(sky));
+  expect(live()).toBe(0);
 
   // The copies outlive `end`.
   const ended = open();
