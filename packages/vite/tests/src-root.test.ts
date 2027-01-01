@@ -470,6 +470,30 @@ export const hooks = defineHooks<{ "game:over": () => void }>();
     }, SAVED);
   });
 
+  it("reload names src after a restart", async () => {
+    const root = game({ "src/modules/local.ts": localModule(0) });
+    const { server, logs } = await open(root, [], WATCHED);
+    const reasons: string[] = [];
+    const send = server.ws.send.bind(server.ws);
+    server.ws.send = (payload: HotPayload) => {
+      reasons.push(reasonOf(payload));
+      send(payload);
+    };
+
+    // The watcher may not be ready at the first write: each try writes a new text
+    let saved = 0;
+    await vi.waitFor(() => {
+      saved += 1;
+      write(root, "gwen.config.ts", `${config(root, {})}// ${saved}\n`);
+      expect(logs).toContain("server restarted.");
+    }, SAVED);
+    let version = 0;
+    await vi.waitFor(() => {
+      write(root, "src/modules/local.ts", localModule(++version));
+      expect(reasons).toContain("src/modules/local.ts changed");
+    }, SAVED);
+  });
+
   it("fs allow", async () => {
     const files = { "src/raw.bin": "raw", "web/package.json": '{ "name": "web" }' };
     /** The list of a dev server with no GWEN: the default of Vite. */
