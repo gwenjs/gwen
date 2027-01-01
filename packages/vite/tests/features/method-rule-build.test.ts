@@ -323,14 +323,21 @@ describe("gwen:features — a method rule in a build", { timeout: TIMEOUT }, () 
     expect(built.warnings).toHaveLength(1);
     expect(built.warnings[0]).toContain(`"${FEATURE}" is false`);
     expect(built.warnings[0]).toContain('At main.js:2: `clock: "real"` on a `shake()` call');
-    // A sure use after a method doubt of the same line still fails
+    // A sure use after a method doubt of the same line still fails. A `call` rule: its only use is
+    // the call, so no use of another line fails in its place.
     writePackage("@demo/viewer", "export const freeze = () => 1;\n");
     const sure = await buildOf(
       [
         `import { freeze } from "@demo/viewer";`,
-        `export const f = (camera) => { camera.shake(1, ${REAL}); freeze(); };`,
+        `export const f = (camera) => { camera.shake(1, ${REAL}); freeze(${REAL}); };`,
       ].join("\n"),
-      { features, rules: [RULE, { import: "freeze", from: "@demo/viewer" }] },
+      {
+        features,
+        rules: [
+          RULE,
+          { call: "freeze", from: "@demo/viewer", option: "clock", value: "real", argument: 0 },
+        ],
+      },
     );
     expect(sure.failure).toContain("VITE:FEATURE_OFF");
   });

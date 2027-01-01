@@ -218,7 +218,9 @@ describe("schema features", () => {
       };
       const source = [`import type { GwenFeatureRule } from "@gwenjs/schema";`];
       for (const [name, keys] of Object.entries({ ...taken, ...refused })) {
-        source.push(`export const ${name}Rule: GwenFeatureRule = { ${keys} };`);
+        // Through a variable: no excess property check, so the type itself has to refuse a key.
+        source.push(`const ${name} = { ${keys} } as const;`);
+        source.push(`export const ${name}Rule: GwenFeatureRule = ${name};`);
       }
       const runDir = mkdtempSync(join(tmpdir(), "gwen-method-rule-types-"));
       try {
