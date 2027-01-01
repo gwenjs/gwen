@@ -7,7 +7,6 @@ import { validateGwenModule, type AnyGwenModule } from "@gwenjs/kit/module";
 import { DEFAULT_MODULES } from "./default-modules";
 import { AppErrorCodes, causeText } from "./error-codes";
 import type { FrameworkProviderTable } from "./framework-providers";
-import { kitCause } from "./node-fallback";
 import type { LoadedModule } from "./module-prepare";
 
 /**
@@ -46,7 +45,7 @@ export async function loadSlot(
   } catch (cause) {
     throw new GwenError(
       AppErrorCodes.MODULE_LOAD_FAILED,
-      `Failed to load the module of "${path}", brought by "${owner}". Cause: ${kitCause(cause)}`,
+      `Failed to load the module of "${path}", brought by "${owner}". Cause: ${causeText(cause)}`,
       { cause },
     );
   }
