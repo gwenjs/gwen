@@ -845,4 +845,6 @@ const orchestrator = createTilemapChunkOrchestrator(physics, {
 // Méthodes : syncVisibleChunks(chunks), patchChunk(cx, cy, source), dispose()
 ```
 
+Créez un orchestrateur par map ou par couche. Ils ne se touchent pas, même avec la même source : chacun marque les clés qu'il donne au service (`"0:0@1"`), donc `unloadTilemapPhysicsChunk("0:0")` ne décharge pas ses chunks. `dispose()` est obligatoire : un nouvel orchestrateur ne reprend pas les chunks d'un orchestrateur abandonné, et ils restent dans le monde.
+
 Un corps dynamique passe la jointure de deux boîtes de chunk sans buter, dans un même chunk ou entre deux : un côté de boîte couvert par une autre boîte de chunk ne le retient pas. Un voisin qui ne porterait pas le corps ne couvre rien : one-way, capteur, désactivé, ou d'un groupe que le corps ne touche pas. Un sol plat dans un chunk est une seule boîte. Une limite : deux corps ordinaires côte à côte peuvent encore arrêter un corps qui glisse. Un corps placé profondément dans le sol n'est pas toujours repoussé dehors et peut tomber hors de la carte : posez les corps sur la surface.

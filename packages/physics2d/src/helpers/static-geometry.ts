@@ -38,7 +38,8 @@ export function buildStaticGeometryChunk(
  * @param physics - Physics2D service instance.
  * @param chunk - Baked chunk produced by {@link buildStaticGeometryChunk}.
  * @param origin - World origin of the chunk in **world units**.
- * @returns The stable chunk key (e.g. `"0:0"`) for use with `unloadTilemapPhysicsChunk`.
+ * @returns The chunk key (`"0:0"`, or `"<name>/0:0"` for a named map) for use with
+ *   `unloadTilemapPhysicsChunk`. Two maps with no name share their keys: give each a `name`.
  *
  * @example
  * ```ts

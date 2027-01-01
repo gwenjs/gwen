@@ -634,7 +634,7 @@ export function push(entityId: EntityId): void {
 | `queryRect` | `(x, y, hw, hh, opts?) => EntityId[]` | Return all entities whose colliders intersect an AABB |
 | `pointQuery` | `(x, y, opts?) => EntityId[]` | Return all entities whose colliders contain a point |
 | `findPath` | `(from: { x: number; y: number }, to: { x: number; y: number }, opts?: FindPathOptions) => Array<{ x: number; y: number }>` | Find a 4-connected grid path in world units. See [findPath](#find-path) |
-| `loadTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Load a baked tilemap chunk at the offset `x`, `y`. `opts.group` is the group of each collider with none of its own. A chunk with the same `key` and `checksum` is kept. The same `key` with another `checksum` replaces it |
+| `loadTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Load a baked tilemap chunk at the offset `x`, `y`. `opts.group` is the group of each collider with none of its own. A chunk is known by its `key` alone: with the same `key` and `checksum` it is kept, with another `checksum` it is replaced. Two maps with no `name` share their keys and take the place of each other: give each a `name` |
 | `unloadTilemapPhysicsChunk` | `(key: string) => void` | Unload the chunk loaded under `key`. An unknown key does nothing |
 | `patchTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Unload the chunk with the same `key`, then load `chunk` with `opts`, its `group` included. Not to be confused with the `patchTilemapPhysicsChunk(opts)` function of Tilemap Support, which only bakes a chunk |
 
@@ -1009,7 +1009,9 @@ declare function buildTilemapPhysicsChunks(
 ): TilemapPhysicsChunkMap;
 ```
 
-**Description.** Bakes a tile grid into physics chunks. Fields: `tiles`, `mapWidthTiles`, `mapHeightTiles`, optional `chunkSizeTiles`, `tileSizePx`, and `isSolidTile`. It does not take `tilemap`, `tileSize`, or `solidTiles`.
+**Description.** Bakes a tile grid into physics chunks. Fields: `tiles`, `mapWidthTiles`, `mapHeightTiles`, optional `chunkSizeTiles`, `tileSizePx`, `isSolidTile`, and `name`. It does not take `tilemap`, `tileSize`, or `solidTiles`.
+
+The `key` of a chunk is `"<chunkX>:<chunkY>"`, such as `"0:0"`. With a `name` it is `"<name>/0:0"`, and the map carries the `name`. An empty `name` is no name. Two maps with no `name`, loaded by hand, take the place of each other: give each a `name`.
 
 **Returns:** `TilemapPhysicsChunkMap`
 
@@ -1027,7 +1029,7 @@ declare function patchTilemapPhysicsChunk(
 ): TilemapPhysicsChunkMap;
 ```
 
-**Description.** Rebuilds one chunk. Fields: `source` (`BuildTilemapPhysicsChunksInput`), `chunkX`, `chunkY`, and `previous` (`TilemapPhysicsChunkMap`).
+**Description.** Rebuilds one chunk. Fields: `source` (`BuildTilemapPhysicsChunksInput`), `chunkX`, `chunkY`, and `previous` (`TilemapPhysicsChunkMap`). The chunk takes the `name` of `previous`, not the one of `source`, so its `key` stays the one of its neighbours.
 
 **Returns:** `TilemapPhysicsChunkMap`
 

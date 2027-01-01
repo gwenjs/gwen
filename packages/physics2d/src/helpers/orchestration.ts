@@ -20,6 +20,9 @@ function getChunk(
   return map.chunks.find((c) => c.chunkX === chunkX && c.chunkY === chunkY);
 }
 
+/** Orchestrators made on each service. Not a module count: each engine counts the same. */
+const orchestratorCounts = new WeakMap<Physics2DAPI, number>();
+
 /**
  * Create a stateful orchestrator that keeps physics tilemap chunks in sync with a
  * camera-driven visibility set.
@@ -32,11 +35,16 @@ function getChunk(
  * Chunk colliders are chunk-local, so runtime loading applies the chunk-grid offset
  * (`chunkX/chunkY * chunkWorldSize`, in world units) on top of the provided `origin`.
  *
+ * Each orchestrator marks the keys it gives to the service (`"0:0@1"`, `"level/0:0@2"`), so two
+ * of them never touch each other, even with the same source. Do not load or unload its chunks
+ * by key.
+ *
  * **Lifecycle:**
- * 1. Create once per scene (or per tilemap layer).
+ * 1. Create one for each tilemap or layer.
  * 2. Call `syncVisibleChunks` every frame or on camera move.
  * 3. Call `patchChunk` for runtime terrain edits.
- * 4. Call `dispose` on scene teardown to unload all tracked chunks.
+ * 4. Call `dispose` on scene teardown. It is a must: a new orchestrator does not take over the
+ *    chunks of a dropped one, and they stay in the world.
  *
  * @param physics - Physics2D service instance.
  * @param options.source - Tilemap bake input used to build the initial chunk map.
@@ -70,8 +78,16 @@ export function createTilemapChunkOrchestrator(
 ): TilemapChunkOrchestrator {
   let chunkMap = options.initial ?? buildTilemapPhysicsChunks(options.source);
   const origin = options.origin ?? { x: 0, y: 0 };
-  const loaded = new Set<string>();
+  // The coordinates of each loaded chunk, with the key the service was given.
+  const loaded = new Map<string, string>();
   const load = options.group && { group: options.group };
+  const mark = (orchestratorCounts.get(physics) ?? 0) + 1;
+  orchestratorCounts.set(physics, mark);
+
+  // The mark is last: a baked key ends in its coordinates, so none equals a marked one.
+  function marked(chunk: TilemapPhysicsChunk): TilemapPhysicsChunk {
+    return { ...chunk, key: `${chunk.key}@${mark}` };
+  }
 
   function getChunkWorldSize(): number {
     return chunkMap.chunkSizeTiles * chunkMap.tileSizePx;
@@ -81,23 +97,24 @@ export function createTilemapChunkOrchestrator(
     syncVisibleChunks(chunks) {
       const nextVisible = new Set(chunks.map((c) => chunkIndexKey(c.chunkX, c.chunkY)));
 
-      for (const key of loaded) {
-        if (!nextVisible.has(key)) {
+      for (const [at, key] of loaded) {
+        if (!nextVisible.has(at)) {
           physics.unloadTilemapPhysicsChunk(key);
-          loaded.delete(key);
+          loaded.delete(at);
         }
       }
 
       for (const visible of chunks) {
-        const key = chunkIndexKey(visible.chunkX, visible.chunkY);
-        if (loaded.has(key)) continue;
+        const at = chunkIndexKey(visible.chunkX, visible.chunkY);
+        if (loaded.has(at)) continue;
         const chunk = getChunk(chunkMap, visible.chunkX, visible.chunkY);
         if (!chunk) continue;
         const chunkWorldSize = getChunkWorldSize();
         const worldX = origin.x + chunk.chunkX * chunkWorldSize;
         const worldY = origin.y + chunk.chunkY * chunkWorldSize;
-        physics.loadTilemapPhysicsChunk(chunk, worldX, worldY, load);
-        loaded.add(chunk.key);
+        const own = marked(chunk);
+        physics.loadTilemapPhysicsChunk(own, worldX, worldY, load);
+        loaded.set(at, own.key);
       }
     },
 
@@ -112,15 +129,15 @@ export function createTilemapChunkOrchestrator(
 
       const next = getChunk(chunkMap, chunkX, chunkY);
       if (!next) return;
-      if (!loaded.has(next.key)) return;
+      if (!loaded.has(chunkIndexKey(chunkX, chunkY))) return;
       const chunkWorldSize = getChunkWorldSize();
       const worldX = origin.x + next.chunkX * chunkWorldSize;
       const worldY = origin.y + next.chunkY * chunkWorldSize;
-      physics.patchTilemapPhysicsChunk(next, worldX, worldY, load);
+      physics.patchTilemapPhysicsChunk(marked(next), worldX, worldY, load);
     },
 
     dispose() {
-      for (const key of loaded) {
+      for (const key of loaded.values()) {
         physics.unloadTilemapPhysicsChunk(key);
       }
       loaded.clear();

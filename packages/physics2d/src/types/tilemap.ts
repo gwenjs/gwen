@@ -34,6 +34,8 @@ export interface TilemapPhysicsChunk {
 
 export interface TilemapPhysicsChunkMap {
   formatVersion: number;
+  /** The name it was baked with. Absent with none. */
+  name?: string;
   mapWidthTiles: number;
   mapHeightTiles: number;
   chunkSizeTiles: number;
@@ -42,6 +44,12 @@ export interface TilemapPhysicsChunkMap {
 }
 
 export interface BuildTilemapPhysicsChunksInput {
+  /**
+   * The name of the map: each chunk key is then `"<name>/<chunkX>:<chunkY>"`, else
+   * `"<chunkX>:<chunkY>"`. Name each map you load by hand: two maps with no name share their keys,
+   * and one takes the place of the other.
+   */
+  name?: string;
   tiles: ReadonlyArray<number>;
   mapWidthTiles: number;
   mapHeightTiles: number;

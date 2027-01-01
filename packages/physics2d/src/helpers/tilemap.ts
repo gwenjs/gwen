@@ -11,8 +11,9 @@ import { TILEMAP_PHYSICS_CHUNK_FORMAT_VERSION } from "../types/index";
 const DEFAULT_CHUNK_SIZE_TILES = 16;
 const DEFAULT_TILE_SIZE_PX = 16;
 
-function chunkKey(chunkX: number, chunkY: number): string {
-  return `${chunkX}:${chunkY}`;
+function chunkKey(name: string | undefined, chunkX: number, chunkY: number): string {
+  const at = `${chunkX}:${chunkY}`;
+  return name ? `${name}/${at}` : at;
 }
 
 function fnv1a32(input: string): string {
@@ -124,12 +125,13 @@ function bakeChunk(
   chunkY: number,
   chunkSizeTiles: number,
   tileSizePx: number,
+  name: string | undefined,
 ): TilemapPhysicsChunk {
   const rects = bakeChunkRects(input, chunkX, chunkY, chunkSizeTiles);
   const checksum = fnv1a32(rectSignature(rects));
   const colliders = rects.map((r, i) => makeColliderFromRect(r, tileSizePx, i));
   return {
-    key: chunkKey(chunkX, chunkY),
+    key: chunkKey(name, chunkX, chunkY),
     chunkX,
     chunkY,
     checksum,
@@ -149,12 +151,13 @@ export function buildTilemapPhysicsChunks(
   const chunks: TilemapPhysicsChunk[] = [];
   for (let cy = 0; cy < chunksY; cy++) {
     for (let cx = 0; cx < chunksX; cx++) {
-      chunks.push(bakeChunk(input, cx, cy, chunkSizeTiles, tileSizePx));
+      chunks.push(bakeChunk(input, cx, cy, chunkSizeTiles, tileSizePx, input.name));
     }
   }
 
   return {
     formatVersion: TILEMAP_PHYSICS_CHUNK_FORMAT_VERSION,
+    ...(input.name ? { name: input.name } : {}),
     mapWidthTiles: input.mapWidthTiles,
     mapHeightTiles: input.mapHeightTiles,
     chunkSizeTiles,
@@ -168,7 +171,9 @@ export function patchTilemapPhysicsChunk(
 ): TilemapPhysicsChunkMap {
   const chunkSizeTiles = input.source.chunkSizeTiles ?? input.previous.chunkSizeTiles;
   const tileSizePx = input.source.tileSizePx ?? input.previous.tileSizePx;
-  const patched = bakeChunk(input.source, input.chunkX, input.chunkY, chunkSizeTiles, tileSizePx);
+  const { source, chunkX, chunkY, previous } = input;
+  // The name of the map it patches, so the key stays the one of its neighbours.
+  const patched = bakeChunk(source, chunkX, chunkY, chunkSizeTiles, tileSizePx, previous.name);
 
   const chunks = input.previous.chunks
     .filter((c) => !(c.chunkX === input.chunkX && c.chunkY === input.chunkY))

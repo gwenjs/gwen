@@ -12,7 +12,6 @@ import { onAnyContact } from "@gwenjs/physics-core";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import { onContact } from "../../src/index.js";
-import { tilemapChunkIdFromKey, tilemapPseudoEntityFromChunkId } from "../../src/utils";
 import type { CollisionContact, Physics2DAPI } from "../../src/types/index";
 
 declare module "@gwenjs/schema" {
@@ -59,7 +58,7 @@ describe("tilemap chunk contacts", () => {
         rects: [],
         colliders: [{ shape: "box" as const, hw: 50, hh: 50 }],
       };
-      const pseudoSlot = tilemapPseudoEntityFromChunkId(tilemapChunkIdFromKey(chunk.key));
+      const pseudoSlot = 0x80000001; // The first chunk of a world: id 1, bit 31 set.
       const pseudoId = createEntityId(pseudoSlot, 0);
       physics.loadTilemapPhysicsChunk(chunk, 0, 0);
       const body = engine.createEntity();

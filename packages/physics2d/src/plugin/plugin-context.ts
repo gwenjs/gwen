@@ -17,6 +17,8 @@ export interface P2State extends Pick<AdapterContext, "group"> {
   /** The actors in their factory with a collider of the actor body: a service call builds them. */
   pending: Map<EntityId, { build(): void; shaped?: boolean }>; // `shaped`: dev, a service shape.
   loadedTilemapChunks: Map<string, { chunkId: number; checksum: string; bodyHandle: number }>;
+  /** The last chunk id given. Counted, not hashed from the key: two keys never share one. */
+  lastChunkId: number;
   ownerBySlot: Map<number, EntityId>;
   ownerByHandle: Map<number, EntityId>;
   /** The kind of the body of each owned slot. A 2D body never changes kind. */
