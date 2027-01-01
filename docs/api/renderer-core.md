@@ -243,7 +243,7 @@ The three renderers of `#gwen/backdrop` share these functions, so that they draw
 
 `writeBackdropOrigin`, `getBackdropEdge`, `writeBackdropCells` and `getBackdropTile` allocate nothing.
 
-`createBackdropPainter()` draws backdrops on a 2D canvas, so that canvas renderers draw alike. It knows no engine, no actor and no renderer: a renderer gives it each `Backdrop`.
+`createBackdropPainter()` draws backdrops on a 2D canvas, so that canvas renderers draw alike. It knows no engine, no actor and no renderer: a renderer gives it each `Backdrop`. It does not turn a map yet: `view.angle` is ignored, and a turned view is drawn straight.
 
 - `painter.chunksOf(grid, sheet, picture)` gives the cells of a map, drawn in chunks, each made the first time it is seen. With no 2D canvas, `fail` gets `RENDERER:CANVAS_UNAVAILABLE`.
 - `painter.sort(backdrops)` sorts them in place, back to front: `order`, then `rank`. Call it when one is added and when an `order` changes.
@@ -251,33 +251,24 @@ The three renderers of `#gwen/backdrop` share these functions, so that they draw
 - `painter.draw(context, view, backdrops)` draws them, the first one at the back.
 - `cells.free()` gives back the chunks of a map. Call it when its backdrop leaves.
 
-It does not turn a map yet: `view.angle` is ignored, and a turned view is drawn straight.
-
 ### A renderer that uses the painter
 
 ```ts check
 import { createBackdropPainter, type Backdrop, type BackdropView } from '@gwenjs/renderer-core'
 import type { TileGrid } from '@gwenjs/schema'
 
-export function mapRenderer(canvas: HTMLCanvasElement, grid: TileGrid, sheet: HTMLImageElement) {
+export function mapRenderer(context: CanvasRenderingContext2D, grid: TileGrid, sheet: HTMLImageElement) {
   const painter = createBackdropPainter()
   const ref = { kind: 'image', key: 'sheet', url: sheet.src } as const
-  const size = { ref, width: sheet.naturalWidth, height: sheet.naturalHeight }
-  const cells = painter.chunksOf(grid, sheet, size)
+  const cells = painter.chunksOf(grid, sheet, { ref, width: sheet.width, height: sheet.height })
   const fail = (error: unknown) => console.error(error)
   const backdrops: Backdrop[] = [{ rank: 0, smooth: false, style: {}, present: true, cells, fail }]
   painter.sort(backdrops)
-
-  return {
-    render(view: BackdropView) {
-      const context = canvas.getContext('2d')
-      if (context === null) return
-      context.clearRect(0, 0, canvas.width, canvas.height)
-      painter.beginPicture()
-      painter.draw(context, view, backdrops)
-    },
-    stop: () => cells.free(),
+  const render = (view: BackdropView) => {
+    painter.beginPicture()
+    painter.draw(context, view, backdrops)
   }
+  return { render, stop: () => cells.free() }
 }
 ```
 
