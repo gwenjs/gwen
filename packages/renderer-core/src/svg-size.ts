@@ -1,10 +1,11 @@
 /** @file An SVG that says no size: browsers size it each their own way, so one is written in it. */
 import { GwenError } from "@gwenjs/schema";
 import { RendererErrorCodes } from "./errors.generated.js";
+import { nameOf } from "./picture-name.js";
 
 /** Urls that name their kind, before `?` or `#`. */
 const BITMAP = /^data:image\/(?!svg)|^(?!data:)[^?#]*\.(png|jpe?g|webp|gif|avif)(?=[?#]|$)/i;
-const SVG = /^data:image\/svg\+xml|^(?!data:)[^?#]*\.svg(?=[?#]|$)/i;
+export const SVG = /^data:image\/svg\+xml|^(?!data:)[^?#]*\.svg(?=[?#]|$)/i;
 /** A number and its unit: not `%`, not `auto`. */
 const LENGTH = /^\s*\+?(\d*\.)?\d+(e[+-]?\d+)?[a-z]*\s*$/i;
 
@@ -100,7 +101,7 @@ async function repair(image: HTMLImageElement, target: URL, url: string): Promis
       : "its root cannot be read";
     throw new GwenError(
       RendererErrorCodes.IMAGE_LOAD_FAILED,
-      `The picture "${url}" cannot be loaded: it is an SVG and ${why}.`,
+      `The picture "${nameOf(url)}" cannot be loaded: it is an SVG and ${why}.`,
       {
         cause,
         hint: __GWEN_DEV__
@@ -120,7 +121,7 @@ export async function checkSize(image: HTMLImageElement, target: URL, url: strin
   if (image.naturalWidth === 0 || image.naturalHeight === 0) {
     throw new GwenError(
       RendererErrorCodes.IMAGE_LOAD_FAILED,
-      `The picture "${url}" cannot be loaded: its size is 0.`,
+      `The picture "${nameOf(url)}" cannot be loaded: its size is 0.`,
     );
   }
 }

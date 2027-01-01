@@ -824,7 +824,7 @@ Cause. Un service renderer a échoué à `runConformanceTests`, `runSurfaceConfo
 
 ### RENDERER:IMAGE_LOAD_FAILED {#renderer-image-load-failed}
 
-Cause. `pictureOf` n'a pas pu charger une image : une mauvaise url, un fichier qui n'est pas une image, ou un serveur d'une autre origine qui n'autorise pas le jeu. Fix. Vérifiez l'url du message. Un serveur d'une autre origine doit envoyer `Access-Control-Allow-Origin`.
+Cause. `pictureOf` n'a pas pu charger une image : une mauvaise url, un fichier qui n'est pas une image, ou un serveur d'une autre origine qui n'autorise pas le jeu. Ou il a refusé un SVG sans taille qui ne peut pas être lu ou réparé, ou une image dont la taille est 0. Fix. Vérifiez l'url du message. Un serveur d'une autre origine doit envoyer `Access-Control-Allow-Origin`. Pour un SVG, écrivez `width` et `height` dans sa racine ; sinon autorisez le fichier dans `connect-src` et `data:` dans `img-src` de votre CSP.
 
 ### RENDERER:COLOR_INVALID {#renderer-color-invalid}
 

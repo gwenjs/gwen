@@ -15,6 +15,7 @@ const ALLOW: Readonly<Record<string, string>> = {
   ScreenPlugin: "plugin factory, named after the plugin",
   checkHexColor: "development check of a value, not a composable",
   forgetPicture: "takes the engine as its first argument, not a composable",
+  getPictureName: "a short name of a picture url, for a message, not a composable",
   indexedDbStorage: "SaveStorage factory, named after the store it keeps texts in",
   pictureOf: "takes the engine as its first argument, not a composable",
   StaticSizeProvider: "size provider factory, named after the provider",

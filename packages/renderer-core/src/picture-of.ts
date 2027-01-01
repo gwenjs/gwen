@@ -2,7 +2,8 @@
 import { createEngineLocal } from "#gwen/core";
 import { GwenError, type AssetRef, type GwenPluginEngine } from "@gwenjs/schema";
 import { RendererErrorCodes } from "./errors.generated.js";
-import { checkSize } from "./svg-size.js";
+import { nameOf } from "./picture-name.js";
+import { checkSize, SVG } from "./svg-size.js";
 
 /** One picture file of one engine. */
 export interface Picture {
@@ -37,11 +38,12 @@ function load(url: string, forget: () => void): Picture {
         if (cause instanceof GwenError) throw cause;
         throw new GwenError(
           RendererErrorCodes.IMAGE_LOAD_FAILED,
-          `The picture "${url}" cannot be loaded.`,
+          `The picture "${nameOf(url)}" cannot be loaded.`,
           {
             cause,
             hint: __GWEN_DEV__
-              ? "Check the url. A server of another origin must send Access-Control-Allow-Origin."
+              ? "Check the url. A server of another origin must send Access-Control-Allow-Origin." +
+                (SVG.test(url) ? " Save an SVG in UTF-8, or name its encoding in its prolog." : "")
               : undefined,
           },
         );
@@ -59,9 +61,9 @@ function load(url: string, forget: () => void): Picture {
  * another `key` changes nothing, and each engine has its own pictures.
  *
  * A picture that cannot be loaded rejects `ready` with `RENDERER:IMAGE_LOAD_FAILED`: the url is in
- * the message and the browser error is its `cause`. The engine forgets the url: the next
- * `pictureOf` is a new object and a new request. The old object stays failed. The loader never
- * tries again alone.
+ * the message and the browser error is its `cause`. A `data:` url is named short there, see
+ * `getPictureName`. The engine forgets the url: the next `pictureOf` is a new object and a new
+ * request. The old object stays failed. The loader never tries again alone.
  *
  * A url of another origin is loaded with `crossOrigin = "anonymous"`, else a canvas and WebGL
  * refuse its pixels later. A url of the same origin gets no attribute, so a CSS picture of the
@@ -84,6 +86,12 @@ function load(url: string, forget: () => void): Picture {
  *
  * A picture with a natural width or height of 0 is refused too: `RENDERER:IMAGE_LOAD_FAILED`, with
  * no `cause`.
+ *
+ * Known limit: an SVG in UTF-16 with no size is not repaired. It stays 300 by 150, with no message.
+ * Save it in UTF-8.
+ *
+ * Known limit: a `<?xml-stylesheet?>` before the root is lost when the file is repaired. Put the
+ * style in the root, or write a size.
  *
  * @throws {GwenError} `CORE:ENGINE_DISPOSED` after `engine.stop()`.
  */

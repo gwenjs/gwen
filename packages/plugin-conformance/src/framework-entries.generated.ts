@@ -799,6 +799,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "createCanvasBox",
     "defineRendererService",
     "forgetPicture",
+    "getPictureName",
     "indexedDbStorage",
     "pictureOf",
     "readCameraPose",

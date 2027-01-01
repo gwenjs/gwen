@@ -20,7 +20,7 @@ export const RendererErrorCodes = {
   MOUNT_FAILED: "RENDERER:MOUNT_FAILED",
   /** A renderer service failed `runConformanceTests`, `runSurfaceConformance` or `runSurfacePluginConformance`. */
   CONFORMANCE_FAILED: "RENDERER:CONFORMANCE_FAILED",
-  /** `pictureOf` could not load a picture: a wrong url, a file that is not a picture, or a server of another origin that does not allow the game. */
+  /** `pictureOf` could not load a picture: a wrong url, a file that is not a picture, or a server of another origin that does not allow the game. Or it refused an SVG with no size that cannot be read or repaired, or a picture whose size is 0. */
   IMAGE_LOAD_FAILED: "RENDERER:IMAGE_LOAD_FAILED",
   /** `checkHexColor` was given a text that is not a hex colour. Thrown in development only. */
   COLOR_INVALID: "RENDERER:COLOR_INVALID",
