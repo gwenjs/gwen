@@ -223,7 +223,7 @@ function unitAt(list: readonly Unit[], at: number): Unit | undefined {
 }
 
 /** A name that is not a read of a binding: a member, a key or a label. */
-function isNameOnly(node: Node, parent: Node): boolean {
+export function isNameOnly(node: Node, parent: Node): boolean {
   if (parent.type === "MemberExpression") return parent.property === node && !parent.computed;
   if (parent.type === "Property") {
     return parent.key === node && !parent.computed && !parent.shorthand;

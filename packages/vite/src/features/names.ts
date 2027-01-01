@@ -54,6 +54,18 @@ export interface DeclaredRule {
   readonly place?: true;
 }
 
+/**
+ * Marks a use of a `defineScene` that passes on the parameter `index` of the function `binding`
+ * (`pass-on.ts`). `tied: false`: the uses as read. `tied: true`: what stays once the calls of the
+ * function are read in its place.
+ */
+export interface Tie {
+  readonly kind: "options";
+  readonly binding: string;
+  readonly index: number;
+  readonly tied: boolean;
+}
+
 /** One use of a feature in a module. */
 export interface FeatureUse {
   readonly feature: string;
@@ -68,6 +80,8 @@ export interface FeatureUse {
   readonly quiet?: true;
   /** In a package module, when the use counts. None: always. */
   readonly reach?: Reach;
+  /** Only when the caller of the scan asks for marks. */
+  readonly tie?: Tie;
 }
 
 const SCENE_FEATURES = [

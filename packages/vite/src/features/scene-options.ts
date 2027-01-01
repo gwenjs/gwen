@@ -4,6 +4,7 @@
  * An argument the scan cannot read turns every option flag on, marked `doubt`.
  */
 import type { Node } from "oxc-parser";
+import type { Tie } from "./names.js";
 
 /** The four scene options a `defineScene` call can turn on. */
 export const SCENE_OPTION_FEATURES: readonly string[] = [
@@ -23,6 +24,8 @@ export interface Found {
   readonly quiet?: true;
   /** A doubt on the name itself: a sure use of the feature on the same line replaces it. */
   readonly guess?: boolean;
+  /** See `FeatureUse.tie`. */
+  readonly tie?: Tie;
 }
 
 /** The text of a string literal or of a template with no expression. Null for anything else. */
@@ -96,9 +99,14 @@ const OPTION_WHAT: Readonly<Record<string, string>> = {
 
 /**
  * The flags the options of one call turn on: the third argument of `defineScene`, or the one at
- * `at` of a definer the notes name `callee`.
+ * `at` of a definer the notes name `callee`. `skips`: what only passes on the options of a caller.
  */
-export function sceneOptionUses(call: Node, at = 2, callee = "defineScene"): Found[] {
+export function sceneOptionUses(
+  call: Node,
+  at = 2,
+  callee = "defineScene",
+  skips?: (node: Node) => boolean,
+): Found[] {
   if (call.type !== "CallExpression") return [];
   const head = call.arguments.slice(0, at + 1);
   const spread = head.find((argument) => argument.type === "SpreadElement");
@@ -106,12 +114,13 @@ export function sceneOptionUses(call: Node, at = 2, callee = "defineScene"): Fou
   const argument = head[at];
   if (argument === undefined) return [];
   const options = unwrapped(argument);
-  if (isUndefined(options) || isLiteral(options, null)) return [];
+  if (isUndefined(options) || isLiteral(options, null) || skips?.(options) === true) return [];
   if (options.type !== "ObjectExpression") {
     return doubts(options, `\`${callee}\` options that are not an object literal`);
   }
   const found: Found[] = [];
   for (const property of options.properties) {
+    if (skips?.(property) === true) continue;
     if (property.type === "SpreadElement") {
       return doubts(property, `\`${callee}\` options from a spread`);
     }
