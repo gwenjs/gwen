@@ -86,107 +86,100 @@ export function exportsOf(program: Program, read: boolean): Exports {
 
 type Modules = ReadonlyMap<string, LinkedModule>;
 
-/** The way from an exported name to the binding it is. */
-interface Chain {
-  /** The module and the binding. */
-  readonly binding: string;
-  /** The exported names on the way, each with its module. */
-  readonly names: readonly (readonly [id: string, name: string])[];
-  readonly takes: readonly Take[];
-}
+/** A module and a name it exports, or with a leading `\0` a binding it declares. */
+type Named = readonly [id: string, name: string];
 
 const key = (id: string, name: string): string => `${id}\0${name}`;
 
-function follow(
-  modules: Modules,
-  id: string | undefined,
-  name: string,
-  seen: Set<string>,
-): Chain | undefined {
-  if (id === undefined || seen.has(key(id, name))) return undefined;
-  seen.add(key(id, name));
-  const module = modules.get(id);
-  if (module?.exports === undefined) return undefined;
-  const { takes, stars } = module.takes;
-  const through = (source: string, asked: string, take?: Take): Chain | undefined => {
-    const next = follow(modules, module.targets.get(source), asked, new Set(seen));
-    return (
-      next && {
-        binding: next.binding,
-        names: [...next.names, [id, name]],
-        takes: take ? [...next.takes, take] : next.takes,
-      }
-    );
-  };
-  const to = module.exports.names.get(name);
-  if (to !== undefined) {
-    const take = takes.find((one) => (typeof to === "number" ? one.at === to : one.local === to));
-    if (take) return take.name === null ? undefined : through(take.source, take.name, take);
-    if (typeof to === "number") return undefined;
-    return { binding: key(id, to), names: [[id, name]], takes: [] };
+/** `from` and all that `next` leads to, each once: a cycle ends. */
+function reached(from: Named, next: (one: Named) => readonly Named[]): readonly Named[] {
+  const found = new Map([[key(...from), from]]);
+  for (const one of found.values()) for (const to of next(one)) found.set(key(...to), to);
+  return [...found.values()];
+}
+
+/** The modules `export *` passes on. */
+const starsOf = ({ takes, targets }: LinkedModule): string[] =>
+  takes.stars.flatMap((star) => targets.get(star) ?? []);
+
+const add = <T>(map: Map<string, T[]>, at: string, one: T) =>
+  map.get(at)?.push(one) ?? map.set(at, [one]);
+
+/** The links between the names, both ways, read once. */
+function linksOf(modules: Modules) {
+  /** By exported name, what it is an own export or a take of, and that take. */
+  const froms = new Map<string, { from: Named[]; take: Take | undefined }>();
+  const backs = new Map<string, Named[]>();
+  const starred = new Map<string, string[]>();
+  for (const [id, module] of modules) {
+    if (module.exports === undefined) continue;
+    const taken = new Map<string | number, Take>();
+    for (const one of module.takes.takes) taken.set(one.at, one).set(one.local ?? one.at, one);
+    for (const [name, to] of module.exports.names) {
+      const take = taken.get(to);
+      const source = take ? module.targets.get(take.source) : id;
+      const asked = take ? take.name : typeof to === "string" ? `\0${to}` : null;
+      if (source === undefined || asked === null) continue;
+      froms.set(key(id, name), { from: [[source, asked]], take });
+      add<Named>(backs, key(source, asked), [id, name]);
+    }
+    for (const target of starsOf(module)) add(starred, target, id);
   }
-  if (name === "default") return undefined;
-  const found = stars.flatMap((source) => through(source, name) ?? []);
-  const [first] = found;
-  if (first === undefined || found.some((one) => one.binding !== first.binding)) return undefined;
-  return {
-    binding: first.binding,
-    names: found.flatMap((one) => one.names),
-    takes: found.flatMap((one) => one.takes),
+  /** One step to the binding. By `export *`, one for each star: they may not agree. */
+  const down = ([id, name]: Named): readonly Named[] => {
+    const module = modules.get(id);
+    if (name.startsWith("\0") || module?.exports === undefined) return [];
+    if (module.exports.names.has(name)) return froms.get(key(id, name))?.from ?? [];
+    return name === "default" ? [] : starsOf(module).map((target) => [target, name]);
   };
+  /** One step from the binding. */
+  const up = ([id, name]: Named): readonly Named[] => {
+    const named = backs.get(key(id, name)) ?? [];
+    if (name === "default" || name.startsWith("\0")) return named;
+    const passed = starred.get(id)?.filter((by) => !modules.get(by)?.exports?.names.has(name));
+    return [...named, ...(passed ?? []).map((by): Named => [by, name])];
+  };
+  return { froms, down, up };
 }
 
-/** Every name the module `id` exports, by its stars too. */
-function exportedBy(modules: Modules, id: string | undefined, seen = new Set<string>()): string[] {
-  const module = id === undefined || seen.has(id) ? undefined : modules.get(id);
-  if (id === undefined || module === undefined) return [];
-  seen.add(id);
-  const passed = module.takes.stars.flatMap((source) =>
-    exportedBy(modules, module.targets.get(source), seen).filter((name) => name !== "default"),
-  );
-  return [...(module.exports?.names.keys() ?? []), ...passed];
-}
-
-/** True when every use of the binding of `chain` is the calls the definers read. */
+/** True when every use of the binding `end` is the calls the definers read. */
 function isTied(
   modules: Modules,
   entries: ReadonlySet<string>,
   definers: readonly SceneDefiner[],
-  { binding, names, takes }: Chain,
+  { froms, up }: ReturnType<typeof linksOf>,
+  way: readonly Named[],
+  end: Named,
 ): boolean {
-  const own = new Set(names.map(([id, name]) => key(id, name)));
-  const links = new Set(takes);
-  const is = (id: string | undefined, name: string): boolean =>
-    follow(modules, id, name, new Set())?.binding === binding;
-  /** True when `id` gives the function by a name that is not on the way to the definer. */
-  const strays = (id: string): boolean =>
-    exportedBy(modules, id).some((name) => !own.has(key(id, name)) && is(id, name));
-
-  // The modules that give it to the definer: no other name of it, and no other read of it.
+  /** By module, the names that give the function. An ambiguous one is among them: a doubt. */
+  const given = new Map<string, Set<string>>();
+  for (const [id, name] of reached(end, up)) {
+    if (!name.startsWith("\0")) given.set(id, (given.get(id) ?? new Set()).add(name));
+  }
+  /** The names on the way from the definer to the function. */
+  const names = way.filter(([id, name]) => given.get(id)?.has(name));
+  const own = new Set(names.map((one) => key(...one)));
+  const links = new Set(names.map((one) => froms.get(key(...one))?.take));
+  const strays = (id: string) => [...(given.get(id) ?? [])].some((n) => !own.has(key(id, n)));
+  if ([...entries, ...new Set(names.map(([id]) => id))].some(strays)) return false;
   for (const [id, name] of names) {
     const exports = modules.get(id)?.exports;
     // An entry on the way is imported from outside, where nothing is read.
-    if (exports?.used === undefined || entries.has(id) || strays(id)) return false;
+    if (exports?.used === undefined || entries.has(id)) return false;
     const local = exports.names.get(name);
     if (typeof local === "string" && exports.used.has(local)) return false;
   }
-  if ([...entries].some(strays)) return false;
-  for (const { takes: taken, targets, exports } of modules.values()) {
+  for (const { takes, targets, exports } of modules.values()) {
     const exported = new Set(exports?.names.values());
-    for (const take of taken.takes) {
-      if (links.has(take)) continue;
-      const target = targets.get(take.source);
-      const asked = take.name === null ? exportedBy(modules, target) : [take.name];
-      const hits = asked.filter((name) => is(target, name));
-      if (hits.length === 0) continue;
+    for (const take of takes.takes) {
+      const set = links.has(take) ? undefined : given.get(targets.get(take.source) ?? "");
+      if (set === undefined) continue;
       // An import a definer reads the calls of, that does not leave its module. No `eval` there:
       // it can call the function unread.
-      const read =
-        exports?.used !== undefined &&
-        take.local !== undefined &&
-        !exported.has(take.local) &&
-        hits.every((name) => definers.some((one) => one.from === take.source && one.call === name));
-      if (!read) return false;
+      const read = exports?.used && take.local !== undefined && !exported.has(take.local);
+      for (const name of take.name === null ? set : set.has(take.name) ? [take.name] : []) {
+        if (!read || !definers.some((d) => d.from === take.source && d.call === name)) return false;
+      }
     }
   }
   return true;
@@ -202,16 +195,21 @@ export function tieOf(
   files: DefinerFiles,
 ): (id: string, use: FeatureUse) => boolean {
   const definers = [...files.keys()];
+  const links = linksOf(modules);
   const chains = [...files].flatMap(([definer, file]) => {
-    const chain = follow(modules, file, definer.call, new Set());
-    return chain ? [{ definer, chain }] : [];
+    const way = reached([file, definer.call], links.down);
+    const [end, other] = way.filter(([, name]) => name.startsWith("\0"));
+    // Two bindings: the name is ambiguous.
+    return end && !other ? [{ definer, way, end, binding: key(...end) }] : [];
   });
   /** By tied binding, the place of the parameter its definer reads. */
   const tied = new Map<string, number>();
-  for (const { definer, chain } of chains) {
+  for (const { definer, way, end, binding } of chains) {
     // Two definers of one function: the doubt stays.
-    if (chains.some((one) => one.chain !== chain && one.chain.binding === chain.binding)) continue;
-    if (isTied(modules, entries, definers, chain)) tied.set(chain.binding, definer.optionsAt);
+    if (chains.some((one) => one.way !== way && one.binding === binding)) continue;
+    if (isTied(modules, entries, definers, links, way, end)) {
+      tied.set(key(end[0], end[1].slice(1)), definer.optionsAt);
+    }
   }
   return (id, { tie }) =>
     tie === undefined || (tied.get(key(id, tie.binding)) === tie.index) === tie.tied;
