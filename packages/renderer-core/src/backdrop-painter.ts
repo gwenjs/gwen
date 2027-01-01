@@ -55,11 +55,22 @@ export interface BackdropPainter {
   draw(context: CanvasRenderingContext2D, view: BackdropView, backdrops: Iterable<Backdrop>): void;
   /** The cells of a map. */
   chunksOf(grid: TileGrid, source: HTMLImageElement, picture: TilePicture): BackdropGrid;
-  /** The cells of a picture of the scenery. */
+  /**
+   * The cells of a picture of the scenery.
+   * @throws {GwenError} `RENDERER:CANVAS_UNAVAILABLE` when the browser gives no canvas for the copies.
+   */
   copiesOf(source: HTMLImageElement, repeat?: SceneryLook["repeat"]): BackdropGrid;
   /** Gives everything back: the chunks, and the canvas of a camera that turns. */
   end(): void;
 }
+
+/** The browser gives no canvas. */
+const noCanvas = (message: string): GwenError =>
+  new GwenError(RendererErrorCodes.CANVAS_UNAVAILABLE, message, {
+    hint: __GWEN_DEV__
+      ? 'Use fewer or smaller canvases, a smaller ground, or no `repeat: "both"`.'
+      : undefined,
+  });
 
 /** It has something to draw, for now. */
 const isShown = ({ present, cells, style }: Backdrop): boolean =>
@@ -166,10 +177,7 @@ export function createBackdropPainter(): BackdropPainter {
     const side = Math.min(STRAIGHT, longest);
     straight ??= context.canvas.ownerDocument.createElement("canvas").getContext("2d") ?? undefined;
     if (straight === undefined) {
-      const error = new GwenError(
-        RendererErrorCodes.CANVAS_UNAVAILABLE,
-        "The browser gives no canvas for a camera that turns.",
-      );
+      const error = noCanvas("The browser gives no canvas for a camera that turns.");
       for (const backdrop of backdrops) backdrop.fail(error);
       return;
     }
@@ -209,17 +217,7 @@ export function createBackdropPainter(): BackdropPainter {
           const canvas = source.ownerDocument.createElement("canvas");
           [canvas.width, canvas.height] = [width * size, height * size];
           context = canvas.getContext("2d") ?? undefined;
-          if (!context) {
-            throw new GwenError(
-              RendererErrorCodes.CANVAS_UNAVAILABLE,
-              "The browser gives no canvas for the tiles.",
-              {
-                hint: __GWEN_DEV__
-                  ? 'Use fewer or smaller canvases, a smaller ground, or no `repeat: "both"`.'
-                  : undefined,
-              },
-            );
-          }
+          if (!context) throw noCanvas("The browser gives no canvas for the tiles.");
         }
         const from = [(tile % across) * size, Math.floor(tile / across) * size] as const;
         context.drawImage(source, ...from, size, size, column * size, row * size, size, size);
@@ -322,12 +320,7 @@ export function createBackdropPainter(): BackdropPainter {
         copies = source.ownerDocument.createElement("canvas");
         [copies.width, copies.height] = [width, height];
         const context = copies.getContext("2d");
-        if (!context) {
-          throw new GwenError(
-            RendererErrorCodes.CANVAS_UNAVAILABLE,
-            "The browser gives no canvas for the scenery.",
-          );
-        }
+        if (!context) throw noCanvas("The browser gives no canvas for the scenery.");
         context.drawImage(source, 0, 0, naturalWidth, naturalHeight);
         // What is there is drawn beside itself, then under itself: twice as much each time.
         for (let done = naturalWidth; done < width; done *= 2) context.drawImage(copies, done, 0);
