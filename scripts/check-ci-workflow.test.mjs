@@ -3087,6 +3087,7 @@ const STACK_CONDITIONS = [
   "inputs.stack && !inputs.stack-from-current-run",
   "inputs.stack && inputs.stack-from-current-run",
   "always() && inputs.stack",
+  "${{ !cancelled() && inputs.stack && inputs.repository == '' }}",
 ];
 
 // Escaped: the outer bash keeps "$PROFILE" as text, and the harness shell reads it from env.
@@ -3205,6 +3206,18 @@ test("plugin-conformance.yml builds before the check and passes --lockfile-base 
   const buildAt = run.indexOf('--cmd "pnpm build"');
   const checkAt = run.indexOf(STACK_CHECK_CMD);
   assert.equal(buildAt >= 0 && checkAt > buildAt, true);
+});
+
+test("the registry entry step ends the conformance job", () => {
+  const steps = jobSteps(jobBlock(readConformanceWorkflow(), "conformance"));
+  const found = steps.filter((step) => step.includes("registry-entry.mjs"));
+  assert.equal(found.length, 1);
+  const step = found[0] ?? "";
+  assert.equal(steps.at(-1), step);
+  assert.equal(stepIf(step), "${{ !cancelled() && inputs.stack && inputs.repository == '' }}");
+  assert.deepEqual(runTexts(step), [
+    'node .gwen-stack/scripts/stack/registry-entry.mjs --dir "$WORKDIR"',
+  ]);
 });
 
 test("plugin-conformance.yml skips the stack steps with stack false and installs from the lockfile", () => {
