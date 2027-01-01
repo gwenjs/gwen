@@ -27,6 +27,7 @@ export type {
 } from "./schema";
 
 export { useHook, onCleanup, withCleanup, defineHooks } from "./hooks";
+export { watchPause } from "./context/watch-pause";
 export { reportRejectedHook } from "./hooks/report-rejected-hook";
 export type { GwenHookable, HookHandlerMap, InferHooks } from "./hooks";
 

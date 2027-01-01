@@ -408,6 +408,45 @@ const hookName: "CORE:HOOK_NAME_INVALID" = CoreErrorCodes.HOOK_NAME_INVALID;
 
 **Description.** Objet des codes d'erreur levés par le moteur principal. Chaque valeur est sa clé préfixée par `CORE:`.
 
+### watchPause(scope, fn)
+
+**Signature:**
+```ts check
+import { watchPause } from "@gwenjs/core";
+import type { IGwenScope } from "@gwenjs/schema";
+
+const check: (scope: IGwenScope, fn: (paused: boolean) => void) => () => void = watchPause;
+```
+
+**Description.** Pour les auteurs de plugins. La fonction appelle `fn` avec la réponse « `scope` est en pause », tout de suite puis à chaque changement, jamais deux fois la même réponse de suite. Un `scope.state` qui vaut `covered` ou `asleep` ne dit rien d'une pause, et cette fonction la dit. Ce qui compte : un `pause()` du jeu, le pool d'un acteur, la pause d'un acteur pour un état de son `useStates()`, et une scène qui met ses systèmes en pause pendant qu'elle entre. Une scène modale et une scène endormie ne comptent pas : lisez `scope.state` pour elles. Une fois le scope terminé, `fn` n'est plus appelée. Une `fn` qui lève dès le premier appel n'est pas gardée, et l'appelant reçoit l'erreur. Une erreur plus tard part sur le bus d'erreurs en `CORE:PLUGIN_RUNTIME_ERROR`, et les autres observateurs sont quand même appelés. Un scope que GWEN n'a pas créé reçoit `scope.state === "dormant"` tout de suite, puis suit son `onStateChange` sur `active` et `dormant` seulement.
+
+**Retourne:** `() => void` — arrête les appels.
+
+**Exemple:**
+```ts run
+import assert from "node:assert/strict";
+import { watchPause } from "@gwenjs/core";
+import { defineSystem } from "@gwenjs/core/system";
+import { getCurrentScope } from "@gwenjs/kit";
+
+const heard: boolean[] = [];
+let pause = () => {};
+let resume = () => {};
+const Watcher = defineSystem("DocsApiWatchPause", () => {
+  const scope = getCurrentScope();
+  assert.ok(scope);
+  scope.onCleanup(watchPause(scope, (paused) => heard.push(paused)));
+  pause = () => scope.pause();
+  resume = () => scope.resume();
+});
+await engine.use(Watcher());
+
+pause();
+pause();
+resume();
+assert.deepEqual(heard, [false, true, false]);
+```
+
 ## Systèmes
 
 **Utilisation :**

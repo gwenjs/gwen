@@ -100,6 +100,7 @@ const SURFACE: Record<EntryName, Classification> = {
       asFullEngine: "narrows the plugin setup engine; takes that engine and needs no context",
       reportRejectedHook:
         "publishes a rejected callHook on the error bus; takes the engine explicitly",
+      watchPause: "takes the scope explicitly and returns a stop function",
     },
   },
   system: {
