@@ -191,6 +191,13 @@ describe("a follow target made or destroyed in an open chunk loop", () => {
     expect(engine.getComponent(xr, Camera)?.x).toBe(0);
     expect(events).toEqual([]);
     expect(logged).not.toHaveBeenCalled();
+
+    const asked = [engine.inject("transform:2d"), engine.inject("transform:3d")].map((reader) =>
+      vi.spyOn(reader, "has"),
+    );
+    await engine.advance(DT);
+    await engine.advance(DT);
+    for (const has of asked) expect(has).not.toHaveBeenCalled(); // no cost for a later frame
   });
 
   it("a target that waits while CameraSystem reads it fires no follow-lost and no log", async () => {
