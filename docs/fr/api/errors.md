@@ -469,6 +469,10 @@ Cause. Une déclaration de plugin a un `src` relatif (`./` ou `../`) qui ne dés
 ### VITE:PROJECT_ROOT_MISMATCH {#vite-project-root-mismatch}
 
 Cause. `gwen()` a lu sa liste de plugins Vite dans un dossier, `root` ou le dossier courant, et la racine Vite en est un autre qui a un plugin que Vite exécuterait : de `vite.plugins`, `kit.addVitePlugin` ou `kit.extendViteConfig`, une fois les promesses et les listes imbriquées résolues et `apply` lu. Ce plugin ne s'exécuterait pas : le build ou le serveur de dev s'arrête. Le message est `The Vite plugins were read from <folder>, not from the Vite root <root>: the plugins added in <root> do not run. Write gwen({ root: "<root>" }).` (`packages/vite/src/project-plugins.ts`). `vite preview` écrit seulement un avertissement, comme `gwen()` quand seul l'autre dossier a un plugin que Vite exécute. Fix. Écrivez `gwen({ root: "<root>" })` avec la racine Vite, ou lancez Vite depuis ce dossier.
+
+### VITE:PACKAGE_NOT_COMPILED {#vite-package-not-compiled}
+
+Cause. Niveau warn : le build continue. `vite build` ou le serveur de dev a lu un script d'un paquet installé dans lequel `gwenLibrary()` écrirait encore quelque chose (`packages/vite/src/pipeline/not-compiled.ts#notCompiled`). Le message est `The package "<name>" is not compiled. In your game it can lose a name in messages, the actors an actor needs, and a composable after `await`.` (`packages/vite/src/plugins/not-compiled.ts`). Il est dit une fois par paquet, pour chaque build et chaque démarrage du serveur de dev. Les paquets `@gwenjs/*` et les paquets liés depuis l'extérieur de `node_modules` ne sont pas lus. Fix. L'auteur du paquet le construit avec `gwenLibrary()` (https://gwenjs.github.io/gwen/kit/publish-a-kit). Dans un jeu, mettez le paquet à jour, ou prévenez son auteur.
 <!-- errors-table:end VITE -->
 
 ## @gwenjs/math

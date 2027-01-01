@@ -7,6 +7,7 @@ import { gwenHooksPlugin } from "./hooks.js";
 import { gwenLocalPluginsPlugin } from "./local-plugins.js";
 import { gwenLocalModulesPlugin } from "./local-modules.js";
 import { gwenDevStripPlugin } from "./dev-strip.js";
+import { gwenNotCompiledPlugin } from "./not-compiled.js";
 import { gwenReleaseGluePlugin } from "./release-glue.js";
 import { gwenEngineEntryPlugin } from "./engine-entry.js";
 import { gwenWasmModulesDtsPlugin } from "./wasm-modules-dts.js";
@@ -38,9 +39,12 @@ export { gwenDevStripPlugin, type GwenDevStripReport } from "./dev-strip.js";
 export { gwenEngineEntryPlugin } from "./engine-entry.js";
 export { gwenWasmModulesDtsPlugin, type WasmModulesDtsOptions } from "./wasm-modules-dts.js";
 
-/** What makes a production build of the game smaller than a dev one. */
+/**
+ * What `gwen()` checks and strips for a release: what makes a production build of the game smaller
+ * than a dev one, and the warning on an installed package that is not compiled, said in dev too.
+ */
 export function gwenReleasePlugins(): Plugin[] {
-  return [gwenDevStripPlugin(), gwenReleaseGluePlugin()];
+  return [gwenDevStripPlugin(), gwenReleaseGluePlugin(), gwenNotCompiledPlugin()];
 }
 
 /** Built-in units, minus the name units a `disableNameInjection` option turns off. */
