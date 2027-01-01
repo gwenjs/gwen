@@ -163,7 +163,8 @@ async function patternFiles(root: string, exportsValue: unknown): Promise<readon
           .split("*")
           .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"));
         // Every `*` of a target stands for the same text, the one of the subpath.
-        const tail = rest.length === 0 ? "" : `(.*)${rest.join("\\1")}`;
+        // The group keeps a digit that follows out of the back-reference: `\\13` is not `\\1`, `3`.
+        const tail = rest.length === 0 ? "" : `(.*)${rest.join("(?:\\1)")}`;
         return { key, match: new RegExp(`^${head}${tail}$`) };
       }),
     );
