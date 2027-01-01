@@ -36,18 +36,25 @@ function returned(witness: Witness): void {
   witnesses = [witness];
   witness.lost = remade = false;
   telling = true;
-  // Those of now: one who is made in a signal hears the next one.
-  for (const watch of Array.from(watches)) {
-    if (!watches.has(watch)) continue;
-    try {
-      watch.onEmptied();
-    } catch (error) {
-      // An old browser has no `reportError`.
-      (typeof reportError === "function" ? reportError : console.error)(error);
+  try {
+    // Those of now: one who is made in a signal hears the next one.
+    for (const watch of Array.from(watches)) {
+      if (!watches.has(watch)) continue;
+      try {
+        watch.onEmptied();
+      } catch (error) {
+        // With no `reportError`, thrown later: never swallowed.
+        if (typeof reportError === "function") reportError(error);
+        else
+          queueMicrotask(() => {
+            throw error;
+          });
+      }
     }
+  } finally {
+    telling = false;
+    giveBack();
   }
-  telling = false;
-  giveBack();
 }
 
 /** A browser that says when a 2D context is lost: drawn on, or it is not told. */
