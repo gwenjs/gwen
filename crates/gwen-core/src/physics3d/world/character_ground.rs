@@ -1,6 +1,6 @@
 //! What is under a character and just ahead of it.
 
-use super::character_cast::{contact, is_round, radius};
+use super::character_cast::{bottoms, contact, is_round};
 use super::*;
 
 /// The most upward contact under a character: unit normal out of the ground, world point on the
@@ -16,6 +16,11 @@ pub(super) struct Ground {
 }
 
 impl Ground {
+    /// Says whether `cc` can walk on it.
+    pub(super) fn walkable(&self, cc: &KinematicCharacterController) -> bool {
+        self.normal.y >= cc.max_slope_climb_angle.cos()
+    }
+
     /// The height where the ground is touched.
     pub(super) fn height(&self) -> f32 {
         self.point.y - self.normal.y * self.dist
@@ -115,27 +120,25 @@ pub(super) fn ground_under(
 
 /// How far a round `shape` that ends a move at `pose` is to go up, out of a static ground that is no
 /// box: parry's casts miss a big triangle, and its rays do not. What is straight under the centre of
-/// the round bottom is never nearer than its radius and `skin`. Under `least`, nothing.
+/// the round bottom of a part is never nearer than its radius and `skin`. Under `least`, nothing.
 pub(super) fn sunk(
     queries: &QueryPipeline,
     shape: &dyn Shape,
     pose: &Pose,
     (skin, least): (f32, f32),
 ) -> f32 {
-    let rest = radius(shape) + skin;
-    let mut centre = pose.translation;
-    centre.y = shape.compute_aabb(pose).mins.y + rest - skin;
     let curved = |_, c: &Collider| c.shape().as_cuboid().is_none();
     let mut grounds = QueryPipeline {
         filter: queries.filter.predicate(&curved),
         ..*queries
     };
     grounds.filter.flags |= QueryFilterFlags::ONLY_FIXED;
-    let down = rapier3d::parry::query::Ray::new(centre, -Vector::Y);
-    let under = grounds.cast_ray_and_get_normal(&down, rest - least, true);
-    under.map_or(0.0, |(_, hit)| match hit.time_of_impact > 0.0 {
-        true => rest - hit.time_of_impact,
-        false => 0.0,
+    bottoms(shape, pose).fold(0.0, |most, (centre, radius)| {
+        let rest = radius + skin;
+        let down = rapier3d::parry::query::Ray::new(centre, -Vector::Y);
+        let under = grounds.cast_ray_and_get_normal(&down, rest - least, true);
+        let under = under.filter(|(_, hit)| hit.time_of_impact > 0.0);
+        most.max(under.map_or(0.0, |(_, hit)| rest - hit.time_of_impact))
     })
 }
 

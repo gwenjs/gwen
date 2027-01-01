@@ -211,12 +211,12 @@ impl Climber<'_> {
     }
 
     /// Takes the character at `at` along the level move `level`. The support that carries it is at
-    /// the height `floor`, and is `flat` when nothing there needs a fall. `fall` is how far down the
-    /// frame goes.
+    /// the height `floor`, and is `flat` when nothing there needs a fall. With no `carried`, nothing
+    /// carries it and no step is one. `fall` is how far down the frame goes.
     pub(super) fn climb(
         &self,
         at: &Pose,
-        (floor, flat): (f32, bool),
+        (floor, flat, carried): (f32, bool, bool),
         level: Vector,
         fall: f32,
     ) -> Climb {
@@ -246,6 +246,7 @@ impl Climber<'_> {
                 }
                 Ahead::Face => break,
                 Ahead::Wall => {}
+                Ahead::Step(_) if !carried => {}
                 Ahead::Step(top) if into < BESIDE * way.length() => {
                     beside = beside.or(Some((way, top, hit)));
                 }
