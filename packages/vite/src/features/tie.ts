@@ -25,9 +25,7 @@ export interface Exports {
 
 /** The names a declaration declares. */
 function declaredNames(node: Node): string[] {
-  if (node.type === "VariableDeclaration") {
-    return node.declarations.flatMap((one) => namesOf(one.id));
-  }
+  if (node.type === "VariableDeclaration") return node.declarations.flatMap((d) => namesOf(d.id));
   const named = node.type === "FunctionDeclaration" || node.type === "ClassDeclaration";
   return named ? [node.id?.name ?? "default"] : namesOf(node);
 }
@@ -67,9 +65,7 @@ function usedOf(program: Program): ReadonlySet<string> | undefined {
         (node.type === "ExportDefaultDeclaration" && node.declaration.type === "Identifier");
       if (exported) this.skip();
       if ("id" in node && node.id) declarations.add(node.id);
-      if (node.type === "CallExpression") {
-        evaluated ||= calledName(unwrapped(node.callee)) === "eval";
-      }
+      evaluated ||= node.type === "CallExpression" && calledName(unwrapped(node.callee)) === "eval";
       if (node.type !== "Identifier" || parent === null) return;
       if (declarations.has(node) || isNameOnly(node, parent)) return;
       const binding = scope.declarationAt(node.start);
@@ -169,7 +165,8 @@ function isTied(
   // The modules that give it to the definer: no other name of it, and no other read of it.
   for (const [id, name] of names) {
     const exports = modules.get(id)?.exports;
-    if (exports?.used === undefined || strays(id)) return false;
+    // An entry on the way is imported from outside, where nothing is read.
+    if (exports?.used === undefined || entries.has(id) || strays(id)) return false;
     const local = exports.names.get(name);
     if (typeof local === "string" && exports.used.has(local)) return false;
   }

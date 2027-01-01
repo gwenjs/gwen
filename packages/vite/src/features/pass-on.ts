@@ -105,11 +105,11 @@ function only(found: readonly (string | null)[], params: readonly string[]): str
   return names.size === 1 && name !== null ? name : undefined;
 }
 
-/** True when `node` gives `name` another meaning in it: a `catch` of it, a block with its class. */
+/** True when `name` is another thing in `node`: its `catch`, its own name, a class of a block. */
 function shadows(node: Node, name: string): boolean {
-  if (node.type === "CatchClause") {
-    return node.param?.type === "Identifier" && node.param.name === name;
-  }
+  const named = node.type === "ClassExpression" || node.type === "FunctionExpression";
+  const given = node.type === "CatchClause" ? node.param : named ? node.id : null;
+  if (given?.type === "Identifier") return given.name === name;
   const body = "body" in node && Array.isArray(node.body) ? node.body : [];
   const held = node.type === "SwitchStatement" ? node.cases.flatMap((one) => one.consequent) : body;
   return held.some((one) => one.type === "ClassDeclaration" && one.id?.name === name);
@@ -159,21 +159,25 @@ export function passedOn(call: Node, parents: Parents): PassedOn | undefined {
   // A function expression that names itself can call itself with anything.
   const own = around.type === "FunctionExpression" ? around.id?.name : undefined;
   let kept = true;
+  /** Beside the call: what is done to `name` in them is not done to the parameter. */
+  const aside: Node[] = [];
   walk(around, {
     enter(node, parent) {
       if (node.type === "CallExpression" && calledName(unwrapped(node.callee)) === "eval") {
         kept = false;
       }
       if (shadows(node, name)) {
-        // Around the call, what it passes on is not the parameter. Beside it, nothing of it is.
+        // Around the call, what it passes on is not the parameter.
         if (node.start <= call.start && call.end <= node.end) kept = false;
         // The value a `switch` reads is outside its block.
-        else if (node.type !== "SwitchStatement") this.skip();
+        else if (node.type !== "SwitchStatement") aside.push(node);
       }
       if (node.type !== "Identifier" || node === param || node === whole) return;
       if (parent === null || parent === around || isNameOnly(node, parent)) return;
       if (node.name === "arguments" || node.name === own) kept = false;
-      if (node.name === name && !isRead(node, parents, whole !== undefined)) kept = false;
+      if (node.name !== name || aside.some((one) => one.start <= node.start && node.end <= one.end))
+        return;
+      if (!isRead(node, parents, whole !== undefined)) kept = false;
     },
   });
   if (!kept) return undefined;
