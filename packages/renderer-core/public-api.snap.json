@@ -20,6 +20,7 @@
       "UnavailableCameraError",
       "UnknownLayerError",
       "checkHexColor",
+      "createBackdropPainter",
       "createCanvasBox",
       "defineRendererService",
       "forgetPicture",
@@ -44,7 +45,11 @@
       "writeViewportRect"
     ],
     "types": [
+      "Backdrop",
+      "BackdropCell",
       "BackdropCells",
+      "BackdropGrid",
+      "BackdropPainter",
       "BackdropView",
       "CameraManager",
       "CameraPose",

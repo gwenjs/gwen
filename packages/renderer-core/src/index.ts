@@ -110,6 +110,13 @@ export {
   type BackdropCells,
 } from "./backdrop.js";
 export { getTileGridFault, getBackdropTile, type TilePicture } from "./backdrop-tiles.js";
+export {
+  createBackdropPainter,
+  type Backdrop,
+  type BackdropCell,
+  type BackdropGrid,
+  type BackdropPainter,
+} from "./backdrop-painter.js";
 
 // ── ScreenPlugin ─────────────────────────────────────────────────────────────
 export {

@@ -172,6 +172,18 @@
       }
     },
     {
+      "name": "CANVAS_UNAVAILABLE",
+      "kind": "error",
+      "en": {
+        "cause": "The browser gave no 2D canvas to draw a backdrop on.",
+        "fix": "Use fewer or smaller canvases, a smaller ground, or no `repeat: \"both\"`."
+      },
+      "fr": {
+        "cause": "Le navigateur n'a donné aucun canvas 2D pour dessiner un décor.",
+        "fix": "Utilisez moins de canvas ou des canvas plus petits, un sol plus petit, ou pas de `repeat: \"both\"`."
+      }
+    },
+    {
       "name": "SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE",
       "kind": "error",
       "const": "ScreenErrorCodes",

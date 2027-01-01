@@ -26,6 +26,8 @@ export const RendererErrorCodes = {
   COLOR_INVALID: "RENDERER:COLOR_INVALID",
   /** `getTileGridFault` found a fault in a map of tiles, or in the size of its picture: in development only. Or a map has too many tiles for the graphics card: a renderer with this limit (three.js) tells it, in production too, and nothing of this map is drawn. */
   TILES_INVALID: "RENDERER:TILES_INVALID",
+  /** The browser gave no 2D canvas to draw a backdrop on. */
+  CANVAS_UNAVAILABLE: "RENDERER:CANVAS_UNAVAILABLE",
 } as const;
 
 export const ScreenErrorCodes = {
