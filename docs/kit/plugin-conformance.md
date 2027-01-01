@@ -390,7 +390,7 @@ A renderer of `#gwen/backdrop` runs this suite. Today it has its page only: you 
 
 Make a test app like that of the drawing suite, in its own folder, with no `under.ts` and no `cover.ts`. Its config brings the module that implements `backdrop`. In `src/scenes/main.ts`, the content of the main scene is `backdropPage(backdrop)`: `backdrop` is `import * as backdrop from "#gwen/backdrop"`, and `backdropPage` comes from `@gwenjs/plugin-conformance/backdrop-page`.
 
-In the page, `globalThis.__gwenBackdrop(name)` shows one step: `map-0.75`, `map-1`, `map-1.5` or `map-2`, named after its zoom. Each draws the same map of tiles with `useTiles`, hard pixels, and writes a camera at a whole place at each step of the game. It answers `true` once the camera has been through two steps and a frame is drawn, and `false` for another name. It does not wait for the picture of the map.
+In the page, `globalThis.__gwenBackdrop(name)` shows one step: `map-0.75`, `map-1`, `map-1.5` or `map-2`, named after its zoom. Each draws the same map of tiles with `useTiles`, hard pixels, and writes a camera at a whole place at each step of the game. It answers `true` once the camera has been through two steps and a frame is drawn, and `false` for another name. It also answers `false` when the scene leaves before those two steps. It does not wait for the picture of the map.
 
 ## Errors {#errors}
 

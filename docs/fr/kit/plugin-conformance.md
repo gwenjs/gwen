@@ -390,7 +390,7 @@ Un renderer de `#gwen/backdrop` lance cette suite. Elle n'a aujourd'hui que sa p
 
 Faites une application de test comme celle de la suite de dessin, dans son propre dossier, sans `under.ts` ni `cover.ts`. Sa config apporte le module qui implémente `backdrop`. Dans `src/scenes/main.ts`, le contenu de la scène principale est `backdropPage(backdrop)` : `backdrop` est `import * as backdrop from "#gwen/backdrop"`, et `backdropPage` vient de `@gwenjs/plugin-conformance/backdrop-page`.
 
-Dans la page, `globalThis.__gwenBackdrop(name)` montre une étape : `map-0.75`, `map-1`, `map-1.5` ou `map-2`, nommée d'après son zoom. Chacune dessine la même carte de tuiles avec `useTiles`, à pixels nets, et écrit une caméra à une place entière à chaque pas du jeu. La réponse est `true` quand la caméra a passé deux pas et qu'une image est dessinée, et `false` pour un autre nom. La page n'attend pas l'image de la carte.
+Dans la page, `globalThis.__gwenBackdrop(name)` montre une étape : `map-0.75`, `map-1`, `map-1.5` ou `map-2`, nommée d'après son zoom. Chacune dessine la même carte de tuiles avec `useTiles`, à pixels nets, et écrit une caméra à une place entière à chaque pas du jeu. La réponse est `true` quand la caméra a passé deux pas et qu'une image est dessinée, et `false` pour un autre nom. La réponse est aussi `false` quand la scène est quittée avant ces deux pas. La page n'attend pas l'image de la carte.
 
 ## Erreurs {#errors}
 

@@ -23,7 +23,8 @@ const cameraOf = (step: Step): CameraState => {
 
 interface Run {
   readonly step: Step;
-  readonly ready: () => void;
+  /** `false` when the actor leaves before its second step. */
+  readonly done: (shown: boolean) => void;
 }
 
 /**
@@ -32,8 +33,8 @@ interface Run {
  * @param backdrop - What `#gwen/backdrop` exports.
  */
 export function backdropPage({ useTiles }: BackdropEntry): () => void {
-  // The backdrop and the camera of a step leave with its actor.
-  const Shown = defineActor("backdrop-step", ({ step, ready }: Run) => {
+  // The backdrop of a step leaves with its actor. Its camera is then no longer written.
+  const Shown = defineActor("backdrop-step", ({ step, done }: Run) => {
     const cameras = tryUseEngine()?.inject("cameraManager");
     const camera = cameraOf(step);
     useTiles({ grid: GRID, image: SHEET, at: AT, pixelated: true });
@@ -41,19 +42,24 @@ export function backdropPage({ useTiles }: BackdropEntry): () => void {
     onAfterUpdate(() => {
       cameras?.set("main", camera);
       // A renderer blends the camera of the last two steps of the game: both have this one.
-      if (++updates === 2) ready();
+      if (++updates === 2) done(true);
     });
+    // Last, so that a factory that throws rejects the step. After `done(true)` it does nothing.
+    getCurrentScope()?.onCleanup(() => done(false));
   });
 
   return () => {
     const scene = getCurrentScope();
     const shown = useActor(Shown);
+    // A scene that has left spawns no actor.
+    let left = false;
     const show = async (step: string): Promise<boolean> => {
-      if (!isStep(step)) return false;
+      if (left || !isStep(step)) return false;
       shown.despawnAll();
-      await new Promise<void>((ready) => {
-        scene?.run(() => shown.spawn({ step, ready }));
+      const ran = await new Promise<boolean>((done) => {
+        scene?.run(() => shown.spawn({ step, done }));
       });
+      if (!ran) return false;
       await frames();
       return true;
     };
@@ -69,6 +75,9 @@ export function backdropPage({ useTiles }: BackdropEntry): () => void {
         },
       });
     });
-    onExit(() => shown.despawnAll());
+    onExit(() => {
+      left = true;
+      shown.despawnAll();
+    });
   };
 }
