@@ -21,7 +21,9 @@ import { getCurrentScope, GwenContextError, GwenContextErrorCodes } from "@gwenj
  * the next scene enters. The pool and the pause count at once, also during the sleep.
  *
  * Known limits: in dev, an actor that the game resumes while it waits in its pool is shown by a hot
- * reload, until its next release, when no modal scene is open or the actor has no component. With
+ * reload, until its next release, when no modal scene is open or the actor has no component. Also in
+ * dev, after a hot reload in the pool, the next acquire calls `show(true)` before `onReset` if the
+ * actor has no component, or if its scene slept at the reload with `sleepHides: false`. With
  * `sleepHides: false`, a system of a scene gets `false` then `true` at the wake: its scene pauses it
  * while it enters.
  *

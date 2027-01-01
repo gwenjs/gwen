@@ -365,6 +365,7 @@ export function useBadge(parent: HTMLElement): void {
 Limites connues :
 
 - En développement, un acteur que le jeu reprend avec `resume()` pendant qu'il attend dans son pool devient visible à un rechargement à chaud, jusqu'à sa prochaine libération, sans scène modale ouverte ou si l'acteur est sans composant.
+- En développement, après un rechargement à chaud dans le pool, l'acquisition suivante appelle `show(true)` avant `onReset` si l'acteur est sans composant, ou si sa scène dormait au rechargement avec `sleepHides: false`.
 - Avec `sleepHides: false`, un système d'une scène reçoit quand même `false` puis `true` au réveil : sa scène le met en pause pendant qu'elle entre.
 
 ## `HUD_TEXT_STYLE`
