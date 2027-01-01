@@ -389,6 +389,29 @@ const SAID_ROUND_FLOOR = [
     ],
   ],
 ] as const;
+/** What each guide says of a round 3D hero on triangles, and of the engine that no walk stops. */
+const SAID_NO_STOP = [
+  [
+    PAGES[0],
+    "## Slopes, steps, platforms, pushing in 3D",
+    [
+      "A capsule, a ball and a compound of them are cast against each triangle of a mesh and of a heightfield by exact geometry: they do not sink into it, and a large triangle does not stop the engine.",
+      "On flat and tilted meshes and flat heightfields of 50 and 500 m of half size, tilted by up to 44 degrees, on triangles of 1 to 1,000 m, none of 10,560 walks and falls ends more than 0.1 mm under the rest height, nor does any of 480 walks on uneven heightfields.",
+      "With a half size of 1,500 m, tilted by 40 degrees, on two triangles, a capsule or a compound that walks up can be held back: 86 of 240 walks of 2 s go less than half of the way asked, none on triangles of 10 m.",
+    ],
+    ["stop the engine, by a panic", "cut a large ground into smaller triangles"],
+  ],
+  [
+    PAGES[1],
+    "## Pentes, marches, plateformes, poussée en 3D",
+    [
+      "Une capsule, une boule et un composé des deux sont lancés contre chaque triangle d'un maillage et d'une carte de hauteurs par une géométrie exacte : ils ne s'y enfoncent pas, et un grand triangle n'arrête pas le moteur.",
+      "Sur des maillages plats et inclinés et des cartes de hauteurs plates de 50 et 500 m de demi-taille, inclinés de 44 degrés au plus, en triangles de 1 à 1000 m, aucun des 10 560 trajets et chutes ne finit à plus de 0.1 mm sous la hauteur de repos, ni aucun des 480 trajets sur des cartes de hauteurs en relief.",
+      "Avec une demi-taille de 1500 m, inclinée de 40 degrés, sur deux triangles, une capsule ou un composé qui monte peut être freiné : 86 trajets de 2 s sur 240 font moins de la moitié du chemin demandé, aucun en triangles de 10 m.",
+    ],
+    ["par une panique de la bibliothèque", "découpez un grand sol en triangles plus petits"],
+  ],
+] as const;
 /** What each guide says of how a round 3D hero climbs a step, the jump first. */
 const SAID_CLIMB = [
   [
@@ -729,6 +752,14 @@ describe("character controller guide", () => {
 
   it("says which floors hold a round 3D hero", () => {
     for (const [file, heading, said, gone] of SAID_ROUND_FLOOR) {
+      const section = sectionOf(file, heading);
+      for (const words of said) expect(section, file).toContain(words);
+      for (const words of gone) expect(section, file).not.toContain(words);
+    }
+  });
+
+  it("says no triangle stops the engine for a round 3D hero", () => {
+    for (const [file, heading, said, gone] of SAID_NO_STOP) {
       const section = sectionOf(file, heading);
       for (const words of said) expect(section, file).toContain(words);
       for (const words of gone) expect(section, file).not.toContain(words);
