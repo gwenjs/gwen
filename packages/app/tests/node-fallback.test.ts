@@ -155,6 +155,15 @@ const SHAPES: Readonly<Record<string, readonly [string, unknown]>> = {
     },
   ],
   "unicode.ts": ["export const café = 1;\nexport const π = 3;\n", { café: 1, π: 3 }],
+  "in.ts": [
+    'import * as ns from "./m.ts";\nexport const has = ["x" in ns, "__esModule" in ns, "no" in ns];\n' +
+      'export const callHas = async () => "default" in (await import("./m.ts"));\n',
+    { callHas: true, has: [true, true, false] },
+  ],
+  "quotes.ts": [
+    "const path = require('node:path');\nexport const s = path.posix.sep;\n",
+    { s: "/" },
+  ],
 };
 
 it.runIf(__GWEN_DEV__)("transformed shapes", { timeout: TIMEOUT }, () => {
@@ -218,4 +227,51 @@ it.runIf(__GWEN_DEV__)("two copies", { timeout: TIMEOUT }, () => {
   const root = folder({ "hard.ts": `export const v = 1;\n${HARD}` });
   const told = child({ run: "copies", root });
   expect(told).toEqual({ imported: 0, registered: 1, read: { v: 1 } });
+});
+
+it.runIf(__GWEN_DEV__)("unknown require", { timeout: TIMEOUT }, () => {
+  const root = folder({ "r.ts": `const n = "node:path";\nexport const p = require(n);\n${HARD}` });
+  const { errors } = child({ run: "errors", root, files: ["r.ts"] });
+  const message = errors?.["r.ts"]?.error?.message ?? "";
+  expect(message).toContain(join(root, "r.ts"));
+  expect(message).toContain("Write `import`");
+});
+
+it.runIf(__GWEN_DEV__)("angle-bracket cast", { timeout: TIMEOUT }, () => {
+  // In each file, the only syntax that Node refuses.
+  const casts = {
+    "number.ts": "export const v = <number>5;\n",
+    "const.ts": 'export default <const>["a"];\n',
+    "list.ts": "export function f(a: unknown) {\n  return <string[]>a;\n}\n",
+  };
+  const { errors } = child({ run: "errors", root: folder(casts), files: Object.keys(casts) });
+  expect(Object.values(errors ?? {}).map((each) => each.read ?? each.error?.message)).toEqual([
+    { v: 5 },
+    { default: ["a"] },
+    { f: "function" },
+  ]);
+});
+
+it.runIf(__GWEN_DEV__)("preloaded file saved", { timeout: TIMEOUT }, () => {
+  // Node asks nothing again for a module it holds: `named` and `deep` are read with the config.
+  const game = {
+    "package.json": '{ "type": "module", "imports": { "#named": "./named.ts" } }',
+    "gwen.config.ts": `import { n } from "#named";\nimport { s } from "./settings.ts";\n${HARD}export const all = [n, s];\n`,
+    "named.ts": "export const n = 5;\n",
+    "settings.ts": 'export { s } from "./deep.ts";\n',
+    "deep.ts": "export const s = 5;\n",
+  };
+  const seen = ["named.ts", "deep.ts"].map(
+    (saved) => child({ run: "preloaded", root: folder(game), files: [saved] }).read,
+  );
+  expect(seen).toEqual([
+    [
+      [5, 5],
+      [6, 5],
+    ],
+    [
+      [5, 5],
+      [5, 6],
+    ],
+  ]);
 });
