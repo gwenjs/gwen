@@ -243,6 +243,44 @@ The three renderers of `#gwen/backdrop` share these functions, so that they draw
 
 `writeBackdropOrigin`, `getBackdropEdge`, `writeBackdropCells` and `getBackdropTile` allocate nothing.
 
+`createBackdropPainter()` draws backdrops on a 2D canvas, so that canvas renderers draw alike. It knows no engine, no actor and no renderer: a renderer gives it each `Backdrop`.
+
+- `painter.chunksOf(grid, sheet, picture)` gives the cells of a map, drawn in chunks, each made the first time it is seen. With no 2D canvas, `fail` gets `RENDERER:CANVAS_UNAVAILABLE`.
+- `painter.sort(backdrops)` sorts them in place, back to front: `order`, then `rank`. Call it when one is added and when an `order` changes.
+- `painter.beginPicture()`: call it once before each picture. Past 64 MB of chunks, it gives back those seen the longest ago, never one of the last picture.
+- `painter.draw(context, view, backdrops)` draws them, the first one at the back.
+- `cells.free()` gives back the chunks of a map. Call it when its backdrop leaves.
+
+It does not turn a map yet: `view.angle` is ignored, and a turned view is drawn straight.
+
+### A renderer that uses the painter
+
+```ts check
+import { createBackdropPainter, type Backdrop, type BackdropView } from '@gwenjs/renderer-core'
+import type { TileGrid } from '@gwenjs/schema'
+
+export function mapRenderer(canvas: HTMLCanvasElement, grid: TileGrid, sheet: HTMLImageElement) {
+  const painter = createBackdropPainter()
+  const ref = { kind: 'image', key: 'sheet', url: sheet.src } as const
+  const size = { ref, width: sheet.naturalWidth, height: sheet.naturalHeight }
+  const cells = painter.chunksOf(grid, sheet, size)
+  const fail = (error: unknown) => console.error(error)
+  const backdrops: Backdrop[] = [{ rank: 0, smooth: false, style: {}, present: true, cells, fail }]
+  painter.sort(backdrops)
+
+  return {
+    render(view: BackdropView) {
+      const context = canvas.getContext('2d')
+      if (context === null) return
+      context.clearRect(0, 0, canvas.width, canvas.height)
+      painter.beginPicture()
+      painter.draw(context, view, backdrops)
+    },
+    stop: () => cells.free(),
+  }
+}
+```
+
 ### `createCanvasBox()`
 
 ```ts check
@@ -1141,6 +1179,7 @@ const RendererErrorCodes = {
   IMAGE_LOAD_FAILED:        'RENDERER:IMAGE_LOAD_FAILED',
   COLOR_INVALID:            'RENDERER:COLOR_INVALID',
   TILES_INVALID:            'RENDERER:TILES_INVALID',
+  CANVAS_UNAVAILABLE:       'RENDERER:CANVAS_UNAVAILABLE',
 } as const
 
 const shown: typeof Real = RendererErrorCodes

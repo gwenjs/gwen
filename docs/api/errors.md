@@ -838,6 +838,10 @@ Cause. `checkHexColor` was given a text that is not a hex colour. Thrown in deve
 
 Cause. `getTileGridFault` found a fault in a map of tiles, or in the size of its picture: in development only. Or a map has too many tiles for the graphics card: a renderer with this limit (three.js) tells it, in production too, and nothing of this map is drawn. Fix. Correct the map or the picture: the message names the first fault and its place, the hint gives the fix. Cut a map too big into several maps.
 
+### RENDERER:CANVAS_UNAVAILABLE {#renderer-canvas-unavailable}
+
+Cause. The browser gave no 2D canvas to draw a backdrop on. Fix. Use fewer or smaller canvases, a smaller ground, or no `repeat: "both"`.
+
 ### RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE {#renderer-screen-resize-observer-not-available}
 
 Cause. `ResizeObserver` is missing and no `sizeProvider` was set. Fix. Provide `screenSizeProvider` from a runtime plugin.
