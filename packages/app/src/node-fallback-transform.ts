@@ -4,8 +4,8 @@
  * Limit: a template inside a template is read as code. Its text can add a name that is `undefined`,
  * ask for a package, or be refused. No real export is lost.
  *
- * A `require` that the file declares at its top is `_require` in that text, and stays its own. One
- * that is a parameter of a function keeps its name: the file is refused.
+ * Only the `import`s of jiti are linked. A `require` that the file declares stays its own. Any other
+ * one throws when it runs, and so does `import x = require("…")`.
  */
 
 import { dirname } from "node:path";
@@ -27,10 +27,9 @@ const TEXT = new RegExp(
   [
     String.raw`\/\/[^\n]*|\/\*[\s\S]*?\*\/`,
     // What jiti writes for an `import`: `var _name = require("…")`, the same inside
-    // `_interopRequire…(`, and a bare `require("…");`. Any other call is one of the author.
+    // `_interopRequire…(`, and a bare `require("…");`.
     String.raw`(?<![\w$.])var (?<to>${NAME}) = (?<wrap>_interopRequire\w+\()?require\("(?<spec>(?:\\.|[^"\\])*)"\)`,
     String.raw`(?<=(?:^|[;}])\s*)require\("(?<bare>(?:\\.|[^"\\])*)"\);`,
-    String.raw`(?<written>(?<![\w$.])require\s*(?:\?\.\s*)?\((?![^()\n]*\)\s*\{))`,
     String.raw`Object\.keys\((?<star>${NAME})\)\.forEach\(function \(key\) \{if \(key === "default"`,
     String.raw`Object\.defineProperty\(exports, "(?<got>${NAME})", \{ enumerable: true, get: function \(\) \{return (?<from>${NAME})\.(?<prop>${NAME});\} \}\)`,
     String.raw`(?<![\w$.])exports\.(?<name>${NAME})(?= =(?!=))`,
@@ -94,13 +93,10 @@ export function transformed(file: string, source: string): string {
   let depth = 0;
   for (const { 0: text, index, groups = {} } of code.matchAll(TEXT)) {
     const { to, wrap, bare, star, got, from = "", prop = "", name, brace } = groups;
-    const spec = groups["spec"] ?? bare;
     if (groups["unknown"] !== undefined) throw unknown();
-    // A `var` of the author that is no `_name` of jiti.
-    const own = to !== undefined && wrap === undefined && !to.startsWith("_");
-    if (groups["written"] !== undefined || own || (spec !== undefined && depth > 0)) {
-      throw refusal(written);
-    }
+    // A `require` in a block, or in a `var` that is no `_name` of jiti, is one of the author.
+    const mine = depth > 0 || (to !== undefined && wrap === undefined && !to.startsWith("_"));
+    const spec = mine ? undefined : (groups["spec"] ?? bare);
     if (brace !== undefined) depth += brace === "{" ? 1 : -1;
     // The pattern of `export *` holds the `{` of its function.
     if (star !== undefined) depth += 1;
