@@ -1,0 +1,158 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, it } from "vitest";
+import { checkPluginPackage } from "@gwenjs/plugin-conformance";
+import { onBackdropPage, shown } from "./backdrop-harness.js";
+import {
+  editManifest,
+  fixtureOpener,
+  SLOW_TEST_MS,
+  writeDeep,
+  writeSource,
+} from "./helpers/fixture.js";
+import { importSpecifiers } from "./helpers/import-scan.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (file: string): string => readFileSync(path.join(root, file), "utf8");
+const openFixture = fixtureOpener();
+const ENTRY = "@gwenjs/plugin-conformance/backdrop-page";
+
+it(
+  "backdrop page entry",
+  async () => {
+    expect(JSON.parse(read("package.json"))).toHaveProperty(["exports", "./backdrop-page"], {
+      types: "./dist/backdrop-page.d.ts",
+      import: "./dist/backdrop-page.js",
+    });
+    expect(read("vite.config.ts")).toContain("src/backdrop-page.ts");
+    expect(JSON.parse(read("public-api.snap.json"))).toHaveProperty(
+      ["./backdrop-page", "values"],
+      ["backdropPage"],
+    );
+    expect(read("README.md")).toContain(`\`${ENTRY}\``);
+    expect(read("README.md")).toContain("### `./backdrop-page`");
+
+    // The entry is for tests: `src` may not import it.
+    const fixture = await openFixture();
+    await editManifest(fixture.root, (manifest) => {
+      manifest.devDependencies = { "@gwenjs/plugin-conformance": "*" };
+    });
+    const lines = `import { backdropPage } from "${ENTRY}";\nexport { backdropPage };\n`;
+    await writeSource(fixture.root, "src/a.ts", lines);
+    await writeDeep(fixture.root, "tests/backdrop.test.ts", lines);
+    const report = await checkPluginPackage({ root: fixture.root, profile: "plugin" });
+    const imports = report.findings
+      .filter((finding) => finding.code.startsWith("CONFORMANCE:IMPORT_"))
+      .map((finding) => `${finding.code} ${finding.file}:${finding.line}`);
+    expect(imports).toEqual(["CONFORMANCE:IMPORT_FOREIGN_PLUGIN src/a.ts:1"]);
+  },
+  SLOW_TEST_MS,
+);
+
+it("backdrop page error texts", () => {
+  const texts =
+    read("errors.table.json")
+      .split('"name": "IMPORT_FOREIGN_PLUGIN",')[1]
+      ?.split("\n")
+      .slice(1, 3) ?? [];
+  expect(texts).toHaveLength(2);
+  for (const text of texts) expect(text).toContain(`\`${ENTRY}\``);
+});
+
+it("backdrop page imports", () => {
+  const seen = new Set<string>();
+  const outside: string[] = [];
+  const reach = (file: string): void => {
+    expect(existsSync(path.join(root, file)), `${file} exists`).toBe(true);
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const specifier of importSpecifiers(read(file))) {
+      if (specifier.startsWith(".")) {
+        reach(path.join(path.dirname(file), specifier.replace(/\.js$/, ".ts")));
+      } else if (!/^(@gwenjs\/(kit|schema)|#gwen\/.+)$/.test(specifier)) {
+        outside.push(`${file}: ${specifier}`);
+      }
+    }
+  };
+  reach("src/backdrop-page.ts");
+  expect(outside).toEqual([]);
+});
+
+it("backdrop page map steps", () =>
+  onBackdropPage(async (game) => {
+    for (const [step, zoom, x, y] of [
+      ["map-0.75", 0.75, 0, 0],
+      ["map-1", 1, 16, -8],
+      ["map-1.5", 1.5, -35, 27],
+      ["map-2", 2, 101, -53],
+    ] as const) {
+      expect(await shown(game, step), step).toBe(true);
+      expect(game.live(), step).toEqual([
+        {
+          grid: {
+            tiles: expect.any(Array),
+            mapWidthTiles: 40,
+            mapHeightTiles: 30,
+            tileSizePx: 16,
+          },
+          image: {
+            kind: "image",
+            key: "backdrop-tiles",
+            url: expect.stringMatching(/^data:image\/png;base64,/),
+          },
+          at: [-320, -240],
+          pixelated: true,
+        },
+      ]);
+      const camera = { x, y, zoom, turn: 0 };
+      expect(game.camera(), step).toEqual(camera);
+      // The camera is written at each step of the game, not once.
+      game.move();
+      await game.step();
+      expect(game.camera(), step).toEqual(camera);
+    }
+  }));
+
+it("backdrop page waits two steps", () =>
+  onBackdropPage(async (game) => {
+    // Asked again, the same step waits again.
+    for (const step of ["map-2", "map-2"]) {
+      let answer: boolean | undefined;
+      const asked = game.show(step).then((known) => (answer = known));
+      await game.draw();
+      expect(answer).toBeUndefined();
+      await game.step();
+      await game.draw();
+      expect(answer).toBeUndefined();
+      await game.step();
+      expect(answer).toBeUndefined();
+      await game.draw();
+      expect(answer).toBe(true);
+      await asked;
+    }
+  }));
+
+it("backdrop page changes step", () =>
+  onBackdropPage(async (game) => {
+    for (const step of ["map-1", "map-2", "map-2"]) {
+      expect(await shown(game, step)).toBe(true);
+      expect(game.live()).toEqual([game.asked.at(-1)]);
+    }
+    expect(game.asked).toHaveLength(3);
+    const before = [game.live(), game.camera()];
+    // `toString` is a key of every object, not a step.
+    for (const unknown of ["nothing", "toString", ""]) {
+      expect(await shown(game, unknown), unknown).toBe(false);
+      expect([game.live(), game.camera()], unknown).toEqual(before);
+    }
+    // Two asked at once run one after the other.
+    const both = [game.show("map-1"), game.show("map-2")];
+    for (let each = 0; each < 4; each++) {
+      await game.step();
+      await game.draw();
+    }
+    expect(await Promise.all(both)).toEqual([true, true]);
+    expect(game.live()).toEqual([game.asked.at(-1)]);
+    expect(game.camera()).toMatchObject({ zoom: 2 });
+  }));

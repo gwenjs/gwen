@@ -1143,4 +1143,30 @@ describe("plugin conformance docs", () => {
       expect(section(page, "static-checks").join("\n"), page).toContain(sentence);
     }
   });
+
+  it("backdrop page recipe", () => {
+    const recipe: Record<string, readonly string[]> = {
+      [EN]: ["main scene is `backdropPage(backdrop)`", "The check comes later"],
+      [FR]: ["scène principale est `backdropPage(backdrop)`", "La vérification viendra plus tard"],
+    };
+    const named = [
+      "`@gwenjs/plugin-conformance/backdrop-page`",
+      "`#gwen/backdrop`",
+      "`globalThis.__gwenBackdrop(name)`",
+      "`map-0.75`",
+      "`map-2`",
+    ];
+    for (const page of PAGES) {
+      const body = section(page, "backdrop").join("\n");
+      expect(
+        [...named, ...(recipe[page] ?? [])].filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+      const headings = ids(page);
+      expect(headings[headings.indexOf("clock") + 1], page).toBe("backdrop");
+      expect(section(page, "imports").join("\n"), page).toContain(
+        page === FR ? "`#gwen/hud` ou `#gwen/backdrop`" : "`#gwen/hud` or `#gwen/backdrop`",
+      );
+    }
+  });
 });

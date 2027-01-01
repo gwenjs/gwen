@@ -1,0 +1,107 @@
+/** Runs `backdropPage` in a real engine, over a `#gwen/backdrop` that records. */
+import { setImmediate } from "node:timers/promises";
+import { expect, vi } from "vitest";
+import { createEngine } from "@gwenjs/core/node";
+import { startScenes } from "@gwenjs/core/testing";
+import { getCurrentScope } from "@gwenjs/kit";
+import { RenderHostPlugin } from "@gwenjs/renderer-core";
+import type { BackdropEntry, TilesLook } from "@gwenjs/schema";
+import { defineScene } from "#gwen/scene";
+
+declare global {
+  var __gwenBackdrop: ((step: string) => Promise<boolean>) | undefined;
+}
+
+export interface Game {
+  readonly show: (step: string) => Promise<boolean>;
+  /** The looks of the backdrops that are still there. */
+  readonly live: () => readonly TilesLook[];
+  /** Every look asked, also of a backdrop that left. */
+  readonly asked: readonly TilesLook[];
+  readonly camera: () => unknown;
+  /** Another writer moves the camera of "main". */
+  readonly move: () => void;
+  /** One step of the game. No display frame is drawn. */
+  readonly step: () => Promise<void>;
+  /** The display frames that are asked for, and those they ask for. */
+  readonly draw: () => Promise<void>;
+}
+
+export async function onBackdropPage(body: (game: Game) => Promise<void>): Promise<void> {
+  const file = "../src/backdrop-page.js";
+  // `{}` when the page is absent: the test then fails on its assertion.
+  const page: Partial<typeof import("../src/backdrop-page.js")> = await import(
+    /* @vite-ignore */ file
+  ).catch(() => ({}));
+  expect(page.backdropPage, "backdropPage is exported").toBeDefined();
+  if (!page.backdropPage) return;
+
+  const frames: (() => void)[] = [];
+  vi.stubGlobal("requestAnimationFrame", (next: () => void) => frames.push(next));
+  vi.stubGlobal("__gwenBackdrop", undefined);
+  const live = new Set<{ readonly look: TilesLook }>();
+  const asked: TilesLook[] = [];
+  const backdrop: BackdropEntry = {
+    useTiles(look) {
+      const made = { look };
+      live.add(made);
+      asked.push(look);
+      getCurrentScope()?.onCleanup(() => live.delete(made));
+      return { set: () => {} };
+    },
+    useScenery() {
+      throw new Error("a map step has no scenery");
+    },
+  };
+  const engine = await createEngine({ maxEntities: 64 });
+  try {
+    await engine.use(RenderHostPlugin());
+    const Main = defineScene("backdrop-main", page.backdropPage(backdrop));
+    await startScenes(engine, (registry) => registry.register(Main), Main.sceneName);
+    const show = globalThis.__gwenBackdrop;
+    expect(show, "the page takes steps").toBeDefined();
+    if (!show) return;
+    const cameras = engine.inject("cameraManager");
+    await body({
+      show,
+      live: () => [...live].map(({ look }) => look),
+      asked,
+      camera: () => {
+        const state = cameras.get("main");
+        if (state?.projection.type !== "orthographic") return state;
+        const { position, rotation } = state.worldTransform;
+        const { zoom } = state.projection;
+        return { x: position.x, y: position.y, zoom, turn: rotation.z };
+      },
+      move: () => {
+        const state = cameras.get("main");
+        if (!state) return;
+        const position = { x: 7, y: 7, z: 0 };
+        cameras.set("main", { ...state, worldTransform: { ...state.worldTransform, position } });
+      },
+      async step() {
+        await setImmediate();
+        await engine.advance(1 / 60);
+        await setImmediate();
+      },
+      async draw() {
+        for (let round = 0; round < 4; round++) {
+          for (const frame of frames.splice(0)) frame();
+          await setImmediate();
+        }
+      },
+    });
+  } finally {
+    await engine.stop();
+    vi.unstubAllGlobals();
+  }
+}
+
+/** Shows `step` to its end: two steps of the game, then a drawn frame. */
+export async function shown(game: Game, step: string): Promise<boolean> {
+  const answer = game.show(step);
+  await game.step();
+  await game.step();
+  await game.draw();
+  return answer;
+}
