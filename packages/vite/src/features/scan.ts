@@ -29,7 +29,7 @@ import type { DeclaredRule, FeatureUse, Held, Tie } from "./names.js";
 import { heldBy, passedOn } from "./pass-on.js";
 import { mayPlace, placeUses } from "./place-3d.js";
 import type { ReachAt } from "./reach.js";
-import { literalKey, sceneOptionUses, WRAPPERS, type Found } from "./scene-options.js";
+import { INERT, literalKey, sceneOptionUses, WRAPPERS, type Found } from "./scene-options.js";
 
 /** What the scan marks in a module: see `scanProgram`. */
 export type Marks = boolean | "held";
@@ -100,16 +100,6 @@ const TS_VALUE_NODES = new Set([
 
 /** What the receiver of a value is read past. */
 const TRANSPARENT: ReadonlySet<string> = new Set([...WRAPPERS, "AwaitExpression"]);
-
-/** Parents that read a value and keep nothing of it. */
-const INERT = new Set([
-  "ExpressionStatement",
-  "UnaryExpression",
-  "BinaryExpression",
-  "IfStatement",
-  "WhileStatement",
-  "DoWhileStatement",
-]);
 
 export interface ModuleFacts {
   readonly parents: Map<Node, Node>;
@@ -559,7 +549,7 @@ export function scanProgram(
   ];
   const uses = new Map<string, FeatureUse & { readonly guess: boolean }>();
   for (const one of found.sort((a, b) => a.at - b.at)) {
-    const { feature, at, what, doubt, guess, quiet, tie, held, via } = one;
+    const { feature, at, what, doubt, guess, quiet, silent, tie, held, via } = one;
     const line = lineColumn(code, at).line;
     const place = reachAt?.(at);
     // A marked use never stands for one of another mark, or with none.
@@ -572,16 +562,20 @@ export function scanProgram(
     const beside = uses.get(own)?.quiet === true && doubt && quiet !== true;
     const key = beside ? `${own}:unread` : own;
     const kept = uses.get(key);
-    // The first use of a line stays, but a guess gives way to a sure one.
-    if (kept !== undefined && (!kept.guess || doubt)) continue;
+    // The first use of a line stays, but a guess gives way to a sure one, and a silent doubt to
+    // one that warns. The one that takes its place still gives way to a sure one.
+    const heard = kept?.silent === true && silent !== true;
+    if (kept !== undefined && !heard && (!kept.guess || doubt)) continue;
     const rest = {
       ...(quiet && { quiet }),
+      ...(silent && { silent }),
       ...(place && { reach: place.reach }),
       ...(tie && { tie }),
       ...(held && { held }),
       ...(via && { via }),
     };
-    uses.set(key, { feature, what, file, line, doubt, guess: guess === true, ...rest });
+    const replaceable = guess === true || (heard && doubt);
+    uses.set(key, { feature, what, file, line, doubt, guess: replaceable, ...rest });
   }
   return [...uses.values()].map(({ guess: _guess, ...use }) => use);
 }

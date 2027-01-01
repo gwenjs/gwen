@@ -466,9 +466,16 @@ export function gwenFeaturesPlugin(
       if (error !== undefined) return;
       // A warning: the config or a module fixes a doubted feature to `false`.
       for (const use of graph.doubts()) {
-        if (graph.values.get(use.feature) === true) continue;
+        if (graph.values.get(use.feature) === true || use.silent === true) continue;
         const warning = leftOutWarning(plan, use, placeIn(graph)(use));
         if (warning !== undefined) this.warn(warning);
+      }
+      // `engine.debug` lists what no warning speaks of.
+      for (const use of debug() === true ? graph.silenced() : []) {
+        if (graph.values.get(use.feature) === true) continue;
+        this.info(
+          `[gwen:features] "${use.feature}" is false: ${placeIn(graph)(use)} may have ${use.what}. The code of the feature is left out of the build.`,
+        );
       }
     },
   };

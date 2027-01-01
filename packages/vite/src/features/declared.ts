@@ -199,9 +199,13 @@ class Declared {
     const why = this.unread ? "a call of a name the scan cannot read" : how;
     const what = why === "" ? whatOf(rule) : `${whatOf(rule)}: ${why}`;
     const found = { feature: rule.feature, at: node.start, what, doubt };
-    // A `method` rule does not prove its receiver: a quiet doubt, which a sure use replaces.
-    if (isMethodRule(rule)) this.found.push({ ...found, doubt: true, quiet: true, guess: true });
-    else this.found.push(quiet ? { ...found, quiet } : found);
+    // A `method` rule does not prove its receiver: a quiet doubt, which a sure use replaces. Of
+    // `x[name](…)`, no warning speaks either: its author has nothing to write.
+    if (!isMethodRule(rule)) this.found.push(quiet ? { ...found, quiet } : found);
+    else {
+      const silent = this.unread ? ({ silent: true } as const) : {};
+      this.found.push({ ...found, ...silent, doubt: true, quiet: true, guess: true });
+    }
   }
 
   /** One site of the `method` rules: the option of a call, or the method taken from its object. */

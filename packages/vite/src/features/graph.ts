@@ -289,11 +289,27 @@ export class FeatureGraph {
     return [...calls.values()];
   }
 
-  /** For each feature every reached use of which is a doubt: its first one. */
+  /**
+   * For each feature every reached use of which is a doubt: its first one, and not a silent one
+   * when another is there.
+   */
   doubts(): FeatureUse[] {
     const first = new Map<string, FeatureUse>();
     for (const use of this.unproven()) {
-      if (!first.has(use.feature)) first.set(use.feature, use);
+      const kept = first.get(use.feature);
+      if (kept === undefined || (kept.silent === true && use.silent !== true)) {
+        first.set(use.feature, use);
+      }
+    }
+    return [...first.values()];
+  }
+
+  /** The silent doubts, one for each feature and file: `engine.debug` lists them under `false`. */
+  silenced(): FeatureUse[] {
+    const first = new Map<string, FeatureUse>();
+    for (const use of this.unproven()) {
+      const key = `${use.feature}\n${use.file}`;
+      if (use.silent === true && !first.has(key)) first.set(key, use);
     }
     return [...first.values()];
   }

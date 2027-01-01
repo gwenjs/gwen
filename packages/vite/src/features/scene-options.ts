@@ -22,6 +22,8 @@ export interface Found {
   readonly doubt: boolean;
   /** See `FeatureUse.quiet`. */
   readonly quiet?: true;
+  /** See `FeatureUse.silent`. */
+  readonly silent?: true;
   /** A doubt on the name itself: a sure use of the feature on the same line replaces it. */
   readonly guess?: boolean;
   /** See `FeatureUse.tie`. */
@@ -48,6 +50,16 @@ export function calledName(node: Node): string | null {
   if (!node.computed && node.property.type === "Identifier") return node.property.name;
   return literalKey(node.property);
 }
+
+/** Parents that read a value and keep nothing of it. */
+export const INERT: ReadonlySet<string> = new Set([
+  "ExpressionStatement",
+  "UnaryExpression",
+  "BinaryExpression",
+  "IfStatement",
+  "WhileStatement",
+  "DoWhileStatement",
+]);
 
 /** Wrappers that give their inner value to their parent unchanged. */
 export const WRAPPERS: ReadonlySet<string> = new Set([
