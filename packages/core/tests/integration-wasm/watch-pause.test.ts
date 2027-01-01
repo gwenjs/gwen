@@ -400,6 +400,9 @@ describe("watchPause", () => {
     expect(heard).toEqual([false, true]);
     made.move("active");
     expect(heard).toEqual([false, true, false]);
+    made.move("covered");
+    expect(heard).toEqual([false, true, false]);
+    made.move("active");
 
     made.move("dormant");
     expect(told(made.scope)).toEqual([true]);
