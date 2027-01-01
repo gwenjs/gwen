@@ -15,7 +15,8 @@
  *   The modules that read a flag wait for the end of the scan, then get the value: the flag
  *   follows what is bundled, not what is under `src/`. A module that fails lets them go.
  * - A note says a flag is on to stay safe, when the author can act on it (`FeatureGraph.noted`).
- *   `engine.debug` prints one for each doubted feature and file.
+ *   `engine.debug` prints one for each doubted feature and file, and why a definer's function
+ *   keeps the doubt.
  * - A message names the line the author wrote: the scan reads the compiled text, so the source is
  *   read again, only to write one.
  */
@@ -50,6 +51,8 @@ export interface GwenFeaturesApi {
    * The file is relative to the project root. Empty in dev.
    */
   doubts(environment?: string): readonly FeatureUse[];
+  /** The modules the last build walked the names of, relative to the root, sorted. */
+  walked(environment?: string): readonly string[];
   /**
    * Stops the scan of the build of one environment: the modules that wait for it are let go, with
    * no value. For a plugin that fails a module the scan waits for.
@@ -155,13 +158,15 @@ export function gwenFeaturesPlugin(
         () => program,
         reach,
         kit && { ...kit, takes: takesOf(program, reach) },
-        use.tie !== undefined,
+        use.held === undefined ? use.tie !== undefined : "held",
       ).find(
         (one) =>
           one.feature === use.feature &&
           one.what === use.what &&
           one.doubt === use.doubt &&
           one.quiet === use.quiet &&
+          one.held?.binding === use.held?.binding &&
+          one.held?.nth === use.held?.nth &&
           reaches(one.reach, asked),
       );
       return found === undefined ? use.file : `${use.file}:${found.line}`;
@@ -211,6 +216,8 @@ export function gwenFeaturesPlugin(
     api: {
       flags: (environment = "client") => graphs.get(environment)?.values ?? new Map(),
       doubts: (environment = "client") => graphs.get(environment)?.doubts() ?? [],
+      walked: (environment = "client") =>
+        (graphs.get(environment)?.walked() ?? []).map((id) => shownPath(root, id)).sort(),
       stopScan: (environment) => graphs.get(environment)?.abort(),
     },
 
@@ -366,15 +373,17 @@ export function gwenFeaturesPlugin(
             parse,
             reach,
             found,
-            packaged && optioned.length > 0,
+            packaged && optioned.length > 0 && (debug() === true ? "held" : true),
           );
+          const marked = uses.some((use) => use.tie !== undefined || use.held !== undefined);
+          const walk = takes && { code, takes, marked };
           const text = tree &&
-            takes && {
+            walk && {
               reach,
               takes,
               imports: graph.imports.read(id, code, () => tree),
               cut,
-              exports: optioned.length > 0 ? exportsOf(tree, isScriptModule(id)) : undefined,
+              exports: optioned.length > 0 ? exportsOf(tree, isScriptModule(id), walk) : undefined,
             };
           // A module that waits is not parsed yet: the scan needs its links now.
           const link = text && waits ? await linkOf(this, id, text) : undefined;
@@ -422,6 +431,15 @@ export function gwenFeaturesPlugin(
         if (graph.values.get(use.feature) !== true || option[use.feature] === true) continue;
         this.info(
           `[gwen:features] "${use.feature}" is in the build to stay safe: ${placeIn(graph)(use)} may have ${use.what}. Set features.${use.feature} in gwen.config.ts to decide.`,
+        );
+      }
+      // `engine.debug`: why the function of a definer does not pass its options on.
+      const safe = (use: FeatureUse): boolean =>
+        graph.values.get(use.feature) === true && option[use.feature] !== true;
+      for (const { use, fn, ending } of graph.heldCalls(safe)) {
+        const name = ownerOf(resolve(root, use.file));
+        this.info(
+          `[gwen:features] ${name}: \`${fn}\` keeps the four scene options in the build, at ${placeIn(graph)(use)}. ${ending}`,
         );
       }
       if (error !== undefined) return;

@@ -7,6 +7,7 @@
  */
 import type { ArrowFunctionExpression, Function as OxcFunction, Node } from "oxc-parser";
 import { walk } from "../oxc/index.js";
+import type { Held } from "./names.js";
 import { isNameOnly } from "./reach.js";
 import { calledName, keyName, unwrapped } from "./scene-options.js";
 
@@ -17,6 +18,8 @@ export interface PassedOn {
   readonly index: number;
   /** True for the options, or a property of them, that only passes the parameter on. */
   readonly skips: (node: Node) => boolean;
+  /** The parameter, given itself and used another way: only a copy of it would be passed on. */
+  readonly copy?: string;
 }
 
 type Parents = ReadonlyMap<Node, Node>;
@@ -52,6 +55,29 @@ function bindingOf(node: Node, parents: Parents): string | undefined {
   // An export of a TypeScript namespace is not one of the module.
   const top = statement?.type === "ExportNamedDeclaration" ? parents.get(statement) : statement;
   return top?.type === "Program" && parent.id.type === "Identifier" ? parent.id.name : undefined;
+}
+
+/**
+ * What the doubts of the `defineScene` call say of the top-level function that holds it.
+ * `calls`: the ones of the module read so far, by call.
+ */
+export function heldBy(
+  call: Node,
+  parents: Parents,
+  calls: Map<Node, Held>,
+  passed?: PassedOn,
+): Held | undefined {
+  for (let at = parents.get(call); at !== undefined; at = parents.get(at)) {
+    const binding = isFunction(at) ? bindingOf(at, parents) : undefined;
+    if (binding === undefined) continue;
+    const nth = [...calls.values()].filter((one) => one.binding === binding).length;
+    const copy =
+      passed?.copy === undefined ? undefined : { name: passed.copy, index: passed.index };
+    const held = calls.get(call) ?? { binding, nth, ...(copy && { copy }) };
+    calls.set(call, held);
+    return held;
+  }
+  return undefined;
 }
 
 /** True when `node` is written: assigned, declared again, deleted or the target of a pattern. */
@@ -159,6 +185,8 @@ export function passedOn(call: Node, parents: Parents): PassedOn | undefined {
   // A function expression that names itself can call itself with anything.
   const own = around.type === "FunctionExpression" ? around.id?.name : undefined;
   let kept = true;
+  /** False once the parameter given itself is not only read by its members. */
+  let itself = true;
   /** Beside the call: what is done to `name` in them is not done to the parameter. */
   const aside: Node[] = [];
   walk(around, {
@@ -177,11 +205,12 @@ export function passedOn(call: Node, parents: Parents): PassedOn | undefined {
       if (node.name === "arguments" || node.name === own) kept = false;
       if (node.name !== name || aside.some((one) => one.start <= node.start && node.end <= one.end))
         return;
-      if (!isRead(node, parents, whole !== undefined)) kept = false;
+      if (!isRead(node, parents, false)) kept = false;
+      else if (whole !== undefined && !isRead(node, parents, true)) itself = false;
     },
   });
   if (!kept) return undefined;
   const skips = (node: Node): boolean =>
     node === whole || spreadName(node) === name || sameKey(node) === name;
-  return { binding, index, skips };
+  return { binding, index, skips, ...(itself ? {} : { copy: name }) };
 }

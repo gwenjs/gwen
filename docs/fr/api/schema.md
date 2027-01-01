@@ -163,7 +163,7 @@ Un module dit dans `definers` qu'une fonction de son paquet fabrique ce que fabr
 | `call` | `string` | Le nom exporté. |
 | `from` | `string` | La source de l'import, comparée lettre à lettre : un paquet qui exporte la fonction par deux chemins déclare les deux. |
 | `makes` | `"scene" \| "actor" \| "system" \| "prefab" \| "query" \| "component" \| "layout" \| "zone"` | Ce que l'appel fabrique. |
-| `takesName` | `true` | Le nom s'écrit en premier argument, pour chaque sorte. Sans ce champ, rien n'est ajouté à l'appel. Facultatif. |
+| `takesName` | `true` | Le nom s'écrit en premier argument. Le build l'écrit pour un acteur, un système et un prefab seulement. Le jeu nomme les autres sortes. Sans ce champ, rien n'est ajouté à l'appel. Facultatif. |
 | `optionsAt` | `number` | Pour `"scene"` seulement : position, à partir de 0, de l'argument qui porte les options de la scène. Cet objet est donné tel quel à `defineScene`, même clé, même sens. Un paquet qui renomme ou calcule une option ne le met pas. Facultatif. |
 
 ## Contrat des assets

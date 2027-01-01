@@ -9,7 +9,7 @@ import type { ModuleImports } from "./module-imports.js";
 import type { FeatureUse } from "./names.js";
 import { reaches, type Asked, type ModuleReach } from "./reach.js";
 import type { Take, Takes } from "./takes.js";
-import { tieOf, type Exports } from "./tie.js";
+import { tieOf, type Exports, type Why } from "./tie.js";
 
 /** Vite adds this import to a module that holds an `import()`, with no source in its text. */
 const PRELOAD_HELPER = "\0vite/preload-helper.js";
@@ -67,6 +67,7 @@ export function liveUses(
   edges: ReadonlyMap<string, readonly string[]>,
   whole: ReadonlySet<string>,
   files: DefinerFiles,
+  why?: Map<FeatureUse, Why>,
 ): Map<FeatureUse, Asked | undefined> {
   const modules = new Map<string, LinkedModule>();
   const kept = new Set(whole);
@@ -85,7 +86,7 @@ export function liveUses(
     });
   }
   const asked = asksOf(modules, kept);
-  const counts = tieOf(modules, whole, files);
+  const counts = tieOf(modules, whole, files, why);
   const live = new Map<FeatureUse, Asked | undefined>();
   for (const [id, list] of uses) {
     const one = asked.get(id);

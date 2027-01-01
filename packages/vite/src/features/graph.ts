@@ -18,6 +18,7 @@ import { ImportsCache } from "./module-imports.js";
 import type { FeatureUse } from "./names.js";
 import { isAuthored } from "./package-of.js";
 import type { Asked } from "./reach.js";
+import type { Why } from "./tie.js";
 
 type Resolve = (uses: readonly FeatureUse[]) => Map<string, boolean>;
 
@@ -80,6 +81,8 @@ export class FeatureGraph {
   private readonly whole = new Set<string>();
   /** The uses the game reaches, once the scan is over. */
   reached: ReadonlyMap<FeatureUse, Asked | undefined> = new Map();
+  /** Of the reached uses the function of a definer holds, why each one counts. */
+  private readonly why = new Map<FeatureUse, Why>();
   /** The uses read when the values were given. */
   private read: ReadonlySet<FeatureUse> = new Set();
   private readonly expected = new Set<string>();
@@ -221,7 +224,7 @@ export class FeatureGraph {
    * `place` writes where that use is, once it is refused.
    */
   refuse(fixed: ReadonlyMap<string, unknown>, place: PlaceOf = fileAlone): void {
-    this.reached = liveUses(this.uses, this.links, this.edges, this.whole, this.definers);
+    this.live();
     for (const use of this.reached.keys()) {
       const counts = !use.doubt || (this.read.has(use) && !fixed.has(use.feature));
       if (counts && this.values.get(use.feature) === false) throw this.leftOut(use, place);
@@ -252,7 +255,7 @@ export class FeatureGraph {
   finish(resolve: Resolve): void {
     this.disarm();
     if (this.settled) return;
-    this.reached = liveUses(this.uses, this.links, this.edges, this.whole, this.definers);
+    this.live();
     this.read = new Set([...this.uses.values()].flat());
     try {
       this.values = resolve([...this.reached.keys()]);
@@ -262,6 +265,28 @@ export class FeatureGraph {
       throw error;
     }
     this.settled = true;
+  }
+
+  private live(): void {
+    this.why.clear();
+    this.reached = liveUses(this.uses, this.links, this.edges, this.whole, this.definers, this.why);
+  }
+
+  /** The modules whose names were walked for a definer. */
+  walked(): string[] {
+    return [...this.links].flatMap(([id, { exports }]) => (exports?.walked ? [id] : []));
+  }
+
+  /** For each `defineScene` call of a definer's function: its first doubt `on` takes, and why. */
+  heldCalls(on: (use: FeatureUse) => boolean) {
+    const calls = new Map<string, Why & { readonly use: FeatureUse }>();
+    for (const use of this.unproven()) {
+      const why = this.why.get(use);
+      if (why === undefined || !on(use)) continue;
+      const call = `${use.file}\n${use.held?.binding}\n${use.held?.nth}`;
+      if (!calls.has(call)) calls.set(call, { ...why, use });
+    }
+    return [...calls.values()];
   }
 
   /** For each feature every reached use of which is a doubt: its first one. */
