@@ -21,6 +21,8 @@ export { loadRawGwenConfig, GwenConfigLoadError } from "./config-loader";
 export type { RawGwenConfig } from "./config-loader";
 /** @internal The reader of `@gwenjs/vite` for the `./module` entry of a package. */
 export { importUserFile } from "./two-step-import";
+/** @internal The saved files that Node holds at their old version, for `gwen dev`. */
+export { changedSinceRead } from "./two-step-import";
 export type { GwenUserConfig, ResolvedGwenConfig, GwenModuleEntry, GwenBuildHooks } from "./types";
 export { GwenApp } from "./app";
 export type { ProjectInspection } from "./module-inspect";

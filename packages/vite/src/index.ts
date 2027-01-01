@@ -47,6 +47,7 @@ import {
   type EntryProfile,
 } from "./entry-gen.js";
 import { resolveMainScene, scanScenes, type SceneInfo } from "./scanners/index.js";
+import { reloadFailed, sayRestartLine } from "./restart-line.js";
 import { optimizerSetup } from "./pipeline/registry.js";
 import { createTransformPipeline } from "./pipeline/transform-pipeline.js";
 import { entryIds } from "./plugins/engine-entry.js";
@@ -96,7 +97,6 @@ const RESOLVED_VIRTUAL_MANIFEST = "\0" + VIRTUAL_MANIFEST_ID;
 const GWEN_SCENES_ID = "/@gwenjs/gwen-scenes";
 const RESOLVED_ENTRY = "\0/@gwenjs/gwen-entry";
 const RESOLVED_SCENES = "\0/@gwenjs/gwen-scenes";
-
 /** A file inside the @gwenjs/app package: the importer for the framework provider rows. */
 const APP_PACKAGE_JSON = createRequire(import.meta.url).resolve("@gwenjs/app/package.json");
 
@@ -206,7 +206,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   }
 
   function _loadModules(root: string): Promise<void> {
-    return (_loadPromise ??= loadResolved(root));
+    return (_loadPromise ??= loadResolved(root).catch(reloadFailed(loading)));
   }
 
   /** The scenes of the game, each with its address for the root of Vite. */
@@ -438,7 +438,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
     // ── HMR: invalidate modules when src/scenes/ changes ─────────────────
     configureServer(devServer) {
-      bindServerDisposal(devServer, (disposer) => {
+      bindServerDisposal(sayRestartLine(loading, devServer), (disposer) => {
         // Watcher on src/scenes/ to invalidate modules
         const scenesDir = path.join(loading, "src", "scenes");
         if (fs.existsSync(scenesDir)) {

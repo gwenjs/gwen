@@ -65,7 +65,46 @@ export interface Read {
 
 /** The reads in progress, one set for the process, whatever copy of this package asks. */
 const KEY: unique symbol = Symbol.for("gwen:node-fallback");
-const shared: NodeJS.Process & { [KEY]?: Set<Read> } = process;
+const HELD: unique symbol = Symbol.for("gwen:held");
+const shared: NodeJS.Process & { [KEY]?: Set<Read>; [HELD]?: Map<string, Noted> } = process;
+
+/** A file outside `node_modules` that Node read, or that an old one was asked for. */
+export interface Noted {
+  /** The time of the file at its last read, or at the last line that named it. */
+  time: number | undefined;
+  /** On an old Node, the addresses that an `import` asked. */
+  readonly imports: Set<string>;
+  /** False on an old Node while only a `require` asked: the cache says then if Node holds it. */
+  loaded: boolean;
+}
+
+/** Each file noted, for the life of the process, whoever imports. */
+export const heldByNode = (): Map<string, Noted> => (shared[HELD] ??= new Map());
+
+/** The cache of `require`, one for the process, whatever file the `require` is made for. */
+export const requireCache = nodeModule.createRequire(process.execPath).cache;
+
+/** What a `resolve` of an old Node says of a file. */
+interface Asked {
+  readonly url: string;
+  /** By a `require`. */
+  readonly sync: boolean;
+}
+
+/**
+ * A `load` reads the file. An old Node has its `resolve` alone: it reads at a new address of an
+ * `import`, and at a `require` of a file that it does not hold.
+ */
+function hold(file: string, time: number | undefined, asked?: Asked): void {
+  const last = heldByNode().get(file);
+  const imports = last?.imports ?? new Set<string>();
+  const again =
+    asked !== undefined &&
+    (asked.sync ? imports.size > 0 || file in requireCache : imports.has(asked.url));
+  if (asked && !asked.sync) imports.add(asked.url);
+  const loaded = asked === undefined || imports.size > 0;
+  heldByNode().set(file, { time: again && last ? last.time : time, imports, loaded });
+}
 
 const own = (url: string): boolean => url.startsWith("file:") && !url.includes("/node_modules/");
 const stat = (path: string | URL) => statSync(path, { throwIfNoEntry: false });
@@ -145,8 +184,11 @@ function requiring(): (url: string, context: Context) => boolean {
 interface Shared {
   /** The `resolve` of every Node. */
   readonly resolve: ResolveHook;
-  /** Notes `file` for each read, with its time. `first`: a time already noted stays. */
-  note(file: string, first?: boolean): number | undefined;
+  /**
+   * Notes `file` with its time, for the process and for each read in progress. `asked`: from the
+   * `resolve` of an old Node, where a read keeps the time it already noted.
+   */
+  note(file: string, asked?: Asked): number | undefined;
   /** Transforms `file` when Node will refuse what `next` gives. Only then `starts` is asked. */
   read(url: string, file: string, context: object, next: Load, starts?: () => string): Loaded;
 }
@@ -225,7 +267,7 @@ function hookOnDemand({ resolve, note, read }: Shared): void {
       const sync = required(found.url, context);
       if (!own(found.url)) return found;
       const file = fileURLToPath(found.url);
-      const time = note(file, true);
+      const time = note(file, { url: found.url, sync });
       if (/\.m?ts$/.test(file) && refused(file, time)) wait(found.url, sync);
       return found;
     },
@@ -256,9 +298,10 @@ function register(reads: Set<Read>): void {
         return mark(next(found, context), specifier, parentURL);
       }
     },
-    note(file, first = false) {
+    note(file, asked) {
       const time = stat(file)?.mtimeMs;
-      for (const { files } of reads) if (!first || !files.has(file)) files.set(file, time);
+      for (const { files } of reads) if (!asked || !files.has(file)) files.set(file, time);
+      hold(file, time, asked);
       return time;
     },
     read(url, file, context, next, starts) {

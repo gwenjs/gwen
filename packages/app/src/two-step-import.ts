@@ -8,7 +8,14 @@
  * The hooks of `node-fallback.ts` read those three for Node.
  *
  * A reload reads again what jiti read outside `node_modules`, and what imports it. Node keeps what
- * it read for the life of the process: no reload reads that again.
+ * it read for the life of the process: no reload reads that again, and `changedSinceRead` names what
+ * was saved since.
+ *
+ * Limit: a file that Node held before the hooks were installed is not known. A saved kit starts no
+ * reload: the line comes at the next one.
+ *
+ * Limit: an old Node cannot tell `import.meta.resolve` from `import()`: a file only asked by the
+ * first can be named.
  *
  * Limit: the walk after a read never enters a package of the framework (`@gwenjs/`). A person who
  * changes the sources of a linked one restarts `gwen dev`.
@@ -18,11 +25,10 @@
  */
 
 import { readFileSync, statSync } from "node:fs";
-import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createJiti } from "jiti";
-import { nodeFallback, type Read } from "./node-fallback";
+import { heldByNode, nodeFallback, requireCache as cache, type Read } from "./node-fallback";
 
 /**
  * A module of one line: its `import()` is the one of Node, even where a tool transforms this file
@@ -30,16 +36,10 @@ import { nodeFallback, type Read } from "./node-fallback";
  */
 const NODE_IMPORT = "data:text/javascript,export default (url) => import(url)";
 
-/**
- * The cache of `require`: jiti keeps there what it read. The process has one, whatever file the
- * `require` is made for, and the CommonJS build of this package has no `import.meta.url`.
- */
-const cache = createRequire(process.execPath).cache;
-
 /** The files of each config that Node read with the hook, with the time each had. */
 const hooked = new Map<string, Read["files"]>();
 
-/** What our reads by jiti added to that cache, each with the time of its file at that read. */
+/** What our reads by jiti added to the cache of `require`, each with the time of its file then. */
 const ours = new Map<string, number | undefined>();
 
 async function readByNode(file: string): Promise<unknown> {
@@ -92,8 +92,33 @@ async function readByJiti(file: string, interopDefault: boolean): Promise<unknow
     const jiti = createJiti(file, { fsCache: false, moduleCache: true, interopDefault });
     return await jiti.import(file);
   } finally {
-    for (const key of Object.keys(cache)) if (!before.has(key)) ours.set(key, timeOf(key));
+    for (const key of Object.keys(cache)) {
+      if (before.has(key)) continue;
+      const time = timeOf(key);
+      ours.set(key, time);
+      // Read again: a later save is compared with this read.
+      const noted = heldByNode().get(key);
+      if (noted) noted.time = time;
+    }
   }
+}
+
+/**
+ * The files outside `node_modules` that Node holds and that were saved since it, or jiti, read them.
+ * A change is given once. A file that is gone is not given.
+ *
+ * @internal The line of a reload of `@gwenjs/vite`.
+ */
+export function changedSinceRead(): string[] {
+  const changed: string[] = [];
+  for (const [file, noted] of heldByNode()) {
+    if (!noted.loaded && !(file in cache)) continue;
+    const time = timeOf(file);
+    if (time === undefined || time === noted.time) continue;
+    noted.time = time;
+    changed.push(file);
+  }
+  return changed;
 }
 
 /** Removes from the cache what a reload reads again. A published package keeps its one copy. */
