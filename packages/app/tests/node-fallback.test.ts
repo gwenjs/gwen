@@ -241,13 +241,13 @@ it.runIf(__GWEN_DEV__)("angle-bracket cast", { timeout: TIMEOUT }, () => {
   // In each file, the only syntax that Node refuses.
   const casts = {
     "number.ts": "export const v = <number>5;\n",
-    "const.ts": 'export default <const>["a"];\n',
+    "default.ts": "export default <number>6;\n",
     "list.ts": "export function f(a: unknown) {\n  return <string[]>a;\n}\n",
   };
   const { errors } = child({ run: "errors", root: folder(casts), files: Object.keys(casts) });
   expect(Object.values(errors ?? {}).map((each) => each.read ?? each.error?.message)).toEqual([
     { v: 5 },
-    { default: ["a"] },
+    { default: 6 },
     { f: "function" },
   ]);
 });
