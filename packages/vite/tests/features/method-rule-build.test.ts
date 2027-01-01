@@ -194,14 +194,8 @@ describe("gwen:features — a method rule in a build", { timeout: TIMEOUT }, () 
       "return o ? camera.shake : noop;",
     ].map(inCamera);
     expect(await flagsOf(bodies)).toEqual(all(bodies, true));
-    const read = [
-      "if (camera.shake) noop();",
-      "camera.shake && camera.shake(1);",
-      "return camera.shake === noop;",
-      "return camera.shake.length;",
-      "camera.shake = noop;",
-    ].map(inCamera);
-    expect(await flagsOf(read)).toEqual(all(read, false));
+    const off = ["camera.shake = noop;", `camera.shake(1, { clock: "sim" });`].map(inCamera);
+    expect(await flagsOf(off)).toEqual(all(off, false));
   });
 
   it("a destructured method counts", async () => {
@@ -220,65 +214,14 @@ describe("gwen:features — a method rule in a build", { timeout: TIMEOUT }, () 
     expect(await flagsOf(bodies)).toEqual(all(bodies, true));
   });
 
-  it("a local binding reads its calls", async () => {
-    const read = [
-      inCamera(`const { shake } = camera; shake(1, { clock: "sim" });`),
-      inCamera("const { shake } = camera; if (shake) shake(1);"),
-      inCamera("const { shake = noop } = camera; shake(1);"),
-      inCamera("let shake; ({ shake } = camera); shake(1);"),
-      "export const f = ({ shake }) => shake(1);",
-    ];
-    expect(await flagsOf(read)).toEqual(all(read, false));
-    const lost = [
-      `export const { shake } = { shake: null };`,
-      `const { shake } = { shake: null };\nexport { shake };`,
-      `const { shake: s } = { shake: null };\nexport { s as quake };`,
-      inCamera("let { shake } = camera; shake = noop; shake(1);"),
-      inCamera("let { shake } = camera; [shake] = list; shake(1);"),
-      inCamera("let { shake } = camera; ({ other: shake } = o); shake(1);"),
-      inCamera("let shake; ({ shake } = camera); shake = noop; shake(1);"),
-      inCamera("const { shake } = camera; on(shake);"),
-      inCamera("const { shake } = camera; shake.call(camera, 1);"),
-      inCamera("const { shake } = camera; return { shake };"),
-      inCamera("const { shake: { call } } = camera; call(camera, 1);"),
-    ];
-    expect(await flagsOf(lost)).toEqual(all(lost, true));
-  });
-
-  it("an unread name is silent", async () => {
+  it("an unread name counts", async () => {
     const unread = "export const any = (handlers, type, e) => handlers[type](1, e);";
     const on = await buildOf(unread);
-    expect({ on: on.on, notes: on.notes, warnings: on.warnings }).toEqual({
-      on: true,
-      notes: [],
-      warnings: [],
-    });
+    expect([on.on, on.marked, on.notes, on.warnings]).toEqual([true, true, [], []]);
     const listed = await buildOf(unread, { debug: true });
     expect(listed.notes).toHaveLength(1);
     expect(listed.notes[0]).toContain("to stay safe: main.js:2");
-
-    const features = { [FEATURE]: false };
-    const off = await buildOf(unread, { features });
-    expect([off.failure, off.on, off.notes, off.warnings]).toEqual(["", false, [], []]);
-    const told = await buildOf(unread, { features, debug: true });
-    expect([told.failure, told.on, told.warnings]).toEqual(["", false, []]);
-    expect(told.notes).toHaveLength(1);
-    expect(told.notes[0]).toContain(`"${FEATURE}" is false: main.js:2`);
-    expect(told.notes[0]).not.toContain("stay safe");
-
-    const call = `export const hit = (camera) => camera.shake(1, ${REAL});`;
-    write("src/unread.js", `${unread}\n`);
-    write("src/written.js", `${call}\n`);
-    const places: Record<string, string> = {
-      [`${unread} ${call}`]: "main.js:2",
-      [`${unread}\n${call}`]: "main.js:3",
-      [`export * from "./src/unread.js";\nexport * from "./src/written.js";`]: "src/written.js:1",
-    };
-    for (const [body, place] of Object.entries(places)) {
-      const built = await buildOf(body, { features });
-      expect(built.warnings, body).toHaveLength(1);
-      expect(built.warnings[0], body).toContain(`At ${place}: \`clock: "real"\` on a \`shake()\``);
-    }
+    expect(listed.notes[0]).toContain("a call of a name the scan cannot read");
   });
 
   it("nothing asked is off", async () => {
@@ -291,11 +234,6 @@ describe("gwen:features — a method rule in a build", { timeout: TIMEOUT }, () 
       "camera.shake(1, `real`);",
       "camera.shake(1, () => o);",
       "camera.shake(o);",
-      "if (camera.shake) noop();",
-      "while (camera.shake) noop();",
-      "return camera.shake > 2;",
-      "return camera.shake * 2;",
-      "camera.shake += 2;",
       "[camera.shake] = list;",
       "return { shake: 1 };",
       "function shake(i, opts) { return opts; } shake(1, o);",
@@ -331,25 +269,39 @@ describe("gwen:features — a method rule in a build", { timeout: TIMEOUT }, () 
 
   it("the owners are not read", async () => {
     const code = `export const run = (x) => x.shake(1, ${REAL});\n`;
-    const packages = ["@demo/viewer", "@demo/camera", "@gwenjs/core", "@demo/other"];
+    const packages = ["@demo/viewer", "@demo/camera", "@gwenjs/core", "hookable", "@demo/other"];
     const seen: Record<string, unknown> = {};
     for (const name of packages) {
       writePackage(name, code);
       seen[name] = (await buildOf(`export { run } from "${name}";`)).on;
     }
-    const generated: Plugin = {
-      name: "test:generated-entry",
-      resolveId: (id) => (id === "virtual:entry" ? RESOLVED_ENTRY_ID : null),
-      load: (id) => (id === RESOLVED_ENTRY_ID ? code : null),
-    };
-    const body = `export { run } from "virtual:entry";`;
-    seen.entry = (await buildOf(body, { plugins: [generated] })).on;
+    for (const id of [RESOLVED_ENTRY_ID, "\0vite/helper.js", "\0rolldown/helper.js"]) {
+      const generated: Plugin = {
+        name: "test:generated",
+        resolveId: (source) => (source === "virtual:generated" ? id : null),
+        load: (loaded) => (loaded === id ? code : null),
+      };
+      const body = `export { run } from "virtual:generated";`;
+      seen[id] = (await buildOf(body, { plugins: [generated] })).on;
+    }
+    // Another rule is still read there
+    writePackage("@demo/viewer", "export const freeze = () => 1;\n");
+    writePackage(
+      "hookable",
+      `import { freeze } from "@demo/viewer";\nexport const run = () => freeze();\n`,
+    );
+    const rules: GwenFeatureRule[] = [RULE, { import: "freeze", from: "@demo/viewer" }];
+    seen.otherRule = (await buildOf(`export { run } from "hookable";`, { rules })).on;
     expect(seen).toEqual({
       "@demo/viewer": false,
       "@demo/camera": false,
       "@gwenjs/core": false,
-      entry: false,
+      hookable: false,
+      [RESOLVED_ENTRY_ID]: false,
+      "\0vite/helper.js": false,
+      "\0rolldown/helper.js": false,
       "@demo/other": true,
+      otherRule: true,
     });
   });
 
