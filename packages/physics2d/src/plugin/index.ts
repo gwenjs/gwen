@@ -319,6 +319,8 @@ function makeAdapter(
           callPhysicsExport(st, "physics_unload_tilemap_chunk_body", () =>
             pb.physics_unload_tilemap_chunk_body(existing.chunkId),
           );
+          // A chunk slot is never taken again: its shapes leave with it.
+          if (__GWEN_DEV__) forgetShapes(st, tilemapPseudoEntityFromChunkId(existing.chunkId));
           st.loadedTilemapChunks.delete(chunk.key);
         }
         // 1 to 0x7ffffffe: the slot, bit 31 set, is above 0x80000000 and never 0xffffffff.
@@ -349,6 +351,7 @@ function makeAdapter(
         callPhysicsExport(st, "physics_unload_tilemap_chunk_body", () =>
           pb.physics_unload_tilemap_chunk_body(loaded.chunkId),
         );
+        if (__GWEN_DEV__) forgetShapes(st, tilemapPseudoEntityFromChunkId(loaded.chunkId));
         st.loadedTilemapChunks.delete(key);
       },
       patchTilemapPhysicsChunk(chunk, x, y, opts) {
