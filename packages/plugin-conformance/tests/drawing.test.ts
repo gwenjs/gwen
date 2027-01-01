@@ -30,6 +30,7 @@ const src = async <T>(name: string): Promise<Partial<T>> => {
 const png = () => src<typeof import("../src/drawing/png.js")>("drawing/png");
 const cases = () => src<typeof import("../src/drawing/cases.js")>("drawing/cases");
 const drawing = () => src<typeof import("../src/drawing.js")>("drawing");
+const pictures = () => src<typeof import("../src/drawing/pictures.js")>("drawing/pictures");
 const openFixture = fixtureOpener();
 
 const BROWSER_GLOBALS = new Set([
@@ -259,6 +260,8 @@ const NAMES = [
   "picture-late-tint",
   "box-late-size",
   "box-late-color",
+  "picture-svg-stretch",
+  "picture-svg-bands",
 ];
 
 it("case list", async () => {
@@ -724,7 +727,7 @@ it("tolerance", async () => {
   };
   expect(await checkDrawing(page(screen(reference), off(24)), { density: 1 })).toEqual([]);
   expect(await checkDrawing(page(screen(reference), off(25)), { density: 1 })).toEqual(
-    refusal('case "size": 1 pixel differs from the reference, the first at (7, 5)'),
+    refusal('case "picture-svg-stretch": 1 pixel differs from the reference, the first at (7, 5)'),
   );
 });
 
@@ -969,7 +972,7 @@ it("late set case list", async () => {
   const module = await cases();
   const all = present(module.CASES, "CASES");
   const shapesOf = present(module.shapesOf, "shapesOf");
-  const late = all.slice(-6);
+  const late = all.slice(-8, -2);
   const looks = (each: (typeof late)[number]) => each.actors.flatMap((actor) => actor.looks);
   // The name, the side of the band, and what `set` gets once the look was on the screen.
   expect(
@@ -1038,14 +1041,13 @@ it(
       };
       await startScenes(engine, manifest, Main.sceneName);
       await reaches("pictures");
-      expect(loads.length).toBe(3);
+      expect(loads.length).toBe(5);
       const before = sets.length;
       // One picture is still loading: no late change yet.
       loads[0]?.();
       for (let i = 0; i < 10; i++) await frame();
       expect(sets.slice(before)).toEqual([]);
-      loads[1]?.();
-      loads[2]?.();
+      for (const load of loads.slice(1)) load();
       await reaches(true);
       expect(sets.slice(before)).toEqual([
         { order: 3 },
@@ -1151,36 +1153,176 @@ it("the SVG case is the last cell", async () => {
   });
 });
 
+/** The attributes of the root of the SVG file of `url`, and of each of its squares. */
+function svgOf(url = "") {
+  const file = decodeURIComponent(url.split(",")[1] ?? "");
+  const attributes = (tag: string): Record<string, string> =>
+    Object.fromEntries(
+      [...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name = "", value = ""]) => [name, value]),
+    );
+  return {
+    root: attributes(/^<svg[^>]*>/.exec(file)?.[0] ?? ""),
+    squares: [...file.matchAll(/<rect[^>]*>/g)].map(([tag]) => attributes(tag)),
+  };
+}
+
+/** The squares of the sheet, as an SVG file writes them. */
+const SQUARES = TEXELS.flatMap((row, y) =>
+  row.map((rgb, x) => ({
+    x: `${x * 10}`,
+    y: `${y * 10}`,
+    width: "10",
+    height: "10",
+    fill: `rgb(${rgb.join()})`,
+  })),
+);
+
 it("the SVG picture says no size and holds the squares of the sheet", async () => {
   const sheets = new Set((await svgLooks()).map(({ look }) => look.image));
   expect([...sheets].map((sheet) => [sheet.block, sheet.url.split(",")[0]])).toEqual([
     [10, "data:image/svg+xml"],
   ]);
-  const [sheet] = sheets;
-  const file = decodeURIComponent(sheet?.url.split(",")[1] ?? "");
-  const attributes = (tag: string): Record<string, string> =>
-    Object.fromEntries(
-      [...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name = "", value = ""]) => [name, value]),
-    );
-  const root = attributes(/^<svg[^>]*>/.exec(file)?.[0] ?? "");
+  const { root, squares } = svgOf([...sheets][0]?.url);
   expect([root["width"], root["height"], root["viewBox"], root["shape-rendering"]]).toEqual([
     undefined,
     undefined,
     "0 0 40 20",
     "crispEdges",
   ]);
-  const squares = [...file.matchAll(/<rect[^>]*>/g)].map(([tag]) => attributes(tag));
-  expect(squares).toEqual(
-    TEXELS.flatMap((row, y) =>
-      row.map((rgb, x) => ({
-        x: `${x * 10}`,
-        y: `${y * 10}`,
-        width: "10",
-        height: "10",
-        fill: `rgb(${rgb.join()})`,
-      })),
+  expect(squares).toEqual(SQUARES);
+});
+
+it("sized SVG pictures hold the squares", async () => {
+  const { PICTURES, SHEET } = await pictures();
+  const sized = present(PICTURES, "PICTURES").filter(
+    ({ url }) => url.startsWith("data:image/svg") && "width" in svgOf(url).root,
+  );
+  const found = sized.map(({ url, block, reference }) => {
+    const { root, squares } = svgOf(url);
+    const { width, height, viewBox, preserveAspectRatio } = root;
+    const size = [width, height, viewBox, preserveAspectRatio, root["shape-rendering"]];
+    return { block, sheet: reference === SHEET, size, squares };
+  });
+  expect(found).toEqual(
+    ["0 0 40 20", "10 0 20 20"].map((viewBox) => ({
+      block: 10,
+      sheet: true,
+      size: ["40", "20", viewBox, undefined, "crispEdges"],
+      squares: SQUARES,
+    })),
+  );
+});
+
+/** The box of each shape, in CSS pixels of the screen. */
+const boxesOf = (shapes: ReadonlyArray<Record<"x" | "y" | "left" | "top" | "w" | "h", number>>) =>
+  shapes.map(
+    ({ x, y, left, top, w, h }) => [x + left, y + top, x + left + w, y + top + h] as const,
+  );
+
+/** The pairs of `boxes` that share a pixel. */
+const overlapsOf = (boxes: ReturnType<typeof boxesOf>) =>
+  boxes.flatMap(([left, top, right, bottom], i) =>
+    boxes.flatMap(([l, t, r, b], j) =>
+      i < j && l < right && left < r && t < bottom && top < b ? [[i, j]] : [],
     ),
   );
+
+const STRETCHED = ["picture-svg-stretch", "picture-svg-bands"];
+
+it("stretch cases are in size bands", async () => {
+  const all = present((await cases()).CASES, "CASES");
+  expect({
+    last: all.slice(-2).map(({ name, band }) => [name, band]),
+    cells: all.filter((each) => !each.band).length,
+  }).toEqual({
+    last: [
+      ["picture-svg-stretch", ["size", -60]],
+      ["picture-svg-bands", ["size", 60]],
+    ],
+    cells: 35,
+  });
+});
+
+it("each stretch case shows file and frame", async () => {
+  const module = await cases();
+  const areaOf = present(module.areaOf, "areaOf");
+  const shapesOf = present(module.shapesOf, "shapesOf");
+  const shown = STRETCHED.map((name) =>
+    shapesOf(NAMES.indexOf(name)).map(({ w, h, picture }) => ({
+      size: [w, h],
+      frame: picture?.frame,
+      hard: picture?.pixelated,
+      viewBox: svgOf(picture?.sheet.url).root["viewBox"],
+    })),
+  );
+  expect(shown).toEqual(
+    ["0 0 40 20", "10 0 20 20"].map((viewBox) => [
+      // The whole file at a ratio of 4, then a square of it at a ratio of 2.
+      { size: [80, 20], frame: [0, 0, 40, 20], hard: true, viewBox },
+      { size: [60, 30], frame: [0, 0, 20, 20], hard: true, viewBox },
+    ]),
+  );
+  for (const name of STRETCHED) {
+    const index = NAMES.indexOf(name);
+    const boxes = boxesOf(shapesOf(index));
+    const [left, top, right, bottom] = areaOf(index);
+    // In the band, and off the pixel (0, 0) that `checkDrawing` reads as the background.
+    const out = boxes.filter(
+      ([l, t, r, b]) => l < left || t < top || r > right || b > bottom || (l < 1 && t < 1),
+    );
+    expect([name, out, overlapsOf(boxes)]).toEqual([name, [], []]);
+  }
+});
+
+it("colours of stretched SVG files", async () => {
+  const module = await cases();
+  const colourAt = present(module.colourAt, "colourAt");
+  const distanceTo = present(module.distanceTo, "distanceTo");
+  const shapesOf = present(module.shapesOf, "shapesOf");
+  const pointsOf = present(module.pointsOf, "pointsOf");
+  const white = [255, 255, 255] as const;
+  // For each actor, at each of its points: the colour, and that of a draw that keeps the ratio of
+  // the file. Such a draw fits the `viewBox` in the whole file at its new size, then takes the
+  // frame of it.
+  const drawn = STRETCHED.map((name) => {
+    const index = NAMES.indexOf(name);
+    const shapes = shapesOf(index);
+    return shapes.map((shape) =>
+      pointsOf(index)
+        .map(([x, y]) => [x + 0.5, y + 0.5] as const)
+        .filter(([x, y]) => distanceTo(shape, x, y) < 0)
+        .map(([x, y]) => {
+          const box = svgOf(shape.picture?.sheet.url).root["viewBox"]?.split(" ").map(Number);
+          const [vx = 0, vy = 0, vw = 0, vh = 0] = box ?? [];
+          const [fx, fy, fw, fh] = shape.picture?.frame ?? [0, 0, 0, 0];
+          const [kx, ky] = [shape.w / fw, shape.h / fh];
+          const [width, height] = [40 * kx, 20 * ky];
+          const scale = Math.min(width / vw, height / vh);
+          const u = fx * kx + x - (shape.x + shape.left);
+          const v = fy * ky + y - (shape.y + shape.top);
+          const px = (u - (width - vw * scale) / 2) / scale + vx;
+          const py = (v - (height - vh * scale) / 2) / scale + vy;
+          const inFile = u < width && v < height;
+          const texel = TEXELS[Math.floor(py / 10)]?.[Math.floor(px / 10)];
+          const kept = (inFile ? texel : undefined) ?? white;
+          return [colourAt(shapes, x, y, white).join(), kept.join()];
+        }),
+    );
+  });
+  const [a, , , , e, f, g, h] = TEXELS.flat().map((texel) => texel.join());
+  const none = white.join();
+  // One list for each actor: the whole file, then the frame.
+  const known = [
+    [
+      [a, none],
+      [g, h],
+    ],
+    [
+      [a, none],
+      [f, e],
+    ],
+  ];
+  expect(drawn).toEqual([known, known]);
 });
 
 it("the SVG case shows the file at every size, framed and repeated", async () => {
@@ -1197,23 +1339,12 @@ it("the SVG case shows the file at every size, framed and repeated", async () =>
     [40, 40, [10, 0, 20, 20], [40, 40]],
     [80, 40, [0, 0, 40, 20], [40, 20]],
   ]);
-  const boxes = shapes.map(({ x, y, left, top, w, h }) => [
-    x + left,
-    y + top,
-    x + left + w,
-    y + top + h,
-  ]);
+  const boxes = boxesOf(shapes);
   const outside = boxes.filter(
-    ([left = 0, top = 0, right = 0, bottom = 0]) =>
-      left < 640 || top < 960 || right > 800 || bottom > 1120,
+    ([left, top, right, bottom]) => left < 640 || top < 960 || right > 800 || bottom > 1120,
   );
   expect(outside).toEqual([]);
-  const overlaps = boxes.flatMap(([left = 0, top = 0, right = 0, bottom = 0], i) =>
-    boxes.flatMap(([l = 0, t = 0, r = 0, b = 0], j) =>
-      i < j && l < right && left < r && t < bottom && top < b ? [[i, j]] : [],
-    ),
-  );
-  expect(overlaps).toEqual([]);
+  expect(overlapsOf(boxes)).toEqual([]);
   const [a, b, c, , , , g, h] = TEXELS.flat().map((texel) => texel.join());
   const colours = pointsOf(index).map(([x, y]) =>
     colourAt(shapes, x + 0.5, y + 0.5, [255, 255, 255]).join(),
@@ -1295,8 +1426,37 @@ it("a wrong pixel of the SVG case names it", async () => {
   );
 });
 
+it("stretch cases have PNG references", async () => {
+  const shapesOf = present((await cases()).shapesOf, "shapesOf");
+  const shapes = STRETCHED.flatMap((name) => shapesOf(NAMES.indexOf(name)));
+  expect(shapes.map(({ picture }) => picture?.sheet.reference?.url.split(",")[0])).toEqual(
+    Array.from({ length: 4 }, () => "data:image/png;base64"),
+  );
+  const { loaded } = await referenceFiles();
+  expect(loaded.filter((url) => !url.startsWith("data:image/png"))).toEqual([]);
+});
+
+it("stretch case wrong pixel", async () => {
+  const checkDrawing = present((await drawing()).checkDrawing, "checkDrawing");
+  const { reference, shot } = await agreeing();
+  const found = [];
+  // A pixel of each band, beside its actors.
+  for (const y of [30, 150]) {
+    const off = shot.slice();
+    off[(y * WIDTH + 150) * 4] = 0;
+    found.push(await checkDrawing(page(screen(reference), screen(off)), { density: 1 }));
+  }
+  expect(found).toEqual(
+    STRETCHED.map((name, i) =>
+      refusal(
+        `case "${name}": 1 pixel differs from the reference, the first at (150, ${30 + i * 120})`,
+      ),
+    ),
+  );
+});
+
 it(
-  "the drawing page preloads the SVG picture",
+  "preloads three SVG pictures",
   async () => {
     const { drawingPage } = await src<typeof import("../src/drawing-page.js")>("drawing-page");
     const page = present(drawingPage, "drawingPage");
@@ -1327,6 +1487,15 @@ it(
         "data:image/png;base64",
         "data:image/png;base64",
         "data:image/svg+xml",
+        "data:image/svg+xml",
+        "data:image/svg+xml",
+      ]);
+      expect(
+        urls.slice(2).map((url) => [svgOf(url).root["width"], svgOf(url).root["viewBox"]]),
+      ).toEqual([
+        [undefined, "0 0 40 20"],
+        ["40", "0 0 40 20"],
+        ["40", "10 0 20 20"],
       ]);
       const [svg] = await svgLooks();
       expect(urls[2]).toBe(svg?.look.image.url);

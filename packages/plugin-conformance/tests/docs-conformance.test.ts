@@ -1053,6 +1053,41 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("both pages say what the stretch cases prove", () => {
+    const list = "`picture-svg-stretch`, `picture-svg-bands`.";
+    const places: ReadonlyArray<readonly [string, readonly string[]]> = [
+      [
+        EN,
+        [
+          list,
+          "`picture-svg-stretch` draws an SVG that says its size at another ratio than its own",
+          "it proves that the picture fills its box",
+          "it proves that the sides the file keeps around its `viewBox` are drawn too",
+          "draw the file at its own size on a canvas, then stretch the canvas",
+          "never write `preserveAspectRatio` in the file",
+        ],
+      ],
+      [
+        FR,
+        [
+          list,
+          "`picture-svg-stretch` dessine un SVG qui a une taille à un autre rapport que le sien",
+          "il prouve que l'image remplit sa boîte",
+          "il prouve que les côtés que le fichier garde autour de son `viewBox` sont aussi dessinés",
+          "dessinez le fichier à sa taille sur un canvas, puis étirez le canvas",
+          "n'écrivez jamais `preserveAspectRatio` dans le fichier",
+        ],
+      ],
+    ];
+    for (const [page, phrases] of places) {
+      const body = section(page, "drawing").join("\n");
+      expect(
+        phrases.filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+  });
+
   it("the pages name the unseen calls", () => {
     const unseen: ReadonlyArray<readonly [string, readonly string[]]> = [
       [
