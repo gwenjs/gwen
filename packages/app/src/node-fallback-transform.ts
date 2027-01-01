@@ -3,6 +3,9 @@
  *
  * Limit: a template inside a template is read as code. Its text can add a name that is `undefined`,
  * ask for a package, or be refused. No real export is lost.
+ *
+ * A `require` that the file declares at its top is `_require` in that text, and stays its own. One
+ * that is a parameter of a function keeps its name: the file is refused.
  */
 
 import { dirname } from "node:path";
@@ -23,13 +26,19 @@ const NAME = String.raw`[\p{ID_Start}$_][\p{ID_Continue}$\u200c\u200d]*`;
 const TEXT = new RegExp(
   [
     String.raw`\/\/[^\n]*|\/\*[\s\S]*?\*\/`,
-    String.raw`(?<![\w$.])(?:(?:var|const) (?<to>${NAME}) = )?(?:_interopRequire\w+\()?require\(["'](?<spec>(?:\\.|[^"'\\])*)["']\)`,
+    // What jiti writes for an `import`: `var _name = require("…")`, the same inside
+    // `_interopRequire…(`, and a bare `require("…");`. Any other call is one of the author.
+    String.raw`(?<![\w$.])var (?<to>${NAME}) = (?<wrap>_interopRequire\w+\()?require\("(?<spec>(?:\\.|[^"\\])*)"\)`,
+    String.raw`(?<=(?:^|[;}])\s*)require\("(?<bare>(?:\\.|[^"\\])*)"\);`,
+    String.raw`(?<written>(?<![\w$.])require\s*(?:\?\.\s*)?\((?![^()\n]*\)\s*\{))`,
     String.raw`Object\.keys\((?<star>${NAME})\)\.forEach\(function \(key\) \{if \(key === "default"`,
     String.raw`Object\.defineProperty\(exports, "(?<got>${NAME})", \{ enumerable: true, get: function \(\) \{return (?<from>${NAME})\.(?<prop>${NAME});\} \}\)`,
     String.raw`(?<![\w$.])exports\.(?<name>${NAME})(?= =(?!=))`,
     String.raw`(?<unknown>(?<![\w$.])(?:module\.exports\b|exports\[(?!key\])|Object\.defineProperty\(exports, "(?!__esModule")))`,
     String.raw`"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\x60(?:\\[\s\S]|[^\x60\\])*\x60`,
     String.raw`(?<=(?:[=(,:?!&|{};[]|\breturn)\s*)\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/`,
+    // jiti's imports are outside any block.
+    String.raw`(?<brace>[{}])`,
   ].join("|"),
   "gu",
 );
@@ -45,10 +54,6 @@ function localOf(code: string, name: string): string | undefined {
 const quoted = (spec: string): string =>
   `"${spec}"${spec.endsWith(".json") ? ' with { type: "json" }' : ""}`;
 
-/** The `require` of a name that is no string in the text of jiti: no module is linked for it. */
-const NO_REQUIRE: unique symbol = Symbol.for("gwen:node-fallback:require");
-const shared: NodeJS.Process & { [NO_REQUIRE]?: (path: string, name: unknown) => never } = process;
-
 /** What jiti's text expects, on line 1 so that the lines of the errors stay. */
 const HELPERS =
   'const __gwenNs = (m) => new Proxy({}, { get: (_, k) => k === "__esModule" || m[k], ' +
@@ -57,7 +62,7 @@ const HELPERS =
   "{ get: () => m[k], enumerable: true, configurable: true } : undefined }), " +
   'jitiImport = async (s) => __gwenNs(await import(s, s.endsWith(".json") ? { with: { type: "json" } } : undefined)), ' +
   "jitiESMResolve = (s) => import.meta.resolve(s), exports = {}, " +
-  'require = (s) => __gwenDeps[s] ?? process[Symbol.for("gwen:node-fallback:require")](__filename, s), ';
+  "__gwenRequire = (s) => __gwenDeps[s], ";
 
 /** `gwenLimit` is what is said of a file that neither Node nor jiti reads. */
 function refusal(message: string, gwenLimit?: string): GwenError {
@@ -66,10 +71,6 @@ function refusal(message: string, gwenLimit?: string): GwenError {
 }
 
 export function transformed(file: string, source: string): string {
-  shared[NO_REQUIRE] = (path, name) => {
-    const limit = `${path}: Node cannot link \`require(${JSON.stringify(name)})\`. Write \`import\` in its place.`;
-    throw refusal(limit, limit);
-  };
   const jiti = createJiti(file, { fsCache: false });
   const code = jiti.transform({ source, filename: file, ts: true, async: false });
   // jiti does not throw on a syntax it cannot transform: it writes the reason in its text.
@@ -87,9 +88,27 @@ export function transformed(file: string, source: string): string {
   const stars: string[] = [];
   const names = new Set<string>();
   const taken = new Map<string, readonly [from: string, prop: string]>();
-  for (const { groups = {} } of code.matchAll(TEXT)) {
-    const { spec, to, star, got, from = "", prop = "", name } = groups;
+  const written = `${file}: Node cannot strip it, so its \`require\` cannot be linked. Write \`import\` in its place.`;
+  // The text, with the `require` of each import renamed: any other one throws when it runs.
+  let body = "";
+  let done = 0;
+  let depth = 0;
+  for (const { 0: text, index, groups = {} } of code.matchAll(TEXT)) {
+    const { to, wrap, bare, star, got, from = "", prop = "", name, brace } = groups;
+    const spec = groups["spec"] ?? bare;
     if (groups["unknown"] !== undefined) throw unknown();
+    // A `var` of the author that is no `_name` of jiti.
+    const own = to !== undefined && wrap === undefined && !to.startsWith("_");
+    if (groups["written"] !== undefined || own || (spec !== undefined && depth > 0)) {
+      throw refusal(written, written);
+    }
+    if (brace !== undefined) depth += brace === "{" ? 1 : -1;
+    // The pattern of `export *` holds the `{` of its function.
+    if (star !== undefined) depth += 1;
+    if (spec !== undefined) {
+      body += code.slice(done, index) + text.replace("require(", "__gwenRequire(");
+      done = index + text.length;
+    }
     if (spec !== undefined && !specs.includes(spec)) specs.push(spec);
     if (spec !== undefined && to !== undefined) locals.set(to, spec);
     if (star !== undefined) stars.push(star);
@@ -104,7 +123,7 @@ export function transformed(file: string, source: string): string {
   const head = [
     ...specs.map((spec, at) => `import * as __gwen${at} from ${quoted(spec)};`),
     ...stars.map((star) => `export * from ${specOf(star)};`),
-    `${HELPERS}__gwenDeps = {__proto__: null, ${specs.map((spec, at) => `"${spec}": __gwenNs(__gwen${at})`).join()}}, `,
+    `${HELPERS}require = () => { throw new Error(${JSON.stringify(written)}) }, __gwenDeps = {${specs.map((spec, at) => `"${spec}": __gwenNs(__gwen${at})`).join()}}, `,
     `__filename = ${JSON.stringify(file)}, __dirname = ${JSON.stringify(dirname(file))};`,
   ];
   const exported = [...names]
@@ -118,5 +137,5 @@ export function transformed(file: string, source: string): string {
   for (const [got, [from, prop]] of taken) {
     exported.push(`export { ${prop} as ${got} } from ${specOf(from)};`);
   }
-  return `${head.join("")}${code}\n;${exported.join("")}`;
+  return `${head.join("")}${body}${code.slice(done)}\n;${exported.join("")}`;
 }
