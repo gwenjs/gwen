@@ -5,7 +5,7 @@ import { createEngine } from "@gwenjs/core/node";
 import { startScenes } from "@gwenjs/core/testing";
 import { getCurrentScope } from "@gwenjs/kit";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
-import type { BackdropEntry, TilesLook } from "@gwenjs/schema";
+import type { BackdropEntry, SceneryLook, TilesLook } from "@gwenjs/schema";
 import { defineScene } from "#gwen/scene";
 
 declare global {
@@ -18,6 +18,8 @@ export interface Game {
   readonly live: () => readonly TilesLook[];
   /** Every look asked, also of a backdrop that left. */
   readonly asked: readonly TilesLook[];
+  /** The looks of the sceneries that are still there. */
+  readonly sceneries: () => readonly SceneryLook[];
   readonly camera: () => unknown;
   /** Another writer moves the camera of "main". */
   readonly move: () => void;
@@ -43,6 +45,7 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
   vi.stubGlobal("__gwenBackdrop", undefined);
   const live = new Set<{ readonly look: TilesLook }>();
   const asked: TilesLook[] = [];
+  const pictures = new Set<{ readonly look: SceneryLook }>();
   const backdrop: BackdropEntry = {
     useTiles(look) {
       const made = { look };
@@ -51,8 +54,11 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
       getCurrentScope()?.onCleanup(() => live.delete(made));
       return { set: () => {} };
     },
-    useScenery() {
-      throw new Error("a map step has no scenery");
+    useScenery(look) {
+      const made = { look };
+      pictures.add(made);
+      getCurrentScope()?.onCleanup(() => pictures.delete(made));
+      return { set: () => {} };
     },
   };
   const engine = await createEngine({ maxEntities: 64 });
@@ -76,6 +82,7 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
       show,
       live: () => [...live].map(({ look }) => look),
       asked,
+      sceneries: () => [...pictures].map(({ look }) => look),
       camera: () => {
         const state = cameras.get("main");
         if (state?.projection.type !== "orthographic") return state;

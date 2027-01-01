@@ -58,6 +58,17 @@ it("backdrop check error text", () => {
   }
 });
 
+it("backdrop scenery error text", () => {
+  const texts =
+    read("errors.table.json").split('"name": "DRAWING",')[1]?.split("\n").slice(1, 3) ?? [];
+  expect(texts).toHaveLength(2);
+  for (const [at, text] of texts.entries()) {
+    // What it says of `checkBackdrop`, the last function it names.
+    const said = text.split(`\`checkBackdrop\` ${at === 0 ? "of" : "de"} \`${ENTRY}\``)[1];
+    expect(said).toContain(at === 0 ? "scenery" : "image de décor");
+  }
+});
+
 it("backdrop check unread page", async () => {
   const file = "../src/backdrop.js";
   // `{}` when the entry is absent: the test then fails on its assertion.

@@ -84,13 +84,59 @@ test("planted turn faults", async ({ browser }) => {
 test("a part of a tile out of its place has its own text", async ({ browser }) => {
   test.setTimeout(120_000);
   const lines = (await said(browser, { fault: "plain" })).split("\n");
-  expect(lines.filter((line) => !line.startsWith('case "map"'))).toEqual(
+  expect(lines.filter((line) => /^case "(gap|turn)"/.test(line))).toEqual(
     ["gap-1.5", "gap-3.7", "gap-0.9", "turn-1", "turn-1.5"].map((step) =>
       expect.stringMatching(
         new RegExp(`at step "${step}", .*, a part of a tile that is not at this place$`),
       ),
     ),
   );
+});
+
+const pixelOf = (kind: string, step: string): unknown =>
+  expect.stringMatching(
+    new RegExp(
+      String.raw`^case "${kind}": at step "${step}", the pixel \(\d+, \d+\) is rgb\([\d,]+\)`,
+    ),
+  );
+
+const noPicture = (kind: string, step: string): string =>
+  `case "${kind}": at step "${step}", no picture shows after 5 s`;
+
+const FAR_STEPS = ["x", "y", "both"].flatMap((axis) => [
+  `scenery-${axis}-before`,
+  `scenery-${axis}-after`,
+]);
+
+test("planted parallax faults", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const found = async (fault: string): Promise<string[]> =>
+    (await said(browser, { fault })).split("\n");
+  const of = (ends: readonly string[]): unknown[] =>
+    ends.map((end) => pixelOf("parallax", `parallax-${end}`));
+  expect(await found("no-parallax")).toEqual(of(["1", "2", "world-1", "world-2", "aligned"]));
+  // At zoom 1 and density 1 nothing tells this fault from the rule.
+  expect(await found("parallax-no-zoom")).toEqual(of(["2", "world-2"]));
+});
+
+test("a repeat with an end is seen", async ({ browser }) => {
+  test.setTimeout(180_000);
+  expect((await said(browser, { fault: "repeat-ends" })).split("\n")).toEqual(
+    FAR_STEPS.map((step) => noPicture("scenery", step)),
+  );
+});
+
+test("an extra repeat is seen", async ({ browser }) => {
+  test.setTimeout(180_000);
+  expect((await said(browser, { fault: "repeat-always" })).split("\n")).toEqual(
+    // `both` repeats on the two axes already.
+    ["scenery-one", ...FAR_STEPS.slice(0, 4)].map((step) => pixelOf("scenery", step)),
+  );
+});
+
+test("a cut big map is seen", async ({ browser }) => {
+  test.setTimeout(180_000);
+  expect(await said(browser, { fault: "cut" })).toBe(noPicture("big", "big-last"));
 });
 
 test("planted map faults", async ({ browser }) => {
