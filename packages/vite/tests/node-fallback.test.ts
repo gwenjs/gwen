@@ -3,7 +3,10 @@
  * linked packages beside it, run by a plain Node process.
  */
 
+import { spawn } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
 import { clean, lines, project, type Shape } from "./fixtures/node-fallback/game.js";
 import { run, type Result } from "./fixtures/one-loader/run.js";
@@ -378,4 +381,52 @@ it.runIf(__GWEN_DEV__)("game bytes", { timeout: TIMEOUT }, async () => {
   });
   expect([easy?.error?.message, hard?.error?.message]).toEqual([undefined, undefined]);
   expect(hard?.code).toBe(easy?.code);
+});
+
+const DEV = fileURLToPath(new URL("fixtures/node-fallback/dev.mjs", import.meta.url));
+const SOURCES_HOOK = new URL("fixtures/one-loader/register.mjs", import.meta.url).href;
+
+/** What `dev.mjs` says of two dev servers of one process on the games at `roots`. */
+async function twoServers(roots: readonly string[], log: string): Promise<unknown> {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !key.startsWith("VITEST") && key !== "NODE_ENV" && key !== "NODE_OPTIONS",
+    ),
+  );
+  const server = spawn(
+    process.execPath,
+    ["--import", SOURCES_HOOK, DEV, JSON.stringify({ roots })],
+    { cwd: roots[0], env: { ...env, GWEN_DEV: String(__GWEN_DEV__), LOG: log } },
+  );
+  let out = "";
+  let err = "";
+  server.stdout.on("data", (chunk: Buffer) => (out += String(chunk)));
+  server.stderr.on("data", (chunk: Buffer) => (err += String(chunk)));
+  await new Promise((done) => server.on("close", done));
+  const last = out.trim().split("\n").at(-1) ?? "";
+  if (!last.startsWith("{")) throw new Error(`The child said nothing.\n${out}\n${err}`);
+  return JSON.parse(last);
+}
+
+it.runIf(__GWEN_DEV__)("two dev servers", { timeout: TIMEOUT }, async () => {
+  const roots = ["one", "two"].map((name) =>
+    project({
+      game: config("a()", true),
+      kits: {
+        a: {
+          "module.js": kitA('async setup() { say("PROBE " + (await import("./hard.ts")).value); }'),
+          "hard.ts": `export enum Q { x = 1 }\nexport const value = "${name}";\n`,
+        },
+      },
+    }),
+  );
+  const log = join(roots[0] ?? "", "../servers.log");
+  writeFileSync(log, "");
+  const told = await twoServers(roots, log);
+  expect({ told, said: [...new Set(readFileSync(log, "utf8").trim().split("\n"))].sort() }).toEqual(
+    {
+      told: { spoke: true, left: 0 },
+      said: ["PROBE one", "PROBE two"],
+    },
+  );
 });
