@@ -22,8 +22,12 @@ const SHEET = [
   "#ffffff",
 ];
 
+/** The canvases that the page itself makes: none of them is one of a painter. */
+export const own = new WeakSet<HTMLCanvasElement>();
+
 async function sheet(): Promise<HTMLImageElement> {
   const canvas = document.createElement("canvas");
+  own.add(canvas);
   [canvas.width, canvas.height] = [64, 64];
   const context = canvas.getContext("2d");
   SHEET.forEach((colour, tile) => {
@@ -52,7 +56,10 @@ const hex = (value: number): string => value.toString(16).padStart(2, "0");
 /** The centre of the view is where 4 chunks meet, and the camera is between two pixels. */
 const VIEW = { x: 1 / 3, y: 0.7, density: 1, width: 320, height: 240, angle: 0 };
 
-const backdrop = (cells: BackdropGrid | undefined, at: readonly [number, number]): Backdrop => ({
+export const backdrop = (
+  cells: BackdropGrid | undefined,
+  at: readonly [number, number],
+): Backdrop => ({
   rank: 0,
   smooth: false,
   style: { at },
@@ -64,7 +71,7 @@ const backdrop = (cells: BackdropGrid | undefined, at: readonly [number, number]
   },
 });
 
-const mapOf = async (painter = renderer.createBackdropPainter?.()): Promise<Backdrop> => {
+export const mapOf = async (painter = renderer.createBackdropPainter?.()): Promise<Backdrop> => {
   const ref = { kind: "image", key: "sheet", url: "sheet.png" } as const;
   const cells = painter?.chunksOf(grid, await sheet(), { ref, width: 64, height: 64 });
   return backdrop(cells, [-512, -512]);
@@ -72,9 +79,12 @@ const mapOf = async (painter = renderer.createBackdropPainter?.()): Promise<Back
 
 type Pixel = (x: number, y: number) => string;
 
+export const SIZE = VIEW;
+
 /** A black screen, then one picture of the painter. Gives the colour of each of its pixels. */
-function screen(painter = renderer.createBackdropPainter?.()) {
+export function screen(painter = renderer.createBackdropPainter?.()) {
   const canvas = document.createElement("canvas");
+  own.add(canvas);
   [canvas.width, canvas.height] = [VIEW.width, VIEW.height];
   const context = canvas.getContext("2d", { willReadFrequently: true });
   return (view: BackdropView, one: Backdrop): Pixel => {
@@ -91,7 +101,7 @@ function screen(painter = renderer.createBackdropPainter?.()) {
   };
 }
 
-const coloursOf = (pixel: Pixel): string[] => {
+export const coloursOf = (pixel: Pixel): string[] => {
   const colours = new Set<string>();
   for (let y = 0; y < VIEW.height; y += 1) {
     for (let x = 0; x < VIEW.width; x += 1) colours.add(pixel(x, y));

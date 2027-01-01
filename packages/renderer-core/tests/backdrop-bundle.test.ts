@@ -63,3 +63,15 @@ describe("backdrop bundle", () => {
     }
   }, 120_000);
 });
+
+describe("canvas watch bundle", () => {
+  it("witness only if asked", async () => {
+    const words = "webglcontextrestored";
+    for (const asking of ["watch.ts", "painter.ts"]) {
+      expect(await bundleOf(asking, false), asking).toContain(words);
+    }
+    for (const other of ["none.ts", "tile.ts"]) {
+      expect(await bundleOf(other, false), other).not.toContain(words);
+    }
+  }, 120_000);
+});

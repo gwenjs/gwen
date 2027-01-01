@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, expect, firefox, test, webkit, type Page } from "@playwright/test";
+import { chromium, expect, firefox, test, webkit, type Browser, type Page } from "@playwright/test";
 import { openApp, type App } from "./support";
 import type {} from "../fixtures/backdrop-painter-app/src/globals";
 
@@ -98,4 +98,109 @@ test("a picture that repeats on both axes leaves no background", async () => {
     page.evaluate((asked) => globalThis.__repeatBackdrop?.(asked), zooms),
   );
   expect(seen).toEqual(inAll(zooms.map(() => ["#0000ff"])));
+});
+
+/** Every pixel of the map and of the picture that repeats, straight and turned. */
+const WHOLE: Looks = {
+  map: { colours: USED, changed: 0 },
+  turnedMap: { colours: USED, changed: 0 },
+  sky: { colours: ["#0000ff"], changed: 0 },
+  turnedSky: { colours: ["#0000ff"], changed: 0 },
+};
+
+const look = (page: Page): Promise<Looks | undefined> =>
+  page.evaluate(() => globalThis.__lossBackdrop?.look());
+const witnesses = (page: Page): Promise<Witnesses | undefined> =>
+  page.evaluate(() => globalThis.__lossBackdrop?.count());
+const keep = (page: Page): Promise<void> => page.evaluate(() => globalThis.__lossBackdrop?.keep());
+
+/** A page with the fixture, in a browser of its own. */
+async function onPage(type: typeof chromium, run: (page: Page, browser: Browser) => Promise<void>) {
+  const browser = await type.launch();
+  try {
+    const page = await browser.newPage();
+    await page.goto(app?.url ?? "");
+    await page.waitForFunction(() => globalThis.__lossBackdrop !== undefined);
+    await run(page, browser);
+  } finally {
+    await browser.close();
+  }
+}
+
+test("two losses", async () => {
+  await onPage(chromium, async (page, browser) => {
+    await keep(page);
+    expect(await look(page)).toEqual(WHOLE);
+    const session = await browser.newBrowserCDPSession();
+    for (const loss of [1, 2]) {
+      await page.evaluate(() => globalThis.__lossBackdrop?.armLoss());
+      // The command never answers.
+      session.send("Browser.crashGpuProcess").catch(() => {});
+      await page.evaluate(() => globalThis.__lossBackdrop?.returned());
+      await expect.poll(() => look(page), `after ${loss} losses`).toEqual(WHOLE);
+    }
+  });
+});
+
+test("WebGL redraw", async () => {
+  await onPage(webkit, async (page) => {
+    await keep(page);
+    expect(await look(page)).toEqual(WHOLE);
+    await page.evaluate(() => globalThis.__lossBackdrop?.lose());
+    expect(await page.evaluate(() => globalThis.__lossBackdrop?.empty())).toBeGreaterThan(2);
+    expect(await look(page)).not.toEqual(WHOLE);
+    await page.evaluate(() => globalThis.__lossBackdrop?.restore());
+    expect(await look(page)).toEqual(WHOLE);
+    // From new canvases: the emptied ones are given back.
+    expect(await page.evaluate(() => globalThis.__lossBackdrop?.stillHeld())).toBe(0);
+  });
+});
+
+test("one shared witness", async () => {
+  const seen: Record<string, (Witnesses | undefined)[]> = {};
+  for (const [name, type] of Object.entries({ chromium, firefox, webkit })) {
+    await onPage(type, async (page) => {
+      await keep(page);
+      await keep(page);
+      const steps = [await witnesses(page)];
+      for (const [step, at] of [
+        ["end", 0],
+        ["end", 1],
+        ["free", 0],
+        ["free", 1],
+      ] as const) {
+        await page.evaluate(([which, painter]) => globalThis.__lossBackdrop?.[which](painter), [
+          step,
+          at,
+        ] as const);
+        steps.push(await witnesses(page));
+      }
+      seen[name] = steps;
+    });
+  }
+  // A painter that is ended with live copies is still watched.
+  const steps = (flat: number, webgl: number): Witnesses[] =>
+    [1, 1, 1, 1, 0].map((live) => ({ flat, webgl, live, told: 0 }));
+  expect(seen).toEqual({ chromium: steps(1, 0), firefox: steps(1, 0), webkit: steps(0, 1) });
+});
+
+test("no witness loop", async () => {
+  await onPage(webkit, async (page) => {
+    const steps: (Witnesses | undefined)[] = [];
+    await keep(page);
+    expect(await look(page)).toEqual(WHOLE);
+    steps.push(await witnesses(page));
+    for (let drop = 0; drop < 2; drop += 1) {
+      await page.evaluate(() => globalThis.__lossBackdrop?.crowd(40));
+      await keep(page);
+      // The painter draws still.
+      expect(await look(page)).toEqual(WHOLE);
+      steps.push(await witnesses(page));
+    }
+    expect(steps.map((one) => [one?.webgl, one?.told])).toEqual([
+      [1, 0],
+      [2, 0],
+      [2, 0],
+    ]);
+  });
 });
