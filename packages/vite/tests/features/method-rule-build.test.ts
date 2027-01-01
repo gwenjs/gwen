@@ -222,6 +222,12 @@ describe("gwen:features — a method rule in a build", { timeout: TIMEOUT }, () 
     expect(listed.notes).toHaveLength(1);
     expect(listed.notes[0]).toContain("to stay safe: main.js:2");
     expect(listed.notes[0]).toContain("a call of a name the scan cannot read");
+    // Parentheses around the callee change no value
+    const wrapped = [
+      "export const any = (handlers, type, e) => (handlers[type])(1, e);",
+      "export const any = (x, name, o) => (x?.[name])(1, o);",
+    ];
+    expect(await flagsOf(wrapped)).toEqual(all(wrapped, true));
   });
 
   it("nothing asked is off", async () => {
@@ -229,6 +235,7 @@ describe("gwen:features — a method rule in a build", { timeout: TIMEOUT }, () 
       "camera.shake();",
       "camera.shake(1);",
       `camera.shake(1, { clock: "sim" });`,
+      `(camera.shake)(1, { clock: "sim" });`,
       "camera.shake(1, { decay: 2 });",
       "camera.shake(1, 2);",
       "camera.shake(1, `real`);",
