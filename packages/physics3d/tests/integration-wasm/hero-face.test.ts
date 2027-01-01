@@ -328,6 +328,10 @@ describe("hero.face 3D", () => {
     face(last.hero, 1, 0);
     await third.advance(1);
     looks(third, last, PLUS_Z, "a wall moved in this frame");
+    // The wish waits, it is not lost: with the wall gone, the next step turns the hero.
+    third.physics.setBodyState(moved, { position: { x: 20, y: 0, z: 0 } });
+    await third.advance(1);
+    looks(third, last, PLUS_X, "the wall gone");
   });
 
   it("only new solids hold a turn", async () => {
