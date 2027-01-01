@@ -247,6 +247,19 @@ export const Falling = defineSystem(() => {});
     expect(checked.findings.map((found) => found.file)).toEqual(["dist/levels/one.js"]);
   });
 
+  it("reads a pattern target whose second star a digit follows", async () => {
+    const root = await builtPackage({
+      sources: { "index.ts": "export const ready = true;\n", "a/a3d.ts": UNNAMED },
+      entries: ["a/a3d"],
+      exports: { "./*": "./dist/*/*3d.js" },
+    });
+
+    const checked = await compiledOf(root);
+
+    expect(checked.ran, "the check compiled").toBe(true);
+    expect(checked.findings.map((found) => found.file)).toEqual(["dist/a/a3d.js"]);
+  });
+
   it("word lists match", async () => {
     const vite = await import("@gwenjs/vite/internal");
     const check: typeof import("../src/check-compiled.js") | undefined = await import(
