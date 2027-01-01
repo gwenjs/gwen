@@ -19,6 +19,8 @@ pub(super) struct Character {
     grace: f32,
     /// Its moves list what they meet.
     listening: bool,
+    /// The turn asked for and not made yet.
+    pub(super) facing: Option<Rotation>,
 }
 
 impl PhysicsWorld3D {
@@ -98,6 +100,7 @@ impl PhysicsWorld3D {
             pushes: apply_impulses_to_dynamic,
             grace: 0.0,
             listening: false,
+            facing: None,
         };
         self.cc_controllers.insert(entity_index, character);
         self.cc_slot_indices.insert(entity_index, slot);
@@ -218,6 +221,7 @@ impl PhysicsWorld3D {
             pushes: apply_impulses,
             grace,
             listening,
+            ..
         }) = self.cc_controllers.get(&entity_index)
         else {
             return Err(Physics3DError::CharacterControllerNotFound { slot: entity_index });

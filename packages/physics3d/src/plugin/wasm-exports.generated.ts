@@ -779,6 +779,16 @@ export interface Physics3DWasmBridge {
     dt: number,
   ): void;
   /**
+   * Turns the hero of `entity_index` around Y so that its front, +Z, looks along `(x, z)`, at
+   * the next step where the turned collider fits. `(0, 0)` keeps the direction.
+   *
+   * # Errors
+   * `WorldNotInitialized` when `physics3d_init` has not run.
+   * `CharacterControllerNotFound` (`PHYSICS3D:CHARACTER_CONTROLLER_NOT_FOUND`) without one.
+   * `InvalidQuery` (`PHYSICS3D:INVALID_QUERY`) when `x` or `z` is not finite.
+   */
+  physics3d_character_face(entity_index: number, x: number, z: number): void;
+  /**
    * Says whether the moves of the controller of `entity_index` list the bodies they meet, at
    * [`physics3d_get_character_meets_ptr`]. Off for a new controller.
    *
@@ -1598,6 +1608,7 @@ export interface Physics3DWasmBridge {
    * Put a 3D body at a world position, and the node of the entity there too, under a parent
    * as well. Rotation and velocities are kept. The next history commit does not interpolate
    * that node or its subtree. A parent with no finite inverse keeps the local pose.
+   * `drop_face` drops the turn a hero waits for: a game teleport does, a placement does not.
    *
    * Returns `Ok(true)` once the body is moved.
    *
@@ -1605,7 +1616,13 @@ export interface Physics3DWasmBridge {
    * `WorldNotInitialized` when `physics3d_init` has not run.
    * `BodyNotFound` when the slot has no body.
    */
-  physics3d_teleport_body(entity_index: number, x: number, y: number, z: number): boolean;
+  physics3d_teleport_body(
+    entity_index: number,
+    x: number,
+    y: number,
+    z: number,
+    drop_face: boolean,
+  ): boolean;
   /**
    * Replace the height data of an existing heightfield collider.
    *

@@ -7,7 +7,7 @@ import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
 import type { CharacterControllerOpts, CharacterControllerHandle } from "../types/joints";
 import type { Physics3DAPI } from "../types/api";
-import { guardOwned, ownedSlot } from "./entity-owner";
+import { entitySlot, guardOwned, ownedSlot } from "./entity-owner";
 import { entityIndexToId } from "./plugin-helpers";
 import type { PluginContext } from "./plugin-context";
 import { callPhysics3DExport, mapPhysics3DError } from "./wasm-errors";
@@ -43,7 +43,7 @@ function createInertCharacterControllerHandle(): CharacterControllerHandle {
 }
 
 /**
- * Throws before `move()` writes anything when the plugin was torn down.
+ * Throws before `move()` or `face()` writes anything when the plugin was torn down.
  *
  * A context is built once per `setup()` and never revived: teardown sets its engine to `null`,
  * and a second `setup()` builds a new context. A handle kept from the old world therefore keeps
@@ -51,11 +51,11 @@ function createInertCharacterControllerHandle(): CharacterControllerHandle {
  *
  * @throws {GwenError} `PHYSICS3D:NOT_INITIALIZED` when the plugin has no engine.
  */
-export function requireLiveController(ctx: PluginContext, entityId: EntityId): void {
+export function requireLiveController(ctx: PluginContext, entityId: EntityId, call = "move"): void {
   if (ctx._engine !== null) return;
   throw new GwenError(
     Physics3DErrorCodes.NOT_INITIALIZED,
-    `CharacterControllerHandle.move() for entity ${String(entityId)} needs a live physics3d engine; the plugin was torn down.`,
+    `CharacterControllerHandle.${call}() for entity ${String(entityId)} needs a live physics3d engine; the plugin was torn down.`,
   );
 }
 
@@ -76,8 +76,31 @@ export function teleportCharacter(
   const slot = guardOwned(ctx, entityId, "setBodyState");
   if (slot === undefined) return false;
   return callPhysics3DExport(ctx, "physics3d_teleport_body", () =>
-    liveWasmBridge(ctx.wasmBridge).physics3d_teleport_body(slot, x, y, z),
+    liveWasmBridge(ctx.wasmBridge).physics3d_teleport_body(slot, x, y, z, true),
   );
+}
+
+/**
+ * Asks the controller of `entityId` to turn its hero so that +Z looks along `(x, z)`, at the next
+ * physics step where it fits. `false`, with nothing asked: no controller. A game calls it at each
+ * frame, so it builds no object and no closure.
+ *
+ * @throws {GwenError} `PHYSICS3D:INVALID_QUERY` for a number that is not finite.
+ */
+export function faceCharacter(
+  ctx: PluginContext,
+  entityId: EntityId,
+  x: number,
+  z: number,
+): boolean {
+  const slot = entitySlot(entityId);
+  if (!ctx.ccRegistrations.has(slot)) return false;
+  try {
+    liveWasmBridge(ctx.wasmBridge).physics3d_character_face(slot, x, z);
+  } catch (err: unknown) {
+    throw mapPhysics3DError(ctx, err, "physics3d_character_face");
+  }
+  return true;
 }
 
 export function createCharacterControllerMethods(

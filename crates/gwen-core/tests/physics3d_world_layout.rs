@@ -380,7 +380,10 @@ fn hull_knows_only_rapier() {
 fn controller_is_a_struct() {
     let character = source("world/character.rs");
     let fields = fields_of(&character, "Character");
-    assert_eq!(fields, ["controller", "pushes", "grace", "listening"]);
+    assert_eq!(
+        fields,
+        ["controller", "pushes", "grace", "listening", "facing"]
+    );
     let world = source("world.rs");
     let held = world
         .matches("cc_controllers: FxHashMap<u32, Character>,")

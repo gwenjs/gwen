@@ -82,6 +82,7 @@ export const PHYSICS3D_WASM_EXPORTS = [
   "physics3d_project_point",
   "physics3d_add_character_controller",
   "physics3d_character_controller_move",
+  "physics3d_character_face",
   "physics3d_remove_character_controller",
   "physics3d_get_cc_sab_ptr",
   "physics3d_character_listen",

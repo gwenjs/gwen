@@ -12,7 +12,11 @@ import { GwenError, type EntityId } from "@gwenjs/schema";
 import { usePhysics3D } from "../composables";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { bodyIdOf } from "../plugin/actor-body";
-import { requireLiveController, teleportCharacter } from "../plugin/character-controller";
+import {
+  faceCharacter,
+  requireLiveController,
+  teleportCharacter,
+} from "../plugin/character-controller";
 import { entitySlot } from "../plugin/entity-owner";
 import { bodySeams } from "../plugin/plugin-context";
 import type { CharacterControllerHandle, CharacterControllerOpts } from "../types/joints";
@@ -62,6 +66,16 @@ export interface UseCharacterControllerHandle {
    * `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED` for a new body when the world is full.
    */
   move(velocity: Vec3, dt: number): void;
+  /**
+   * Turns the hero around Y so that its front, +Z, looks along `(x, z)`. Its node and its
+   * colliders are turned after the next physics step, and stay so. `(0, 0)` keeps the last
+   * direction. Beside a wall, a turn that does not fit waits until it does. Nothing while the
+   * hero is disabled or released.
+   * @param x - World direction, of any length, under a parent too. So is `z`.
+   * @throws {GwenError} `PHYSICS3D:INVALID_QUERY` for a number that is not finite: the hero
+   * stays. `PHYSICS3D:NOT_INITIALIZED` after the plugin teardown.
+   */
+  face(x: number, z: number): void;
   /**
    * Puts the body at `(x, y, z)` at once, through a wall too, and the node of `useTransform3D()`
    * with it. The numbers are world units, under a parent too. The angle is kept, and the next
@@ -194,6 +208,11 @@ export function useCharacterController(
         uncheckedAt(view, registration.slotIndex * ctx.CC_STATE_STRIDE + 2) >= minUp;
       // Last: a callback reads the new ground, and may move or cast.
       if (listening) meets?.hear();
+    },
+    face(x: number, z: number): void {
+      if (ctx === undefined) return;
+      requireLiveController(ctx, entityId, "face");
+      if (live() !== undefined) faceCharacter(ctx, entityId, x, z);
     },
     teleport(x: number, y: number, z: number): void {
       if (!ready()) return;

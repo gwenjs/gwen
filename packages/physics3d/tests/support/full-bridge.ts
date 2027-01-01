@@ -91,6 +91,7 @@ export const fullBridge = {
   physics3d_project_point: floats,
   physics3d_add_character_controller: zero,
   physics3d_character_controller_move: none,
+  physics3d_character_face: none,
   physics3d_remove_character_controller: none,
   physics3d_get_cc_sab_ptr: zero,
   physics3d_character_listen: none,

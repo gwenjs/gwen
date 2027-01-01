@@ -69,6 +69,22 @@ impl Engine {
         world.character_controller_move(entity_index, vx, vy, vz, dt)
     }
 
+    /// Turns the hero of `entity_index` around Y so that its front, +Z, looks along `(x, z)`, at
+    /// the next step where the turned collider fits. `(0, 0)` keeps the direction.
+    ///
+    /// # Errors
+    /// `WorldNotInitialized` when `physics3d_init` has not run.
+    /// `CharacterControllerNotFound` (`PHYSICS3D:CHARACTER_CONTROLLER_NOT_FOUND`) without one.
+    /// `InvalidQuery` (`PHYSICS3D:INVALID_QUERY`) when `x` or `z` is not finite.
+    pub fn physics3d_character_face(
+        &mut self,
+        entity_index: u32,
+        x: f32,
+        z: f32,
+    ) -> Result<(), Physics3DError> {
+        self.world3d_mut()?.character_face(entity_index, x, z)
+    }
+
     /// Returns the WASM linear-memory pointer to the CC state buffer.
     ///
     /// Layout per slot (stride = 5 f32):

@@ -278,6 +278,10 @@ impl PhysicsWorld3D {
         let recorded = self.disabled_slots.len();
         self.guard_dynamic_bodies(delta);
         self.keep_driven_awake();
+        // A step of no time turns no hero: each wish waits for the next one.
+        if delta > 0.0 {
+            self.turn_characters();
+        }
         self.integration_params.dt = delta;
         self.collision_events.clear();
         {

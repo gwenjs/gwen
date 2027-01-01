@@ -51,6 +51,7 @@ mod build;
 mod character;
 mod character_cast;
 mod character_comers;
+mod character_face;
 mod character_ground;
 mod character_hull;
 mod character_meets;

@@ -102,7 +102,8 @@ function isAbsent(ctx: PluginContext, slot: number, id: number): boolean {
 /** Puts the body of `slot` at `position`, and its node there too with the rotation of the body. */
 function teleport(ctx: PluginContext, slot: number, { x, y, z }: Vec3): void {
   callPhysics3DExport(ctx, "physics3d_teleport_body", () =>
-    liveWasmBridge(ctx.wasmBridge).physics3d_teleport_body(slot, x, y, z),
+    // A placement, not a game teleport: the turn a hero waits for stays.
+    liveWasmBridge(ctx.wasmBridge).physics3d_teleport_body(slot, x, y, z, false),
   );
 }
 
