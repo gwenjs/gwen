@@ -546,3 +546,19 @@ fn a_lying_capsule_past_a_side_is_met_at_the_middle_of_what_is_over_the_triangle
     assert_eq!(right, true, "{found:?}");
     Ok(())
 }
+
+#[test]
+fn a_leaning_capsule_beyond_a_side_is_met_between_its_ends() -> Checked {
+    let round = Round::of(&Capsule::new_x(RISE, RADIUS)).ok_or("a capsule is round")?;
+    // Beyond the side at `x = 0`, square to the way out of it: neither end is the nearest.
+    let out = Vector::new(-1.0, 1.0, 0.0).normalize();
+    let feature = Vector::new(0.0, 0.0, 2.0);
+    let pos12 = turned(feature + out * (RADIUS + 1.0), Vector::Z, FRAC_PI_4);
+    let found = cast(&pos12, out * -2.0, &wedge()?, round, options(false)).ok_or("a hit")?;
+    let right = (found.time_of_impact - 0.49).abs() <= NEAR
+        && close(found.normal1, out, NEAR)
+        && close(found.witness1, feature, NEAR)
+        && close(found.witness2, Vector::Y * -RADIUS, NEAR);
+    assert_eq!(right, true, "{found:?}");
+    Ok(())
+}
