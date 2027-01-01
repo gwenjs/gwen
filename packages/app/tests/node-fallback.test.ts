@@ -208,7 +208,8 @@ it.runIf(__GWEN_DEV__)("unknown jiti text", { timeout: TIMEOUT }, () => {
   expect(message).toContain("jiti 2.6.1");
   // jiti does not throw on a syntax it cannot transform: its text holds the reason.
   const root = folder({ "a.ts": `${HARD}class A {\n  accessor x = 1;\n}\n` });
-  const told = child({ run: "errors", root, files: ["a.ts"] }).errors?.["a.ts"]?.error?.message;
+  const told =
+    child({ run: "errors", root, files: ["a.ts"] }).errors?.["a.ts"]?.error?.message ?? "";
   expect(told).toContain(`${join(root, "a.ts")}: line 3: `);
   expect(told).toContain("decoratorAutoAccessors");
 });
