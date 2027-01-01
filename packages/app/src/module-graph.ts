@@ -4,6 +4,7 @@ import { inspect, isDeepStrictEqual } from "node:util";
 import type { AnyGwenModule } from "@gwenjs/kit/module";
 import { formatReceived, type GwenConfigIssue, type GwenOptionalSlot } from "@gwenjs/schema";
 import type { ResolvedGwenConfig } from "./config";
+import { causeText } from "./error-codes";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
 import {
   byEntry,
@@ -14,7 +15,6 @@ import {
 } from "./module-conflicts";
 import { isModuleEntryValue, readEntry } from "./module-entry-value";
 import { loadSlot } from "./module-load";
-import { kitCause } from "./node-fallback";
 import type { LoadedModule } from "./module-prepare";
 import { changedSlot, writesOf, type Above, type Request, type Slot } from "./module-slots";
 import {
@@ -284,7 +284,7 @@ async function slotsOf(
       given = await mod.modules(options);
     }
   } catch (cause) {
-    const received = `modules() of "${owner}" threw: ${kitCause(cause)}`;
+    const received = `modules() of "${owner}" threw: ${causeText(cause)}`;
     return refuse(node.path, "`modules()` that gives its modules", received);
   }
   if (!isPlainRecord(given)) {

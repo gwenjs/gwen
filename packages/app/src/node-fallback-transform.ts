@@ -64,11 +64,8 @@ const HELPERS =
   "jitiESMResolve = (s) => import.meta.resolve(s), exports = {}, " +
   "__gwenRequire = (s) => __gwenDeps[s], ";
 
-/** `gwenLimit` is what is said of a file that neither Node nor jiti reads. */
-function refusal(message: string, gwenLimit?: string): GwenError {
-  const error = new GwenError(AppErrorCodes.MODULE_LOAD_FAILED, message);
-  return gwenLimit === undefined ? error : Object.assign(error, { gwenLimit });
-}
+const refusal = (message: string): GwenError =>
+  new GwenError(AppErrorCodes.MODULE_LOAD_FAILED, message);
 
 export function transformed(file: string, source: string): string {
   const jiti = createJiti(file, { fsCache: false });
@@ -78,8 +75,10 @@ export function transformed(file: string, source: string): string {
   if (failed !== undefined) {
     const told: unknown = JSON.parse(failed);
     const { line, message } = isPlainRecord(told) ? told : {};
-    const limit = `${file}: line ${String(line)}: ${String(message).split("\n")[0]} Rewrite that line.`;
-    throw refusal(`jiti cannot transform ${limit}`, limit);
+    const reason = String(message).split("\n")[0];
+    throw refusal(
+      `jiti cannot transform ${file}: line ${String(line)}: ${reason} Rewrite that line.`,
+    );
   }
   const unknown = () =>
     refusal(`${file}: Node cannot strip it, and @gwenjs/app cannot read what jiti ${JITI} writes.`);
@@ -100,7 +99,7 @@ export function transformed(file: string, source: string): string {
     // A `var` of the author that is no `_name` of jiti.
     const own = to !== undefined && wrap === undefined && !to.startsWith("_");
     if (groups["written"] !== undefined || own || (spec !== undefined && depth > 0)) {
-      throw refusal(written, written);
+      throw refusal(written);
     }
     if (brace !== undefined) depth += brace === "{" ? 1 : -1;
     // The pattern of `export *` holds the `{` of its function.

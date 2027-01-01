@@ -29,8 +29,7 @@ import { defaultCoreBuild, type CoreBuildResolution } from "./core-build";
 import { GwenAppConfigError } from "./config-error";
 import { checkPluginDeclaration, storedPluginDeclaration } from "./plugin-declaration";
 import { BOOTSTRAP_PLUGIN_NAMES } from "./default-modules";
-import { AppErrorCodes } from "./error-codes";
-import { kitCause, limited } from "./node-fallback";
+import { AppErrorCodes, causeText } from "./error-codes";
 import { FRAMEWORK_PROVIDERS, type FrameworkProviderTable } from "./framework-providers";
 import {
   engineServiceKeys,
@@ -543,7 +542,7 @@ export class GwenApp {
         // forwarding a generic event key through this wrapper method.
         // `as never` is a local escape hatch that keeps strict typing at the
         // call sites while avoiding a broad `any` cast in framework internals.
-        app.buildHooks.hook(event, limited(moduleName, event, fn) as never); // boundary: hookable cannot keep the callback type through a generic event key
+        app.buildHooks.hook(event, fn as never); // boundary: hookable cannot keep the callback type through a generic event key
       },
 
       /**
@@ -568,7 +567,7 @@ export class GwenApp {
     } catch (cause) {
       throw new GwenError(
         AppErrorCodes.MODULE_SETUP_FAILED,
-        `${label} setup() threw: ${kitCause(cause)}`,
+        `${label} setup() threw: ${causeText(cause)}`,
         { cause },
       );
     }

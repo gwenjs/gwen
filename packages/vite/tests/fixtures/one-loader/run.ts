@@ -24,8 +24,6 @@ export interface Result {
   readonly error?: Told;
   /** The code of a build. */
   readonly code?: string;
-  /** The code of a process that died, and what it wrote. */
-  readonly died?: { readonly code: unknown; readonly stderr: string };
   readonly loads?: readonly {
     readonly ok: boolean;
     readonly error?: Told;
@@ -34,7 +32,7 @@ export interface Result {
 }
 
 export type Job =
-  | { readonly run: "build"; readonly mayDie?: true }
+  | { readonly run: "build" }
   | { readonly run: "load"; readonly loads: readonly { readonly fresh?: boolean }[] }
   | {
       readonly run: "dev";
@@ -63,9 +61,8 @@ export async function run(root: string, job: Job): Promise<Result> {
   let err = "";
   child.stdout.on("data", (chunk: Buffer) => (out += String(chunk)));
   child.stderr.on("data", (chunk: Buffer) => (err += String(chunk)));
-  const code = await new Promise((done) => child.on("close", done));
+  await new Promise((done) => child.on("close", done));
   const last = out.trim().split("\n").at(-1) ?? "";
-  if ("mayDie" in job && code !== 0) return { ok: false, died: { code, stderr: err } };
   if (!last.startsWith("{")) throw new Error(`The child said nothing.\n${out}\n${err}`);
   return JSON.parse(last) as Result;
 }
