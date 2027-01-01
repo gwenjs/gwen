@@ -79,6 +79,22 @@ describe("pictures bundle", () => {
     expect(used).not.toContain("import(");
   });
 
+  it("getPictureName only in a build that calls it", async () => {
+    const named = await bundleOf("name.ts", false);
+    // What only the short name of a `data:` url writes.
+    expect(named).toContain(" characters, ");
+    for (const words of LOADER) expect(named).not.toContain(words);
+    for (const entry of ["none.ts", "forget.ts"]) {
+      expect(await bundleOf(entry, false)).not.toContain(" characters, ");
+    }
+  });
+
+  it("the UTF-8 words are only in development", async () => {
+    // In capitals: the loader reads `utf-8` in every build.
+    expect(await bundleOf("picture.ts", true)).toContain("UTF-8");
+    expect(await bundleOf("picture.ts", false)).not.toContain("UTF-8");
+  });
+
   it("forgetPicture is only in a build that calls it", async () => {
     // The one read of a slot that creates nothing: only `forgetPicture` makes it.
     expect(await bundleOf("picture.ts", false)).not.toContain(".peek(");

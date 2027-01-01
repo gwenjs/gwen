@@ -919,3 +919,125 @@ test("gone during the read", async () => {
     }
   });
 });
+
+/**
+ * A `data:` url of thousands of characters, as a build writes a small file; `fill` is its own. It is
+ * in the root: a repaired file keeps it, so no browser has the repaired url from another load.
+ */
+const longSvg = (text: string, fill: string): string =>
+  `data:image/svg+xml,${encodeURIComponent(text.replace("</svg>", `<!--${fill.repeat(2000)}--></svg>`))}`;
+const longPng = (fill: string): string =>
+  `data:image/png;base64,${Buffer.from(fill.repeat(1500)).toString("base64")}`;
+
+interface Long {
+  readonly url: string;
+  readonly type: string;
+  /** What its refusal says. */
+  readonly words: string;
+}
+
+/** In the three browsers, in development and built: each refusal is short, and one per file. */
+async function namedShort(
+  rows: readonly Long[],
+  ask: (page: Page, url: string) => Promise<Seen>,
+): Promise<void> {
+  for (const app of [dev, built]) {
+    const said = new Set<string>();
+    await inEach(app, async ({ name, page }) => {
+      for (const { url, type, words } of rows) {
+        const seen = await ask(page, url);
+        expect(seen.refused, name).toBe(REFUSED);
+        const message = seen.message ?? "";
+        const sentence = message.split(/\n(?:Fix:|See )/)[0] ?? "";
+        expect(sentence, name).toContain(`"data:${type} (${url.length} characters, `);
+        expect(sentence, name).toContain(words);
+        expect(sentence.length, name).toBeLessThan(250);
+        const body = url.slice(url.indexOf(",") + 1);
+        for (const at of [0, body.length >> 1, body.length - 24]) {
+          expect(message, name).not.toContain(body.slice(at, at + 24));
+        }
+        said.add(message);
+      }
+    });
+    // The same in the three browsers, and one for each file.
+    expect([...said]).toHaveLength(rows.length);
+  }
+}
+
+test("long data urls are named short", async () => {
+  const empty = svg('width="0" height="20"');
+  await namedShort(
+    [
+      ...["A", "B"].map((fill) => ({
+        url: longPng(fill),
+        type: "image/png",
+        words: "cannot be loaded.",
+      })),
+      { url: longSvg(empty, "a"), type: "image/svg+xml", words: "its size is 0." },
+    ],
+    (page, url) => load(page, url),
+  );
+});
+
+/** Loads `url` in a new page, and lets the CSP refuse any `data:` picture before its repair. */
+async function refuseRepair(page: Page, url: string): Promise<Seen> {
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!globalThis.__pictures)).toBe(true);
+  await page.evaluate(() => {
+    globalThis.__hold = new Promise((done) => {
+      globalThis.__release = done;
+    });
+  });
+  const seen = load(page, url);
+  await expect.poll(() => page.evaluate(() => !!globalThis.__holding)).toBe(true);
+  await page.evaluate(() => {
+    // Firefox reads the policy when the tag is added, never after.
+    const policy = document.createElement("meta");
+    policy.httpEquiv = "Content-Security-Policy";
+    policy.content = "img-src 'self'";
+    document.head.appendChild(policy);
+    globalThis.__hold = undefined;
+    globalThis.__release();
+  });
+  return seen;
+}
+
+test("a refused repair names a long data url short", async () => {
+  const rows = ["a", "b"].map((fill) => ({
+    url: longSvg(bare(40, 20), fill),
+    type: "image/svg+xml",
+    words: "it is an SVG",
+  }));
+  try {
+    await namedShort(rows, refuseRepair);
+  } finally {
+    // The CSP stays in the document: the next test loads a new one.
+    for (const each of browsers) each.at = "";
+  }
+});
+
+test("the hint of an SVG says to save it in UTF-8", async () => {
+  const two = "Check the url. A server of another origin must send Access-Control-Allow-Origin.";
+  const broken = { contentType: "image/svg+xml", body: "no picture" };
+  const svgs = [serve("/pictures/broken.svg", broken), "data:image/svg+xml,broken"];
+  const others = [
+    serve("/pictures/broken.png", { ...broken, contentType: "image/png" }),
+    "data:image/png;base64,AAAA",
+  ];
+  await inEach(dev, async ({ name, page }) => {
+    for (const url of svgs) {
+      const { hint } = await load(page, url);
+      expect(hint, `${name} ${url}`).toMatch(new RegExp(`^${two} .*UTF-8.*prolog`));
+    }
+    for (const url of others) {
+      expect((await load(page, url)).hint, `${name} ${url}`).toBe(two);
+    }
+  });
+  await inEach(built, async ({ name, page }) => {
+    for (const url of [...svgs, ...others]) {
+      const seen = await load(page, url);
+      expect(seen.refused, `${name} ${url}`).toBe(REFUSED);
+      expect(`${seen.hint} ${seen.message}`, name).not.toMatch(/Check the url|UTF-8|prolog/);
+    }
+  });
+});

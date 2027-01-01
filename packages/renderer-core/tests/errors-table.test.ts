@@ -149,6 +149,22 @@ describe("renderer-core errors table", () => {
     }
   });
 
+  it("IMAGE_LOAD_FAILED says how to mend an SVG", () => {
+    const heading = "### RENDERER:IMAGE_LOAD_FAILED {#renderer-image-load-failed}";
+    for (const [page, empty] of [
+      [EN_PAGE, "size is 0"],
+      [FR_PAGE, "taille est 0"],
+    ] as const) {
+      const entry =
+        region(path.join(repo, page)).split(`${heading}\n\n`)[1]?.split("\n### ")[0] ?? "";
+      const [cause = "", fix = ""] = entry.split(" Fix. ");
+      expect(cause, page).toContain("SVG");
+      expect(cause, page).toContain(empty);
+      // The size in the file first, the CSP second.
+      expect(fix, page).toMatch(/`width`.*`height`.*`connect-src`.*`data:`.*`img-src`/);
+    }
+  });
+
   it("check passes on the repo with the pages unchanged", () => {
     const result = run(repo, "--check");
     expect(result.status).toBe(0);
