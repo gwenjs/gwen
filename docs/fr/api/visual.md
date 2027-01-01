@@ -43,7 +43,7 @@ hud.useHudText("score", "top-left").set("12");
 - Avec un seul côté donné et `repeat`, l'autre côté est celui d'une copie : `w: 640, repeat: [32, 16]` donne 640 sur 16.
 - Avec `repeat` et aucun côté donné, la taille est celle d'une copie.
 - `set` de l'autre côté ou de `frame` recalcule un côté jamais donné : `set({ w })` recalcule `h` quand `h` n'a jamais été donné.
-- `frame` est en pixels du fichier, `repeat` en unités du monde.
+- `frame` est en pixels du fichier, `repeat` en unités du monde. Pour un SVG sans taille, les pixels de `frame` sont les unités de son `viewBox`.
 - `flipX` et `flipY` ne déplacent pas la boîte. `tint` multiplie.
 - `pixelated` est fixé pour la vie du look.
 - Un renderer ne sait rien de l'animation.
