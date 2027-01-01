@@ -559,7 +559,7 @@ Les trois renderers de `#gwen/backdrop` partagent ces fonctions, pour dessiner p
 
 - `painter.chunksOf(grid, sheet, picture)` donne les cases d'une carte, dessinée par morceaux, chacun fait la première fois qu'il est vu. Sans canvas 2D, `fail` reçoit `RENDERER:CANVAS_UNAVAILABLE`.
 - `painter.sort(backdrops)` les trie sur place, du fond vers l'avant : `order`, puis `rank`. Appelez-le quand l'un est ajouté et quand un `order` change.
-- `painter.beginPicture()` : appelez-le une fois avant chaque image. Au-delà de 64 Mo de morceaux, il rend ceux vus il y a le plus longtemps, jamais un de la dernière image.
+- `painter.beginPicture()` : appelez-le une fois avant chaque image. Au-delà de sa limite de mémoire, il rend les morceaux vus il y a le plus longtemps, jamais un de la dernière image.
 - `painter.draw(context, view, backdrops)` les dessine, le premier au fond.
 - `cells.free()` rend les morceaux d'une carte. Appelez-le quand son décor part.
 
