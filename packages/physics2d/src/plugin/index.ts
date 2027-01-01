@@ -235,6 +235,16 @@ function makeAdapter(
       }
       return readView;
     };
+    /** Takes the body of a chunk out of the world, with what is held for its slot. */
+    const dropChunk = (pb: Physics2DWasmBridge, chunkId: number): void => {
+      const slot = tilemapPseudoEntityFromChunkId(chunkId);
+      st.tilemapHandleBySlot.delete(slot);
+      // A chunk slot is never taken again: its shapes leave with it.
+      if (__GWEN_DEV__) forgetShapes(st, slot);
+      callPhysicsExport(st, "physics_unload_tilemap_chunk_body", () =>
+        pb.physics_unload_tilemap_chunk_body(chunkId),
+      );
+    };
     const api: Physics2DAPI = {
       pixelsPerMeter: cfg.pixelsPerMeter,
       isDebugEnabled: () => {
@@ -315,12 +325,7 @@ function makeAdapter(
         const existing = st.loadedTilemapChunks.get(chunk.key);
         if (existing?.checksum === chunk.checksum) return;
         if (existing) {
-          st.tilemapHandleBySlot.delete(tilemapPseudoEntityFromChunkId(existing.chunkId));
-          callPhysicsExport(st, "physics_unload_tilemap_chunk_body", () =>
-            pb.physics_unload_tilemap_chunk_body(existing.chunkId),
-          );
-          // A chunk slot is never taken again: its shapes leave with it.
-          if (__GWEN_DEV__) forgetShapes(st, tilemapPseudoEntityFromChunkId(existing.chunkId));
+          dropChunk(pb, existing.chunkId);
           st.loadedTilemapChunks.delete(chunk.key);
         }
         // 1 to 0x7ffffffe: the slot, bit 31 set, is above 0x80000000 and never 0xffffffff.
@@ -334,8 +339,17 @@ function makeAdapter(
         st.tilemapHandleBySlot.set(pseudoEntityIndex, bodyHandle);
         if (__GWEN_DEV__) forgetShapes(st, pseudoEntityIndex);
         if (!opts.debugNaive) {
-          for (const [colliderIndex, collider] of chunk.colliders.entries())
-            addPrefabCollider(api, pseudoId, collider, colliderIndex, 0.5, opts.group);
+          try {
+            for (const [colliderIndex, collider] of chunk.colliders.entries())
+              addPrefabCollider(api, pseudoId, collider, colliderIndex, 0.5, opts.group);
+          } catch (error) {
+            try {
+              dropChunk(pb, chunkId);
+            } catch {
+              // The error of the collider goes up, not one of the cleanup.
+            }
+            throw error;
+          }
         }
         // `dispose` cleared the map: a held service must not leave an entry that a later setup
         // would read as a chunk it already loaded.
@@ -347,11 +361,7 @@ function makeAdapter(
         const pb = live();
         const loaded = st.loadedTilemapChunks.get(key);
         if (!loaded) return;
-        st.tilemapHandleBySlot.delete(tilemapPseudoEntityFromChunkId(loaded.chunkId));
-        callPhysicsExport(st, "physics_unload_tilemap_chunk_body", () =>
-          pb.physics_unload_tilemap_chunk_body(loaded.chunkId),
-        );
-        if (__GWEN_DEV__) forgetShapes(st, tilemapPseudoEntityFromChunkId(loaded.chunkId));
+        dropChunk(pb, loaded.chunkId);
         st.loadedTilemapChunks.delete(key);
       },
       patchTilemapPhysicsChunk(chunk, x, y, opts) {
