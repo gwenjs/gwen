@@ -39,5 +39,7 @@ describe("gwen:features — a method rule and the parse", () => {
       expect([code, parses(code, OTHER)]).toEqual([code, 0]);
     }
     expect(parses("export const first = list[0];", METHOD)).toBe(0);
+    // A `]` before a `/` that opens no comment: the end of a class of a regex, a division
+    expect(parses("export const dashed = (s) => s.replace(/[:_]/g, s[0] / 2);", METHOD)).toBe(0);
   });
 });
