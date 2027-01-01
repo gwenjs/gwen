@@ -617,6 +617,9 @@ importers:
       '@gwenjs/schema':
         specifier: workspace:^
         version: link:../schema
+      '@gwenjs/vite':
+        specifier: workspace:^
+        version: link:../vite
       '@types/node':
         specifier: ^25.6.0
         version: 25.6.0

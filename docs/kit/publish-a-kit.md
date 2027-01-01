@@ -43,7 +43,7 @@ The types can name `@gwenjs/schema` when your source does not: those of an expor
 
 ## Check it {#check}
 
-Build, then run `pnpm exec gwen-conformance check --profile kit`, as in [Writing a Kit](/kit/writing-a-kit#check). Then `pnpm pack` makes the tarball: read its files before you publish it.
+Build, then run `pnpm exec gwen-conformance check --profile kit`, as in [Writing a Kit](/kit/writing-a-kit#check). It refuses a package built without `gwenLibrary()` (`CONFORMANCE:NOT_COMPILED`). Then `pnpm pack` makes the tarball: read its files before you publish it.
 
 ## What the game gets {#game}
 

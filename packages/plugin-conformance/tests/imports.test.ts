@@ -36,6 +36,7 @@ const ALL_CHECKS = [
   "peers",
   "side-effects",
   "module-types",
+  "compiled",
   "manifest",
 ];
 

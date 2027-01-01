@@ -71,12 +71,14 @@ async function resolveFile(
 
 /**
  * What `entries` reach, relative paths aside: a file is read once behind `import()`, once without.
- * `follow` gives what an alias stands for, a file of the package as an absolute path.
+ * `follow` gives what an alias stands for, a file of the package as an absolute path. Each file
+ * read is added to `read`.
  */
 async function reachedFrom(
   root: string,
   entries: readonly string[],
   follow: (specifier: string) => readonly string[] = () => [],
+  read: Set<string> = new Set(),
 ): Promise<readonly Reach[]> {
   // A Map read while it grows: one visit per file and mode, the closest files first.
   const queue = new Map<string, { readonly full: string; readonly dynamic: boolean }>();
@@ -86,6 +88,7 @@ async function reachedFrom(
 
   const reached: Reach[] = [];
   for (const { full, dynamic } of queue.values()) {
+    read.add(full);
     const file = path.relative(root, full).split(path.sep).join("/");
     for (const site of await sitesOf(full, file)) {
       const behind = dynamic || site.dynamic;
@@ -179,6 +182,20 @@ function entriesOf(root: string, exportsValue: unknown) {
       const types = files.filter((file) => DECLARATION.test(file));
       return { subpath, scripts, types: types.length > 0 ? types : scripts.map(besideTypes) };
     });
+}
+
+/** Every built script that `exports` reaches, its patterns and the `#` aliases included, by path. */
+export async function reachedScripts(
+  root: string,
+  manifest: Record<string, unknown>,
+): Promise<readonly string[]> {
+  const entries = [
+    ...entriesOf(root, manifest.exports).flatMap((each) => each.scripts),
+    ...(await patternFiles(root, manifest.exports)).filter((file) => SCRIPT.test(file)),
+  ];
+  const read = new Set<string>();
+  await reachedFrom(root, entries, aliasesOf(root, manifest.imports), read);
+  return [...read].sort();
 }
 
 /** The package a specifier asks for: none for a built-in, a URL, a `#` alias or the package itself. */

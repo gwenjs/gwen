@@ -28,6 +28,7 @@ A cross-package test lives in the unit allowed to import every package it tests.
 A fixture names only the unit that reads it.
 plugin-conformance holds the conformance tests of the framework packages, so it may import physics-core, physics2d and physics3d.
 integration also imports app, kit, math, vite and physics3d-fracture: its tests and fixtures run the pairs they name.
+plugin-conformance also imports vite: a tool that judges a package reads the rule of the tool that compiles it, two copies would drift.
 docs-check imports vite, because its tests run the documented transform examples on the plugin; plugin-conformance imports docs-check, because its docs test reads the fences.
 The `core-dependency` rule in architecture/map.json enforces this, with no baseline entry.
 A relative import stays inside its unit.
