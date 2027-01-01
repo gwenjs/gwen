@@ -41,6 +41,13 @@ function opening(file: string): string {
   return flat(read(file).split("# `#gwen/backdrop`\n\n")[1]?.split("\n\n")[0] ?? "");
 }
 
+/** The words of the comment that stands over `marker` in the types of the entry. */
+function commentOver(marker: string): string {
+  const source = read("packages/schema/src/backdrop.ts");
+  const comment = source.split(marker)[0]?.split("/**").at(-1) ?? "";
+  return flat(comment.replace(/^\s*\* ?/gm, ""));
+}
+
 const EARLY_SET: readonly [en: string, fr: string] = [
   "Nothing is drawn until its picture is loaded. A `set` made before that is kept: the last value given wins at the first drawing.",
   "Rien n'est dessiné tant que son image n'est pas chargée. Un `set` fait avant est gardé : la dernière valeur donnée gagne au premier dessin.",
@@ -63,11 +70,8 @@ describe("docs #gwen/backdrop", () => {
   });
 
   it("the rule of an early set is written", () => {
-    const source = read("packages/schema/src/backdrop.ts");
-    const comment = source.split("export interface BackdropHandle")[0]?.split("/**").at(-1) ?? "";
-
     expect(unwritten([EARLY_SET])).toEqual([]);
-    expect(flat(comment.replace(/^\s*\* ?/gm, ""))).toContain(EARLY_SET[0]);
+    expect(commentOver("export interface BackdropHandle")).toContain(EARLY_SET[0]);
   });
 
   it("the pages give the rules and the wrong maps", () => {
@@ -91,8 +95,12 @@ describe("docs #gwen/backdrop", () => {
           "`front` est fixé pour la vie du décor.",
         ],
         [
-          "`parallax` is how much of the move of the camera it follows, on each axis.",
-          "`parallax` est la part du mouvement de la caméra qu'il suit, sur chaque axe.",
+          "`parallax` is how fast it moves on the screen when the camera moves, on each axis: 1 as the world, 0.5 half as fast, 0 not at all.",
+          "`parallax` est sa vitesse à l'écran quand la caméra bouge, sur chaque axe : 1 comme le monde, 0.5 deux fois moins vite, 0 pas du tout.",
+        ],
+        [
+          "At any zoom, it is drawn as by a camera at `camera * parallax`.",
+          "À tout zoom, il est dessiné comme par une caméra placée en `camera * parallax`.",
         ],
         [
           "At 0 a layer does not move, but the zoom still makes it bigger around the centre.",
@@ -125,6 +133,9 @@ describe("docs #gwen/backdrop", () => {
         ["`tile & 0x0fffffff`", "`tile & 0x0fffffff`"],
       ]),
     ).toEqual([]);
+    expect(commentOver("readonly parallax?:")).toContain(
+      "How fast it moves on the screen when the camera moves, on each axis: 1 as the world, 0.5 half as fast, 0 not at all.",
+    );
     // No renderer throws it yet.
     expect(`${read(EN)}${read(FR)}`).not.toContain("TILES_INVALID");
   });
