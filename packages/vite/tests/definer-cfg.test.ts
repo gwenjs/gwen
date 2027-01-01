@@ -129,6 +129,28 @@ describe("definers of a game", { timeout: TIMEOUT }, () => {
     expect(await code("src/c.ts")).toContain('defineBoss("C"');
   });
 
+  it("a restart writes the hook types of the new config", async () => {
+    // The check runs each `buildStart` before the new server takes the place of the old one.
+    const config = (setup: string): string =>
+      lines(
+        'import { defineGwenModule } from "@gwenjs/kit/module";',
+        `export default { modules: [defineGwenModule({ meta: { name: "game" }, definers: ${JSON.stringify([enemy])}, setup(_options, kit) { ${setup} } })] };`,
+      );
+    const root = openGame({
+      ...PLAIN,
+      "gwen.config.ts": config(""),
+      "src/hooks.ts": "export const Game = gameHooks({});\n",
+    });
+    const { server } = await served(root);
+
+    const alias = '{ name: "defineHooks", from: "@gwenjs/core", as: "gameHooks" }';
+    write(root, "gwen.config.ts", config(`kit.addAutoImports([${alias}]);`));
+    await server.restart();
+
+    const types = join(root, ".gwen/types/hooks.d.ts");
+    expect(existsSync(types) ? readFileSync(types, "utf8") : "").toContain("Game");
+  });
+
   it("wrong call stops build and dev", async () => {
     const root = openGame({ ...PLAIN, "gwen.config.ts": configOf({ game: [nope] }) });
 
