@@ -1,10 +1,10 @@
 /**
  * @file The hooks of Node that speak only after Node failed, and what stays said of a kit. Node.js only.
  *
- * The first copy of `@gwenjs/app` that reads a file installs the `resolve` hook, and the others share
- * it. It stays for the life of the process. A `load` hook is there only while a file that Node will
- * refuse waits: before Node 22.22.3, 24.11.1 and 25.1.0, any `load` hook breaks the `import()` of a
- * CommonJS file that requires an ES module, or a `.json` already required.
+ * The first copy of `@gwenjs/app` that reads a file installs the hooks, and the others share them.
+ * They stay for the life of the process. Before Node 22.22.3, 24.11.1 and 25.1.0, any `load` hook
+ * breaks the `import()` of a CommonJS file that requires an ES module, or a `.json` already
+ * required: there only `resolve` stays, and `load` is there while a file that Node will refuse waits.
  *
  * Limits:
  * - Before those versions, such a CommonJS file still fails when it is imported in the same turn as
@@ -13,8 +13,9 @@
  *   kit, or update Node.
  * - Before those versions, it also fails beside a refused file that a failed `require()` read and
  *   that did not run. Restart the process.
- * - A `resolve` hook added after this one that answers and does not call the next one gives its
- *   refused file to Node alone. Add that hook before the first read, or list the kit.
+ * - Before those versions, a `resolve` hook added after this one that answers and does not call the
+ *   next one gives its refused file to Node alone. Add that hook before the first read, or list the
+ *   kit.
  */
 
 import { readFileSync, statSync } from "node:fs";
@@ -40,9 +41,11 @@ interface Found {
 }
 type Resolve = (s: string, context: Context) => Found;
 type Load = (url: string, context: object) => Loaded;
+type ResolveHook = (specifier: string, context: Context, next: Resolve) => Found;
+type LoadHook = (url: string, context: object, next: Load) => Loaded;
 interface Hooks {
-  resolve?(specifier: string, context: Context, next: Resolve): Found;
-  load?(url: string, context: object, next: Load): Loaded;
+  resolve?: ResolveHook;
+  load?: LoadHook;
 }
 interface Registered {
   deregister(): void;
@@ -51,7 +54,7 @@ interface Registered {
 const node: { registerHooks?: Function; stripTypeScriptTypes?: Function } & object = nodeModule;
 const hookNode = (hooks: Hooks): Registered | undefined => node.registerHooks?.(hooks);
 
-/** One read by Node: what it resolved outside `node_modules`, and whether a hook spoke. */
+/** One read by Node: what it saw outside `node_modules`, and whether a hook spoke. */
 export interface Read {
   readonly files: Map<string, number | undefined>;
   /** The addresses of the framework asked during the read: their text is never read. */
@@ -137,10 +140,19 @@ function requiring(): (url: string, context: Context) => boolean {
   };
 }
 
+/** What `register` gives to the hooks of an old Node. */
+interface Shared {
+  /** The `resolve` of every Node. */
+  readonly resolve: ResolveHook;
+  /** Notes `file` for each read, with its time. `first`: a time already noted stays. */
+  note(file: string, first?: boolean): number | undefined;
+  /** Transforms `file` when Node will refuse what `next` gives. Only then `starts` is asked. */
+  read(url: string, file: string, context: object, next: Load, starts?: () => string): Loaded;
+}
+
 /**
- * What a transformed file asks as its code starts: its graph is linked, so Node holds it. Before
- * that, Node 24.15 and later can forget a file that loaded, as one whose dependency is missing, and
- * load it again. An old Node forgets no file of an `import`: there its load says that Node holds it.
+ * What a transformed file of an old Node asks as its code starts: Node holds it. A file that a
+ * `require` loads is held from there, not from its load: a `require` that fails forgets it.
  */
 const RUNS = "gwen:runs";
 
@@ -148,51 +160,38 @@ const RUNS = "gwen:runs";
 const OLD = "<22.22.3 || >=24.0.0 <24.11.1 || 25.0";
 
 /**
- * The `load` hook that transforms a refused file, registered only while one waits for its load.
- * The function returned takes the address that a `resolve` gave for such a file. `held` has the
- * addresses that Node holds: an `import` of one asks no `load`.
+ * The hooks of an old Node: a `resolve` that stays, and a `load` there only while a refused file
+ * waits for it. `held` has the addresses that Node holds: an `import` of one asks no `load`.
  */
-function onDemand(spoke: () => void, held: Set<string>): (url: string, required: boolean) => void {
-  const old = satisfies(process.versions.node, OLD);
+function hookOnDemand({ resolve, note, read }: Shared): void {
+  const held = new Set<string>();
   /** The addresses of the refused files whose load did not come yet. */
   const waiting = new Set<string>();
   /** Those that a `require` waits for: when it fails at its link, Node can forget them. */
   const byRequire = new Set<string>();
+  const refused = asked();
+  const required = requiring();
   let hook: Registered | undefined;
   const off = (): void => {
     hook?.deregister();
     hook = undefined;
   };
-  const load = (url: string, context: object, next: Load): Loaded => {
+  const load: LoadHook = (url, context, next) => {
     if (!own(url)) return next(url, context);
     const file = fileURLToPath(url);
     // A hook above ours can change the address. The one that waits can be that of another load.
     const exact = waiting.delete(url);
     const waited = exact || [...waiting].some((each) => fileURLToPath(each) === file);
     if (!waited) return next(url, context);
-    // An old Node gets the hook back for the next refused file, see below.
-    if (old || waiting.size === 0) off();
-    let source: string;
-    try {
-      const given = next(url, context);
-      const text = given.source;
-      // A format that is not TypeScript was stripped by another hook.
-      const stripped = !(given.format ?? "typescript").endsWith("typescript");
-      if (stripped || text === null || text === undefined) return given;
-      source = typeof text === "string" ? text : new TextDecoder().decode(text);
-      if (!refuses(source)) return given;
-    } catch (error) {
-      // With no `"type"` in the `package.json`, Node strips here to know the format.
-      if (!unstrippable(error)) throw error;
-      source = readFileSync(file, "utf8");
-    }
-    spoke();
-    // On line 1, so that the lines of the errors stay.
-    const read = `import.meta.resolve("${RUNS}");${transformed(file, source)}`;
-    // On an old Node, a second `import` before the code runs would leave a hook that no load takes.
-    // A changed address is not one a `resolve` gave: nothing is known of it.
-    if (old && exact && !byRequire.delete(url)) held.add(url);
-    return { format: "module", source: read, shortCircuit: true };
+    // The hook comes back for the next refused file, see below.
+    off();
+    return read(url, file, context, next, () => {
+      // A second `import` before the code runs would leave a hook that no load takes.
+      // A changed address is not one a `resolve` gave: nothing is known of it.
+      if (exact && !byRequire.delete(url)) held.add(url);
+      // On line 1, so that the lines of the errors stay.
+      return `import.meta.resolve("${RUNS}");`;
+    });
   };
   const on = (): void => {
     if (waiting.size > 0) hook ??= hookNode({ load });
@@ -203,18 +202,33 @@ function onDemand(spoke: () => void, held: Set<string>): (url: string, required:
     byRequire.clear();
     off();
   };
-  return (url, required) => {
+  const wait = (url: string, sync: boolean): void => {
     // A `require` asks `load` again for a file that Node holds.
-    if (!required && held.has(url)) return;
-    if (required) byRequire.add(url);
+    if (!sync && held.has(url)) return;
+    if (sync) byRequire.add(url);
     else byRequire.delete(url);
     waiting.add(url);
     // An old Node resolves all the imports, then loads them one after the other, a microtask each:
     // so the hook is never there for the file next to a refused one.
-    if (old && !required) queueMicrotask(on);
-    else on();
+    if (sync) on();
+    else queueMicrotask(on);
     setImmediate(drop);
   };
+  hookNode({
+    resolve(specifier, context, next) {
+      if (specifier === RUNS) {
+        held.add(context.parentURL ?? "");
+        return { url: "node:module", shortCircuit: true };
+      }
+      const found = resolve(specifier, context, next);
+      const sync = required(found.url, context);
+      if (!own(found.url)) return found;
+      const file = fileURLToPath(found.url);
+      const time = note(file, true);
+      if (/\.m?ts$/.test(file) && refused(file, time)) wait(found.url, sync);
+      return found;
+    },
+  });
 }
 
 function register(reads: Set<Read>): void {
@@ -227,41 +241,56 @@ function register(reads: Set<Read>): void {
     }
     return found;
   };
-  const held = new Set<string>();
-  const wait = onDemand(spoke, held);
-  const refused = asked();
-  const required = requiring();
-  /** Notes a file outside `node_modules`, and waits for the load of one that Node will refuse. */
-  const note = (found: Found, context: Context): Found => {
-    const sync = required(found.url, context);
-    if (!own(found.url)) return found;
-    const file = fileURLToPath(found.url);
-    const time = stat(file)?.mtimeMs;
-    for (const read of reads) if (!read.files.has(file)) read.files.set(file, time);
-    if (/\.m?ts$/.test(file) && refused(file, time)) {
-      wait(found.url, sync);
-    }
-    return found;
-  };
-  hookNode({
+  const shared: Shared = {
     resolve(specifier, context, next) {
-      if (specifier === RUNS) {
-        held.add(context.parentURL ?? "");
-        return { url: "node:module", shortCircuit: true };
-      }
-      let found: Found;
       try {
-        found = mark(next(specifier, context), specifier, context.parentURL);
+        return mark(next(specifier, context), specifier, context.parentURL);
       } catch (first) {
         const { parentURL } = context;
         if (!MISS.test(codeOf(first))) throw first;
         if (!/^\.\.?(\/|$)/.test(specifier) || !parentURL || !own(parentURL)) throw first;
-        const path = standsFor(specifier, parentURL);
-        if (path === undefined) throw first;
+        const found = standsFor(specifier, parentURL);
+        if (found === undefined) throw first;
         spoke();
-        found = mark(next(path, context), specifier, parentURL);
+        return mark(next(found, context), specifier, parentURL);
       }
-      return note(found, context);
+    },
+    note(file, first = false) {
+      const time = stat(file)?.mtimeMs;
+      for (const { files } of reads) if (!first || !files.has(file)) files.set(file, time);
+      return time;
+    },
+    read(url, file, context, next, starts) {
+      let source: string;
+      try {
+        const given = next(url, context);
+        const text = given.source;
+        // A format that is not TypeScript was stripped by another hook.
+        const done = !(given.format ?? "typescript").endsWith("typescript");
+        if (done || text === null || text === undefined) return given;
+        source = typeof text === "string" ? text : new TextDecoder().decode(text);
+        if (!refuses(source)) return given;
+      } catch (error) {
+        // With no `"type"` in the `package.json`, Node strips here to know the format.
+        if (!unstrippable(error)) throw error;
+        source = readFileSync(file, "utf8");
+      }
+      spoke();
+      const code = `${starts?.() ?? ""}${transformed(file, source)}`;
+      return { format: "module", source: code, shortCircuit: true };
+    },
+  };
+  if (satisfies(process.versions.node, OLD)) {
+    hookOnDemand(shared);
+    return;
+  }
+  hookNode({
+    resolve: shared.resolve,
+    load(url, context, next) {
+      if (!own(url)) return next(url, context);
+      const file = fileURLToPath(url);
+      shared.note(file);
+      return /\.m?ts$/.test(file) ? shared.read(url, file, context, next) : next(url, context);
     },
   });
 }
