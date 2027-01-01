@@ -2,6 +2,7 @@
 import { createEngineLocal } from "#gwen/core";
 import { GwenError, type AssetRef, type GwenPluginEngine } from "@gwenjs/schema";
 import { RendererErrorCodes } from "./errors.generated.js";
+import { checkSize } from "./svg-size.js";
 
 /** One picture file of one engine. */
 export interface Picture {
@@ -17,9 +18,11 @@ const pictures = /* @__PURE__ */ createEngineLocal(() => new Map<string, Picture
 /** Async, so a url the browser cannot parse rejects like a file it cannot load. */
 async function request(image: HTMLImageElement, url: string): Promise<void> {
   // A CSS picture of a file of the same origin shares the cache only with no attribute.
-  if (new URL(url, document.baseURI).origin !== location.origin) image.crossOrigin = "anonymous";
+  const target = new URL(url, document.baseURI);
+  if (target.origin !== location.origin) image.crossOrigin = "anonymous";
   image.src = url;
   await image.decode();
+  await checkSize(image, target, url);
 }
 
 function load(url: string, forget: () => void): Picture {
@@ -30,6 +33,8 @@ function load(url: string, forget: () => void): Picture {
       () => void (picture.source = image),
       (cause: unknown) => {
         forget();
+        // A refusal of the size says more than the browser does.
+        if (cause instanceof GwenError) throw cause;
         throw new GwenError(
           RendererErrorCodes.IMAGE_LOAD_FAILED,
           `The picture "${url}" cannot be loaded.`,
@@ -63,6 +68,14 @@ function load(url: string, forget: () => void): Picture {
  * same file can use the same cache. The server of the other origin must send
  * `Access-Control-Allow-Origin`, with `*` or the origin of the game. Without it:
  * `RENDERER:IMAGE_LOAD_FAILED`.
+ *
+ * An SVG whose root gives neither `width` nor `height` as a length (nothing, `100%`, `auto`) is
+ * given the size of its `viewBox`, rounded, at least 1, or 300 by 150 without a usable `viewBox`.
+ * To find one, a picture of natural width 300 or natural height 150 whose url names no bitmap is
+ * read once more, with `fetch` (a `data:` url is read without it). An SVG that cannot be read or
+ * repaired is refused: write `width` and `height` in its root, or allow the file in `connect-src`
+ * and `data:` in `img-src`. A url with no extension whose read fails stays as the browser sizes it.
+ * A picture with a natural width or height of 0 is refused: `RENDERER:IMAGE_LOAD_FAILED`.
  *
  * @throws {GwenError} `CORE:ENGINE_DISPOSED` after `engine.stop()`.
  */

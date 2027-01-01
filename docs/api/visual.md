@@ -43,7 +43,7 @@ hud.useHudText("score", "top-left").set("12");
 - With one side given and `repeat`, the other side is that side of one copy: `w: 640, repeat: [32, 16]` gives 640 by 16.
 - With `repeat` and no side given, the size is that of one copy.
 - `set` of the other side or of `frame` computes again a side that was never given: `set({ w })` computes `h` again when `h` was never given.
-- `frame` is in pixels of the file, `repeat` is in world units.
+- `frame` is in pixels of the file, `repeat` is in world units. For an SVG with no size, the pixels of `frame` are the units of its `viewBox`.
 - `flipX` and `flipY` do not move the box. `tint` multiplies.
 - `pixelated` is fixed for the life of the look.
 - A renderer knows nothing about animation.
