@@ -61,7 +61,10 @@ export async function draw(zooms: readonly number[]): Promise<string[][]> {
     style: { at: [-512, -512] as const },
     present: true,
     cells: painter?.chunksOf(grid, await sheet(), { ref, width: 64, height: 64 }),
-    fail: (error: unknown) => console.error(error),
+    // A refusal of the browser fails the test.
+    fail: (error: unknown) => {
+      throw error;
+    },
   };
   return zooms.map((zoom) => {
     // The centre of the view is where 4 chunks meet, and the camera is between two pixels.
