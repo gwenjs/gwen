@@ -32,7 +32,8 @@ export interface GwenScopeMeta {
  * - `active`: its handlers run.
  * - `covered`: its scene is under a modal overlay. Update-phase handlers are skipped; render and events run.
  * - `asleep`: its scene sleeps (`keepAlive`). No handler runs.
- * - `dormant`: paused on its own (`pause()`, a released pooled actor). No handler runs.
+ * - `dormant`: paused on its own (`pause()`, a released pooled actor), or, for a state of
+ *   `useStates()`, its actor is paused. No handler runs.
  */
 export type GwenScopeState = "active" | "covered" | "asleep" | "dormant";
 

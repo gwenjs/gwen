@@ -114,7 +114,7 @@ export class GwenScope implements IGwenScope {
     return this._hookable.paused;
   }
 
-  /** What this scope is doing: active, covered, asleep or dormant (paused on its own). */
+  /** active, covered, asleep or dormant (paused on its own, or a state of a paused actor). */
   get state(): GwenScopeState {
     const stop = this._stop;
     if (stop !== 0) return stop === 2 ? "asleep" : "covered";
