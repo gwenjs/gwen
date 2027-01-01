@@ -79,6 +79,8 @@ describe("define functions docs", () => {
         "found, named, typed and reloaded",
         "the name of its variable",
         "is hoisted",
+        "the package declares `definePanel` with `optionsAt: 1`.\n\n**node_modules/@my-scope/kit/panel.ts**",
+        "`CORE:FEATURE_DISABLED`. To repair it, write nothing on `level` before the copy, or give `level` itself to `defineScene`; a package that must add an option of its own does not set `optionsAt`.",
       ]),
     ).toStrictEqual([]);
     expect(
@@ -94,6 +96,8 @@ describe("define functions docs", () => {
         "trouvées, nommées, typées et rechargées",
         "le nom de sa variable",
         "est remontée",
+        "le paquet déclare `definePanel` avec `optionsAt: 1`.\n\n**node_modules/@my-scope/kit/panel.ts**",
+        "`CORE:FEATURE_DISABLED`. Pour réparer, n’écrivez rien sur `level` avant la copie, ou donnez `level` lui-même à `defineScene` ; un paquet qui doit ajouter une option à lui ne met pas `optionsAt`.",
       ]),
     ).toStrictEqual([]);
   });
