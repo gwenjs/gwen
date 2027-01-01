@@ -135,7 +135,8 @@ function requiring(): (url: string, context: Context) => boolean {
 
 /**
  * What a transformed file asks as its code starts: its graph is linked, so Node holds it. Before
- * that, Node can forget a file that loaded, as one whose dependency is missing, and load it again.
+ * that, Node 24.15 and later can forget a file that loaded, as one whose dependency is missing, and
+ * load it again. An old Node forgets none: there its load says that Node holds it.
  */
 const RUNS = "gwen:runs";
 
@@ -147,10 +148,7 @@ const OLD = "<22.22.3 || >=24.0.0 <24.11.1 || 25.0";
  * The function returned takes the address that a `resolve` gave for such a file. `held` has the
  * addresses that Node holds: an `import` of one asks no `load`.
  */
-function onDemand(
-  spoke: () => void,
-  held: ReadonlySet<string>,
-): (url: string, required: boolean) => void {
+function onDemand(spoke: () => void, held: Set<string>): (url: string, required: boolean) => void {
   const old = satisfies(process.versions.node, OLD);
   /** The addresses of the refused files whose load did not come yet. */
   const waiting = new Set<string>();
@@ -184,6 +182,8 @@ function onDemand(
     spoke();
     // On line 1, so that the lines of the errors stay.
     const read = `import.meta.resolve("${RUNS}");${transformed(file, source)}`;
+    // On an old Node, a second `import` before the code runs would leave a hook that no load takes.
+    if (old) held.add(url);
     return { format: "module", source: read, shortCircuit: true };
   };
   const on = (): void => {
