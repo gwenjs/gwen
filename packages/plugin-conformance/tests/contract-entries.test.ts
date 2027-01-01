@@ -70,6 +70,15 @@ describe("contract entries", { timeout: SLOW_TEST_MS }, () => {
     expect(findings).toEqual([]);
   });
 
+  it("accepts the two backdrop names with no peer", async () => {
+    const source =
+      'import { useTiles, useScenery } from "#gwen/backdrop";\nexport { useTiles, useScenery };\n';
+
+    const findings = await check({ "src/a.ts": source, "tests/a.test.ts": source });
+
+    expect(findings).toEqual([]);
+  });
+
   it("refuses a name an entry lacks", async () => {
     const source = 'import { useCircle } from "#gwen/visual";\nexport { useCircle };\n';
     const findings = await check({

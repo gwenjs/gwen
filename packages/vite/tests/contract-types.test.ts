@@ -46,6 +46,24 @@ const SOURCES: Readonly<Record<string, string>> = {
   ].join("\n"),
 };
 
+/** A kit that uses `#gwen/backdrop` and gets one `repeat` wrong. */
+const BACKDROP_SOURCES: Readonly<Record<string, string>> = {
+  "src/good.ts": [
+    'import { useScenery, useTiles } from "#gwen/backdrop";',
+    "type IsAny<T> = 0 extends 1 & T ? true : false;",
+    "export const tilesIsAny: IsAny<typeof useTiles> = false;",
+    "export const sceneryIsAny: IsAny<typeof useScenery> = false;",
+    'declare const image: Parameters<typeof useScenery>[0]["image"];',
+    "useScenery({ image, parallax: [0.5, 1] }).set({ opacity: 0.5 });",
+    "useTiles({ image, grid: { tiles: [1], mapWidthTiles: 1, mapHeightTiles: 1 } });",
+  ].join("\n"),
+  "src/bad.ts": [
+    'import { useScenery } from "#gwen/backdrop";',
+    'declare const image: Parameters<typeof useScenery>[0]["image"];',
+    'useScenery({ image, repeat: "z" });',
+  ].join("\n"),
+};
+
 function inTempDir<T>(body: (root: string) => T): T {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), "gwen-virtual-contracts-")));
   try {
@@ -71,50 +89,64 @@ function contractKeys(): string[] {
     .sort();
 }
 
+/** `tsc` on a kit that holds `sources` and types `@gwenjs/vite/virtual`. */
+function typecheckKit(sources: Readonly<Record<string, string>>): {
+  errors: string[];
+  output: string;
+} {
+  return inTempDir((root) => {
+    for (const [file, text] of Object.entries(sources)) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), `${text}\n`);
+    }
+    writeFileSync(path.join(root, "package.json"), '{ "type": "module" }\n');
+    mkdirSync(path.join(root, "node_modules", "@gwenjs"), { recursive: true });
+    symlinkSync(viteRoot, path.join(root, "node_modules", "@gwenjs", "vite"), "dir");
+    writeFileSync(
+      path.join(root, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          target: "ES2022",
+          module: "ESNext",
+          moduleResolution: "bundler",
+          lib: ["ES2022", "DOM"],
+          strict: true,
+          verbatimModuleSyntax: true,
+          skipLibCheck: true,
+          noEmit: true,
+          types: ["@gwenjs/vite/virtual"],
+        },
+        include: ["src"],
+      }),
+    );
+    let output = "";
+    try {
+      const args = [tsc, "-p", "tsconfig.json", "--pretty", "false"];
+      execFileSync(process.execPath, args, { cwd: root, encoding: "utf8" });
+    } catch (error) {
+      if (typeof error !== "object" || error === null || !("stdout" in error)) throw error;
+      output = String(error.stdout);
+    }
+    const errors = output
+      .split("\n")
+      .filter((line) => /error TS\d+/.test(line))
+      .map((line) => line.replace(/(\(\d+,\d+\):)? ?error (TS\d+).*/, " $2").trim())
+      .sort();
+    return { errors, output };
+  });
+}
+
 describe("contract entry types of the virtual types", () => {
   it("a kit types the two entries from the virtual types", () => {
-    const { errors, output } = inTempDir((root) => {
-      for (const [file, text] of Object.entries(SOURCES)) {
-        mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-        writeFileSync(path.join(root, file), `${text}\n`);
-      }
-      writeFileSync(path.join(root, "package.json"), '{ "type": "module" }\n');
-      mkdirSync(path.join(root, "node_modules", "@gwenjs"), { recursive: true });
-      symlinkSync(viteRoot, path.join(root, "node_modules", "@gwenjs", "vite"), "dir");
-      writeFileSync(
-        path.join(root, "tsconfig.json"),
-        JSON.stringify({
-          compilerOptions: {
-            target: "ES2022",
-            module: "ESNext",
-            moduleResolution: "bundler",
-            lib: ["ES2022", "DOM"],
-            strict: true,
-            verbatimModuleSyntax: true,
-            skipLibCheck: true,
-            noEmit: true,
-            types: ["@gwenjs/vite/virtual"],
-          },
-          include: ["src"],
-        }),
-      );
-      let output = "";
-      try {
-        const args = [tsc, "-p", "tsconfig.json", "--pretty", "false"];
-        execFileSync(process.execPath, args, { cwd: root, encoding: "utf8" });
-      } catch (error) {
-        if (typeof error !== "object" || error === null || !("stdout" in error)) throw error;
-        output = String(error.stdout);
-      }
-      const errors = output
-        .split("\n")
-        .filter((line) => /error TS\d+/.test(line))
-        .map((line) => line.replace(/(\(\d+,\d+\):)? ?error (TS\d+).*/, " $2").trim())
-        .sort();
-      return { errors, output };
-    });
+    const { errors, output } = typecheckKit(SOURCES);
 
     expect(errors, output).toEqual(["src/bad-colour.ts TS2322", "src/unknown.ts TS2305"]);
+  }, 120_000);
+
+  it("a kit types the backdrop from the virtual types", () => {
+    const { errors, output } = typecheckKit(BACKDROP_SOURCES);
+
+    expect(errors, output).toEqual(["src/bad.ts TS2322"]);
   }, 120_000);
 
   it("the virtual types declare every key of GwenContractEntries", () => {
