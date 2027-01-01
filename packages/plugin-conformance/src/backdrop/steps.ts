@@ -87,7 +87,8 @@ export const STEPS = {
   "parallax-2": { x: 100, y: -60, zoom: 2, turn: 0, parallax: [0.5, 0] },
   "parallax-world-1": { x: 100, y: -60, zoom: 1, turn: 0, parallax: [1, 0.5] },
   "parallax-world-2": { x: 100, y: -60, zoom: 2, turn: 0, parallax: [1, 0.5] },
-  // `at = -c * (1 - parallax)` more than `AT`: at the centre of the view with this camera.
+  // A place `w` of the world seen with the camera `c` is `at = w - c * (1 - parallax)`.
+  // Here `w = c + AT`, so `at = AT + c * parallax` = [-20, -440].
   "parallax-aligned": {
     x: 600,
     y: -400,
