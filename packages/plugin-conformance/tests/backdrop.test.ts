@@ -115,6 +115,31 @@ it("backdrop page map steps", () =>
     }
   }));
 
+it("backdrop page gap and turn steps", () =>
+  onBackdropPage(async (game) => {
+    for (const [step, zoom, x, y, degrees] of [
+      ["gap-1.5", 1.5, 0.4, -0.3, 0],
+      ["gap-3.7", 3.7, 0.35, 0.45, 0],
+      ["gap-0.9", 0.9, 0.3, -0.4, 0],
+      ["turn-1", 1, 0.3, -0.3, 30],
+      ["turn-1.5", 1.5, 0.4, -0.3, 50],
+    ] as const) {
+      expect(await shown(game, step), step).toBe(true);
+      const [look] = game.live();
+      expect(look?.grid.tiles, step).toHaveLength(40 * 30);
+      expect(look?.grid.tiles, step).not.toContain(0);
+      const camera = { x, y, zoom, turn: (degrees * Math.PI) / 180 };
+      expect(game.camera(), step).toEqual(camera);
+      // Off whole device pixels, at density 1 and 2.
+      for (const device of [x * zoom, y * zoom, x * zoom * 2, y * zoom * 2]) {
+        expect(Math.abs(device - Math.round(device)), step).toBeGreaterThan(0.05);
+      }
+      game.move();
+      await game.step();
+      expect(game.camera(), step).toEqual(camera);
+    }
+  }));
+
 it("backdrop page waits two steps", () =>
   onBackdropPage(async (game) => {
     // Asked again, the same step waits again.
