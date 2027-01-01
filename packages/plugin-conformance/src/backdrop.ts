@@ -79,15 +79,22 @@ async function shoot(
   if (wrong) return wrong;
   const hint = "Give a screenshot of the viewport, in device pixels, as a PNG.";
   const { width, height } = DRAWING_VIEWPORT;
-  const end = performance.now() + 5000;
-  do {
-    const shot = readPng(await target.screenshot());
-    if (!shot) return finding("the screenshot is not a PNG that can be read", hint);
-    if (shot.width !== width * density || shot.height !== height * density) {
-      return finding(`the screenshot is ${shot.width}x${shot.height}`, hint);
-    }
-    if (!blank(shot)) return shot;
-  } while (performance.now() < end);
+  let late = false;
+  const timer = setTimeout(() => (late = true), 5000);
+  try {
+    do {
+      const shot = readPng(await target.screenshot());
+      if (!shot) return finding("the screenshot is not a PNG that can be read", hint);
+      if (shot.width !== width * density || shot.height !== height * density) {
+        return finding(`the screenshot is ${shot.width}x${shot.height}`, hint);
+      }
+      if (!blank(shot)) return shot;
+      // A screenshot that answers at once does not hold the timer back.
+      await new Promise((done) => setTimeout(done, 50));
+    } while (!late);
+  } finally {
+    clearTimeout(timer);
+  }
   return finding(
     `case "map": at step "${step}", no map shows after 5 s`,
     "useTiles draws the map once its picture is loaded.",
