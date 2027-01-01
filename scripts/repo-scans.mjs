@@ -108,6 +108,8 @@ export const SCANS = [
   ["packages/vite/tests/hot-path/hoist-calls.test.ts", "docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"],
   ["packages/vite/tests/neighbour-guide-vitest.test.ts", "docs/kit/leaving-core.md"],
   ["packages/vite/tests/no-scene-router.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md", "docs/api/vite.md", "docs/fr/api/vite.md"],
+  ["packages/vite/tests/not-compiled-build.test.ts", "docs/kit/publish-a-kit.md", "docs/fr/kit/publish-a-kit.md", "packages/integration/tests/fixtures/publish-kit-frozen/**"],
+  ["packages/vite/tests/not-compiled-dev.test.ts", "packages/integration/tests/fixtures/publish-kit-frozen/**"],
   ["packages/vite/tests/optimizer-config-docs.test.ts", "docs/advanced/build-pipeline.md", "docs/advanced/performance.md", "docs/advanced/vite-config.md", "docs/api/app.md", "docs/api/vite.md", "docs/fr/advanced/build-pipeline.md", "docs/fr/advanced/performance.md", "docs/fr/advanced/vite-config.md", "docs/fr/api/app.md", "docs/fr/api/vite.md"],
   ["packages/vite/tests/optimizer-docs.test.ts", "docs/api/vite.md", "docs/fr/api/vite.md", "docs/advanced/performance.md", "docs/fr/advanced/performance.md", "docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"],
   ["packages/vite/tests/physics2d-points.test.ts", "packages/physics2d/package.json", "packages/physics2d/src/**", "packages/physics2d/tsconfig.json", "packages/physics2d/vite.config.ts"],
@@ -184,6 +186,7 @@ export const EXEMPT = [
 
 /** @type {readonly (readonly [string, string])[]} A listed file the detector cannot see, then why. */
 export const KNOWN_LIMITS = [
+  ["packages/vite/tests/not-compiled-dev.test.ts", "reads `publish-kit-frozen` through `not-compiled-support.ts`, which the detector does not follow"],
   ["packages/vite/tests/physics3d-installed-bake.test.ts", "reads `packages/physics3d` through `physics3d-installed-app.ts`, which the detector does not follow"],
 ];
 
