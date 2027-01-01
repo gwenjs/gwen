@@ -79,6 +79,17 @@ const jobs = {
     }
     return { errors };
   },
+  /** Another hook, under ours, refuses a relative specifier that has a `.ts` file. */
+  async refused() {
+    register({
+      resolve(specifier, context, next) {
+        if (specifier === "./x.js") throw new Error("another hook");
+        return next(specifier, context);
+      },
+    });
+    await ready();
+    return { read: await describe(await import(at("a.ts"))) };
+  },
   /** A hard config, read again after a save, with its imports loaded before the hook. */
   async preloaded() {
     for (const file of ["settings.ts", "named.ts"]) await import(at(file));

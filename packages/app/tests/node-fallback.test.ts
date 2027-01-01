@@ -275,3 +275,8 @@ it.runIf(__GWEN_DEV__)("preloaded file saved", { timeout: TIMEOUT }, () => {
     ],
   ]);
 });
+
+it.runIf(__GWEN_DEV__)("another error of resolve", { timeout: TIMEOUT }, () => {
+  const root = folder({ "a.ts": 'export * from "./x.js";\n', "x.ts": "export const x = 1;\n" });
+  expect(child({ run: "refused", root }).error?.message).toBe("another hook");
+});
