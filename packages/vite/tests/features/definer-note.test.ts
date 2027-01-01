@@ -253,7 +253,18 @@ describe("gwen:features — why a package keeps the doubt", { timeout: 60_000 },
     // A game file that gives the function again, from its path.
     game.write("mid.js", `export { defineLevel } from "my-kit";\n`);
     const throughGame = `import { defineLevel } from "./mid.js";\nexport const A = defineLevel("A", globalThis.o);\n`;
+    // Off the way, a game file and a package with its own copy pass the function on.
+    game.write("star.js", `export * from "my-kit";\nexport const other = 1;\n`);
+    game.pkg("other-kit", {
+      "index.js": `export { defineLevel } from "my-kit";\n`,
+      "node_modules/my-kit/package.json": `{ "name": "my-kit", "type": "module" }`,
+      "node_modules/my-kit/index.js": `export const defineLevel = (name) => name;\n`,
+    });
+    const beside = (name: string, from: string) =>
+      `${call()}import { ${name} as held } from "${from}";\nglobalThis.held = held;\n`;
     const kept: Record<string, Case> = {
+      starOffTheWay: { main: beside("other", "./star.js") },
+      anotherCopyByName: { main: beside("defineLevel", "other-kit") },
       helperOfAnotherModule: { kit: helper },
       givenAgainByTheGame: { main: throughGame },
       outerPathWithNoDefiner: {
