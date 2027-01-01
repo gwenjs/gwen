@@ -16,6 +16,7 @@ mod rows;
 mod run;
 mod scenes;
 mod slopes;
+mod triangles;
 mod whole;
 
 use super::*;
