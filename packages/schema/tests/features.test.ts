@@ -198,6 +198,50 @@ describe("schema features", () => {
     TSC_TIMEOUT_MS,
   );
 
+  it(
+    "a method rule is typed",
+    () => {
+      const head = `method: "shake", option: "clock"`;
+      const taken = {
+        bare: head,
+        full: `${head}, value: "real", argument: 1, topLevel: true, what: "a shake"`,
+      };
+      const refused = {
+        noMethod: `option: "clock"`,
+        noOption: `method: "shake"`,
+        from: `${head}, from: "@demo/viewer"`,
+        imported: `${head}, import: "useViewer"`,
+        called: `${head}, call: "useViewer"`,
+        calledFrom: `${head}, call: "useViewer", from: "@demo/viewer"`,
+        service: `${head}, service: "viewer"`,
+        doubt: `${head}, doubt: true`,
+      };
+      const source = [`import type { GwenFeatureRule } from "@gwenjs/schema";`];
+      for (const [name, keys] of Object.entries({ ...taken, ...refused })) {
+        source.push(`export const ${name}Rule: GwenFeatureRule = { ${keys} };`);
+      }
+      const runDir = mkdtempSync(join(tmpdir(), "gwen-method-rule-types-"));
+      try {
+        writeFileSync(join(runDir, "index.ts"), `${source.join("\n")}\n`);
+        writeFileSync(
+          join(runDir, "tsconfig.json"),
+          JSON.stringify({
+            extends: join(fixtureRoot, "with", "tsconfig.json"),
+            include: ["index.ts"],
+          }),
+        );
+        const result = runTsc(runDir);
+        const lines = parseDiagnostics(result.stdout).map((one) => one.line);
+        expect([...new Set(lines)], result.stdout).toEqual(
+          Object.keys(refused).map((name) => lineOf(runDir, `const ${name}Rule:`)),
+        );
+      } finally {
+        rmSync(runDir, { recursive: true, force: true });
+      }
+    },
+    TSC_TIMEOUT_MS,
+  );
+
   it("public-api.snap.json lists the feature exports", () => {
     const surface = readRootSurface();
     expect(surface.values).toContain("GWEN_ENGINE_FEATURES");
