@@ -49,3 +49,21 @@ it("both pages", () => {
     "A turned view makes two small objects for each picture",
   );
 });
+
+it("hidden loss", () => {
+  const limits = [
+    [
+      "docs/api/renderer-core.md",
+      "- A loss while the page is hidden is told when the page is seen again, measured in Chromium; not proved in WebKit.",
+    ],
+    [
+      "docs/fr/api/renderer-core.md",
+      "- Une perte pendant que la page est cachée est signalée quand la page est vue de nouveau, mesuré dans Chromium ; non prouvé dans WebKit.",
+    ],
+  ] as const;
+  const missing = limits.filter(([file, line]) => {
+    const section = read(file).split("### `createCanvasWatch()`\n")[1] ?? "";
+    return !(section.split(/^###? /m)[0] ?? "").split("\n").includes(line);
+  });
+  expect(missing.map(([file]) => file)).toEqual([]);
+});
