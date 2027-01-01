@@ -4,6 +4,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { chromium, expect, firefox, test, webkit, type Browser, type Page } from "@playwright/test";
 import { openApp, type App } from "./support";
 import type {} from "../fixtures/pictures-app/src/globals";
+import type { GwenEngine } from "@gwenjs/core";
 import type { Picture } from "@gwenjs/renderer-core";
 
 /** What a renderer sees of a picture. The four letters are the colours near its four corners. */
@@ -30,6 +31,8 @@ declare global {
   var __release: () => void;
   var __two: readonly Picture[];
   var __settled: boolean | undefined;
+  var __other: GwenEngine | undefined;
+  var __results: Promise<string[]>;
 }
 
 const NS = 'xmlns="http://www.w3.org/2000/svg"';
@@ -365,14 +368,6 @@ test("roots", async () => {
   const urls = Object.entries(drawn).map(([name, [text]]) =>
     serve(`/pictures/root-${name}.svg`, asSvg(text)),
   );
-  const stack = serve(
-    "/pictures/stack.svg",
-    asSvg(
-      `<svg ${NS} ${box}><style>g{display:none}g:target{display:inline}</style>` +
-        '<g id="a"><rect width="40" height="20" fill="red"/></g>' +
-        '<g id="b"><rect width="40" height="20" fill="blue"/></g></svg>',
-    ),
-  );
   await inEach(dev, async ({ name, page }) => {
     const seen = await Promise.all(urls.map((url) => load(page, url)));
     expect(
@@ -394,13 +389,74 @@ test("roots", async () => {
     for (const url of own) {
       expect((await load(page, url)).src, name).toMatch(new RegExp(`${url}$`));
     }
-    // WebKit draws no `:target` of an image, with or without the repair.
-    expect(await load(page, `${stack}#b`), name).toMatchObject({
-      size: "40x20",
-      src: expect.stringMatching(/^data:.*#b$/),
-      plain: name === "webkit" ? "----" : "bbbb",
-    });
   });
+});
+
+test("fragment", async () => {
+  const stack =
+    "<style>g{display:none}g:target{display:inline}</style>" +
+    '<g id="a"><rect width="40" height="20" fill="red"/></g>' +
+    '<g id="icon"><rect width="40" height="20" fill="blue"/></g>';
+  const view = (box: string) => `<view id="icon" viewBox="${box}"/>${quarters([0, 0, 40, 20])}`;
+  // What `#icon` chooses, drawn on a canvas of its ratio. WebKit follows neither, before or after.
+  const parts = [
+    { body: stack, w: 80, h: 40, chosen: "bbbb", webkit: "----" },
+    { body: view("20 0 20 10"), w: 80, h: 40, chosen: "gggg", webkit: "rgby" },
+    { body: view("20 0 10 10"), w: 90, h: 90, chosen: "gggg", webkit: "rgby" },
+  ];
+  const box = 'viewBox="0 0 40 20"';
+  const rows = parts.flatMap((part, each) =>
+    [box, `width="300" height="150" ${box}`].map((root, own) => {
+      const path = `/pictures/part${each}-${own}.svg`;
+      serve(path, asSvg(`<svg ${NS} ${root}>${part.body}</svg>`));
+      return { ...part, url: `${path}#icon`, sized: own === 1 };
+    }),
+  );
+  await inEach(dev, async ({ name, page }) => {
+    for (const { url, w, h, chosen, webkit: ignored, sized } of rows) {
+      // `before` is the browser's own image of the file, with no loader.
+      const seen = await page.evaluate(
+        async ([path, width, height]) => {
+          const before = new Image();
+          before.src = path;
+          await before.decode();
+          const picture = globalThis.__pictures?.ask(path);
+          await picture?.ready;
+          const after = picture?.source;
+          if (after === undefined) return undefined;
+          const [was, is] = [before, after].map((image) =>
+            globalThis.__corners(width, height, (on) => on.drawImage(image, 0, 0, width, height)),
+          );
+          return { was, is, src: after.src };
+        },
+        [url, w, h] as const,
+      );
+      if (sized) {
+        expect(seen?.is, `${name} ${url}`).toBe(seen?.was);
+        expect(seen?.src, name).toMatch(new RegExp(`${url}$`));
+      } else {
+        const part = name === "webkit" ? ignored : chosen;
+        expect([seen?.was, seen?.is], `${name} ${url}`).toEqual([part, part]);
+        expect(seen?.src, name).toMatch(/^data:.*#icon$/);
+      }
+    }
+  });
+});
+
+test("imported", async () => {
+  // The urls Vite itself writes, in a build and in development: a `data:` url, then a file.
+  for (const app of [built, dev]) {
+    await inEach(app, async ({ name, page }) => {
+      const urls = await page.evaluate(() => globalThis.__pictures?.badges ?? []);
+      expect(
+        urls.map((url) => url.startsWith("data:")),
+        name,
+      ).toEqual([true, false]);
+      for (const url of urls) {
+        expect(await load(page, url), name).toMatchObject({ size: "40x20", plain: "rgby" });
+      }
+    });
+  }
 });
 
 const ZEROS = ['width="0"', 'height="0"'].flatMap((side) => [side, `${side} viewBox="0 0 40 20"`]);
@@ -590,6 +646,15 @@ test("another origin", async () => {
   }
 });
 
+/** Holds every `fetch` of a picture; returns what lets them go. */
+function holdReads(each: Each): () => void {
+  let open = (): void => {};
+  each.reading = new Promise((done) => {
+    open = done;
+  });
+  return open;
+}
+
 test("pending", async () => {
   await inEach(dev, async (each) => {
     const { name, page, log } = each;
@@ -604,15 +669,8 @@ test("pending", async () => {
         filled: globalThis.__two.map(({ source }) => source !== undefined),
       }));
     const pending = { settled: false, filled: [false, false] };
-    let open = (): void => {};
-    const hold = (): void => {
-      each.reading = new Promise((done) => {
-        open = done;
-      });
-    };
-
     // Two engines, held at the read, then at the last `decode()`.
-    hold();
+    let open = holdReads(each);
     await page.evaluate(async (url) => {
       const game = globalThis.__pictures;
       const other = await game?.createEngine();
@@ -643,7 +701,7 @@ test("pending", async () => {
     expect(sizes, name).toEqual(["40", "40"]);
 
     // Forgotten during the read: the old object is filled, the next one is new.
-    hold();
+    open = holdReads(each);
     await page.evaluate((url) => {
       globalThis.__settled = false;
       const old = globalThis.__pictures?.ask(url);
@@ -660,5 +718,92 @@ test("pending", async () => {
     }, forgotten);
     open();
     expect(await after, name).toEqual([false, 40, 40]);
+  });
+});
+
+test("gone during the read", async () => {
+  await inEach(dev, async (each) => {
+    const { name, page, log } = each;
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const frames = () =>
+      page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+    const noSize = asSvg(bare(40, 20));
+    for (const handled of [true, false]) {
+      // Forgotten, then stopped: each with a read that succeeds and one that fails.
+      const urls = ["a", "b", "c", "d"].map((id, i) =>
+        serve(`/pictures/${name}-gone-${handled}-${id}.svg`, noSize, i % 2 === 0 ? noSize : DOWN),
+      );
+      const open = holdReads(each);
+      await page.evaluate(
+        async ([paths, handle]) => {
+          const game = globalThis.__pictures;
+          globalThis.__other = await game?.createEngine();
+          if (game === undefined || globalThis.__other === undefined) return;
+          const other = globalThis.__other;
+          globalThis.__two = paths.map((url, i) =>
+            game.pictureOf(i < 2 ? game.engine : other, { kind: "image", key: url, url }),
+          );
+          if (!handle) return;
+          globalThis.__results = Promise.all(
+            globalThis.__two.map(({ ready }) =>
+              ready.then(
+                () => "filled",
+                () => "refused",
+              ),
+            ),
+          );
+        },
+        [urls, handled] as const,
+      );
+      const reads = () => log.filter((r) => r.kind === "fetch" && urls.includes(r.path)).length;
+      await expect.poll(reads).toBe(4);
+      await page.evaluate(async (paths) => {
+        const game = globalThis.__pictures;
+        for (const url of paths.slice(0, 2)) {
+          game?.forgetPicture(game.engine, { kind: "image", key: url, url });
+        }
+        await globalThis.__other?.stop();
+      }, urls);
+      open();
+
+      const filled = () =>
+        page.evaluate(() => globalThis.__two.map(({ source }) => source !== undefined));
+      await expect.poll(filled).toEqual([true, false, true, false]);
+      if (handled) {
+        expect(await page.evaluate(() => globalThis.__results), name).toEqual([
+          "filled",
+          "refused",
+          "filled",
+          "refused",
+        ]);
+      } else {
+        // Nobody takes `ready`: the two that fail, and nothing else.
+        await expect.poll(() => errors.length).toBe(2);
+      }
+      await frames();
+      const said = errors.splice(0).map((message) => urls.find((url) => message.includes(url)));
+      expect(said.sort(), name).toEqual(handled ? [] : [urls[1], urls[3]]);
+
+      // Nothing stays: a forgotten url is a new picture, a stopped engine has none.
+      const left = await page.evaluate((paths) => {
+        const game = globalThis.__pictures;
+        return paths.map((url, i) => {
+          const engine = i < 2 ? game?.engine : globalThis.__other;
+          if (game === undefined || engine === undefined) return "no game";
+          try {
+            const next = game.pictureOf(engine, { kind: "image", key: url, url });
+            void next.ready.catch(() => {});
+            return next === globalThis.__two[i] ? "kept" : "new";
+          } catch (error) {
+            return error instanceof Error && "code" in error ? String(error.code) : "threw";
+          }
+        });
+      }, urls);
+      const disposed = "CORE:ENGINE_DISPOSED";
+      expect(left, name).toEqual(["new", "new", disposed, disposed]);
+    }
   });
 });
