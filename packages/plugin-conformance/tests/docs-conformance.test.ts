@@ -1236,6 +1236,24 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("backdrop layers recipe", () => {
+    const parallax = ["1", "2", "world-1", "world-2", "aligned"].map((end) => `parallax-${end}`);
+    const far = ["x", "y", "both"].flatMap((axis) => [
+      `scenery-${axis}-before`,
+      `scenery-${axis}-after`,
+    ]);
+    const steps = [...parallax, "scenery-one", ...far, "big-first", "big-last"];
+    const kinds = ["parallax", "scenery", "big"].map((kind) => `\n- \`${kind}\``);
+    const named = [...steps.map((step) => `\`${step}\``), ...kinds];
+    for (const page of PAGES) {
+      const body = section(page, "backdrop").join("\n");
+      expect(
+        named.filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+  });
+
   it("both pages say what picture-svg proves", () => {
     const sentences: Record<string, string> = {
       [EN]: "`picture-svg` draws an SVG that has a `viewBox` and no size. Each browser sizes such a file its own way: if this case fails, load the pictures with `pictureOf` of `@gwenjs/renderer-core`.",

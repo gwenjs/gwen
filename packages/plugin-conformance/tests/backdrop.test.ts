@@ -4,7 +4,7 @@ import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
-import { onBackdropPage, shown } from "./backdrop-harness.js";
+import { onBackdropPage, shown, type Game } from "./backdrop-harness.js";
 import {
   editManifest,
   fixtureOpener,
@@ -138,6 +138,98 @@ it("backdrop page gap and turn steps", () =>
       game.move();
       await game.step();
       expect(game.camera(), step).toEqual(camera);
+    }
+  }));
+
+/** The camera of the step, written again at each step of the game. */
+async function stays(game: Game, camera: object, step: string): Promise<void> {
+  expect(game.camera(), step).toEqual(camera);
+  game.move();
+  await game.step();
+  expect(game.camera(), step).toEqual(camera);
+}
+
+const SHEET_LOOK = {
+  kind: "image",
+  key: "backdrop-tiles",
+  url: expect.stringMatching(/^data:image\/png;base64,/),
+};
+
+it("backdrop page parallax steps", () =>
+  onBackdropPage(async (game) => {
+    const centred = [-320, -240];
+    for (const [step, zoom, x, y, at, parallax] of [
+      ["parallax-1", 1, 100, -60, centred, [0.5, 0]],
+      ["parallax-2", 2, 100, -60, centred, [0.5, 0]],
+      ["parallax-world-1", 1, 100, -60, centred, [1, 0.5]],
+      ["parallax-world-2", 2, 100, -60, centred, [1, 0.5]],
+      // `at` is what puts it at the centre of the view with that camera.
+      ["parallax-aligned", 1, 600, -400, [-20, -440], [0.5, 0.5]],
+    ] as const) {
+      expect(await shown(game, step), step).toBe(true);
+      expect(game.live(), step).toEqual([
+        {
+          grid: {
+            tiles: expect.any(Array),
+            mapWidthTiles: 40,
+            mapHeightTiles: 30,
+            tileSizePx: 16,
+          },
+          image: SHEET_LOOK,
+          at,
+          parallax,
+          pixelated: true,
+        },
+      ]);
+      expect(game.live()[0]?.grid.tiles, step).not.toContain(0);
+      expect(game.sceneries(), step).toEqual([]);
+      await stays(game, { x, y, zoom, turn: 0 }, step);
+    }
+  }));
+
+it("backdrop page scenery steps", () =>
+  onBackdropPage(async (game) => {
+    for (const [step, repeat, x, y] of [
+      ["scenery-one", undefined, 0, 0],
+      ["scenery-x-before", "x", -10_000, 0],
+      ["scenery-x-after", "x", 10_000, 0],
+      ["scenery-y-before", "y", 0, -10_000],
+      ["scenery-y-after", "y", 0, 10_000],
+      ["scenery-both-before", "both", -10_000, -10_000],
+      ["scenery-both-after", "both", 10_000, 10_000],
+    ] as const) {
+      expect(await shown(game, step), step).toBe(true);
+      const look = { image: SHEET_LOOK, pixelated: true };
+      expect(game.sceneries(), step).toStrictEqual([repeat ? { ...look, repeat } : look]);
+      expect(game.live(), step).toEqual([]);
+      await stays(game, { x, y, zoom: 1.3, turn: 0 }, step);
+    }
+  }));
+
+it("backdrop page big map steps", () =>
+  onBackdropPage(async (game) => {
+    for (const [step, x, y] of [
+      ["big-first", -1600, -400],
+      ["big-last", 1600, 400],
+    ] as const) {
+      expect(await shown(game, step), step).toBe(true);
+      expect(game.live(), step).toEqual([
+        {
+          grid: {
+            tiles: expect.any(Array),
+            mapWidthTiles: 200,
+            mapHeightTiles: 50,
+            tileSizePx: 16,
+          },
+          image: SHEET_LOOK,
+          at: [-1600, -400],
+          pixelated: true,
+        },
+      ]);
+      const tiles = game.live()[0]?.grid.tiles;
+      expect(tiles, step).toHaveLength(200 * 50);
+      expect(tiles, step).not.toContain(0);
+      await stays(game, { x, y, zoom: 1, turn: 0 }, step);
     }
   }));
 

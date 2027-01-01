@@ -1,30 +1,34 @@
 /**
- * A small renderer of `#gwen/backdrop` on a canvas: the maps of tiles only. It computes its own
- * places. `?fault=` plants one fault in it.
+ * A small renderer of `#gwen/backdrop` on a canvas: the maps of tiles and the scenery. It computes
+ * its own places. `?fault=` plants one fault in it.
  */
 import { useEngine } from "@gwenjs/core";
 import { getCurrentScope } from "@gwenjs/kit";
 import { readCameraPose } from "@gwenjs/renderer-core";
-import type { BackdropEntry, TilesLook } from "@gwenjs/schema";
+import type { BackdropEntry, SceneryLook, TilesLook } from "@gwenjs/schema";
 
 const fault = new URLSearchParams(location.search).get("fault");
 
 const screen = document.body.appendChild(document.createElement("canvas"));
 screen.style.cssText = "position:fixed;left:0;top:0";
 document.body.style.cssText = "margin:0;background:#000";
-interface Map2 {
-  readonly look: TilesLook;
+interface Layer {
+  readonly look: TilesLook | SceneryLook;
   readonly image: HTMLImageElement;
   readonly since: number;
 }
 
-const maps = new Set<Map2>();
+const layers = new Set<Layer>();
 let engine: ReturnType<typeof useEngine> | undefined;
 
+/** "unrounded": a line is left between two pixels. */
+const line = fault === "unrounded" ? (exact: number) => exact : Math.round;
+
 /** Draws the tiles of a map. (0, 0) of the world is at `x`, `y` of the context. */
-function paint(
+function paintTiles(
   context: CanvasRenderingContext2D,
-  { look, image }: Map2,
+  look: TilesLook,
+  image: HTMLImageElement,
   x: number,
   y: number,
   scale: number,
@@ -35,13 +39,14 @@ function paint(
   const beside = fault === "neighbour" ? 1 : 0;
   // "plain": each tile is drawn from its bottom right quarter alone.
   const cut = fault === "plain" ? size / 2 : 0;
-  const line = fault === "unrounded" ? (exact: number) => exact : Math.round;
   context.imageSmoothingEnabled = false;
+  // "cut": a map stops after 128 columns.
+  const drawn = fault === "cut" ? Math.min(columns, 128) : columns;
   for (let row = 0; row < rows; row += 1) {
     const read = fault === "flipped" ? rows - 1 - row : row;
     const top = line(y + (at[1] + row * size) * scale);
     const bottom = line(y + (at[1] + (row + 1) * size) * scale);
-    for (let column = 0; column < columns; column += 1) {
+    for (let column = 0; column < drawn; column += 1) {
       // "filled": a tile in every hole.
       const number = grid.tiles[read * columns + column] || (fault === "filled" ? 1 : 0);
       if (number === 0) continue;
@@ -63,23 +68,72 @@ function paint(
   }
 }
 
+/** Draws a picture of the scenery, and its copies that are on the canvas. */
+function paintScenery(
+  context: CanvasRenderingContext2D,
+  look: SceneryLook,
+  image: HTMLImageElement,
+  x: number,
+  y: number,
+  scale: number,
+): void {
+  // "repeat-always": each picture repeats on both axes.
+  const repeat = fault === "repeat-always" ? "both" : look.repeat;
+  const [atX, atY] = look.at ?? [0, 0];
+  const [left, top] = [x + atX * scale, y + atY * scale];
+  const [width, height] = [image.naturalWidth * scale, image.naturalHeight * scale];
+  /** The first and the last copy of an axis. */
+  const copies = (start: number, side: number, pixels: number, repeats: boolean) => {
+    if (!repeats) return [0, 0] as const;
+    // "repeat-ends": no copy beyond 100 on each side.
+    const end = fault === "repeat-ends" ? 100 : Number.POSITIVE_INFINITY;
+    const first = Math.max(-end, Math.floor(-start / side));
+    return [first, Math.min(end, Math.floor((pixels - start) / side))] as const;
+  };
+  const across = repeat === "x" || repeat === "both";
+  const down = repeat === "y" || repeat === "both";
+  const [firstColumn, lastColumn] = copies(left, width, context.canvas.width, across);
+  const [firstRow, lastRow] = copies(top, height, context.canvas.height, down);
+  context.imageSmoothingEnabled = false;
+  for (let row = firstRow; row <= lastRow; row += 1) {
+    for (let column = firstColumn; column <= lastColumn; column += 1) {
+      const from = [line(left + column * width), line(top + row * height)] as const;
+      const to = [line(left + (column + 1) * width), line(top + (row + 1) * height)] as const;
+      context.drawImage(image, ...from, to[0] - from[0], to[1] - from[1]);
+    }
+  }
+}
+
 /** What a camera that turns sees, drawn straight. */
 const straight = document.createElement("canvas");
 
-function draw(context: CanvasRenderingContext2D, map: Map2): void {
+function draw(context: CanvasRenderingContext2D, { look, image }: Layer): void {
   const camera = engine?.tryInject("cameraManager")?.get("main");
   if (!engine || !camera) return;
-  const [cameraX, cameraY, , , , turn, zoom] = readCameraPose(engine, camera);
+  const [worldX, worldY, , , , turn, zoom] = readCameraPose(engine, camera);
+  const [parallaxX, parallaxY] = look.parallax ?? [1, 1];
+  // The camera of this layer. "no-parallax": that of the world. "parallax-no-zoom": what the
+  // parallax adds to the place does not grow with the zoom.
+  const seenBy = (place: number, parallax: number): number => {
+    if (fault === "no-parallax") return place;
+    const added = place * (1 - parallax);
+    return fault === "parallax-no-zoom" ? place - added / zoom : place * parallax;
+  };
+  const [cameraX, cameraY] = [seenBy(worldX, parallaxX), seenBy(worldY, parallaxY)];
   const { width, height } = screen;
   const scale = zoom * devicePixelRatio;
-  /** The map in a space of `across` by `down` pixels, the place (`x`, `y`) at its centre. */
+  /** The layer in a space of `across` by `down` pixels, the place (`x`, `y`) at its centre. */
   const centred = (
     target: CanvasRenderingContext2D,
     across: number,
     down: number,
     x = cameraX,
     y = cameraY,
-  ): void => paint(target, map, across / 2 - x * scale, down / 2 - y * scale, scale);
+  ): void => {
+    const [left, top] = [across / 2 - x * scale, down / 2 - y * scale];
+    if ("grid" in look) paintTiles(target, look, image, left, top, scale);
+    else paintScenery(target, look, image, left, top, scale);
+  };
   // "upright": the map does not turn. "counter-turn": it turns the other way.
   const angle = fault === "upright" ? 0 : fault === "counter-turn" ? -turn : turn;
   if (angle === 0) return centred(context, width, height);
@@ -117,25 +171,29 @@ function frame(): void {
   if (context) {
     context.fillStyle = "#000";
     context.fillRect(0, 0, width, height);
-    for (const map of maps) {
+    for (const layer of layers) {
       // "late": a picture that takes its time. "never": it does not come.
       const wait = fault === "late" ? 700 : 0;
-      const there = map.image.complete && map.image.naturalWidth > 0;
-      if (there && fault !== "never" && performance.now() - map.since >= wait) draw(context, map);
+      const there = layer.image.complete && layer.image.naturalWidth > 0;
+      if (there && fault !== "never" && performance.now() - layer.since >= wait) {
+        draw(context, layer);
+      }
     }
   }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
-export const useTiles: BackdropEntry["useTiles"] = (look) => {
+function add(look: TilesLook | SceneryLook) {
   engine = useEngine();
   const image = new Image();
   image.src = look.image.url ?? "";
-  const map = { look, image, since: performance.now() };
-  maps.add(map);
-  getCurrentScope()?.onCleanup(() => maps.delete(map));
+  const layer = { look, image, since: performance.now() };
+  layers.add(layer);
+  getCurrentScope()?.onCleanup(() => layers.delete(layer));
   return { set: () => {} };
-};
+}
 
-export const useScenery: BackdropEntry["useScenery"] = () => ({ set: () => {} });
+export const useTiles: BackdropEntry["useTiles"] = add;
+
+export const useScenery: BackdropEntry["useScenery"] = add;
