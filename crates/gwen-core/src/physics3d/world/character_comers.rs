@@ -1,5 +1,6 @@
 //! The kinematic bodies that come at a character, and the push they give it.
 
+use super::character_cast::contact;
 use super::character_ground::length;
 use super::*;
 use rapier3d::control::CharacterCollision;
@@ -9,7 +10,7 @@ use rapier3d::parry::shape::TriMesh;
 /// In metres. A leg no longer than this is a move of zero to Rapier, which then pushes the
 /// character out of what they are in: `check_and_fix_penetrations`, called by `move_shape`
 /// (`rapier3d-0.36.1` `src/control/character_controller.rs:316`).
-const AT_REST: f32 = 1.0e-5;
+pub(super) const AT_REST: f32 = 1.0e-5;
 
 /// Moves `shape` from `pose` by `leg` and gives `hit` what stops it. It holds the one call of
 /// `move_shape`, which is generic over its closure: a second call is one more copy in the WASM.
@@ -34,6 +35,17 @@ pub(super) fn move_cast(
         return moved;
     }
     Vector::ZERO
+}
+
+/// What takes `shape` at `pose` out of what it is in, by a move of zero.
+pub(super) fn way_out(
+    cc: &KinematicCharacterController,
+    scene: &QueryPipeline,
+    bodies: &RigidBodySet,
+    sweep: (&dyn Shape, f32),
+    pose: &Pose,
+) -> Vector {
+    move_cast(cc, scene, bodies, sweep, (pose, Vector::ZERO), &mut |_| {})
 }
 
 /// Says whether the centre of a character meets a solid of `queries` on the way `moved`. One that
@@ -141,13 +153,10 @@ pub(super) fn none_comes(
         if body.linvel().length() <= still && body.angvel().length() <= STILL {
             return true;
         }
-        let at = collider.position();
-        rapier3d::parry::query::contact(at, collider.shape(), pose, shape, margin).is_ok_and(
-            |contact| {
-                // The normal of the body is toward the character.
-                contact.is_none_or(|c| body.velocity_at_point(c.point1).dot(c.normal1) <= still)
-            },
-        )
+        contact(collider, shape, pose, margin).is_ok_and(|contact| {
+            // The normal of the body is toward the character.
+            contact.is_none_or(|c| body.velocity_at_point(c.point1).dot(c.normal1) <= still)
+        })
     }) && found
 }
 
@@ -166,8 +175,7 @@ pub(super) fn crushed_from_the_side(
         .filter_map(|(_, collider)| Some((collider, queries.bodies.get(collider.parent()?)?)))
         .filter(|(_, body)| body.is_kinematic());
     near.any(|(collider, body)| {
-        let at = collider.position();
-        let found = rapier3d::parry::query::contact(at, collider.shape(), pose, shape, 0.0);
+        let found = contact(collider, shape, pose, 0.0);
         found.ok().flatten().is_some_and(|c| {
             let speed = body.velocity_at_point(c.point1).dot(c.normal1);
             c.dist < 0.0 && c.normal1.y.abs() <= SIDE && speed.abs() > still_speed(body, inv_dt)
@@ -200,8 +208,7 @@ impl PhysicsWorld3D {
             let Some(body) = body.filter(|body| body.is_kinematic()) else {
                 continue;
             };
-            let to = collider.position();
-            let found = rapier3d::parry::query::contact(to, collider.shape(), &at, shape, margin);
+            let found = contact(collider, shape, &at, margin);
             // An unsupported pair of shapes gives no contact: it does not push.
             let Ok(Some(near)) = found else {
                 continue;

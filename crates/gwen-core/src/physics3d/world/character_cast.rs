@@ -1,7 +1,8 @@
-//! The cast of a box against a box.
+//! The one place that chooses the geometry of a contact and of a cast.
 //!
-//! Three things of parry's cast between two boxes are repaired here, and only together do they
-//! hold:
+//! A box against a round shape, a capsule, a ball or a compound of them, is computed exactly, by
+//! [`exact`]. The rest is parry's. Three things of its cast between two boxes are repaired here, and
+//! only together do they hold:
 //! - its precision falls with the size of the box: against a box 100 m wide its time of impact is
 //!   off by about 1 cm, half of a 2 cm skin, and boxes of 4 to 6 m are enough to sink a shape. A
 //!   box is cut down to the part the cast can reach, which parry casts well against.
@@ -10,6 +11,7 @@
 //! - a move along a face can get a hit on it, and the move stops there.
 
 use super::collider_shape::unsupported;
+use super::exact::{self, Round};
 use rapier3d::math::{Pose, Real, Vector};
 use rapier3d::parry::bounding_volume::BoundingVolume;
 use rapier3d::parry::query::{
@@ -17,6 +19,7 @@ use rapier3d::parry::query::{
     ShapeCastHit, ShapeCastOptions, ShapeDistance, ShapeIntersection, Unsupported,
 };
 use rapier3d::parry::shape::{Cuboid, Shape};
+use rapier3d::prelude::Collider;
 
 /// In metres of half size. A box with a half size above this is cut. What the cast loses grows with
 /// the size: under this, a box is cast whole, and its time of impact stays the same to the bit.
@@ -31,6 +34,130 @@ const AXIS: Real = 0.001;
 const ALONG: Real = 0.05;
 /// In metres: how much nearer than `target_distance` a true hit comes, at least.
 const SKIM: Real = 0.0002;
+
+/// `shape` is a capsule, a ball, or a compound of nothing else.
+pub(super) fn is_round(shape: &dyn Shape) -> bool {
+    match shape.as_compound() {
+        Some(compound) => {
+            let mut parts = compound.shapes().iter();
+            parts.all(|(_, part)| Round::of(part.as_ref()).is_some())
+        }
+        None => Round::of(shape).is_some(),
+    }
+}
+
+/// The radius of a round `shape`: that of its first part. Zero for another shape.
+pub(super) fn radius(shape: &dyn Shape) -> Real {
+    let first = shape
+        .as_compound()
+        .and_then(|compound| compound.shapes().first());
+    Round::of(first.map_or(shape, |(_, part)| part.as_ref())).map_or(0.0, |round| round.radius)
+}
+
+/// The answer of `each` with the least `key`, over the capsules and balls of a round `shape` at
+/// `pos12`. `each` answers in the frame of a part, `local` puts it in the frame of `shape`.
+fn least_of_parts<T>(
+    shape: &dyn Shape,
+    pos12: &Pose,
+    each: impl Fn(&Pose, Round) -> Option<T>,
+    key: impl Fn(&T) -> Real,
+    local: impl Fn(&mut T, &Pose),
+) -> Option<T> {
+    let Some(compound) = shape.as_compound() else {
+        return each(pos12, Round::of(shape)?);
+    };
+    let mut least: Option<T> = None;
+    for (at, part) in compound.shapes() {
+        let found = Round::of(part.as_ref()).and_then(|round| each(&(*pos12 * *at), round));
+        if let Some(mut found) = found {
+            if least.as_ref().is_none_or(|kept| key(&found) < key(kept)) {
+                local(&mut found, at);
+                least = Some(found);
+            }
+        }
+    }
+    least
+}
+
+/// The contact of the box `whole`, first, and of a round `shape`, second, at `pos12`.
+fn round_contact(pos12: &Pose, whole: &Cuboid, shape: &dyn Shape, reach: Real) -> Option<Contact> {
+    least_of_parts(
+        shape,
+        pos12,
+        |from, round| exact::contact(from, whole, round, reach),
+        |contact| contact.dist,
+        |contact, at| {
+            contact.point2 = *at * contact.point2;
+            contact.normal2 = at.rotation * contact.normal2;
+        },
+    )
+}
+
+/// The contact of `collider`, first, and of `shape` at `pose`, second, in the world.
+pub(super) fn contact(
+    collider: &Collider,
+    shape: &dyn Shape,
+    pose: &Pose,
+    reach: Real,
+) -> Result<Option<Contact>, Unsupported> {
+    let (at, other) = (collider.position(), collider.shape());
+    let Some(whole) = other.as_cuboid().filter(|_| is_round(shape)) else {
+        return rapier3d::parry::query::contact(at, other, pose, shape, reach);
+    };
+    let mut found = round_contact(&at.inv_mul(pose), whole, shape, reach);
+    if let Some(contact) = &mut found {
+        contact.transform_by_mut(at, pose);
+    }
+    Ok(found)
+}
+
+/// Answers for a box and a round shape, exactly: `cast_shapes` with the box first, `contact` with
+/// the box second, as a move asks them. Else `Unsupported`, so that the next dispatcher answers.
+pub(super) struct RoundCasts;
+
+impl QueryDispatcher for RoundCasts {
+    fn cast_shapes(
+        &self,
+        pos12: &Pose,
+        local_vel12: Vector,
+        g1: &dyn Shape,
+        g2: &dyn Shape,
+        options: ShapeCastOptions,
+    ) -> Result<Option<ShapeCastHit>, Unsupported> {
+        let whole = g1.as_cuboid().filter(|_| is_round(g2)).ok_or(Unsupported)?;
+        Ok(least_of_parts(
+            g2,
+            pos12,
+            |from, round| exact::cast(from, local_vel12, whole, round, options),
+            |hit| hit.time_of_impact,
+            |hit, at| {
+                hit.witness2 = *at * hit.witness2;
+                hit.normal2 = at.rotation * hit.normal2;
+            },
+        ))
+    }
+
+    fn contact(
+        &self,
+        pos12: &Pose,
+        g1: &dyn Shape,
+        g2: &dyn Shape,
+        prediction: Real,
+    ) -> Result<Option<Contact>, Unsupported> {
+        let whole = g2.as_cuboid().filter(|_| is_round(g1)).ok_or(Unsupported)?;
+        let found = round_contact(&pos12.inverse(), whole, g1, prediction);
+        Ok(found.map(Contact::flipped))
+    }
+
+    unsupported!(
+        intersection_test(&Pose, &dyn Shape, &dyn Shape) -> ShapeIntersection;
+        distance(&Pose, &dyn Shape, &dyn Shape) -> ShapeDistance;
+        closest_points(&Pose, &dyn Shape, &dyn Shape, Real) -> ClosestPoints;
+        cast_shapes_nonlinear(
+            &NonlinearRigidMotion, &dyn Shape, &NonlinearRigidMotion, &dyn Shape, Real, Real, bool
+        ) -> Option<ShapeCastHit>;
+    );
+}
 
 /// Answers `cast_shapes` for a box `g1` against a shape `g2` with a box in it that does not start
 /// deep inside, else `Unsupported`, so that the next dispatcher of a chain answers. A compound is

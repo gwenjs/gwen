@@ -1,5 +1,6 @@
 //! What is under a character and just ahead of it.
 
+use super::character_cast::{contact, is_round, radius};
 use super::*;
 
 /// The most upward contact under a character: unit normal out of the ground, world point on the
@@ -9,7 +10,29 @@ pub(super) struct Ground {
     pub(super) normal: Vector,
     pub(super) point: Vector,
     pub(super) body: Option<RigidBodyHandle>,
-    dist: f32,
+    pub(super) dist: f32,
+    /// The ground is a box, and its contact is exact.
+    pub(super) on_box: bool,
+}
+
+impl Ground {
+    /// The height where the ground is touched.
+    pub(super) fn height(&self) -> f32 {
+        self.point.y - self.normal.y * self.dist
+    }
+
+    /// The kinematic body that carries who stands on it, and by how much in `dt`: its motion at the
+    /// last step.
+    pub(super) fn carrier(
+        &self,
+        bodies: &RigidBodySet,
+        dt: f32,
+    ) -> Option<(RigidBodyHandle, Vector)> {
+        let platform = self.body?;
+        let body = bodies.get(platform)?;
+        body.is_kinematic()
+            .then(|| (platform, body.velocity_at_point(self.point) * dt))
+    }
 }
 
 /// Looks under `shape` at `pose`, as far as `reach`, at what `queries` lets through.
@@ -31,6 +54,7 @@ pub(super) fn ground_under(
     }
     let mut manifolds: Vec<ContactManifold> = Vec::new();
     let mut ground: Option<Ground> = None;
+    let round = is_round(shape);
     for (handle, collider) in queries.intersect_aabb_conservative(aabb) {
         let body = collider.parent().and_then(|h| queries.bodies.get(h));
         let fall = body.filter(|b| b.is_kinematic()).map_or(0.0, |b| {
@@ -39,6 +63,31 @@ pub(super) fn ground_under(
         let reach = reach + fall;
         // Of the column, only what falls is looked for farther than `near`.
         if fall == 0.0 && dt > 0.0 && !near.intersects(&collider.compute_aabb()) {
+            continue;
+        }
+        let exact = round && collider.shape().as_cuboid().is_some();
+        let mut keep = |normal: Vector, dist: f32, point: Vector| {
+            // Two flat grounds differ by a rounding: between them, the nearest one holds.
+            let wins = ground.as_ref().map_or(normal.y >= 1.0e-3, |g| {
+                let up = normal.y - g.normal.y;
+                up > 1.0e-4 || (up > -1.0e-4 && dist < g.dist)
+            });
+            if wins {
+                ground = Some(Ground {
+                    collider: handle,
+                    normal,
+                    point,
+                    body: collider.parent(),
+                    dist,
+                    on_box: exact,
+                });
+            }
+        };
+        if exact {
+            // The one contact of a round shape and a box is computed exactly.
+            if let Ok(Some(found)) = contact(collider, shape, pose, reach) {
+                keep(found.normal1, found.dist, found.point2);
+            }
             continue;
         }
         manifolds.clear();
@@ -58,23 +107,61 @@ pub(super) fn ground_under(
             let Some(touch) = touch.min_by(|a, b| a.dist.total_cmp(&b.dist)) else {
                 continue;
             };
-            // Two flat grounds differ by a rounding: between them, the nearest one holds.
-            let wins = ground.as_ref().map_or(normal.y >= 1.0e-3, |g| {
-                let up = normal.y - g.normal.y;
-                up > 1.0e-4 || (up > -1.0e-4 && touch.dist < g.dist)
-            });
-            if wins {
-                ground = Some(Ground {
-                    collider: handle,
-                    normal,
-                    point: pose * touch.local_p1,
-                    body: collider.parent(),
-                    dist: touch.dist,
-                });
-            }
+            keep(normal, touch.dist, pose * touch.local_p1);
         }
     }
     ground
+}
+
+/// How far a round `shape` that ends a move at `pose` is to go up, out of a static ground that is no
+/// box: parry's casts miss a big triangle, and its rays do not. What is straight under the centre of
+/// the round bottom is never nearer than its radius and `skin`. Under `least`, nothing.
+pub(super) fn sunk(
+    queries: &QueryPipeline,
+    shape: &dyn Shape,
+    pose: &Pose,
+    (skin, least): (f32, f32),
+) -> f32 {
+    let rest = radius(shape) + skin;
+    let mut centre = pose.translation;
+    centre.y = shape.compute_aabb(pose).mins.y + rest - skin;
+    let curved = |_, c: &Collider| c.shape().as_cuboid().is_none();
+    let mut grounds = QueryPipeline {
+        filter: queries.filter.predicate(&curved),
+        ..*queries
+    };
+    grounds.filter.flags |= QueryFilterFlags::ONLY_FIXED;
+    let down = rapier3d::parry::query::Ray::new(centre, -Vector::Y);
+    let under = grounds.cast_ray_and_get_normal(&down, rest - least, true);
+    under.map_or(0.0, |(_, hit)| match hit.time_of_impact > 0.0 {
+        true => rest - hit.time_of_impact,
+        false => 0.0,
+    })
+}
+
+/// How far down `shape` at `pose` goes to stand `skin` over what is under it, `snap` at most. Zero
+/// with nothing there.
+pub(super) fn drop_to_ground(
+    queries: &QueryPipeline,
+    shape: &dyn Shape,
+    pose: &Pose,
+    (skin, snap): (f32, f32),
+) -> f32 {
+    let options = ShapeCastOptions {
+        target_distance: skin,
+        stop_at_penetration: false,
+        max_time_of_impact: snap,
+        compute_impact_geometry_on_penetration: true,
+    };
+    let under = queries.cast_shape(pose, -Vector::Y, shape, options);
+    under.map_or(0.0, |(_, hit)| hit.time_of_impact)
+}
+
+/// Says whether the body of `handle` is dynamic: it is pushed, not climbed.
+pub(super) fn is_loose(queries: &QueryPipeline, handle: ColliderHandle) -> bool {
+    let parent = queries.colliders.get(handle).and_then(Collider::parent);
+    let body = parent.and_then(|body| queries.bodies.get(body));
+    body.is_some_and(RigidBody::is_dynamic)
 }
 
 /// Says whether a step the character can climb is just ahead along `level`: seen from one step
