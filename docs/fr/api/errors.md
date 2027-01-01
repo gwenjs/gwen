@@ -836,7 +836,7 @@ Cause. `checkHexColor` a reçu un texte qui n'est pas une couleur hexadécimale.
 
 ### RENDERER:TILES_INVALID {#renderer-tiles-invalid}
 
-Cause. `getTileGridFault` a trouvé une faute dans une carte de tuiles, ou dans la taille de son image. En développement seulement. Fix. Corrigez la carte ou l'image : le message nomme la première faute et sa place, le hint donne la correction.
+Cause. `getTileGridFault` a trouvé une faute dans une carte de tuiles, ou dans la taille de son image : en développement seulement. Ou une carte a trop de tuiles pour la carte graphique : un renderer qui a cette limite (three.js) le dit, en production aussi, et rien de cette carte n'est dessiné. Fix. Corrigez la carte ou l'image : le message nomme la première faute et sa place, le hint donne la correction. Découpez une carte trop grande en plusieurs cartes.
 
 ### RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE {#renderer-screen-resize-observer-not-available}
 
