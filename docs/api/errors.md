@@ -836,7 +836,7 @@ Cause. `checkHexColor` was given a text that is not a hex colour. Thrown in deve
 
 ### RENDERER:TILES_INVALID {#renderer-tiles-invalid}
 
-Cause. `getTileGridFault` found a fault in a map of tiles, or in the size of its picture. In development only. Fix. Correct the map or the picture: the message names the first fault and its place, the hint gives the fix.
+Cause. `getTileGridFault` found a fault in a map of tiles, or in the size of its picture: in development only. Or a map has too many tiles for the graphics card: a renderer with this limit (three.js) tells it, in production too, and nothing of this map is drawn. Fix. Correct the map or the picture: the message names the first fault and its place, the hint gives the fix. Cut a map too big into several maps.
 
 ### RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE {#renderer-screen-resize-observer-not-available}
 

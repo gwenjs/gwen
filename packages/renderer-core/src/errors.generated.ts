@@ -24,7 +24,7 @@ export const RendererErrorCodes = {
   IMAGE_LOAD_FAILED: "RENDERER:IMAGE_LOAD_FAILED",
   /** `checkHexColor` was given a text that is not a hex colour. Thrown in development only. */
   COLOR_INVALID: "RENDERER:COLOR_INVALID",
-  /** `getTileGridFault` found a fault in a map of tiles, or in the size of its picture. In development only. */
+  /** `getTileGridFault` found a fault in a map of tiles, or in the size of its picture: in development only. Or a map has too many tiles for the graphics card: a renderer with this limit (three.js) tells it, in production too, and nothing of this map is drawn. */
   TILES_INVALID: "RENDERER:TILES_INVALID",
 } as const;
 
