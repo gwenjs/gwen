@@ -201,7 +201,8 @@ export function planFeatures(
  * (before the scan, and in dev) gives only the values that are already certain.
  * Throws `VITE:FEATURE_OFF` for a use of a feature the config sets to `false`, and for a feature
  * that needs a `false` one. A use the scan only doubts does not fail: `gwen:features` warns at the
- * end of the build (see {@link leftOutWarning}).
+ * end of the build (see {@link leftOutWarning}), but not for a silent one (`x[name](…)` of a
+ * `method` rule), which only `engine.debug` lists.
  * `place` writes where a use is in a message, and is called only when one is written.
  */
 export function resolveFeatures(

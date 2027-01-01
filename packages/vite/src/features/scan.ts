@@ -520,7 +520,8 @@ class Scan {
 
 /**
  * The uses of optional features in one parsed module, in source order, one per feature and line,
- * two when a doubt of a rule alone comes before one the scan could not read.
+ * two when a doubt of a rule alone comes before one the scan could not read. A silent use
+ * (`x[name](…)`) is one more: it hides no use of its line, and none hides it.
  * `rules` are the rules the modules declare, already narrowed to this module. `reachAt`, for a
  * package module, gives each use its reach: two units of a line then keep a use each.
  * `marks`: the module is of a package and a definer says where its options are. `"held"`
@@ -558,14 +559,13 @@ export function scanProgram(
       (held ? `:${held.binding}:${held.nth}` : "") +
       (via ? `:${via.definer.from}:${via.definer.call}:${via.passes}` : "");
     const own = `${feature}:${line}:${place?.unit ?? ""}${mark}`;
+    const hushed = uses.get(`${own}:silent`);
     // Beside a doubt of a rule alone, one the scan could not read is kept too: only it has a note.
-    const beside = uses.get(own)?.quiet === true && doubt && quiet !== true;
-    const key = beside ? `${own}:unread` : own;
+    const beside = (uses.get(own) ?? hushed)?.quiet === true && doubt && quiet !== true;
+    const key = silent ? `${own}:silent` : beside ? `${own}:unread` : own;
     const kept = uses.get(key);
-    // The first use of a line stays, but a guess gives way to a sure one, and a silent doubt to
-    // one that warns. The one that takes its place still gives way to a sure one.
-    const heard = kept?.silent === true && silent !== true;
-    if (kept !== undefined && !heard && (!kept.guess || doubt)) continue;
+    // The first use of a key stays, but a guess gives way to a sure one.
+    if (kept !== undefined && (!kept.guess || doubt)) continue;
     const rest = {
       ...(quiet && { quiet }),
       ...(silent && { silent }),
@@ -574,7 +574,8 @@ export function scanProgram(
       ...(held && { held }),
       ...(via && { via }),
     };
-    const replaceable = guess === true || (heard && doubt);
+    // A doubt after a silent use of the line still gives way to a sure one.
+    const replaceable = guess === true || (hushed !== undefined && doubt);
     uses.set(key, { feature, what, file, line, doubt, guess: replaceable, ...rest });
   }
   return [...uses.values()].map(({ guess: _guess, ...use }) => use);
