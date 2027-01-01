@@ -346,7 +346,7 @@ test("roots", async () => {
     commas: [svg('viewBox="0,0,40,20"'), "40x20 rgby"],
     decimals: [svg('viewBox="0 0 40.4 19.6"'), "40x20 rgby"],
     negative: [svg('viewBox="-20 -10 40 20"', [-20, -10, 40, 20]), "40x20 rgby"],
-    style: [svg(`style="width:5px;height:5px" ${box}`), "40x20 rgby"],
+    style: [svg(`style="width:5px;height:5px;fill-opacity:1" ${box}`), "40x20 rgby"],
     prolog: [prolog + svg(box), "40x20 rgby"],
     empty: [svg(`width="" ${box}`), "40x20 rgby"],
     word: [svg(`width="abc" ${box}`), "40x20 rgby"],
@@ -386,6 +386,9 @@ test("roots", async () => {
       none.map(({ size }) => size),
       name,
     ).toEqual(["300x150", "300x150", "300x150"]);
+    // Taken out of the `style` of the root, with nothing else.
+    const styled = decodeURIComponent(seen[Object.keys(drawn).indexOf("style")]?.src ?? "");
+    expect(styled, name).toContain('style="fill-opacity: 1;"');
     for (const url of own) {
       expect((await load(page, url)).src, name).toMatch(new RegExp(`${url}$`));
     }
@@ -527,7 +530,12 @@ test("CSP", async () => {
   await inEach(built, async ({ name, page }) => {
     const down = serve(`/pictures/${name}-down.svg`, noSize, DOWN);
     await refusedAll(page, name, [down]);
-    await untouched(page, name, [serve(`/pictures/${name}-down`, noSize, DOWN)]);
+    // Its type says SVG, its status says it is not the file.
+    const page503 = { ...noSize, status: 503 };
+    await untouched(page, name, [
+      serve(`/pictures/${name}-down`, noSize, DOWN),
+      serve(`/pictures/${name}-down-typed`, noSize, page503),
+    ]);
   });
 
   const unsaid = [serve("/pictures/data.svg", noSize), serve("/pictures/data", noSize)];
