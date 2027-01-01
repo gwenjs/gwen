@@ -87,7 +87,8 @@ function watchStates(scope: IGwenScope, fn: (paused: boolean) => void): () => vo
  * `CORE:PLUGIN_RUNTIME_ERROR`, and the other watchers still run.
  *
  * A scope that GWEN did not make gets `scope.state === "dormant"` at once, then follows its
- * `onStateChange` on `active` and `dormant` only.
+ * `onStateChange` on `active` and `dormant` only. Its end is not checked, even at the first call,
+ * and a later throw goes to whoever calls its listeners, not to the error bus.
  *
  * @param scope The scope to watch, such as `getCurrentScope()` in a factory.
  * @param fn Gets `true` while the scope is paused.
