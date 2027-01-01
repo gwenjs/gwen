@@ -258,10 +258,6 @@ const SAID_STILL = [
     [
       "A door does not push a hero who stands still through a static wall, even a thin one: a push never takes the centre of their collider through a static solid, except to leave one that holds it.",
       "A triangle mesh holds it only where it closes around it with every face turned outward: a room made that way holds a hero who is in it, so its walls do not stop the push. In a mesh wall that misses a face, has faces turned inward or has another face of its mesh inside it, a still hero who starts there stays.",
-      "Of 3,240 runs, none ended behind the wall, for a capsule as for a box, with a vertical speed of 0 on the ground as with gravity added at each frame, on a static floor as on a still kinematic one (wall 0.1 or 0.2 m thick, 0 to 0.3 m behind the hero, doors at 0.25 to 8 m/s, 30, 60 and 120 Hz).",
-      "Nor did any of 5,760 runs between two doors that come at once in a corner of thin walls.",
-      "Where the push would go through a static solid, the hero stays, inside the door and the wall, until the door opens: with a vertical speed of 0, 6 of the 3,240 runs of a capsule on a static floor, up to 0.21 m in the wall, and 2,873 of the 5,760 runs of a capsule in the corner, up to 0.3 m.",
-      "With gravity added at each frame, 2 of the 3,240 runs of a capsule end inside the wall, up to 0.11 m, after the door has opened, as before.",
       "A kinematic wall does not hold the hero that way.",
     ],
     "\n\nWith either value of `slideOnSteepSlopes`, a hero that a door crushes against a wall or a crate can climb on it.\n\n",
@@ -272,28 +268,34 @@ const SAID_STILL = [
     [
       "Une porte ne pousse pas un héros immobile à travers un mur statique, même mince : une poussée ne fait jamais traverser un solide statique au centre de son collider, sauf pour sortir de celui qui le contient.",
       "Un maillage de triangles ne le contient que s'il se ferme autour de lui avec toutes ses faces tournées vers l'extérieur : une pièce faite ainsi contient le héros qui s'y trouve, ses murs n'arrêtent donc pas la poussée. Dans un mur en maillage à qui il manque une face, aux faces tournées vers l'intérieur ou traversé par une autre face du même maillage, un héros immobile qui y part y reste.",
-      "Sur 3240 essais, aucun ne finit derrière le mur, pour une capsule comme pour une boîte, avec une vitesse verticale nulle au sol comme avec la gravité ajoutée à chaque frame, sur un sol statique comme sur un sol cinématique immobile (mur de 0.1 ou 0.2 m d'épaisseur, de 0 à 0.3 m derrière le héros, portes de 0.25 à 8 m/s, à 30, 60 et 120 Hz).",
-      "Aucun non plus sur 5760 essais entre deux portes qui viennent en même temps dans un coin de murs fins.",
-      "Quand la poussée traverserait un solide statique, le héros reste sur place, dans la porte et le mur, jusqu'à ce que la porte s'ouvre : avec une vitesse verticale nulle, 6 essais sur 3240 d'une capsule sur un sol statique, jusqu'à 0.21 m dans le mur, et 2873 essais sur 5760 d'une capsule dans le coin, jusqu'à 0.3 m.",
-      "Avec la gravité ajoutée à chaque frame, 2 essais sur 3240 d'une capsule finissent dans le mur, jusqu'à 0.11 m, après l'ouverture de la porte, comme avant.",
       "Un mur cinématique ne retient pas ainsi le héros.",
     ],
     "\n\nAvec l'une ou l'autre valeur de `slideOnSteepSlopes`, un héros qu'une porte écrase contre un mur ou une caisse peut grimper dessus.\n\n",
   ],
 ] as const;
-/** What each guide says of a walking hero a 3D door takes through a thin wall. */
-const SAID_WALKING = [
+/** What the door runs give, with the sentence that follows them in each guide. */
+const SAID_DOOR_RUNS = [
   [
     PAGES[0],
     "## Slopes, steps, platforms, pushing in 3D",
-    "A kinematic wall does not hold the hero that way.",
-    "A hero who walks along the door can end behind a thin wall, even with gravity added at each frame, but very rarely: 1 of 12,960 runs.",
+    [
+      "Of 3,240 runs, none ended behind the wall, for a capsule as for a box, with a vertical speed of 0 on the ground as with gravity added at each frame, on a static floor as on a still kinematic one (wall 0.1 or 0.2 m thick, 0 to 0.3 m behind the hero, doors at 0.25 to 8 m/s, 30, 60 and 120 Hz).",
+      "Nor did any of 5,760 runs between two doors that come at once in a corner of thin walls.",
+      "Where the push would go through a static solid, the hero stays, inside the door and the wall, until the door opens: with a vertical speed of 0 on a static floor, 1 of the 3,240 runs of a capsule or of a box, up to 0.21 m in the wall, and 452 of those of a ball, up to 0.3 m; in the corner, 771 of the 5,760 runs of a capsule, up to 0.3 m.",
+      "With gravity added at each frame, none of the 3,240 runs of a capsule, a ball or a box on a static floor ends in the wall, but 1 of those of a capsule on a still kinematic floor does, up to 0.21 m, until the door opens.",
+      "A kinematic wall does not hold the hero that way. A hero who walks along the door ended behind a thin wall in none of 12,960 runs of a capsule.\n\n",
+    ],
   ],
   [
     PAGES[1],
     "## Pentes, marches, plateformes, poussée en 3D",
-    "Un mur cinématique ne retient pas ainsi le héros.",
-    "Un héros qui marche le long de la porte peut finir derrière un mur mince, même avec la gravité ajoutée à chaque frame, mais très rarement : 1 essai sur 12 960.",
+    [
+      "Sur 3240 essais, aucun ne finit derrière le mur, pour une capsule comme pour une boîte, avec une vitesse verticale nulle au sol comme avec la gravité ajoutée à chaque frame, sur un sol statique comme sur un sol cinématique immobile (mur de 0.1 ou 0.2 m d'épaisseur, de 0 à 0.3 m derrière le héros, portes de 0.25 à 8 m/s, à 30, 60 et 120 Hz).",
+      "Aucun non plus sur 5760 essais entre deux portes qui viennent en même temps dans un coin de murs fins.",
+      "Quand la poussée traverserait un solide statique, le héros reste sur place, dans la porte et le mur, jusqu'à ce que la porte s'ouvre : avec une vitesse verticale nulle sur un sol statique, 1 essai sur 3240 d'une capsule ou d'une boîte, jusqu'à 0.21 m dans le mur, et 452 de ceux d'une boule, jusqu'à 0.3 m ; dans le coin, 771 essais sur 5760 d'une capsule, jusqu'à 0.3 m.",
+      "Avec la gravité ajoutée à chaque frame, aucun des 3240 essais d'une capsule, d'une boule ou d'une boîte sur un sol statique ne finit dans le mur, mais 1 de ceux d'une capsule sur un sol cinématique immobile, jusqu'à 0.21 m, jusqu'à l'ouverture de la porte.",
+      "Un mur cinématique ne retient pas ainsi le héros. Un héros qui marche le long de la porte n'a fini derrière un mur mince dans aucun des 12 960 essais d'une capsule.\n\n",
+    ],
   ],
 ] as const;
 /** What each guide says of a 3D door that stays inside the hero, after the other limits. */
@@ -301,13 +303,13 @@ const SAID_ENTERS = [
   [
     PAGES[0],
     "## Slopes, steps, platforms, pushing in 3D",
-    "1 of 12,960 runs.",
+    "of 12,960 runs of a capsule.",
     "A door can also stay inside the hero while it pushes, without going through: about 0.13 m at 4 m/s and 0.27 m at 8 m/s for a hero who stands still on a still floor (default options, 30 Hz), less with a slower door, and a walking hero can be entered too.",
   ],
   [
     PAGES[1],
     "## Pentes, marches, plateformes, poussée en 3D",
-    "1 essai sur 12 960.",
+    "des 12 960 essais d'une capsule.",
     "Une porte peut aussi rester enfoncée dans le héros pendant qu'elle le pousse, sans le traverser : d'environ 0.13 m à 4 m/s et 0.27 m à 8 m/s pour un héros immobile sur un sol immobile (options par défaut, 30 Hz), moins avec une porte plus lente, et elle peut aussi entrer dans un héros en marche.",
   ],
 ] as const;
@@ -318,13 +320,7 @@ const SAID_FLOOR = [
     "## Slopes, steps, platforms, pushing in 3D",
     [
       "A box floor holds a hero made of one box or of several from 1 to 500 m of half size, with or without `stepHeight` and `snapToGround`.",
-      "A capsule can still sink into a flat box floor: seen from 4.5 m of half size, and from 1.5 m for a compound of one capsule.",
-      "`snapToGround: 0` does not protect that compound: it sank from 2.25 m.",
-      "With `snapToGround: 0`, a capsule alone did not sink up to 50 m, but it did at 200 m.",
-      "On a floor that is a compound, a convex mesh or a heightfield, a hero can sink or fall through: a box from 5 m of half size, a capsule from 10 m.",
       "A convex hull hero can fall through a big box floor too (seen from 50 m).",
-      "On a triangle floor, a hero can rest low",
-      "Not tried: a ball hero, a floor tilted by more than 5 degrees, and a convex hull hero on a floor other than a box.",
     ],
     [
       "with a half size over 10 m holds a box hero",
@@ -341,13 +337,7 @@ const SAID_FLOOR = [
     "## Pentes, marches, plateformes, poussée en 3D",
     [
       "Un sol en boîte porte un héros fait d'une ou de plusieurs boîtes de 1 à 500 m de demi-taille, avec ou sans `stepHeight` et `snapToGround`.",
-      "Une capsule peut encore s'enfoncer dans un sol plat en boîte : vu à partir de 4.5 m de demi-taille, et de 1.5 m pour un composé d'une seule capsule.",
-      "`snapToGround: 0` ne protège pas ce composé : il s'enfonce dès 2.25 m.",
-      "Avec `snapToGround: 0`, une capsule seule ne s'enfonce pas jusqu'à 50 m, mais s'enfonce à 200 m.",
-      "Sur un sol composé, en maillage convexe ou en carte de hauteurs, un héros peut s'enfoncer ou passer à travers : une boîte à partir de 5 m de demi-taille, une capsule à partir de 10 m.",
       "Un héros en enveloppe convexe peut aussi passer à travers un grand sol en boîte (vu à partir de 50 m).",
-      "Sur un sol en triangles, un héros peut reposer trop bas",
-      "Non essayés : un héros en boule, un sol incliné de plus de 5 degrés, et un héros en enveloppe convexe sur un autre sol qu'une boîte.",
     ],
     [
       "de plus de 10 m de demi-taille porte un héros en boîte",
@@ -357,6 +347,71 @@ const SAID_FLOOR = [
       "un héros d'une seule boîte de 1 à 500 m",
       "plusieurs boîtes peut encore s'enfoncer",
       "Non essayés : un héros en enveloppe convexe, et un sol composé",
+    ],
+  ],
+] as const;
+/** What each guide says of the floors that hold a round 3D hero, and what it says no more. */
+const SAID_ROUND_FLOOR = [
+  [
+    PAGES[0],
+    "## Slopes, steps, platforms, pushing in 3D",
+    [
+      "A capsule, a ball and a compound of them do not sink into one either: none of 11,520 runs on flat floors of 5 to 1,500 m, and none of 3,600 runs of a capsule or a ball on floors of 10 to 200 m, flat or tilted by 5 to 44 degrees.",
+      "On a floor that is a compound, a convex mesh or a heightfield, a box can sink or fall through, from 5 m of half size.",
+      "On a triangle floor, a hero can rest low: a few millimetres for a box, rarely 0.08 m (seen from 50 m), and up to 5 mm for a capsule or a ball on a flat one.",
+      "On a compound, a convex mesh, a heightfield or a triangle floor of 10 to 200 m, a capsule and a ball do not sink when it is flat or tilted by up to 15 degrees, but they do when it is tilted by 30 or 44 degrees, by up to 0.07 m.",
+      "Not tried: a box hero on a floor tilted by more than 5 degrees, and a convex hull hero on a floor other than a box.",
+    ],
+    ["A capsule can still sink into a flat box floor", "Not tried: a ball hero"],
+  ],
+  [
+    PAGES[1],
+    "## Pentes, marches, plateformes, poussée en 3D",
+    [
+      "Une capsule, une boule et un composé des deux ne s'y enfoncent pas non plus : aucun sur 11 520 essais sur des sols plats de 5 à 1500 m, et aucun sur 3600 essais d'une capsule ou d'une boule sur des sols de 10 à 200 m, plats ou inclinés de 5 à 44 degrés.",
+      "Sur un sol composé, en maillage convexe ou en carte de hauteurs, une boîte peut s'enfoncer ou passer à travers, à partir de 5 m de demi-taille.",
+      "Sur un sol en triangles, un héros peut reposer trop bas : quelques millimètres pour une boîte, rarement 0.08 m (vu à partir de 50 m), et jusqu'à 5 mm pour une capsule ou une boule sur un sol plat.",
+      "Sur un sol composé, en maillage convexe, en carte de hauteurs ou en triangles de 10 à 200 m, une capsule et une boule ne s'enfoncent pas quand il est plat ou incliné de 15 degrés au plus, mais s'enfoncent quand il est incliné de 30 ou 44 degrés, jusqu'à 0.07 m.",
+      "Non essayés : un héros en boîte sur un sol incliné de plus de 5 degrés, et un héros en enveloppe convexe sur un autre sol qu'une boîte.",
+    ],
+    [
+      "Une capsule peut encore s'enfoncer dans un sol plat en boîte",
+      "Non essayés : un héros en boule",
+    ],
+  ],
+] as const;
+/** What each guide says of how a round 3D hero climbs a step, the jump first. */
+const SAID_CLIMB = [
+  [
+    PAGES[0],
+    "## Slopes, steps, platforms, pushing in 3D",
+    [
+      "A step up to `stepHeight` is climbed, unless it is a dynamic body: that one is pushed.",
+      "- A jump must clear the ledge: a hero in the air is not lifted onto a ledge it touches.",
+      "The height of a step counts from the ground that carries the hero, not from the floor below it.",
+      "it has no smallest tread: capsules climbed stairs with treads of 0.15 to 0.6 m in all of 43,200 runs.",
+      "There must be room for the hero on top of the step.",
+      "`(radius + skinWidth) * (1 - sin(slopeLimit))`, 0.094 m with a radius of 0.3 and the default options.",
+      "The hero rises over several frames",
+      "Off a step, a hero can come down by up to 282 mm in one frame at 30 Hz (273 mm before this rule), with a vertical speed of -3 and `snapToGround: 0.2`.",
+      "A platform that comes at the hero at 30 Hz can enter it by up to 12.6 mm.",
+      "On a step made of triangles, a very slow hero (0.02 or 0.1 m/s) can fall back for one frame by up to 0.24 m, then climb again.",
+    ],
+  ],
+  [
+    PAGES[1],
+    "## Pentes, marches, plateformes, poussée en 3D",
+    [
+      "Une marche jusqu'à `stepHeight` est franchie, sauf si c'est un corps dynamique : celui-là est poussé.",
+      "- Un saut doit passer le rebord : un héros en l'air n'est pas hissé sur un rebord qu'il touche.",
+      "La hauteur d'une marche se compte depuis le sol qui porte le héros, pas depuis le sol en dessous.",
+      "sans profondeur minimale : des capsules ont monté des escaliers de 0.15 à 0.6 m de profondeur de marche dans la totalité de 43 200 essais.",
+      "Il faut de la place pour le héros en haut de la marche.",
+      "`(radius + skinWidth) * (1 - sin(slopeLimit))`, soit 0.094 m avec un rayon de 0.3 et les options par défaut.",
+      "Le héros monte sur plusieurs frames",
+      "En descendant d'une marche, un héros peut descendre jusqu'à 282 mm en une frame à 30 Hz (273 mm avant cette règle), avec une vitesse verticale de -3 et `snapToGround: 0.2`.",
+      "Une plateforme qui vient sur le héros à 30 Hz peut entrer en lui jusqu'à 12.6 mm.",
+      "Sur une marche en triangles, un héros très lent (0.02 ou 0.1 m/s) peut retomber une frame, jusqu'à 0.24 m, puis remonter.",
     ],
   ],
 ] as const;
@@ -636,13 +691,14 @@ describe("character controller guide", () => {
       const section = sectionOf(file, heading);
       for (const words of said) expect(section, file).toContain(words);
       expect(section, file).toContain(climb);
-      expect(section.indexOf(climb), file).toBeGreaterThan(section.search(/5,?760/));
+      expect(section.indexOf(climb), file).toBeGreaterThan(section.indexOf(said[0]));
     }
   });
 
-  it("says that a walking 3D hero can end behind a thin wall", () => {
-    for (const [file, heading, before, sentence] of SAID_WALKING) {
-      expect(sectionOf(file, heading), file).toContain(`${before} ${sentence}\n\n`);
+  it("says what the door runs give a round 3D hero", () => {
+    for (const [file, heading, said] of SAID_DOOR_RUNS) {
+      const section = sectionOf(file, heading);
+      for (const words of said) expect(section, file).toContain(words);
     }
   });
 
@@ -657,6 +713,21 @@ describe("character controller guide", () => {
       const section = sectionOf(file, heading);
       for (const words of said) expect(section, file).toContain(words);
       for (const words of gone) expect(section, file).not.toContain(words);
+    }
+  });
+
+  it("says which floors hold a round 3D hero", () => {
+    for (const [file, heading, said, gone] of SAID_ROUND_FLOOR) {
+      const section = sectionOf(file, heading);
+      for (const words of said) expect(section, file).toContain(words);
+      for (const words of gone) expect(section, file).not.toContain(words);
+    }
+  });
+
+  it("says what step a round 3D hero climbs", () => {
+    for (const [file, heading, said] of SAID_CLIMB) {
+      const section = sectionOf(file, heading);
+      for (const words of said) expect(section, file).toContain(words);
     }
   });
 
