@@ -1,5 +1,6 @@
 // What `gwenLibrary()` would still write in one built file: names, `deps`, async contexts, not the
-// speed units. A context counts only before a plain call: no method of an object, no global.
+// speed units. A context counts only before a plain call: no method of an object, no global. A
+// `var` of a nested block is not bound: its call reads as a global one.
 
 import type { Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
@@ -10,7 +11,8 @@ import { topLevelVariableDeclarations } from "../transforms/named-declarator.js"
 import { prefabName } from "../transforms/prefab-name.js";
 import { systemName } from "../transforms/system-name.js";
 import { parseModule } from "./parse.js";
-import { createModuleResolver, type ModuleResolver } from "./resolve-callee.js";
+import { createModuleResolver } from "./resolve-callee.js";
+import { createScopeIndex, type ScopeIndex } from "./scope-index.js";
 import { createContext } from "./transform-pipeline.js";
 import type { GwenSourceTransform } from "./types.js";
 
@@ -38,7 +40,7 @@ const isFunction = ({ type }: Node): boolean => type.includes("Function");
 
 /** Where the part of a loop that runs again starts. */
 function repeatedFrom(node: Node): number | undefined {
-  if (node.type === "ForStatement") return (node.test ?? node.body).start;
+  if (node.type === "ForStatement") return (node.test ?? node.update ?? node.body).start;
   if (node.type === "ForOfStatement" || node.type === "ForInStatement") return node.body.start;
   return node.type === "WhileStatement" || node.type === "DoWhileStatement"
     ? node.start
@@ -55,14 +57,17 @@ function waitedAt(node: Node, parent: Node | null): number | undefined {
 }
 
 /** Whether `handler` calls a function by its name after one of its own `await`, or in its loop. */
-function callsAfterAwait(handler: Node, resolver: ModuleResolver): boolean {
+function callsAfterAwait(handler: Node, scope: ScopeIndex): boolean {
   const loops: number[] = [];
   let [from, lastCall, depth] = [Infinity, 0, 0];
   walk(handler, {
     enter(node, parent) {
       if (node !== handler && isFunction(node)) depth += 1;
       if (node.type === "CallExpression" && node.callee.type === "Identifier") {
-        if (resolver.bindingOf(node.callee) !== null) lastCall = Math.max(lastCall, node.end);
+        // Not `bindingOf`: it gives up on a name that any `var` of the file also has.
+        if (scope.declarationAt(node.callee.start) !== null) {
+          lastCall = Math.max(lastCall, node.end);
+        }
       }
       if (depth > 0) return;
       const loop = repeatedFrom(node);
@@ -79,7 +84,8 @@ function callsAfterAwait(handler: Node, resolver: ModuleResolver): boolean {
 }
 
 /** Whether the innermost async function that holds the offset `at` needs the context. */
-function missedAt(program: Program, resolver: ModuleResolver): (at: number) => boolean {
+function missedAt(program: Program): (at: number) => boolean {
+  const scope = createScopeIndex(program);
   const handlers: Node[] = [];
   walk(program, {
     enter(node) {
@@ -88,7 +94,7 @@ function missedAt(program: Program, resolver: ModuleResolver): (at: number) => b
   });
   return (at) => {
     const holder = handlers.find(({ start, end }) => at > start && at <= end);
-    return holder !== undefined && callsAfterAwait(holder, resolver);
+    return holder !== undefined && callsAfterAwait(holder, scope);
   };
 }
 
@@ -137,7 +143,7 @@ export async function notCompiled(code: string): Promise<string[] | undefined> {
     new Set(),
   );
   const offsets: number[] = [];
-  const missed = missedAt(program, resolver);
+  const missed = missedAt(program);
   for (const unit of UNITS) {
     try {
       for (const edit of await unit.run(program, context)) {
