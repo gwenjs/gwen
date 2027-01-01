@@ -24,8 +24,9 @@ interface Hooks {
 /** The types of Node 20 in this repository have neither of the two. */
 const node: { registerHooks?: Function; stripTypeScriptTypes?: Function } & object = nodeModule;
 
-/** One read by Node: whether the hook spoke. */
+/** One read by Node: what it loaded outside `node_modules`, and whether the hook spoke. */
 export interface Read {
+  readonly files: Map<string, number | undefined>;
   spoke: boolean;
 }
 
@@ -90,7 +91,9 @@ function register(reads: Set<Read>): void {
       }
     },
     load(url, context, next) {
-      const file = own(url) ? fileURLToPath(url) : "";
+      if (!own(url)) return next(url, context);
+      const file = fileURLToPath(url);
+      for (const read of reads) read.files.set(file, stat(file)?.mtimeMs);
       if (!/\.m?ts$/.test(file)) return next(url, context);
       let source: string;
       try {
