@@ -404,7 +404,7 @@ test("map adds the allow pairs", () => {
   const after = readJson("architecture/map.json");
   const added = {
     "edge:@gwenjs/integration": ["app", "kit", "math", "vite", "physics3d-fracture"],
-    "edge:@gwenjs/plugin-conformance": ["docs-check"],
+    "edge:@gwenjs/plugin-conformance": ["docs-check", "vite"],
     "edge:@gwenjs/docs-check": ["vite"],
   };
   for (const [id, names] of Object.entries(added)) {

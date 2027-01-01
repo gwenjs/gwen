@@ -43,7 +43,7 @@ Les types peuvent nommer `@gwenjs/schema` quand votre source ne le fait pas : ce
 
 ## Le vérifier {#check}
 
-Construisez, puis lancez `pnpm exec gwen-conformance check --profile kit`, comme dans [Créer un kit](/fr/kit/writing-a-kit#check). Ensuite `pnpm pack` produit l'archive : lisez ses fichiers avant de la publier.
+Construisez, puis lancez `pnpm exec gwen-conformance check --profile kit`, comme dans [Créer un kit](/fr/kit/writing-a-kit#check). Il refuse un paquet construit sans `gwenLibrary()` (`CONFORMANCE:NOT_COMPILED`). Ensuite `pnpm pack` produit l'archive : lisez ses fichiers avant de la publier.
 
 ## Ce que le jeu reçoit {#game}
 

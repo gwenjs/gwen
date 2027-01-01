@@ -194,6 +194,7 @@ test("map allow pairs are the decided ones, no scope", () => {
   expected["edge:@gwenjs/plugin-conformance"] = [
     ...expected["edge:@gwenjs/plugin-conformance"],
     "@gwenjs/docs-check",
+    "@gwenjs/vite",
   ].sort();
   expected["edge:@gwenjs/docs-check"] = [
     ...base.allow["edge:@gwenjs/docs-check"],

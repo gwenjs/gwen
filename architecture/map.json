@@ -201,7 +201,8 @@
         "@gwenjs/physics2d",
         "@gwenjs/physics3d",
         "@gwenjs/renderer-core",
-        "@gwenjs/schema"
+        "@gwenjs/schema",
+        "@gwenjs/vite"
       ],
       "record": "0008", "fix": "import only an allowed unit"
     },

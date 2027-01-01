@@ -1,6 +1,7 @@
 // What `gwenLibrary()` would still write in one built file: names, `deps`, async contexts, not the
 // speed units. A context counts only before a plain call: no method of an object, no global. A
 // `var` of a nested block is not bound: its call reads as a global one.
+// One false alarm: `for (await using f = open(); ...; ...) { call(); }` releases after the loop.
 
 import type { Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
