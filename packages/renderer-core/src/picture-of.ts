@@ -93,6 +93,9 @@ function load(url: string, forget: () => void): Picture {
  * Known limit: a `<?xml-stylesheet?>` before the root is lost when the file is repaired. Put the
  * style in the root, or write a size.
  *
+ * Known limit: in Firefox, `drawImage` keeps the ratio of an SVG that says its size, so a stretched
+ * one does not fill its box. Draw it at its own size on a canvas, then stretch that canvas.
+ *
  * @throws {GwenError} `CORE:ENGINE_DISPOSED` after `engine.stop()`.
  */
 export function pictureOf(engine: GwenPluginEngine, ref: AssetRef<"image">): Picture {

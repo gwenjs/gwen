@@ -607,6 +607,7 @@ export function pictureRefused(why: string): string {
 - A picture with a natural width or height of 0 is refused too: `RENDERER:IMAGE_LOAD_FAILED`, with no `cause`.
 - Known limit: an SVG in UTF-16 with no size is not repaired. It stays 300 by 150, with no message. Save it in UTF-8.
 - Known limit: a `<?xml-stylesheet?>` before the root is lost when the file is repaired. Put the style in the root, or write a size.
+- Known limit: in Firefox, `drawImage` keeps the ratio of an SVG that says its size, so a stretched one does not fill its box. Draw it at its own size on a canvas, then stretch that canvas.
 
 ### `getPictureName(ref)`
 
