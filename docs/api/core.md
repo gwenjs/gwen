@@ -911,7 +911,7 @@ const check: <Props, PublicAPI>(
 
 **The place.** `SpawnPlace` is a type exported by `@gwenjs/core` and `@gwenjs/core/actor`. It holds `at`, `rotation`, `scale` and `parent`, all optional.
 
-**Returns:** `ActorHandle` — object with `spawn`, `despawn`, `despawnAll`, `count`, `get`, `getAll`, `spawnOnce`. Implements `Iterable<PublicAPI>` — supports `for...of` directly. It also carries the methods of the public API, so `useActor(def).takeDamage(10)` calls the public API of the first live instance. `count`, `get`, `getAll` and the iterator skip an actor that its pool released.
+**Returns:** `ActorHandle` — object with `spawn`, `despawn`, `despawnAll`, `count`, `get`, `getAll`, `spawnOnce`. Implements `Iterable<PublicAPI>` — supports `for...of` directly. It also carries the methods of the public API, so `useActor(def).takeDamage(10)` calls the public API of the first live instance. `count`, `get`, `getAll` and the iterator skip an actor that its pool released or whose scope was paused.
 
 **Throws:** `GwenActorError` [`CORE:ACTOR_SPAWN_AFTER_SCOPE_END`](/api/errors#core-actor-spawn-after-scope-end) from `spawn()` and `spawnOnce()` once the scope that made the handle was disposed (`reason` `"disposed"`) or while its kept scene sleeps (`reason` `"asleep"`). The message names the scope. Nothing is created. A handle made with no scope is never refused. `spawn()` also throws [`CORE:INVALID_PARENT`](/api/errors#core-invalid-parent) when the parent of the place cannot take the entity.
 
@@ -981,7 +981,7 @@ import { useActorLookup, type ActorDefinition, type ActorLookup } from "@gwenjs/
 const check: <P, A>(def: ActorDefinition<P, A>) => ActorLookup<A> = useActorLookup;
 ```
 
-**Description.** Finds the actor of an entity ID, such as the one a contact gives. Pass one definition, or a list: `get` is then typed as the union of their APIs. `get(id)` is the object the factory returned. It is `undefined`, and `has(id)` is `false`, for a destroyed, sleeping or pending actor, an actor of another definition and an entity that is not an actor. For a factory that returns nothing, `has` is `true` and `get` is `undefined`. The lookup keeps the engine it was made on and installs no actor. See [Find the actor of an entity](/essentials/actors#find-the-actor-of-an-entity). **Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `useActorLookup`, when no engine context is active.
+**Description.** Finds the actor of an entity ID, such as the one a contact gives. Pass one definition, or a list: `get` is then typed as the union of their APIs. `get(id)` is the object the factory returned. It is `undefined`, and `has(id)` is `false`, for a destroyed, sleeping (its pool released it, or its scope was paused) or pending actor, an actor of another definition and an entity that is not an actor. For a factory that returns nothing, `has` is `true` and `get` is `undefined`. The lookup keeps the engine it was made on and installs no actor. See [Find the actor of an entity](/essentials/actors#find-the-actor-of-an-entity). **Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `useActorLookup`, when no engine context is active.
 
 #### defineTrait(name)
 
@@ -1016,7 +1016,7 @@ const check: <T extends object>(trait: Trait<T>) => (entity: EntityId) => T | un
   useTraitOf;
 ```
 
-**Description.** Returns a reader: it gives the object the actor of an entity ID passed to `useTrait`. It is `undefined` for an actor without the trait, an entity that is not an actor, and a destroyed, sleeping or pending actor. While its `onDestroy` and `onCleanup` run, the actor still answers. The reader keeps the engine it was made on, and a read allocates nothing. **Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `useTraitOf`, when no engine context is active.
+**Description.** Returns a reader: it gives the object the actor of an entity ID passed to `useTrait`. It is `undefined` for an actor without the trait, an entity that is not an actor, and a destroyed, sleeping (its pool released it, or its scope was paused) or pending actor. While its `onDestroy` and `onCleanup` run, the actor still answers. The reader keeps the engine it was made on, and a read allocates nothing. **Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `useTraitOf`, when no engine context is active.
 
 #### usePrefab(PrefabDef)
 

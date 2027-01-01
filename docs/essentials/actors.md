@@ -141,7 +141,7 @@ Add the explicit `onExit(() => actor.despawnAll())` call to silence the warning 
 | `get()` | Public API of the first awake instance (`undefined` if none) |
 | `getAll()` | Public APIs of every awake instance |
 
-A sleeping pooled actor is skipped: from the end of the frame of its `release()` until `acquire()` wakes it, `count()`, `get()`, `getAll()`, `for...of` and the public methods of the handle ignore it.
+A sleeping actor is skipped: `count()`, `get()`, `getAll()`, `for...of` and the public methods of the handle ignore it. An actor sleeps when its pool released it (from the end of the frame of `release()` until `acquire()`), or when its own scope was paused (`scope.pause()`, until `scope.resume()`). To resume an actor that you paused, keep the API its factory returned and call your resume method on it: the handle no longer finds the actor. A covered or sleeping scene does not put its actors to sleep in this sense: they are still found.
 
 `engine.destroyEntity(id)` on the entity of an actor does what `despawn(id)` does, and returns `true`.
 
@@ -160,7 +160,7 @@ export const Bullet = defineActor(definePrefab([]), () => {
 });
 ```
 
-`get(id)` is `undefined`, and `has(id)` is `false`, for a destroyed actor, a sleeping one (its pool released it), a pending one (its factory waits for a chunk loop), an actor of another definition and an entity that is not an actor. See [`useActorLookup`](/api/core#useactorlookup-def).
+`get(id)` is `undefined`, and `has(id)` is `false`, for a destroyed actor, a sleeping one (its pool released it, or its scope was paused), a pending one (its factory waits for a chunk loop), an actor of another definition and an entity that is not an actor. See [`useActorLookup`](/api/core#useactorlookup-def).
 
 ## Traits
 
@@ -184,7 +184,7 @@ export const Hero = defineActor(definePrefab([]), () => {
 });
 ```
 
-`damageable(id)` is the object given to `useTrait`, or `undefined` for an actor without the trait, an entity that is not an actor, a destroyed actor, a sleeping one (its pool released it) and a pending one. Two traits of the same name are two traits. An actor can have several. Giving the same trait twice keeps the last one.
+`damageable(id)` is the object given to `useTrait`, or `undefined` for an actor without the trait, an entity that is not an actor, a destroyed actor, a sleeping one (its pool released it, or its scope was paused) and a pending one. Two traits of the same name are two traits. An actor can have several. Giving the same trait twice keeps the last one.
 
 Use `useActorLookup` when you know the definition, and a trait when you do not.
 
