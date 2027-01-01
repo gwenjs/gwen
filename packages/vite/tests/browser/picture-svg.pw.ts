@@ -19,7 +19,7 @@ interface Seen {
   readonly frame?: string;
   readonly refused?: string;
   readonly message?: string;
-  readonly hint?: string;
+  readonly hint?: string | undefined;
 }
 
 declare global {
