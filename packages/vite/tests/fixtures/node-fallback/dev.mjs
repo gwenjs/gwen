@@ -1,6 +1,6 @@
 /**
  * One job of `node-fallback.test.ts` in a plain Node process: two dev servers at once, each on its
- * game. It prints, as JSON, the `load` hooks of `@gwenjs/app` it saw and how many are left.
+ * game. It prints, as JSON, how many `load` hooks of `@gwenjs/app` it saw and how many are left.
  */
 
 import module, { syncBuiltinESMExports } from "node:module";
@@ -25,6 +25,12 @@ module.registerHooks = (hooks) => {
   };
 };
 syncBuiltinESMExports();
+
+// The old side: `@gwenjs/app` reads the version of Node at its registration.
+if (job.old) {
+  const versions = { ...process.versions, node: "22.18.0" };
+  Object.defineProperty(process, "versions", { value: versions });
+}
 
 const { createServer } = await import("vite");
 const { gwen } = await import("@gwenjs/vite");
@@ -54,5 +60,5 @@ try {
   error = String(failed.message);
 }
 await new Promise((done) => setTimeout(done, 20));
-process.stdout.write(`${JSON.stringify({ error, spoke: registered > 0, left })}\n`);
+process.stdout.write(`${JSON.stringify({ error, registered, left })}\n`);
 process.exit(0);
