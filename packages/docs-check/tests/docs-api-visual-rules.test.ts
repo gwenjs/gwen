@@ -461,6 +461,33 @@ describe("docs #gwen/visual rules", () => {
     ).toEqual([]);
   });
 
+  it("getPictureName and the two limits of an svg", () => {
+    const en = read("docs/api/renderer-core.md");
+    const fr = read("docs/fr/api/renderer-core.md");
+    const inCode = docComments(readSource("packages/renderer-core/src/picture-of.ts"));
+    const limits = [
+      {
+        en: "Known limit: an SVG in UTF-16 with no size is not repaired. It stays 300 by 150, with no message. Save it in UTF-8.",
+        fr: "Limite connue : un SVG en UTF-16 sans taille n'est pas réparé. Il reste à 300 sur 150, sans message. Enregistrez-le en UTF-8.",
+      },
+      {
+        en: "Known limit: a `<?xml-stylesheet?>` before the root is lost when the file is repaired. Put the style in the root, or write a size.",
+        fr: "Limite connue : un `<?xml-stylesheet?>` avant la racine est perdu quand le fichier est réparé. Mettez le style dans la racine, ou écrivez une taille.",
+      },
+    ];
+    expect(
+      absent([
+        { place: "EN page", text: en, words: "\n### `getPictureName(ref)`\n" },
+        { place: "FR page", text: fr, words: "\n## `getPictureName(ref)`\n" },
+        ...limits.flatMap((limit) => [
+          { place: "EN page", text: flat(en), words: limit.en },
+          { place: "FR page", text: flat(fr), words: limit.fr },
+          { place: "picture-of.ts", text: inCode, words: limit.en },
+        ]),
+      ]),
+    ).toEqual([]);
+  });
+
   it("pictures and colours pages", () => {
     const enCore = flat(read("docs/api/renderer-core.md"));
     const frCore = flat(read("docs/fr/api/renderer-core.md"));
