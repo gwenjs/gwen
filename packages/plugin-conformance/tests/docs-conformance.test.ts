@@ -1181,8 +1181,8 @@ describe("plugin conformance docs", () => {
 
   it("backdrop page recipe", () => {
     const recipe: Record<string, readonly string[]> = {
-      [EN]: ["main scene is `backdropPage(backdrop)`", "The check comes later"],
-      [FR]: ["scène principale est `backdropPage(backdrop)`", "La vérification viendra plus tard"],
+      [EN]: ["main scene is `backdropPage(backdrop)`"],
+      [FR]: ["scène principale est `backdropPage(backdrop)`"],
     };
     const named = [
       "`@gwenjs/plugin-conformance/backdrop-page`",
@@ -1202,6 +1202,33 @@ describe("plugin conformance docs", () => {
       expect(section(page, "imports").join("\n"), page).toContain(
         page === FR ? "`#gwen/hud` ou `#gwen/backdrop`" : "`#gwen/hud` or `#gwen/backdrop`",
       );
+    }
+  });
+
+  it("backdrop check recipe", () => {
+    const named = [
+      "`checkBackdrop(page, { density })`",
+      "`@gwenjs/plugin-conformance/backdrop`",
+      "`DRAWING_VIEWPORT`",
+      "`CONFORMANCE:DRAWING`",
+      "`gap-1.5`",
+      "`gap-3.7`",
+      "`gap-0.9`",
+      "`turn-1`",
+      "`turn-1.5`",
+      "- `map`",
+      "- `gap`",
+      "- `turn`",
+    ];
+    const later: Record<string, string> = { [EN]: "comes later", [FR]: "plus tard" };
+    for (const page of PAGES) {
+      const body = section(page, "backdrop").join("\n");
+      expect(
+        named.filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+      expect(body, page).not.toContain(later[page]);
+      expect(section(page, "errors").join("\n"), page).toContain("`checkClock`, `checkBackdrop`");
     }
   });
 
