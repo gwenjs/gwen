@@ -66,7 +66,7 @@ export function ruleMayMatch(code: string, rule: DeclaredRule["rule"]): boolean 
 
 /**
  * True when the text holds a `]` then `(`, past `)`, `?.` and white space: maybe `x[name](…)`.
- * A `/` there can open a comment before the `(`: the parse decides.
+ * A comment there can stand before the `(`: the parse decides.
  */
 function mayCallComputed(code: string): boolean {
   for (let at = code.indexOf("]"); at !== -1; at = code.indexOf("]", at + 1)) {
@@ -76,8 +76,8 @@ function mayCallComputed(code: string): boolean {
       if (char !== ")" && char !== "?" && char !== "." && char.trim() !== "") break;
       next += 1;
     }
-    const after = code.charAt(next);
-    if (after === "(" || after === "/") return true;
+    if (code.startsWith("(", next) || code.startsWith("/*", next)) return true;
+    if (code.startsWith("//", next)) return true;
   }
   return false;
 }
