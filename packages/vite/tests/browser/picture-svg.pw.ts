@@ -1,0 +1,642 @@
+/** `pictureOf` draws an SVG with no size whole, with one size in Chromium, Firefox and WebKit. */
+import { createServer } from "node:http";
+import { crc32, deflateSync } from "node:zlib";
+import { chromium, expect, firefox, test, webkit, type Browser, type Page } from "@playwright/test";
+import { openApp, type App } from "./support";
+import type {} from "../fixtures/pictures-app/src/globals";
+import type { Picture } from "@gwenjs/renderer-core";
+
+/** What a renderer sees of a picture. The four letters are the colours near its four corners. */
+interface Seen {
+  readonly size?: string;
+  readonly src?: string;
+  /** Drawn at its natural size on a canvas of the box. */
+  readonly plain?: string;
+  /** Drawn whole as a square. */
+  readonly stretched?: string;
+  /** The middle half of the box, as a source rectangle. */
+  readonly frame?: string;
+  readonly refused?: string;
+  readonly message?: string;
+}
+
+declare global {
+  var __corners: (w: number, h: number, paint: (on: CanvasRenderingContext2D) => void) => string;
+  var __load: (url: string, box: readonly [number, number]) => Promise<Seen>;
+  /** A `decode()` of a repaired SVG waits for it. `__holding` says one does. */
+  var __hold: Promise<void> | undefined;
+  var __holding: boolean | undefined;
+  var __release: () => void;
+  var __two: readonly Picture[];
+  var __settled: boolean | undefined;
+}
+
+const NS = 'xmlns="http://www.w3.org/2000/svg"';
+type Box = readonly [x: number, y: number, w: number, h: number];
+
+/** Red, lime, blue and yellow: one in each quarter of `box`. */
+function quarters([x, y, w, h]: Box): string {
+  return ["red", "lime", "blue", "yellow"]
+    .map((fill, each) => {
+      const [left, top] = [x + (each % 2) * (w / 2), y + (each > 1 ? h / 2 : 0)];
+      return `<rect x="${left}" y="${top}" width="${w / 2}" height="${h / 2}" fill="${fill}"/>`;
+    })
+    .join("");
+}
+const svg = (root: string, box: Box = [0, 0, 40, 20]): string =>
+  `<svg ${NS} ${root}>${quarters(box)}</svg>`;
+/** Only a `viewBox` of `w` by `h`. */
+const bare = (w: number, h: number): string => svg(`viewBox="0 0 ${w} ${h}"`, [0, 0, w, h]);
+const SIZED = svg('width="40" height="20" viewBox="0 0 40 20"');
+const LARGE = svg('width="300" height="150"', [0, 0, 300, 150]);
+
+/** A PNG of the four colours. */
+function png(w: number, h: number): Buffer {
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const ends = Buffer.alloc(8);
+    ends.writeUInt32BE(data.length, 0);
+    ends.writeUInt32BE(crc32(body), 4);
+    return Buffer.concat([ends.subarray(0, 4), body, ends.subarray(4)]);
+  };
+  const header = Buffer.from([0, 0, 0, 0, 0, 0, 0, 0, 8, 2, 0, 0, 0]);
+  header.writeUInt32BE(w, 0);
+  header.writeUInt32BE(h, 4);
+  const pixels = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const right = x * 2 >= w;
+      const colour = y * 2 < h ? (right ? [0, 255, 0] : [255, 0, 0]) : [0, 0, 255];
+      pixels.set(y * 2 >= h && right ? [255, 255, 0] : colour, y * (w * 3 + 1) + 1 + x * 3);
+    }
+  }
+  const chunks = [
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(pixels)),
+    chunk("IEND", Buffer.alloc(0)),
+  ];
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), ...chunks]);
+}
+
+interface Answer {
+  readonly contentType: string;
+  readonly body: string | Buffer;
+  readonly status?: number;
+}
+const asSvg = (body: string): Answer => ({ contentType: "image/svg+xml", body });
+const WIDE: Answer = { contentType: "image/png", body: png(300, 20) };
+const DOWN: Answer = { contentType: "text/html", body: "down", status: 503 };
+
+/** By path. Each request takes the next answer, and the last one stays. */
+const files = new Map<string, Answer[]>([["/pictures/hero.png", [WIDE]]]);
+const serve = (path: string, ...answers: Answer[]): string => {
+  files.set(path, answers);
+  return path;
+};
+interface Each {
+  readonly name: string;
+  readonly browser: Browser;
+  readonly page: Page;
+  /** The path of every request, and its kind. */
+  readonly log: { readonly path: string; readonly kind: string }[];
+  /** A `fetch` of a picture waits for it. */
+  reading?: Promise<void>;
+  /** The CSP of the document, and where the page is. */
+  policy: string;
+  at: string;
+}
+
+const browsers: Each[] = [];
+let dev: App | undefined;
+let built: App | undefined;
+
+async function prepare(name: string, browser: Browser): Promise<void> {
+  const page = await browser.newPage();
+  const each: Each = { name, browser, page, log: [], policy: "", at: "" };
+  browsers.push(each);
+  page.on("request", (request) =>
+    each.log.push({ path: new URL(request.url()).pathname, kind: request.resourceType() }),
+  );
+  await page.route(
+    (url) => url.pathname === "/",
+    async (route) => {
+      // A document Playwright answers counts as public: Chromium then keeps it from loopback.
+      if (each.policy === "") return route.continue();
+      const response = await route.fetch();
+      const headers = { ...response.headers(), "content-security-policy": each.policy };
+      return route.fulfill({ response, headers });
+    },
+  );
+  await page.route(
+    (url) => url.port !== "" && /^\/picture(s\/|$)/.test(url.pathname) && files.has(url.pathname),
+    async (route) => {
+      const answers = files.get(new URL(route.request().url()).pathname) ?? [];
+      const answer = answers.length > 1 ? answers.shift() : answers[0];
+      if (route.request().resourceType() === "fetch") await each.reading;
+      await route.fulfill({ ...answer, headers: { "cache-control": "no-store" } });
+    },
+  );
+  await page.addInitScript(() => {
+    const letter = ([r = 0, g = 0, b = 0, a = 0]: Iterable<number>): string => {
+      if (a < 200) return "-";
+      const on = [r, g, b].map((value) => (value > 200 ? 1 : value < 55 ? 0 : 2)).join("");
+      return { "100": "r", "010": "g", "001": "b", "110": "y" }[on] ?? "?";
+    };
+    globalThis.__corners = (w, h, paint) => {
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [w, h];
+      const context = canvas.getContext("2d");
+      if (context === null) return "";
+      paint(context);
+      return [0.05, 0.95]
+        .flatMap((down) => [0.05, 0.95].map((across) => [across * w, down * h] as const))
+        .map(([x, y]) => letter(context.getImageData(x, y, 1, 1).data))
+        .join("");
+    };
+    globalThis.__load = async (url, [w, h]) => {
+      const picture = globalThis.__pictures?.ask(url);
+      try {
+        await picture?.ready;
+      } catch (error) {
+        if (!(error instanceof Error) || !("code" in error)) return { refused: String(error) };
+        return { refused: `${error.name} ${String(error.code)}`, message: error.message };
+      }
+      const image = picture?.source;
+      if (image === undefined) return {};
+      return {
+        size: `${image.naturalWidth}x${image.naturalHeight}`,
+        src: image.src,
+        plain: globalThis.__corners(w, h, (on) => on.drawImage(image, 0, 0)),
+        stretched: globalThis.__corners(90, 90, (on) => on.drawImage(image, 0, 0, 90, 90)),
+        frame: globalThis.__corners(40, 40, (on) =>
+          on.drawImage(image, w / 4, h / 4, w / 2, h / 2, 0, 0, 40, 40),
+        ),
+      };
+    };
+    // The browser's own `decode`, later: never the loader's.
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = async function (this: HTMLImageElement) {
+      if (this.src.startsWith("data:image/svg") && globalThis.__hold !== undefined) {
+        globalThis.__holding = true;
+        await globalThis.__hold;
+      }
+      return decode.call(this);
+    };
+  });
+}
+
+test.beforeAll(async () => {
+  dev = await openApp({ fixture: "pictures-app" });
+  built = await openApp({ fixture: "pictures-app", built: true });
+  for (const [name, type] of Object.entries({ chromium, firefox, webkit })) {
+    await prepare(name, await type.launch());
+  }
+});
+
+test.afterAll(async () => {
+  await Promise.all(browsers.splice(0).map(({ browser }) => browser.close()));
+  await dev?.close();
+  await built?.close();
+});
+
+/** The same steps in the three browsers, on the game of `app` under `policy`. */
+async function inEach(
+  app: App | undefined,
+  steps: (each: Each) => Promise<void>,
+  policy = "",
+): Promise<void> {
+  await Promise.all(
+    browsers.map(async (each) => {
+      const at = `${app?.url} ${policy}`;
+      if (each.at !== at) {
+        each.policy = policy;
+        await each.page.goto(app?.url ?? "");
+        await expect.poll(() => each.page.evaluate(() => !!globalThis.__pictures)).toBe(true);
+        each.at = at;
+      }
+      await steps(each);
+    }),
+  );
+}
+
+const load = (page: Page, url: string, w = 40, h = 20): Promise<Seen> =>
+  page.evaluate(([path, box]) => globalThis.__load(path, box), [url, [w, h] as const] as const);
+
+const asked = ({ log }: Each, path: string): number => log.filter((r) => r.path === path).length;
+
+const REFUSED = "GwenError RENDERER:IMAGE_LOAD_FAILED";
+
+test("whole", async () => {
+  const square = serve("/pictures/square.svg", asSvg(bare(32, 32)));
+  const long = serve("/pictures/long.svg", asSvg(bare(40, 20)));
+  await inEach(dev, async ({ name, page }) => {
+    const whole = { plain: "rgby", stretched: "rgby", frame: "rgby" };
+    expect(await load(page, square, 32, 32), name).toMatchObject({ size: "32x32", ...whole });
+    expect(await load(page, long), name).toMatchObject({ size: "40x20", ...whole });
+  });
+});
+
+test("pattern", async () => {
+  const url = serve("/pictures/tile.svg", asSvg(bare(40, 40)));
+  await inEach(dev, async ({ name, page }) => {
+    await page.evaluate(async (path) => {
+      const picture = globalThis.__pictures?.ask(path);
+      await picture?.ready;
+      const canvas = document.body.appendChild(document.createElement("canvas"));
+      canvas.id = "tiled";
+      canvas.style.cssText = "position:fixed;top:0;left:0;z-index:9";
+      [canvas.width, canvas.height] = [80, 80];
+      const context = canvas.getContext("2d");
+      if (context === null || picture?.source === undefined) return;
+      context.fillStyle = context.createPattern(picture.source, "repeat") ?? "black";
+      context.fillRect(0, 0, 80, 80);
+    }, url);
+    // WebKit closes a canvas painted with an SVG pattern: it is read on the screen.
+    const shot = await page.locator("#tiled").screenshot({ scale: "css" });
+    const seen = await page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      return [0, 40].map((at) =>
+        globalThis.__corners(40, 40, (on) => on.drawImage(image, at, at, 40, 40, 0, 0, 40, 40)),
+      );
+    }, shot.toString("base64"));
+    await page.evaluate(() => document.getElementById("tiled")?.remove());
+    expect(seen, name).toEqual(["rgby", "rgby"]);
+  });
+});
+
+test("webgl", async () => {
+  const url = serve("/pictures/texture.svg", asSvg(bare(40, 20)));
+  await inEach(dev, async ({ name, page }) => {
+    const seen = await page.evaluate(async (path) => {
+      const picture = globalThis.__pictures?.ask(path);
+      await picture?.ready;
+      const gl = document.createElement("canvas").getContext("webgl");
+      if (gl === null || picture?.source === undefined) return "no WebGL";
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture.source);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      const pixel = new Uint8Array(4);
+      // The corners of a texture of 40 by 20, read in the texture.
+      return [
+        [1, 1],
+        [38, 1],
+        [1, 18],
+        [38, 18],
+      ]
+        .map(([x = 0, y = 0]) => {
+          gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          return pixel.join();
+        })
+        .join(" ");
+    }, url);
+    expect(seen, name).toBe("255,0,0,255 0,255,0,255 0,0,255,255 255,255,0,255");
+  });
+});
+
+test("size", async () => {
+  const boxes = [
+    [40, 20],
+    [32, 32],
+    [20, 40],
+    [800, 100],
+    [1, 3000],
+  ] as const;
+  const urls = boxes.map(([w, h]) => serve(`/pictures/${w}by${h}.svg`, asSvg(bare(w, h))));
+  await inEach(dev, async ({ name, page }) => {
+    const seen = await Promise.all(urls.map((url) => load(page, url)));
+    expect(
+      seen.map(({ size }) => size),
+      name,
+    ).toEqual(boxes.map(([w, h]) => `${w}x${h}`));
+  });
+});
+
+test("percent", async () => {
+  const full = 'width="100%" height="100%"';
+  const rows = [
+    [`${full} viewBox="0 0 40 20"`, 40, 20],
+    ['width="auto" viewBox="0 0 40 20"', 40, 20],
+    [full, 300, 150],
+    ["", 300, 150],
+  ] as const;
+  const served = rows.map(([root, w, h], each) => ({
+    url: serve(`/pictures/percent${each}.svg`, asSvg(svg(root, [0, 0, w, h]))),
+    w,
+    h,
+  }));
+  await inEach(dev, async ({ name, page }) => {
+    const seen = await Promise.all(served.map(({ url, w, h }) => load(page, url, w, h)));
+    expect(
+      seen.map(({ size, plain }) => `${size} ${plain}`),
+      name,
+    ).toEqual(rows.map(([, w, h]) => `${w}x${h} rgby`));
+  });
+});
+
+test("roots", async () => {
+  const box = 'viewBox="0 0 40 20"';
+  const prolog =
+    '<?xml version="1.0" encoding="UTF-8"?><!-- four colours -->' +
+    '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">';
+  const drawn = {
+    commas: [svg('viewBox="0,0,40,20"'), "40x20 rgby"],
+    decimals: [svg('viewBox="0 0 40.4 19.6"'), "40x20 rgby"],
+    negative: [svg('viewBox="-20 -10 40 20"', [-20, -10, 40, 20]), "40x20 rgby"],
+    style: [svg(`style="width:5px;height:5px" ${box}`), "40x20 rgby"],
+    prolog: [prolog + svg(box), "40x20 rgby"],
+    empty: [svg(`width="" ${box}`), "40x20 rgby"],
+    word: [svg(`width="abc" ${box}`), "40x20 rgby"],
+  } as const;
+  const thin = serve("/pictures/thin.svg", asSvg(svg('viewBox="0 0 0.2 20"', [0, 0, 0.2, 20])));
+  // A `viewBox` that cannot be used: only the size is asked.
+  const unusable = ["0 0 abc 2", "0 0 0 20", "0 0 -40 20"].map((value, each) =>
+    serve(`/pictures/unusable${each}.svg`, asSvg(svg(`viewBox="${value}"`))),
+  );
+  // A length in one side only: the file is not touched.
+  const own = [`width="40px" ${box}`, `height="20" ${box}`].map((root, each) =>
+    serve(`/pictures/own${each}.svg`, asSvg(svg(root))),
+  );
+  const urls = Object.entries(drawn).map(([name, [text]]) =>
+    serve(`/pictures/root-${name}.svg`, asSvg(text)),
+  );
+  const stack = serve(
+    "/pictures/stack.svg",
+    asSvg(
+      `<svg ${NS} ${box}><style>g{display:none}g:target{display:inline}</style>` +
+        '<g id="a"><rect width="40" height="20" fill="red"/></g>' +
+        '<g id="b"><rect width="40" height="20" fill="blue"/></g></svg>',
+    ),
+  );
+  await inEach(dev, async ({ name, page }) => {
+    const seen = await Promise.all(urls.map((url) => load(page, url)));
+    expect(
+      seen.map(({ size, stretched }) => `${size} ${stretched}`),
+      name,
+    ).toEqual(Object.values(drawn).map(([, expected]) => expected));
+    // WebKit cannot decode a `viewBox` under one unit, before any repair.
+    expect(await load(page, thin), name).toMatchObject(
+      name === "webkit" ? { refused: REFUSED } : { size: "1x20", stretched: "rgby" },
+    );
+    const none = await Promise.all(unusable.map((url) => load(page, url)));
+    expect(
+      none.map(({ size }) => size),
+      name,
+    ).toEqual(["300x150", "300x150", "300x150"]);
+    for (const url of own) {
+      expect((await load(page, url)).src, name).toMatch(new RegExp(`${url}$`));
+    }
+    // WebKit draws no `:target` of an image, with or without the repair.
+    expect(await load(page, `${stack}#b`), name).toMatchObject({
+      size: "40x20",
+      src: expect.stringMatching(/^data:.*#b$/),
+      plain: name === "webkit" ? "----" : "bbbb",
+    });
+  });
+});
+
+const ZEROS = ['width="0"', 'height="0"'].flatMap((side) => [side, `${side} viewBox="0 0 40 20"`]);
+
+async function refusesSize0(app: App | undefined, prefix: string): Promise<void> {
+  const urls = ZEROS.map((root, each) => serve(`/pictures/${prefix}${each}.svg`, asSvg(svg(root))));
+  await inEach(app, async ({ name, page }) => {
+    for (const url of urls) {
+      const seen = await load(page, url);
+      expect(seen.refused, `${name} ${url}`).toBe(REFUSED);
+      expect(seen.message, name).toContain(`"${url}"`);
+      expect(seen.message, name).toContain("size is 0");
+    }
+  });
+}
+
+test("size 0", async () => {
+  await refusesSize0(dev, "zero");
+});
+
+test("size 0 built", async () => {
+  await refusesSize0(built, "zero-built");
+});
+
+test("requests", async () => {
+  const picture = `data:image/png;base64,${png(300, 20).toString("base64")}`;
+  const png1 = serve("/pictures/once.png", WIDE);
+  const png2 = serve("/pictures/query.png", WIDE);
+  const sized = serve("/pictures/sized.svg", asSvg(SIZED));
+  const plain = serve("/pictures/plain", WIDE);
+  const large = serve("/pictures/large", asSvg(LARGE));
+  const behind = serve("/picture", asSvg(bare(40, 20)));
+  await inEach(dev, async (each) => {
+    const { name, page } = each;
+    const urls = [png1, `${png2}?v=1`, sized, plain, large];
+    const seen = await Promise.all(urls.map((url) => load(page, url, 300, 150)));
+    expect(
+      [png1, png2, sized, plain, large].map((path) => asked(each, path)),
+      name,
+    ).toEqual([1, 1, 1, 2, 2]);
+    // With no extension, the two are read once more and stay as they are.
+    expect(seen[3], name).toMatchObject({ size: "300x20", stretched: "rgby" });
+    expect(seen[3]?.src, name).toMatch(/\/pictures\/plain$/);
+    expect(seen[4], name).toMatchObject({ size: "300x150", plain: "rgby" });
+    expect(seen[4]?.src, name).toMatch(/\/pictures\/large$/);
+
+    const before = each.log.length;
+    expect(await load(page, picture, 300, 20), name).toMatchObject({ size: "300x20" });
+    expect(each.log.length - before, name).toBe(0);
+
+    // An image, then an answer of another kind: its text is not looked at.
+    const other = { contentType: "text/plain", body: bare(40, 20) };
+    const negotiated = serve(`/pictures/${name}-negotiated`, WIDE, other);
+    const kept = await load(page, negotiated, 300, 20);
+    expect(asked(each, negotiated), name).toBe(2);
+    expect(kept.src, name).toMatch(new RegExp(`${negotiated}$`));
+
+    const repaired = await load(page, `${behind}?src=a.png`);
+    expect(repaired, name).toMatchObject({ size: "40x20", plain: "rgby" });
+  });
+});
+
+const onlyAssets = (): string => `connect-src ${built?.url}assets/`;
+
+test("data url", async () => {
+  const text = svg('viewBox="0 0 40 20"');
+  // The class is matched by an escape: a text decoded byte by byte loses the colour.
+  const accented =
+    `<svg ${NS} viewBox="0 0 40 20"><style>rect[class]{fill:black}rect.\\E9 {fill:red}</style>` +
+    `<rect class="é" width="20" height="10"/>${quarters([0, 0, 40, 20]).replace(/<rect[^>]*>/, "")}</svg>`;
+  const urls = [
+    `data:image/svg+xml,${encodeURIComponent(text)}`,
+    `data:image/svg+xml;base64,${Buffer.from(accented).toString("base64")}`,
+    // Not encoded, with a `%` that starts no escape.
+    `data:image/svg+xml,${svg('width="100%" viewBox="0 0 40 20"')}`,
+  ];
+  await inEach(
+    built,
+    async ({ name, page }) => {
+      for (const url of urls) {
+        const seen = await load(page, url);
+        expect(seen, `${name} ${url.slice(0, 40)}`).toMatchObject({
+          size: "40x20",
+          plain: "rgby",
+        });
+      }
+    },
+    onlyAssets(),
+  );
+});
+
+test("CSP", async () => {
+  const noSize = asSvg(bare(40, 20));
+  const refusedAll = async (page: Page, name: string, urls: readonly string[]) => {
+    for (const url of urls) {
+      const seen = await load(page, url);
+      expect(seen.refused, `${name} ${url}`).toBe(REFUSED);
+      expect(seen.message, name).toContain(`"${url}"`);
+      // The repair of the file comes first, the CSP second.
+      expect(seen.message, name).toMatch(/[Ww]rite `width` and `height`.*connect-src.*img-src/);
+    }
+  };
+  const untouched = async (page: Page, name: string, urls: readonly string[]) => {
+    for (const url of urls) {
+      const seen = await load(page, url);
+      expect(seen.refused, `${name} ${url}`).toBeUndefined();
+      expect(seen.src, name).toMatch(new RegExp(`${url}$`));
+    }
+  };
+
+  const known = [
+    serve("/pictures/blocked.svg", noSize),
+    serve("/pictures/BLOCKED.SVG", noSize),
+    serve("/pictures/blocked-large.svg", asSvg(LARGE)),
+  ];
+  const unknown = [serve("/pictures/blocked", noSize), serve("/pictures/blocked-png", WIDE)];
+  await inEach(
+    built,
+    async ({ name, page }) => {
+      await refusedAll(page, name, known);
+      // A file of 300 by 150 says its size: nothing may claim that it says none.
+      expect((await load(page, known[2] ?? "")).message, name).not.toContain("says no");
+      await untouched(page, name, unknown);
+    },
+    onlyAssets(),
+  );
+
+  // One answer for each request: every browser needs its own paths.
+  await inEach(built, async ({ name, page }) => {
+    const down = serve(`/pictures/${name}-down.svg`, noSize, DOWN);
+    await refusedAll(page, name, [down]);
+    await untouched(page, name, [serve(`/pictures/${name}-down`, noSize, DOWN)]);
+  });
+
+  const unsaid = [serve("/pictures/data.svg", noSize), serve("/pictures/data", noSize)];
+  await inEach(
+    built,
+    async ({ name, page }) => {
+      await refusedAll(page, name, unsaid);
+      expect((await load(page, unsaid[0] ?? "")).message, name).toContain("says no");
+    },
+    "img-src 'self'",
+  );
+});
+
+test("another origin", async () => {
+  const server = createServer((request, response) => {
+    response.setHeader("content-type", "image/svg+xml");
+    if (request.url?.startsWith("/shared")) {
+      response.setHeader("access-control-allow-origin", "*");
+    }
+    response.end(bare(40, 20));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    const address = server.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    const base = `http://127.0.0.1:${port}`;
+    await inEach(dev, async ({ name, page }) => {
+      // `plain` is read with `getImageData`, which throws on pixels of another origin.
+      expect(await load(page, `${base}/shared.svg`), name).toMatchObject({
+        size: "40x20",
+        plain: "rgby",
+      });
+      expect((await load(page, `${base}/private.svg`)).refused, name).toBe(REFUSED);
+    });
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("pending", async () => {
+  await inEach(dev, async (each) => {
+    const { name, page, log } = each;
+    const held = serve(`/pictures/${name}-held.svg`, asSvg(bare(40, 20)));
+    const forgotten = serve(`/pictures/${name}-forgotten.svg`, asSvg(bare(40, 20)));
+    const reads = (path: string) => () =>
+      log.some((r) => r.path === path && r.kind === "fetch") ||
+      page.evaluate(() => !!globalThis.__settled);
+    const state = () =>
+      page.evaluate(() => ({
+        settled: !!globalThis.__settled,
+        filled: globalThis.__two.map(({ source }) => source !== undefined),
+      }));
+    const pending = { settled: false, filled: [false, false] };
+    let open = (): void => {};
+    const hold = (): void => {
+      each.reading = new Promise((done) => {
+        open = done;
+      });
+    };
+
+    // Two engines, held at the read, then at the last `decode()`.
+    hold();
+    await page.evaluate(async (url) => {
+      const game = globalThis.__pictures;
+      const other = await game?.createEngine();
+      if (game === undefined || other === undefined) return;
+      globalThis.__hold = new Promise((done) => {
+        globalThis.__release = done;
+      });
+      globalThis.__settled = false;
+      const ref = { kind: "image" as const, key: url, url };
+      globalThis.__two = [game.ask(url), game.pictureOf(other, ref)];
+      for (const { ready } of globalThis.__two) {
+        void ready.finally(() => (globalThis.__settled = true));
+      }
+    }, held);
+    await expect.poll(reads(held)).toBe(true);
+    expect(await state(), `${name} read`).toEqual(pending);
+    open();
+    await expect
+      .poll(() => page.evaluate(() => !!(globalThis.__holding || globalThis.__settled)))
+      .toBe(true);
+    expect(await state(), `${name} decode`).toEqual(pending);
+    const sizes = await page.evaluate(async () => {
+      globalThis.__hold = undefined;
+      globalThis.__release();
+      await Promise.all(globalThis.__two.map(({ ready }) => ready));
+      return globalThis.__two.map(({ source }) => `${source?.naturalWidth}`);
+    });
+    expect(sizes, name).toEqual(["40", "40"]);
+
+    // Forgotten during the read: the old object is filled, the next one is new.
+    hold();
+    await page.evaluate((url) => {
+      globalThis.__settled = false;
+      const old = globalThis.__pictures?.ask(url);
+      if (old !== undefined) globalThis.__two = [old];
+    }, forgotten);
+    await expect.poll(reads(forgotten)).toBe(true);
+    const after = page.evaluate(async (url) => {
+      const game = globalThis.__pictures;
+      const [old] = globalThis.__two;
+      game?.forgetPicture(game.engine, { kind: "image", key: url, url });
+      const next = game?.ask(url);
+      await Promise.all([old?.ready, next?.ready]);
+      return [old === next, old?.source?.naturalWidth, next?.source?.naturalWidth];
+    }, forgotten);
+    open();
+    expect(await after, name).toEqual([false, 40, 40]);
+  });
+});

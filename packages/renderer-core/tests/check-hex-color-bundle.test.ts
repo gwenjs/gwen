@@ -62,6 +62,20 @@ describe("pictures bundle", () => {
     }
   });
 
+  it("svg size only with the loader", async () => {
+    const none = await bundleOf("none.ts", false);
+    const forget = await bundleOf("forget.ts", false);
+    const used = await bundleOf("picture.ts", false);
+    // What only the repair of an SVG writes.
+    for (const words of ["image/svg+xml", "preserveAspectRatio"]) {
+      expect(used).toContain(words);
+      expect(none).not.toContain(words);
+      expect(forget).not.toContain(words);
+    }
+    // Measured: a chunk of its own costs more than it saves.
+    expect(used).not.toContain("import(");
+  });
+
   it("forgetPicture is only in a build that calls it", async () => {
     // The one read of a slot that creates nothing: only `forgetPicture` makes it.
     expect(await bundleOf("picture.ts", false)).not.toContain(".peek(");
