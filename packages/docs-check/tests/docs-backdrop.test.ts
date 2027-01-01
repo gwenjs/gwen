@@ -158,6 +158,19 @@ describe("docs #gwen/backdrop", () => {
     }
   });
 
+  it("the wrong map code says who tells it in production", () => {
+    const heading = "### RENDERER:TILES_INVALID {#renderer-tiles-invalid}";
+    const entry = (page: string): string =>
+      flat(read(page).split(`${heading}\n\n`)[1]?.split("\n### ")[0] ?? "").trim();
+
+    expect(entry("docs/api/errors.md")).toBe(
+      "Cause. `getTileGridFault` found a fault in a map of tiles, or in the size of its picture: in development only. Or a map has too many tiles for the graphics card: a renderer with this limit (three.js) tells it, in production too, and nothing of this map is drawn. Fix. Correct the map or the picture: the message names the first fault and its place, the hint gives the fix. Cut a map too big into several maps.",
+    );
+    expect(entry("docs/fr/api/errors.md")).toBe(
+      "Cause. `getTileGridFault` a trouvé une faute dans une carte de tuiles, ou dans la taille de son image : en développement seulement. Ou une carte a trop de tuiles pour la carte graphique : un renderer qui a cette limite (three.js) le dit, en production aussi, et rien de cette carte n'est dessiné. Fix. Corrigez la carte ou l'image : le message nomme la première faute et sa place, le hint donne la correction. Découpez une carte trop grande en plusieurs cartes.",
+    );
+  });
+
   it("pages name the backdrop rules", () => {
     const wrongMap: readonly (readonly [file: string, title: string])[] = [
       [EN, "## A wrong map"],
