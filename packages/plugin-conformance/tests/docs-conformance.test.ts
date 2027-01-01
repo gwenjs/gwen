@@ -1255,6 +1255,19 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("owner steps on the page", () => {
+    const steps = ["left", "scene", "asleep", "pooled", "moved"].map((end) => `\`owner-${end}\``);
+    for (const page of PAGES) {
+      const body = section(page, "backdrop").join("\n");
+      expect(
+        [...steps, "\n- `owner`"].filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+    const readme = text("packages/plugin-conformance/README.md");
+    expect(steps.filter((step) => !readme.includes(step))).toEqual([]);
+  });
+
   it("the README names every backdrop step", () => {
     const readme = text("packages/plugin-conformance/README.md");
     const body = readme.split("\n## Backdrop page\n")[1]?.split("\n## ")[0] ?? "";

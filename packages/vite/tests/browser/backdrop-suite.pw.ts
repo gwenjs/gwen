@@ -149,3 +149,42 @@ test("planted map faults", async ({ browser }) => {
   expect(holes).toHaveLength(4);
   for (const hole of holes) expect(hole).toMatch(/the colour of tile 1, in a hole$/);
 });
+
+const lines = async (browser: Browser, fault: string): Promise<string[]> =>
+  (await said(browser, { fault })).split("\n");
+
+/**
+ * The finding of an `owner-*` step: `should` is what the pixel must show and does not. The pixel is
+ * the one of the map of the owner, or the one of the map of the page, which stays.
+ */
+const owner = (step: string, should: string, pixel = "380, 540"): unknown =>
+  expect.stringMatching(
+    new RegExp(
+      String.raw`^case "owner": at step "owner-${step}", the pixel \(${pixel}\) is rgb\([\d,]+\), not ${should}$`,
+    ),
+  );
+
+test("owner leaves faults", async ({ browser }) => {
+  test.setTimeout(180_000);
+  expect(await lines(browser, "kept-scene")).toEqual([owner("scene", "the background")]);
+  expect(await lines(browser, "all-leave")).toEqual([owner("left", "tile 3", "380, 372")]);
+  // What is left is on the screen of the next steps too.
+  expect(await lines(browser, "kept-actor")).toContainEqual(owner("left", "the background"));
+});
+
+test("sleep and pool faults", async ({ browser }) => {
+  test.setTimeout(180_000);
+  for (const [fault, step, should] of [
+    ["awake-sleeper", "asleep", "the background"],
+    ["lost-sleeper", "asleep", "tile 2"],
+    ["shown-pooled", "pooled", "the background"],
+    ["lost-pooled", "pooled", "tile 2"],
+  ] as const) {
+    expect(await lines(browser, fault), fault).toEqual([owner(step, should)]);
+  }
+});
+
+test("follow fault", async ({ browser }) => {
+  test.setTimeout(90_000);
+  expect(await lines(browser, "follow")).toEqual([owner("moved", "tile 2")]);
+});
