@@ -5,6 +5,7 @@
 import { isEntityDormant, useEngine } from "@gwenjs/core";
 import { useEntityId, useTransform } from "@gwenjs/core/actor";
 import { getCurrentScope } from "@gwenjs/kit";
+import { pictureOf } from "@gwenjs/renderer-core";
 import {
   CoreErrorCodes,
   GwenError,
@@ -237,14 +238,25 @@ export function useImage(look: ImageLook) {
   });
 }
 
-export async function preloadImage({ url }: AssetRef<"image">): Promise<void> {
+export async function preloadImage(ref: AssetRef<"image">): Promise<void> {
+  // Read first: after an `await`, there is no current engine.
+  const engine = useEngine();
   if (fault === "never") await new Promise(() => {});
   // Resolves with no picture loaded.
   if (fault === "no-load") return;
   if (fault === "late") await new Promise((done) => setTimeout(done, 1000));
-  const image = new Image();
-  // Bytes that are no picture: `decode` rejects.
-  image.src = fault === "reject" ? "data:image/png;base64,AAAA" : url;
-  await image.decode();
-  loaded.set(url, image);
+  const { url } = ref;
+  // The file as the browser sizes it: an SVG with no size is then 300 by 150.
+  if (fault === "svg-plain") {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    loaded.set(url, image);
+    return;
+  }
+  // Bytes that are no picture: `ready` rejects.
+  const asked = fault === "reject" ? { ...ref, url: "data:image/png;base64,AAAA" } : ref;
+  const picture = pictureOf(engine, asked);
+  await picture.ready;
+  if (picture.source) loaded.set(url, picture.source);
 }
