@@ -8,6 +8,8 @@
  * - Dev server: only the values the option fixes are defined. An absent flag reads as on.
  *   A pre-bundled chunk is package code, never the game: no use is read there.
  * - A definer with `optionsAt` (`features/definer.ts`): its calls are read, in both.
+ *   In the build, the `defineScene` of its function that only passes the options on does not
+ *   count (`features/tie.ts`).
  * - Build: every module of the graph is read, `node_modules` included. A use turns its flag on, in
  *   an installed package only when the game reaches it (`live.ts`).
  *   The modules that read a flag wait for the end of the scan, then get the value: the flag
@@ -33,6 +35,7 @@ import type { ScanTiming } from "../features/graph.js";
 import { reaches, reachOf, type Asked } from "../features/reach.js";
 import { featureUsesIn } from "../features/scan.js";
 import { takesOf } from "../features/takes.js";
+import { exportsOf } from "../features/tie.js";
 import { isScriptModule, parseModule, pathWithoutQuery, scriptPath } from "../pipeline/parse.js";
 import type { GwenDefiner } from "../pipeline/types.js";
 import { flagEdits } from "../features/replace.js";
@@ -152,6 +155,7 @@ export function gwenFeaturesPlugin(
         () => program,
         reach,
         kit && { ...kit, takes: takesOf(program, reach) },
+        use.tie !== undefined,
       ).find(
         (one) =>
           one.feature === use.feature &&
@@ -349,7 +353,7 @@ export function gwenFeaturesPlugin(
           const takes = tree && takesOf(tree, reach);
           const found =
             takes && optioned.length > 0
-              ? await definersIn(this, optioned, id, takes, false)
+              ? await definersIn(this, optioned, id, takes, false, graph.definers)
               : undefined;
           // A `?raw` of the file has no definer: it must not hide what the file has.
           if (found !== undefined) defined.set(pathWithoutQuery(id), found);
@@ -362,6 +366,7 @@ export function gwenFeaturesPlugin(
             parse,
             reach,
             found,
+            packaged && optioned.length > 0,
           );
           const text = tree &&
             takes && {
@@ -369,6 +374,7 @@ export function gwenFeaturesPlugin(
               takes,
               imports: graph.imports.read(id, code, () => tree),
               cut,
+              exports: optioned.length > 0 ? exportsOf(tree, isScriptModule(id)) : undefined,
             };
           // A module that waits is not parsed yet: the scan needs its links now.
           const link = text && waits ? await linkOf(this, id, text) : undefined;

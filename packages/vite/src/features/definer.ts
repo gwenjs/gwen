@@ -1,7 +1,7 @@
 /**
  * The options of a scene given through a function of a package: a definer with `optionsAt`.
  * A call of the function is read as the options of `defineScene` are, any other use is a doubt.
- * This only turns flags on: the `defineScene` inside the package counts as before.
+ * The `defineScene` inside the package counts too, unless the end of the scan ties it (`tie.ts`).
  */
 import type { Node, Program } from "oxc-parser";
 import type { Rolldown } from "vite";
@@ -19,6 +19,9 @@ export type SceneDefiner = GwenDefiner & { readonly optionsAt: number };
 export const sceneDefiners = (definers: readonly GwenDefiner[]): SceneDefiner[] =>
   definers.filter((one): one is SceneDefiner => one.optionsAt !== undefined);
 
+/** The file each definer's `from` resolves to. */
+export type DefinerFiles = Map<SceneDefiner, string>;
+
 /** What one module has to do with the definers. */
 export interface ModuleDefiners {
   readonly takes: Takes;
@@ -29,6 +32,7 @@ export interface ModuleDefiners {
 /**
  * Only a source written as `from` is read, under another one the function is a doubt. `rewritten`:
  * the dev server writes every source, so each one that resolves to `from` is read.
+ * `files` is given the file of each `from`: the end of the scan cannot resolve one.
  */
 export async function definersIn(
   context: Rolldown.PluginContext,
@@ -36,6 +40,7 @@ export async function definersIn(
   id: string,
   takes: Takes,
   rewritten: boolean,
+  files?: DefinerFiles,
 ): Promise<ModuleDefiners | undefined> {
   const fileOf = async (source: string, importer?: string): Promise<string | null> => {
     // A resolver that throws fails the build by itself, when the bundler asks it.
@@ -43,6 +48,10 @@ export async function definersIn(
     return found && pathWithoutQuery(found.id);
   };
   const froms = await Promise.all(definers.map((one) => fileOf(one.from)));
+  definers.forEach((one, index) => {
+    const file = froms[index];
+    if (file) files?.set(one, file);
+  });
   const sources = new Map<string, { definer: SceneDefiner; read: boolean }[]>();
   for (const source of new Set([...takes.takes.map((take) => take.source), ...takes.stars])) {
     const file = await fileOf(source, id);

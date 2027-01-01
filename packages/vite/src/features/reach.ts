@@ -113,7 +113,7 @@ function isQuietClass(node: Node): boolean {
 }
 
 /** The names a binding pattern declares: not its keys, nor what its defaults read. */
-function namesOf(pattern: Node): string[] {
+export function namesOf(pattern: Node): string[] {
   switch (pattern.type) {
     case "Identifier":
       return [pattern.name];

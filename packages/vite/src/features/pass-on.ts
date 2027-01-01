@@ -105,6 +105,16 @@ function only(found: readonly (string | null)[], params: readonly string[]): str
   return names.size === 1 && name !== null ? name : undefined;
 }
 
+/** True when `node` gives `name` another meaning in it: a `catch` of it, a block with its class. */
+function shadows(node: Node, name: string): boolean {
+  if (node.type === "CatchClause") {
+    return node.param?.type === "Identifier" && node.param.name === name;
+  }
+  const body = "body" in node && Array.isArray(node.body) ? node.body : [];
+  const held = node.type === "SwitchStatement" ? node.cases.flatMap((one) => one.consequent) : body;
+  return held.some((one) => one.type === "ClassDeclaration" && one.id?.name === name);
+}
+
 /** `p` of `key: p.key`. */
 function sameKey(property: Node): string | null {
   if (property.type !== "Property" || property.kind !== "init") return null;
@@ -139,17 +149,27 @@ export function passedOn(call: Node, parents: Parents): PassedOn | undefined {
     const found = spreads.some((one) => one !== null) ? spreads : options.properties.map(sameKey);
     name = only(found, params);
   }
-  const index = name === undefined ? -1 : params.indexOf(name);
-  if (binding === undefined || name === undefined || index < 0) return undefined;
+  const at = name === undefined ? -1 : params.indexOf(name);
+  if (binding === undefined || name === undefined || at < 0) return undefined;
+  // The `this` of TypeScript is no argument.
+  const index = params[0] === "this" ? at - 1 : at;
 
-  const param = around.params[index];
+  const param = around.params[at];
   const whole = options.type === "Identifier" ? options : undefined;
   // A function expression that names itself can call itself with anything.
   const own = around.type === "FunctionExpression" ? around.id?.name : undefined;
   let kept = true;
   walk(around, {
     enter(node, parent) {
-      if (node.type === "CallExpression" && calledName(node.callee) === "eval") kept = false;
+      if (node.type === "CallExpression" && calledName(unwrapped(node.callee)) === "eval") {
+        kept = false;
+      }
+      if (shadows(node, name)) {
+        // Around the call, what it passes on is not the parameter. Beside it, nothing of it is.
+        if (node.start <= call.start && call.end <= node.end) kept = false;
+        // The value a `switch` reads is outside its block.
+        else if (node.type !== "SwitchStatement") this.skip();
+      }
       if (node.type !== "Identifier" || node === param || node === whole) return;
       if (parent === null || parent === around || isNameOnly(node, parent)) return;
       if (node.name === "arguments" || node.name === own) kept = false;

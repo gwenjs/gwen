@@ -9,6 +9,7 @@
  */
 import { reaches, type Asked, type ModuleReach } from "./reach.js";
 import type { Takes } from "./takes.js";
+import type { Exports } from "./tie.js";
 
 export interface LinkedModule {
   /** `undefined`: the module is unread. */
@@ -16,6 +17,8 @@ export interface LinkedModule {
   readonly takes: Takes;
   /** Source to the id of the module it resolves to. None: external or unresolved. */
   readonly targets: ReadonlyMap<string, string>;
+  /** Read when a definer says where its options are. */
+  readonly exports?: Exports | undefined;
 }
 
 type Modules = ReadonlyMap<string, LinkedModule>;

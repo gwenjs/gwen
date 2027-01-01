@@ -531,7 +531,7 @@ class Scan {
  * two when a doubt of a rule alone comes before one the scan could not read.
  * `rules` are the rules the modules declare, already narrowed to this module. `reachAt`, for a
  * package module, gives each use its reach: two units of a line then keep a use each.
- * `marks`: the uses of a `defineScene` that passes on options carry `FeatureUse.tie`.
+ * `marks`: the module is of a package and a definer says where its options are.
  */
 export function scanProgram(
   program: Program,
