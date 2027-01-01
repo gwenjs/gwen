@@ -129,7 +129,8 @@ pub(super) fn sunk(
     moved: Vector,
     (cc, least): (&KinematicCharacterController, f32),
 ) -> f32 {
-    let (skin, walkable) = (length(cc.offset), cc.max_slope_climb_angle.cos());
+    // From 90 degrees the cosine of the limit is zero or less: no ray that long, no height that high.
+    let (skin, walkable) = (length(cc.offset), cc.max_slope_climb_angle.cos().max(0.01));
     let curved = |_, c: &Collider| c.shape().as_cuboid().is_none();
     let mut grounds = QueryPipeline {
         filter: queries.filter.predicate(&curved),
