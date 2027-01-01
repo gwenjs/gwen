@@ -392,9 +392,13 @@ describe("watchPause", () => {
     const made = handMade(real);
     const heard: boolean[] = [];
     const stop = watchPause(made.scope, (paused) => heard.push(paused));
-    for (const state of ["active", "dormant", "covered", "asleep", "active"] as const) {
-      made.move(state);
-    }
+    made.move("active");
+    made.move("dormant");
+    made.move("covered");
+    made.move("asleep");
+    // Neither says anything of a pause: the last answer holds
+    expect(heard).toEqual([false, true]);
+    made.move("active");
     expect(heard).toEqual([false, true, false]);
 
     made.move("dormant");
