@@ -76,7 +76,7 @@ jobs:
     uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@<full-commit-sha>
 ```
 
-The ref after `@` chooses the workflow file. The input `gwen-ref` chooses the stack: the job reads `scripts/stack` at that ref and downloads the tarballs of the latest green push run of `ci.yml` on that branch. A pinned workflow file therefore still tests against the latest green `v1-alpha`.
+The ref after `@` chooses the workflow file. The input `gwen-ref` chooses the stack: the job reads `scripts/stack` at that ref and downloads the tarballs of the latest green push run of `ci.yml` on that branch. A pinned workflow file therefore still tests against the latest green `v1-alpha`. A pinned workflow gets the [registry entry check](#workflow) only once its pin moves to a commit that holds it.
 
 ### Inputs and secret
 
@@ -103,6 +103,12 @@ The job stops at once when `profile` is not `plugin`, `package` or `kit`, or whe
 
 - With `stack: true`, it fetches `scripts/stack` from gwenjs/gwen and finds the latest green push run of `ci.yml` on `gwen-ref`. A list of runs from GitHub can be old, so it reads the last 60 commits of the branch from git and asks for the run of each commit. It stops with `old answer of GitHub` when a commit has a GitHub Actions check and no push run. It downloads `stack-tarballs` from that run. Inside the throw-away registry that `scripts/stack/registry.mjs` serves, it runs `pnpm build` and `pnpm exec gwen-conformance check --profile "$PROFILE" --lockfile-base HEAD`. For profiles `plugin` and `kit`, it then runs `pnpm test` and `pnpm run --if-present test:wasm`. With `publish` set, each named repository is built and published in that registry first, and the job takes the `@gwenjs` entries out of `pnpm-lock.yaml` before the install. The other entries stay.
 - With `stack: false`, it runs `pnpm install --frozen-lockfile` and `pnpm build`. Then it runs the same check without `--lockfile-base`, and the same tests for profiles `plugin` and `kit`. It does not use `publish`.
+
+With `stack: true` and no `repository`, one more step runs after the tests: "Check the registry entry". [gwenjs/modules](https://github.com/gwenjs/modules) is the registry of gwen packages. The step compares `provides`, `requires` and `hookNamespace` of the `gwen` field of your `package.json` with the entry of your package there, on the branch `integration/hooks`. The entry is in `registry.json`, or in `pending.json` for a package that is not on npm yet; a package with no entry passes.
+
+When the two differ, the job fails only in the pull request that changes the field. Any other run with a gap gets a warning. To change a value, first open a pull request on gwenjs/modules, branch `integration/hooks`, that writes the new value in the entry; once it is merged, run the job again, and merge your plugin after it. gwen installs both branches together, so the stack job of its own CI is red between the two merges: keep that time short.
+
+When gwenjs/modules cannot be read, a warning says `not compared`: nothing was compared and the job does not fail for it. The step reads that repository with no token, so a pull request from a fork has the same check. With `stack: false` there is no comparison.
 
 Add `conformance` to the `needs` of the `ci-status` job of your repository. gwen does the same for its own self-test in `.github/workflows/ci.yml`.
 
