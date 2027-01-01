@@ -121,8 +121,9 @@ it("backdrop page gap and turn steps", () =>
       ["gap-1.5", 1.5, 0.4, -0.3, 0],
       ["gap-3.7", 3.7, 0.35, 0.45, 0],
       ["gap-0.9", 0.9, 0.3, -0.4, 0],
-      ["turn-1", 1, 0.3, -0.3, 30],
-      ["turn-1.5", 1.5, 0.4, -0.3, 50],
+      // Far from the origin: a turn around it, and not around the camera, then shows.
+      ["turn-1", 1, 37.3, -21.3, 30],
+      ["turn-1.5", 1.5, 37.4, -21.4, 50],
     ] as const) {
       expect(await shown(game, step), step).toBe(true);
       const [look] = game.live();
