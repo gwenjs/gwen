@@ -46,6 +46,7 @@ export const LEGS = [
     "2d-character",
     "physics2d",
     ...named("", "physics2d_character physics2d_character_platform physics2d_character_meet"),
+    { file: "physics2d_character_pairs" },
     { file: "physics2d_character_push" },
   ),
   leg("2d-joint", "physics2d", { file: "physics2d_joint" }),

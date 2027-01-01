@@ -307,6 +307,29 @@ describe("the hit of a 2D contact", () => {
     expect(solid?.normal[0]).toBeCloseTo(1, 3);
   });
 
+  it("level middles follow the larger velocity", async () => {
+    record();
+    const world = await openWorld(0);
+    const cases = [
+      { vx: 3, vy: 0, side: LEFT, theirs: RIGHT },
+      { vx: -3, vy: 0, side: RIGHT, theirs: LEFT },
+      { vx: 4, vy: 3, side: LEFT, theirs: RIGHT },
+      // A tie: the vertical axis.
+      { vx: 3, vy: 3, side: TOP, theirs: BOTTOM },
+    ] as const;
+    const made = cases.map((one, index) => {
+      const zone = add(world, "fixed", index * 20, 0, { isSensor: true });
+      const target = add(world, "dynamic", index * 20, 0, { vx: one.vx, vy: one.vy });
+      return { ...one, ids: [zone, target] as const };
+    });
+    await world.advance(1);
+    const events = batchOf(world);
+    for (const { vx, vy, side, theirs, ids } of made) {
+      const hit = seen(events, ...ids);
+      expect([hit?.side, hit?.theirs], `velocity ${vx}, ${vy}`).toEqual([side, theirs]);
+    }
+  });
+
   it("two engines keep their own hits", async () => {
     record();
     const one = await openWorld(0);

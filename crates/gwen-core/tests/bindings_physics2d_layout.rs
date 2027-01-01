@@ -69,7 +69,7 @@ const BODY_EXPORTS: [&str; 4] = [
 
 const BUILD_EXPORTS: [&str; 2] = ["physics_reserve_body_buffer", "physics_build_bodies"];
 
-const COLLIDER_EXPORTS: [&str; 17] = [
+const COLLIDER_EXPORTS: [&str; 19] = [
     "physics_add_box_collider",
     "physics_add_ball_collider",
     "physics_add_capsule_collider",
@@ -79,6 +79,8 @@ const COLLIDER_EXPORTS: [&str; 17] = [
     "physics_set_collider_enabled",
     "physics_set_collider_sensor",
     "physics_set_collider_shape",
+    "physics_collider_fits",
+    "physics_set_collider_offset",
     "physics_read_position",
     "physics_read_linear_velocity",
     "physics_get_read_scratch_ptr",
@@ -147,7 +149,7 @@ fn build_holds_the_two_build_exports_and_bindings_holds_none() {
 }
 
 #[test]
-fn collider_holds_the_seventeen_collider_exports_and_bindings_holds_none() {
+fn collider_holds_the_nineteen_collider_exports_and_bindings_holds_none() {
     assert_section("bindings/physics2d/collider.rs", &COLLIDER_EXPORTS);
 }
 
