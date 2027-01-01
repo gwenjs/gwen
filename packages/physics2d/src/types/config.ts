@@ -23,9 +23,10 @@ export interface Physics2DConfig extends PhysicsConfigBase<"2d"> {
    */
   pixelsPerMeter?: number;
   /**
-   * Dev warnings `PHYSICS2D:SUSPECT_COLLIDER_SIZE`, `PHYSICS2D:SUSPECT_GRAVITY` and
-   * `PHYSICS2D:TRANSFORM_OWNED_BY_BODY`. `false` turns all three off for this world. Production
-   * builds never log them, so they also skip the check that this value is a boolean.
+   * Dev warnings `PHYSICS2D:SUSPECT_COLLIDER_SIZE`, `PHYSICS2D:SUSPECT_GRAVITY`,
+   * `PHYSICS2D:TRANSFORM_OWNED_BY_BODY` and `PHYSICS2D:TILEMAP_KEY_SHARED`. `false` turns all
+   * four off for this world. Production builds never log them, so they also skip the check that
+   * this value is a boolean.
    * @default true
    */
   suspectWarnings?: boolean;

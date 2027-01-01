@@ -327,7 +327,8 @@ export interface Physics2DAPI {
   /**
    * Load the colliders of a chunk at a world position. A chunk already loaded with the same
    * checksum stays as it is: unload it first to change its `group`. A chunk is known by its
-   * `key` alone: give each map loaded by hand a `name`, or they replace each other.
+   * `key` alone: give each map loaded by hand a `name`, or they replace each other. A dev build
+   * warns `PHYSICS2D:TILEMAP_KEY_SHARED` once per world for a loaded key at another `x` or `y`.
    *
    * @param opts.group - The group of every collider of the chunk that has none of its own.
    */

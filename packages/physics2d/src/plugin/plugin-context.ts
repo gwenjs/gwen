@@ -16,7 +16,11 @@ export type AdapterContext = Parameters<Parameters<typeof createPhysicsPlugin>[2
 export interface P2State extends Pick<AdapterContext, "group"> {
   /** The actors in their factory with a collider of the actor body: a service call builds them. */
   pending: Map<EntityId, { build(): void; shaped?: boolean }>; // `shaped`: dev, a service shape.
-  loadedTilemapChunks: Map<string, { chunkId: number; checksum: string; bodyHandle: number }>;
+  loadedTilemapChunks: Map<
+    string,
+    // `place`: dev, where the chunk was loaded.
+    { chunkId: number; checksum: string; bodyHandle: number; place?: { x: number; y: number } }
+  >;
   /** The last chunk id given. Counted, not hashed from the key: two keys never share one. */
   lastChunkId: number;
   ownerBySlot: Map<number, EntityId>;
