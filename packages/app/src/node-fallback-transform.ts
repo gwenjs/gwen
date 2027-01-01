@@ -88,7 +88,7 @@ export function transformed(file: string, source: string): string {
   const names = new Set<string>();
   const taken = new Map<string, readonly [from: string, prop: string]>();
   const written = `${file}: Node cannot strip it, so its \`require\` cannot be linked. Write \`import\` in its place.`;
-  // The text, with the `require` of each import renamed: any other one throws when it runs.
+  // The text, with the `require` of each import renamed. The others throw when they run.
   let body = "";
   let done = 0;
   let depth = 0;
