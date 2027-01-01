@@ -24,6 +24,8 @@ interface Drawn {
 }
 
 let drawn: Drawn[] = [];
+/** How the contexts were turned and placed. */
+let calls: unknown[][] = [];
 /** The canvases that the browser refuses to draw. */
 let refused: unknown;
 /** A 2D context that draws nothing and says what it is asked. */
@@ -32,6 +34,12 @@ function contextOf(canvas: HTMLCanvasElement): object {
     canvas,
     globalAlpha: 1,
     imageSmoothingEnabled: true,
+    save: () => void calls.push(["save"]),
+    restore: () => void calls.push(["restore"]),
+    translate: (...by: number[]) => void calls.push(["translate", ...by]),
+    rotate: (...by: number[]) => void calls.push(["rotate", ...by]),
+    scale: (...by: number[]) => void calls.push(["scale", ...by]),
+    clearRect: () => {},
     drawImage(source: unknown, ...at: number[]) {
       if (source === refused) throw new Error("the browser refuses it");
       const { globalAlpha: alpha, imageSmoothingEnabled: smooth } = made;
@@ -44,6 +52,7 @@ function contextOf(canvas: HTMLCanvasElement): object {
 const real = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext");
 beforeEach(() => {
   drawn = [];
+  calls = [];
   refused = undefined;
   const contexts = new WeakMap<HTMLCanvasElement, object>();
   Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
@@ -77,6 +86,7 @@ function open() {
   /** What one picture of the game draws on the screen. */
   const paint = (view: Partial<BackdropView>, ...backdrops: Backdrop[]): Drawn[] => {
     drawn = [];
+    calls = [];
     painter?.beginPicture();
     painter?.draw(context, { ...VIEW, ...view }, backdrops);
     return drawn.filter(({ on }) => on === screen);
@@ -111,9 +121,16 @@ const backdrop = (cells: Backdrop["cells"], more: Partial<Backdrop> = {}): Backd
   ...more,
 });
 
-it("public painter, private order", () => {
+it("the painter adds copiesOf and end, and no export", () => {
   const painter = renderer.createBackdropPainter?.();
-  expect(Object.keys(painter ?? {}).sort()).toEqual(["beginPicture", "chunksOf", "draw", "sort"]);
+  expect(Object.keys(painter ?? {}).sort()).toEqual([
+    "beginPicture",
+    "chunksOf",
+    "copiesOf",
+    "draw",
+    "end",
+    "sort",
+  ]);
   expect(
     Object.keys(renderer)
       .filter((name) => /backdrop/i.test(name))
@@ -199,6 +216,22 @@ it("the 64 MB limit", () => {
   const before = paint(all, ...maps).map(({ source }) => source);
   expect(before).toHaveLength(24);
   expect(paint(all, ...maps).map(({ source }) => source)).toEqual(before);
+
+  // A map that is freed gives its pixels back once: the limit stays right after it.
+  const other = open();
+  const [gone, ...kept] = [0, 1, 2].map(() => backdrop(cellsOf(other.painter, block(192, 16, 64))));
+  const one = (map: Backdrop | undefined, chunk: number): unknown =>
+    map && other.paint({ x: chunk * 1024 + 512, y: 512 }, map)[0]?.source;
+  for (let chunk = 0; chunk < 6; chunk += 1) one(gone, chunk);
+  gone?.cells?.free();
+  // 17 chunks of 4 MB: one more than the limit, so the picture after gives back the oldest one.
+  const canvases = Array.from({ length: 17 }, (_, at) => one(kept[Math.floor(at / 12)], at % 12));
+  other.paint({});
+  expect([canvases[0], canvases[1], canvases[16]]).toEqual([
+    expect.objectContaining({ width: 0 }),
+    expect.objectContaining({ width: 1024 }),
+    expect.objectContaining({ width: 1024 }),
+  ]);
 });
 
 it("large tiles", () => {
@@ -297,4 +330,237 @@ it("two painters share nothing", () => {
   two.paint(all, other);
   two.paint(all, other);
   expect(look()).toEqual(first);
+});
+
+/** The canvas that a picture drawn on the screen comes from. */
+function canvasOf(one: Drawn | undefined): HTMLCanvasElement {
+  if (!(one?.source instanceof HTMLCanvasElement)) throw new Error("not a canvas");
+  return one.source;
+}
+
+it("for a camera that turns, draws straight between whole pixels, then turns it in one piece", () => {
+  const { painter, paint } = open();
+  const map = backdrop(cellsOf(painter, block(200, 50)), {
+    style: { at: [-1600.3, -400], opacity: 0.5 },
+  });
+  // It leaves its opacity on the context, as a look of the game does.
+  paint({}, map);
+  const onScreen = paint({ zoom: 1.5, angle: Math.PI / 6 }, map);
+  // The box around a view of 400 by 300 turned by 30 degrees, and a pixel on each side.
+  const [w, h] = [Math.ceil(200 * Math.sqrt(3) + 150) + 2, Math.ceil(200 + 150 * Math.sqrt(3)) + 2];
+  expect(onScreen.map(({ at, alpha }) => [...at, alpha])).toEqual([
+    [0, 0, w, h, -w / 2, -h / 2, w, h, 1],
+  ]);
+  expect(calls).toEqual([
+    ["save"],
+    ["translate", 200, 150],
+    ["rotate", -Math.PI / 6],
+    ["scale", 1, 1],
+    ["restore"],
+  ]);
+  const canvas = canvasOf(onScreen[0]);
+  const chunks = drawn.filter(({ on }) => on === canvas);
+  expect(chunks.length).toBeGreaterThan(1);
+  for (const { at, alpha } of chunks) {
+    expect(at.filter((one) => !Number.isInteger(one))).toEqual([]);
+    expect(alpha).toBe(0.5);
+  }
+  // They cover the whole box.
+  const ends = (from: 0 | 1) => chunks.map(({ at }) => (at[from] ?? 0) + (at[from + 2] ?? 0));
+  expect(Math.min(...chunks.map(({ at: [left = 0] }) => left))).toBeLessThanOrEqual(0);
+  expect(Math.min(...chunks.map(({ at: [, top = 0] }) => top))).toBeLessThanOrEqual(0);
+  expect(Math.max(...ends(0))).toBeGreaterThanOrEqual(w);
+  expect(Math.max(...ends(1))).toBeGreaterThanOrEqual(h);
+});
+
+it("the canvas of a camera that turns keeps its size at any angle, and is given back after it", () => {
+  const { painter, paint } = open();
+  const map = backdrop(cellsOf(painter, block(4, 4)));
+  const canvas = canvasOf(paint({ angle: 0.01 }, map)[0]);
+  const size = [canvas.width, canvas.height];
+  expect(size).toEqual([502, 502]);
+  for (let angle = 0.3; angle < 7; angle += 0.3) {
+    expect(canvasOf(paint({ angle }, map)[0])).toBe(canvas);
+    expect([canvas.width, canvas.height]).toEqual(size);
+  }
+  paint({}, map);
+  expect(canvas.width, "the last picture was turned").toBe(502);
+  paint({}, map);
+  expect(canvas.width).toBe(0);
+});
+
+it("a view that is too large is drawn smaller, on 4096 by 4096 pixels at most, then made larger", () => {
+  const { painter, paint } = open();
+  const map = backdrop(cellsOf(painter, block(100, 50)), { style: { at: [-800, -400] } });
+  const view = { width: 3840, height: 2160, density: 2, angle: Math.PI / 4 };
+  const onScreen = paint(view, map);
+  const canvas = canvasOf(onScreen[0]);
+  expect([canvas.width, canvas.height]).toEqual([4096, 4096]);
+  const [, , w = 0, h = 0] = onScreen[0]?.at ?? [];
+  const larger = Number(calls.find(([name]) => name === "scale")?.[1]);
+  expect(larger).toBeCloseTo((Math.hypot(3840, 2160) + 2) / 4096, 3);
+  // What it shows is still the box around the view, and the map has its size in it.
+  const box = (3840 + 2160) * Math.SQRT1_2;
+  expect(Math.abs(w * larger - box)).toBeLessThan(4);
+  expect(Math.abs(h * larger - box)).toBeLessThan(4);
+  const chunks = drawn.filter(({ on }) => on === canvas);
+  const left = Math.min(...chunks.map(({ at }) => at[0] ?? 0));
+  const right = Math.max(...chunks.map(({ at }) => (at[0] ?? 0) + (at[2] ?? 0)));
+  expect((right - left) * larger).toBeCloseTo(1600 * 2, -1);
+  expect((left + right) / 2).toBeCloseTo(w / 2, 0);
+});
+
+it("those with the same pixels are turned together, and those that are hidden not at all", () => {
+  const { painter, paint } = open();
+  const cells = cellsOf(painter, block(4, 4));
+  const hidden = backdrop(cells, { present: false });
+  expect(paint({ angle: 1 }, hidden, backdrop(undefined))).toEqual([]);
+  const [hard, smooth] = [backdrop(cells), backdrop(cells, { smooth: true })];
+  const turned = paint({ angle: 1 }, hard, hard, hidden, smooth, hard);
+  expect(turned.map((one) => one.smooth)).toEqual([false, true, false]);
+});
+
+/** A picture of the scenery. happy-dom decodes no file. */
+function pictureOf(width: number, height: number): HTMLImageElement {
+  const image = new Image();
+  Object.defineProperties(image, {
+    naturalWidth: { value: width },
+    naturalHeight: { value: height },
+  });
+  return image;
+}
+
+it.each([
+  [undefined, [[200, 150, 1100, 1200]]],
+  [
+    "x",
+    [
+      [-900, 150, 1100, 1200],
+      [200, 150, 1100, 1200],
+    ],
+  ],
+  [
+    "y",
+    [
+      [200, -1050, 1100, 1200],
+      [200, 150, 1100, 1200],
+    ],
+  ],
+  [
+    "both",
+    [
+      [-900, -1050, 1100, 1200],
+      [200, -1050, 1100, 1200],
+      [-900, 150, 1100, 1200],
+      [200, 150, 1100, 1200],
+    ],
+  ],
+] as const)(
+  "a picture that repeats on %s fills the view on this axis, on both sides",
+  (repeat, places) => {
+    const { painter, paint } = open();
+    const image = pictureOf(1100, 1200);
+    const sky = paint({}, backdrop(painter?.copiesOf?.(image, repeat)));
+    expect(sky.map(({ at }) => at)).toEqual(places);
+    expect(sky.every(({ source }) => source === image)).toBe(true);
+  },
+);
+
+it("a small picture that repeats is held several times on one canvas, and given back", () => {
+  const { painter, paint } = open();
+  const cells = painter?.copiesOf?.(pictureOf(10, 300), "x");
+  expect([cells?.width, cells?.height]).toEqual([260, 300]);
+  const copies = canvasOf(paint({}, backdrop(cells))[0]);
+  expect([copies.width, copies.height]).toEqual([260, 300]);
+  // Each column of 10 pixels of the canvas is drawn once.
+  const fresh = renderer.createBackdropPainter?.();
+  drawn = [];
+  fresh?.copiesOf?.(pictureOf(10, 300), "x");
+  expect(drawn.map(({ at }) => at)).toEqual([
+    [0, 0, 10, 300],
+    [10, 0],
+    [20, 0],
+    [40, 0],
+    [80, 0],
+    [160, 0],
+  ]);
+  cells?.free();
+  expect(copies.width).toBe(0);
+});
+
+it("a picture that repeats on both axes is held on 1024 pixels, so a far camera draws few of them", () => {
+  const { painter, paint } = open();
+  const far = { width: 1920, height: 1080, zoom: 0.1 };
+  const cells = painter?.copiesOf?.(pictureOf(256, 256), "both");
+  const sky = paint(far, backdrop(cells));
+  // 19,200 by 10,800 units are seen, on both sides of 0: 20 by 12 of them.
+  expect(sky.length).toBe(240);
+  const copies = canvasOf(sky[0]);
+  expect([cells?.width, cells?.height, copies.width, copies.height]).toEqual([
+    1024, 1024, 1024, 1024,
+  ]);
+  cells?.free();
+  expect(copies.width).toBe(0);
+});
+
+it.each([
+  ["x", 100, [300, 100]],
+  ["y", 100, [100, 300]],
+  ["both", 100, [1000, 1000]],
+  ["both", 512, [1024, 1024]],
+  ["both", 513, [513, 513]],
+  ["both", 1024, [1024, 1024]],
+  ["both", 1025, [1025, 1025]],
+] as const)("repeated on %s, a picture of %i pixels is held on %j", (repeat, side, held) => {
+  const cells = open().painter?.copiesOf?.(pictureOf(side, side), repeat);
+  expect([cells?.width, cells?.height]).toEqual(held);
+});
+
+it("`end` gives back the chunks of every map and the canvas of a camera that turns", () => {
+  const { painter, paint } = open();
+  const maps = [0, 1].map(() => backdrop(cellsOf(painter, block(4, 4))));
+  const chunks = paint({}, ...maps).map(canvasOf);
+  const straight = canvasOf(paint({ angle: 1 }, ...maps)[0]);
+  // The copies of a picture are not a map: their `free` gives them back.
+  const cells = painter?.copiesOf?.(pictureOf(10, 10), "x");
+  const copies = paint({}, backdrop(cells))[0]?.source;
+  painter?.end?.();
+  expect([...chunks, straight].map(({ width }) => width)).toEqual([0, 0, 0]);
+  expect(copies).toEqual(expect.objectContaining({ width: 260 }));
+});
+
+const noCanvas = (words: string): unknown =>
+  expect.objectContaining({
+    name: "GwenError",
+    code: "RENDERER:CANVAS_UNAVAILABLE",
+    message: expect.stringContaining(words),
+  });
+
+/** From now on, the browser gives no context to a canvas that has none yet. */
+function refuseCanvases(): void {
+  Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+    configurable: true,
+    value: () => null,
+  });
+}
+
+it("no canvas for a camera that turns: the code", () => {
+  const { painter, paint } = open();
+  const told: unknown[] = [];
+  const cells = cellsOf(painter, block(4, 4));
+  const map = backdrop(cells, { fail: (error) => told.push(error) });
+  // The chunk is made now: only the canvas of the camera is left to ask.
+  paint({}, map);
+  refuseCanvases();
+  expect(paint({ angle: 1 }, map, map)).toEqual([]);
+  const refusal = noCanvas("The browser gives no canvas for a camera that turns.");
+  expect(told).toEqual([refusal, refusal]);
+});
+
+it("no canvas for the scenery: the code", () => {
+  const { painter } = open();
+  refuseCanvases();
+  expect(() => painter?.copiesOf?.(pictureOf(10, 10), "x")).toThrow(
+    noCanvas("The browser gives no canvas for the scenery."),
+  );
 });

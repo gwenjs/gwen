@@ -215,27 +215,65 @@ describe("docs #gwen/backdrop", () => {
         "docs/api/renderer-core.md",
         "### Rules of a backdrop",
         "### A renderer that uses the painter",
-        "It does not turn a map yet: `view.angle` is ignored, and a turned view is drawn straight.",
       ],
       [
         "docs/fr/api/renderer-core.md",
         "### Règles d'un décor",
         "### Un renderer qui utilise le peintre",
-        "Il ne tourne pas encore une carte : `view.angle` est ignoré, et une vue tournée est dessinée droite.",
       ],
     ] as const;
     const names = ["createBackdropPainter", "chunksOf", "sort", "draw", "beginPicture", "free"];
-    for (const [file, rules, example, ignored] of pages) {
+    for (const [file, rules, example] of pages) {
       const page = read(file);
       const section = flat(page.split(rules)[1]?.split(/^### /m)[0] ?? "");
       expect(
         names.filter((name) => !section.includes(`${name}(`)),
         file,
       ).toEqual([]);
-      expect(section, file).toContain(ignored);
       const fence = extractFences(page.split(example)[1] ?? "", file)[0];
       expect(fence?.tag, file).toBe("check");
       expect(fence?.code, file).toContain("createBackdropPainter()");
+    }
+  });
+
+  it("pages say how the painter turns and when to end it", () => {
+    const pages = [
+      [
+        "docs/api/renderer-core.md",
+        "### Rules of a backdrop",
+        "does not turn",
+        [
+          "A turned view is drawn straight on a canvas of its own, then turned in one piece.",
+          "That canvas is 4096 pixels on a side at most: a larger view is drawn smaller, then made larger.",
+          "`painter.copiesOf(picture, repeat)` gives the cells of a picture of the scenery.",
+          "Call `painter.end()` when the renderer stops: it gives back the chunks of every map and the canvas of a camera that turns.",
+          "The cells of `copiesOf` still need `free()`.",
+          "`fail` can be called at each picture while the browser refuses: tell the failure once.",
+          "Call `chunksOf` and `copiesOf` once the picture is loaded.",
+        ],
+      ],
+      [
+        "docs/fr/api/renderer-core.md",
+        "### Règles d'un décor",
+        "ne tourne pas",
+        [
+          "Une vue tournée est dessinée droite sur un canvas à part, puis tournée d'une pièce.",
+          "Ce canvas fait 4096 pixels de côté au plus : une vue plus grande est dessinée plus petite, puis agrandie.",
+          "`painter.copiesOf(picture, repeat)` donne les cases d'une image du décor.",
+          "Appelez `painter.end()` quand le renderer s'arrête : il rend les morceaux de toutes les cartes et le canvas d'une caméra qui tourne.",
+          "Les cases de `copiesOf` demandent encore `free()`.",
+          "`fail` peut être appelé à chaque image tant que le navigateur refuse : signalez l'échec une fois.",
+          "Appelez `chunksOf` et `copiesOf` une fois l'image chargée.",
+        ],
+      ],
+    ] as const;
+    for (const [file, rules, before, said] of pages) {
+      const section = flat(read(file).split(rules)[1]?.split(/^### /m)[0] ?? "");
+      expect(
+        said.filter((words) => !section.includes(words)),
+        file,
+      ).toEqual([]);
+      expect(section, file).not.toContain(before);
     }
   });
 
