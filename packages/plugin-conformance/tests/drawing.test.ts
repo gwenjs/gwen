@@ -1321,8 +1321,8 @@ it(
         for (const scene of [Main, Cover, Under]) registry.register(scene);
       };
       await startScenes(engine, manifest, Main.sceneName);
-      const ready = () => "__gwenDrawing" in globalThis && globalThis.__gwenDrawing;
-      await vi.waitFor(() => expect(ready()).toBe(true), { timeout: 10_000 });
+      const state = (page: object) => "__gwenDrawing" in page && page.__gwenDrawing;
+      await vi.waitFor(() => expect(state(globalThis)).toBe(true), { timeout: 10_000 });
       expect(urls.map((url) => url.split(",")[0])).toEqual([
         "data:image/png;base64",
         "data:image/png;base64",
