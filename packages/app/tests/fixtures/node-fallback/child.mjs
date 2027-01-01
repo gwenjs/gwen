@@ -1,6 +1,6 @@
 /** One job of `node-fallback.test.ts` in a plain Node process. It prints its result, as JSON. */
 
-import { cpSync, symlinkSync } from "node:fs";
+import { cpSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import module, { createRequire, syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -78,6 +78,17 @@ const jobs = {
       });
     }
     return { errors };
+  },
+  /** A hard config, read again after a save, with its imports loaded before the hook. */
+  async preloaded() {
+    for (const file of ["settings.ts", "named.ts"]) await import(at(file));
+    const read = await reader(SOURCES);
+    const config = join(job.root, "gwen.config.ts");
+    const all = async () => (await read(config, (error) => error, { fresh: false })).all;
+    const before = await all();
+    const saved = join(job.root, job.files[0]);
+    writeFileSync(saved, readFileSync(saved, "utf8").replace("5", "6"));
+    return { read: [before, await all()] };
   },
   /** Two copies of the package in this process. */
   async copies() {
