@@ -54,14 +54,21 @@ function isDefiner(entry: unknown): entry is GwenDefiner {
   return isRecord(entry) && faultsOf(entry).length === 0;
 }
 
+/** A definer, the module that declares it, and its position in `definers` of that module. */
+export interface DefinerPlace {
+  readonly definer: GwenDefiner;
+  readonly module: string;
+  readonly index: number;
+}
+
 /**
  * @param modules - Every module that runs, in setup order, each `meta.name` once.
- * @returns `definers`, the entries of the right shape in that order; `issues`, one for each wrong
+ * @returns `places`, the entries of the right shape in that order; `issues`, one for each wrong
  *   field, entry or repeated `call` and `from`. With an issue, the setup fails and the definers
  *   are not used.
  */
 export function readDefiners(modules: readonly AnyGwenModule[]) {
-  const definers: GwenDefiner[] = [];
+  const places: DefinerPlace[] = [];
   const issues: GwenConfigIssue[] = [];
   /** `meta.name` of the module that declared each `from` and `call` first. */
   const owners = new Map<string, string>();
@@ -100,8 +107,8 @@ export function readDefiners(modules: readonly AnyGwenModule[]) {
           refuse(`${path}.call`, 'a "call" and "from" that no other definer has', received);
         }
       }
-      if (isDefiner(entry)) definers.push(entry);
+      if (isDefiner(entry)) places.push({ definer: entry, module, index });
     }
   }
-  return { definers, issues };
+  return { places, issues };
 }

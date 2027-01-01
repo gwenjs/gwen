@@ -388,7 +388,10 @@ export interface GwenModuleDefinition<Options extends object = Record<string, ne
    * or the same `call` and `from` twice, is an `APP:CONFIG_INVALID` issue. `GwenApp.definers`
    * lists them.
    *
-   * `gwen()` does not read `definers` yet: it comes with the next part.
+   * `gwen()` gives `definers` to the build: a call of a declared function is read as the call of
+   * GWEN it stands for. A definer that is surely wrong stops the build and the start of the dev
+   * server, also with `APP:CONFIG_INVALID`: `from` resolves to nothing, or does not export `call`.
+   * A `from` under `node_modules` is not checked.
    */
   definers?: readonly GwenDefiner[];
 
