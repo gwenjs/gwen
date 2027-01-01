@@ -228,6 +228,12 @@ describe("gwen:features — a method rule in a build", { timeout: TIMEOUT }, () 
       "export const any = (x, name, o) => (x?.[name])(1, o);",
     ];
     expect(await flagsOf(wrapped)).toEqual(all(wrapped, true));
+    // A comment between `]` and `(` does not hide the call from the text test
+    const commented = [
+      "export const any = (handlers, type, e) => handlers[type] /* c */ (1, e);",
+      "export const any = (handlers, type, e) => handlers[type] // c\n(1, e);",
+    ];
+    expect(await flagsOf(commented)).toEqual(all(commented, true));
   });
 
   it("nothing asked is off", async () => {
