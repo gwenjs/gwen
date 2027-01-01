@@ -5,7 +5,7 @@ import { GwenContextError, GwenContextErrorCodes } from "../../engine/context.js
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { GwenScope } from "../../context/scope.js";
 import { ScopedHookable } from "../../hooks/scoped-hookable";
-import { _actorCtx, _actorScopes, _poolOf } from "./actor-context";
+import { _actorCtx, _actorScopes } from "./actor-context";
 import { hasEnded } from "./end-actor";
 import { _inState, runInActor } from "./run-in-actor";
 import type { ActorContext } from "./define-actor";
@@ -141,8 +141,8 @@ export function useStates<S extends string>(
   let current: S = first;
   /** What a `go` of an `enter` or an `exit` asked for. The next update takes it. */
   let pending: S | undefined;
-  /** The life ended. A hot swap of an actor asleep in its pool starts so. */
-  let over = _poolOf.has(instance) && instance._scope.pausedOnItsOwn;
+  /** The life ended. A hot swap of an actor released to its pool starts so. */
+  let over = instance._asleep === true;
   /** The scope of the entered state, or null when none is entered. */
   let entered: GwenScope | null = null;
   /** The scope whose `enter` is running. */

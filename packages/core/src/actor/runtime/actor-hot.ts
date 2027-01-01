@@ -16,7 +16,7 @@ import { targetFromScopeMeta } from "../../context/error-isolation.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { runFactoryEnd, runInActor } from "./run-in-actor";
 import { addGainedComponents } from "./prefab-init";
-import { _actorScopes, _poolOf } from "./actor-context";
+import { _actorScopes } from "./actor-context";
 import type { SpawnCore } from "./actor-spawn";
 import type { ActorBuckets, ActorTeardown } from "./actor-teardown";
 
@@ -43,7 +43,7 @@ export function installHotActor<Props, PublicAPI>(
   ): (() => RespawnResult) => {
     const { entityId } = instance;
     // Not `paused`: a covered or sleeping scene halts the scope, and the new one takes that halt.
-    const dormant = instance._scope.pausedOnItsOwn;
+    const halted = instance._scope.pausedOnItsOwn;
     const previous = _actorScopes.get(instance);
     // Child despawn reads the current engine. With two engines and none current it does nothing.
     const previousEngine = pushEngine(engine);
@@ -86,7 +86,7 @@ export function installHotActor<Props, PublicAPI>(
       const rebuildEngine = pushEngine(engine);
       try {
         instance._scope = new ScopedHookable(engine.hooks);
-        if (dormant) instance._scope.pause();
+        if (halted) instance._scope.pause();
         const meta: { type: "actor"; name: string; entityId: EntityId; id?: string } = {
           type: "actor",
           name: pluginName,
@@ -109,11 +109,11 @@ export function installHotActor<Props, PublicAPI>(
               instance.api = factory(props);
             });
           });
-          // A dormant instance too: a later reuse runs no factory.
+          // A released instance too: a later reuse runs no factory.
           runFactoryEnd(instance);
-          // A dormant pooled instance was started when it was spawned. One paused by the game was
-          // not released: its new body starts.
-          if (!dormant || !_poolOf.has(instance)) {
+          // A released instance, marked by its pool, was started when it was spawned. One paused by
+          // the game was not released: its new body starts.
+          if (!instance._asleep) {
             owned(() => {
               for (let i = 0; i < instance._start.length; i++) uncheckedAt(instance._start, i)();
             });
