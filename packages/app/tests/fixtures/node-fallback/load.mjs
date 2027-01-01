@@ -137,6 +137,13 @@ const jobs = {
     return (await settle(async () => import(at("gone.ts")))).code;
   },
   "other hook": async () => values("other.ts", "h1.ts"),
+  /** A refused file whose dependency is missing, then made: Node can ask its `load` again. */
+  async "dependency made"() {
+    const first = (await settle(async () => import(at("late.ts")))).code;
+    await write("dep.ts", "export const x: number = 4;\n");
+    const then = await settle(async () => (await import(at("late.ts"))).v);
+    return { first, then: then.code ?? then };
+  },
   async changed() {
     const fails = (file) => settle(async () => require(file)).then((told) => told.message !== "");
     const failed = [await fails("./syntax.ts"), await fails("./jiti.ts")];

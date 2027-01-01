@@ -185,4 +185,10 @@ it.runIf(__GWEN_DEV__)("changed then read", { timeout: TIMEOUT }, () => {
   expect(child({ run: "changed" }, more)).toEqual(
     right({ failed: [true, true, true], read: [5, 5, 5, 5] }),
   );
+  const late =
+    'import { x } from "./dep.ts";\nenum E { y = 1 }\nexport const v: number = x * E.y;\n';
+  // From 24.15, Node forgets the failure and asks the `load` again; before, it keeps it.
+  expect(child({ run: "dependency made" }, { "late.ts": late })).toEqual(
+    right({ first: "ERR_MODULE_NOT_FOUND", then: expect.toBeOneOf([4, "ERR_MODULE_NOT_FOUND"]) }),
+  );
 });
