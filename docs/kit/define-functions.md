@@ -6,7 +6,7 @@ A kit can offer `defineLevel`, `defineEnemy` or `useFoes`. The field [`definers`
 
 The blocks show the kit as the game sees it. You write `index.ts` and `module.ts` in the folder of your kit, and its `package.json` exports them as `.` and `./module`.
 
-**node_modules/acme-kit/index.ts**
+**node_modules/@my-scope/kit/index.ts**
 ```ts check
 import { defineComponent, Types } from "@gwenjs/core";
 import { defineActor, definePrefab, useActor, type ActorDefinition } from "@gwenjs/core/actor";
@@ -43,16 +43,16 @@ export function useFoes<const C extends readonly ComponentDef[]>(components: C) 
   return useQuery(components);
 }
 ```
-**node_modules/acme-kit/module.ts**
+**node_modules/@my-scope/kit/module.ts**
 ```ts check
 import { defineGwenModule } from "@gwenjs/kit/module";
 
 export default defineGwenModule({
-  meta: { name: "acme-kit" },
+  meta: { name: "@my-scope/kit" },
   definers: [
-    { call: "defineLevel", from: "acme-kit", makes: "scene", optionsAt: 1 },
-    { call: "defineEnemy", from: "acme-kit", makes: "actor", takesName: true },
-    { call: "useFoes", from: "acme-kit", makes: "query" },
+    { call: "defineLevel", from: "@my-scope/kit", makes: "scene", optionsAt: 1 },
+    { call: "defineEnemy", from: "@my-scope/kit", makes: "actor", takesName: true },
+    { call: "useFoes", from: "@my-scope/kit", makes: "query" },
   ],
   setup() {},
 });
@@ -60,20 +60,20 @@ export default defineGwenModule({
 **gwen.config.ts**
 ```ts check
 import { defineConfig } from "@gwenjs/app";
-import acme from "acme-kit/module";
+import kit from "@my-scope/kit/module";
 
-export default defineConfig({ modules: [acme], mainScene: "Cave" });
+export default defineConfig({ modules: [kit()], mainScene: "Cave" });
 ```
 **src/actors.ts**
 ```ts check
-import { defineEnemy } from "acme-kit";
+import { defineEnemy } from "@my-scope/kit";
 
 export const Slime = defineEnemy(3);
 ```
 **src/systems.ts**
 ```ts check
 import { defineSystem, onUpdate } from "@gwenjs/core/system";
-import { Health, useFoes } from "acme-kit";
+import { Health, useFoes } from "@my-scope/kit";
 
 export const Bleed = defineSystem("Bleed", () => {
   const foes = useFoes([Health]);
@@ -87,7 +87,7 @@ export const Bleed = defineSystem("Bleed", () => {
 ```
 **src/scenes/cave.ts**
 ```ts check
-import { defineLevel } from "acme-kit";
+import { defineLevel } from "@my-scope/kit";
 import { Slime } from "../actors";
 import { Bleed } from "../systems";
 
@@ -95,7 +95,7 @@ export const Cave = defineLevel("Cave", { enemies: [Slime], systems: [Bleed], ke
 ```
 **src/scenes/camp.ts**
 ```ts check
-import { defineLevel } from "acme-kit";
+import { defineLevel } from "@my-scope/kit";
 export const Camp = defineLevel("Camp", { enemies: [], systems: [] });
 ```
 
@@ -116,7 +116,7 @@ The game gets this:
 
 With `optionsAt`, write `defineScene<GwenSceneName, SceneOptions>(name, buildLevel(level), { ...level })`, as `defineLevel` does. GWEN reads the options of a scene later, so the copy lets the package use `level` as it likes. Each option keeps its key and its meaning. A package that renames or computes an option does not set `optionsAt`: the scene features stay in the build and it works.
 
-**node_modules/acme-kit/panel.ts**
+**node_modules/@my-scope/kit/panel.ts**
 ```ts check
 import { defineScene, type SceneOptions } from "@gwenjs/core/scene";
 import type { GwenSceneName } from "@gwenjs/schema";
