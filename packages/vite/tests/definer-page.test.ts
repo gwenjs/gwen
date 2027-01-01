@@ -4,12 +4,12 @@
  * by `node` on the real core. The blocks are read from the page, so that the two cannot part.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { gwen } from "../src/index.js";
-import { built, LINKED, lines, openGame, removeGames, write } from "./definer-helpers.js";
+import { built, lines, openGame, removeGames, write } from "./definer-helpers.js";
 
 const TIMEOUT = 120_000;
 const tsc = fileURLToPath(new URL("../node_modules/typescript/bin/tsc", import.meta.url));
@@ -17,6 +17,9 @@ const EN = fileURLToPath(new URL("../../../docs/kit/define-functions.md", import
 const FR = fileURLToPath(new URL("../../../docs/fr/kit/define-functions.md", import.meta.url));
 /** A block with the path of its file on the line before it. */
 const BLOCK = /^\*\*(\S+\.ts)\*\*\n```ts check\n([\s\S]*?)\n```$/gm;
+/** The kit of the page, and the folder of the temp game that holds it. */
+const KIT = "@my-scope/kit";
+const FOLDER = "kits/kit";
 
 /** What the built game prints: the entry of the main scene, then `push` of the second one. */
 const PLAY = lines(
@@ -54,7 +57,7 @@ function exampleOf(page: string): Record<string, string> {
   const text = existsSync(page) ? readFileSync(page, "utf8") : "";
   const files: Record<string, string> = {};
   for (const [, path = "", code = ""] of text.matchAll(BLOCK)) {
-    files[path.replace("node_modules/acme-kit/", `${LINKED}/`)] = `${code}\n`;
+    files[path.replace(`node_modules/${KIT}/`, `${FOLDER}/`)] = `${code}\n`;
   }
   return files;
 }
@@ -63,12 +66,14 @@ function exampleOf(page: string): Record<string, string> {
 async function buildExample(page: string) {
   const root = openGame({ ...exampleOf(page), "src/play.ts": PLAY, "check.ts": CHECK });
   const exports = { ".": "./index.ts", "./module": "./module.ts" };
-  const manifest = { name: "acme-kit", type: "module", exports };
-  write(root, `${LINKED}/package.json`, JSON.stringify(manifest));
+  write(root, `${FOLDER}/package.json`, JSON.stringify({ name: KIT, type: "module", exports }));
+  // Linked, as its author has it: the build checks its definers.
+  mkdirSync(join(root, "node_modules/@my-scope"), { recursive: true });
+  symlinkSync(join(root, FOLDER), join(root, "node_modules", KIT), "dir");
   const { message } = await built({
     root,
     plugins: [gwen({ root })],
-    ssr: { noExternal: ["acme-kit"] },
+    ssr: { noExternal: [KIT] },
     build: {
       ssr: "src/play.ts",
       outDir: "dist",
