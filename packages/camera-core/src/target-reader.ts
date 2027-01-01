@@ -92,7 +92,6 @@ class TargetReader implements CameraTargetReader {
   private readonly reader3D: TransformReader3D;
   private readonly unhookTick: () => void;
   private tick = 0;
-  private stopped = false;
 
   constructor(private readonly engine: GwenPluginEngine) {
     this.reader2D = engine.inject("transform:2d");
@@ -124,7 +123,6 @@ class TargetReader implements CameraTargetReader {
 
   /** Gives back every ref and stops the clock. Called when the engine stops. */
   dispose(): void {
-    this.stopped = true;
     this.unhookTick();
     this.slots.forEach(this.releaseSlot);
     this.slots.clear();
@@ -144,11 +142,14 @@ class TargetReader implements CameraTargetReader {
   }
 
   /**
-   * Whether `id`, which is not alive, is made in an open chunk loop. A disposed reader asks
-   * nothing: `isAliveAfterPendingOps` can throw while its engine stops.
+   * Whether `id`, which is not alive, is made in an open chunk loop. Nothing is asked once the
+   * engine disposes its resources: `isAliveAfterPendingOps` throws when the component registry is
+   * gone, and that can be before this reader is disposed.
    */
   private waits(id: EntityId): boolean {
-    return !this.stopped && isAliveAfterPendingOps(this.engine, id);
+    const { disposables } = this.engine;
+    if ("closed" in disposables && disposables.closed) return false;
+    return isAliveAfterPendingOps(this.engine, id);
   }
 
   /** The slot of `index` for `generation`, marked as read. `undefined` for a recycled target. */
