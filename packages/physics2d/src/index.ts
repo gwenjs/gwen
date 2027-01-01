@@ -31,7 +31,7 @@ export const onAnyContact: (
 ) => () => void = anyContact;
 export { defineCollisions, linkGroups } from "@gwenjs/physics-core";
 export type { PhysicsGroup } from "@gwenjs/physics-core";
-export { usePhysics2D, useRigidBody, useCollider } from "./composables";
+export { usePhysics2D } from "./composables";
 export {
   useStaticBody,
   useDynamicBody,

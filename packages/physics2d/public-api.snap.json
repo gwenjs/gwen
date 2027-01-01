@@ -20,7 +20,6 @@
       "useBoxCollider",
       "useCapsuleCollider",
       "useCharacterController",
-      "useCollider",
       "useDynamicBody",
       "useGravity",
       "useJoint",
@@ -30,7 +29,6 @@
       "usePolygonCollider",
       "usePolylineCollider",
       "useRaycast",
-      "useRigidBody",
       "useShapeCast",
       "useSphereCollider",
       "useStaticBody"
