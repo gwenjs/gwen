@@ -316,32 +316,45 @@ describe("a follow target made or destroyed in an open chunk loop", () => {
   });
 
   it("a held reader reads Pending in a loop, and asks nothing new once the engine stops", async () => {
-    const engine = await createEngine({ maxEntities: 10 });
-    try {
-      let readWhileStopping = (): void => {};
-      // Added before anything registers a component: it runs once the component registry is gone.
-      const dispose = (): void => readWhileStopping();
-      engine.disposables.add("probe", { disposed: false, dispose, [Symbol.dispose]: dispose });
-      const { index, generation } = unpackEntityId(engine.createEntity());
-      const reader = readerOf(engine);
-      reader.read2D(index, generation, sample2D());
-      addCamera(engine);
-      const there = inLoop(engine, () => {
-        const made = unpackEntityId(engine.createEntity());
-        return reader.read2D(made.index, made.generation, sample2D());
-      });
-      expect(there).toBe(statuses().Pending);
-      const seen: number[] = [];
-      readWhileStopping = () => {
-        seen.push(reader.read2D(index, generation, sample2D()));
-        seen.push(reader.read2D(index, generation + 1, sample2D()));
-      };
+    // Disposal is last in, first out. The probe reads once the component registry is gone: after
+    // the reader is disposed when it is added first, before that when the reader is added first.
+    for (const addedFirst of ["probe", "reader"]) {
+      const engine = await createEngine({ maxEntities: 10 });
+      try {
+        let readWhileStopping = (): void => {};
+        const dispose = (): void => readWhileStopping();
+        const probe = { disposed: false, dispose, [Symbol.dispose]: dispose };
+        if (addedFirst === "probe") engine.disposables.add("probe", probe);
+        const { index, generation } = unpackEntityId(engine.createEntity());
+        const reader = readerOf(engine);
+        if (addedFirst === "reader") engine.disposables.add("probe", probe);
+        reader.read2D(index, generation, sample2D());
+        addCamera(engine); // the first component: its registry is added after the probe
+        const there = inLoop(engine, () => {
+          const made = unpackEntityId(engine.createEntity());
+          return reader.read2D(made.index, made.generation, sample2D());
+        });
+        expect(there).toBe(statuses().Pending);
+        const read = (asked: number): number | string => {
+          try {
+            return reader.read2D(index, asked, sample2D());
+          } catch (error) {
+            if (error instanceof GwenError) return error.code;
+            throw error;
+          }
+        };
+        const seen: (number | string)[] = [];
+        readWhileStopping = () => {
+          seen.push(read(generation), read(generation + 1));
+        };
 
-      await engine.stop();
+        await engine.stop();
 
-      expect(seen).toEqual([statuses().NoTransform, statuses().Gone]);
-    } finally {
-      await engine.stop();
+        const { NoTransform, Gone } = statuses();
+        expect({ addedFirst, seen }).toEqual({ addedFirst, seen: [NoTransform, Gone] });
+      } finally {
+        await engine.stop();
+      }
     }
   });
 });
