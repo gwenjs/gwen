@@ -8,6 +8,7 @@ description: The types and rules to draw a map of tiles and scenery with paralla
 The entry works once a renderer of your project implements it. No renderer does yet. Its types are in `@gwenjs/schema`.
 
 ```ts check
+import { defineScene, onEnter, onExit } from "@gwenjs/core/scene";
 import { usePhysics2D } from "@gwenjs/physics2d";
 import { createTilemapChunkOrchestrator } from "@gwenjs/physics2d/helpers/orchestration";
 import { buildTilemapPhysicsChunks } from "@gwenjs/physics2d/tilemap";
@@ -23,17 +24,20 @@ const level = { tiles: [0, 0, 0, 2, 1, 1, 1, 1], mapWidthTiles: 4, mapHeightTile
 const x = 0; // the top left corner of the level, in world units
 const y = 0;
 
-export function buildLevel(): void {
+export const LevelScene = defineScene("level", () => {
   const chunks = buildTilemapPhysicsChunks(level);
-  createTilemapChunkOrchestrator(usePhysics2D(), {
+  const walls = createTilemapChunkOrchestrator(usePhysics2D(), {
     source: level,
     initial: chunks,
     origin: { x, y },
-  }).syncVisibleChunks(chunks.chunks);
+  });
+  onEnter(() => walls.syncVisibleChunks(chunks.chunks));
+  // The drawing leaves with its scene. The walls do not: the scene disposes of them.
+  onExit(() => walls.dispose());
   useTiles({ grid: level, image: sheet, at: [x, y] });
   // The camera starts at (640, 360): `at = -c * (1 - parallax)` aligns the layer with the level.
   useScenery({ image: hills, repeat: "x", parallax: [0.5, 0.5], at: [-320, -180] });
-}
+});
 ```
 
 ## Rules
