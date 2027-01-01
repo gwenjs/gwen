@@ -141,7 +141,7 @@ Ajoutez l'appel explicite `onExit(() => actor.despawnAll())` pour faire taire l'
 | `get()` | API publique de la première instance éveillée (`undefined` si aucune) |
 | `getAll()` | API publique de toutes les instances éveillées |
 
-Un acteur de pool endormi est ignoré : de la fin de la frame de son `release()` jusqu'à ce qu'`acquire()` le réveille, `count()`, `get()`, `getAll()`, `for...of` et les méthodes publiques de la poignée ne le voient pas.
+Un acteur endormi est ignoré : `count()`, `get()`, `getAll()`, `for...of` et les méthodes publiques de la poignée ne le voient pas. Un acteur est endormi quand son pool l'a relâché (de la fin de la frame de son `release()` jusqu'à `acquire()`), ou quand son propre scope a été mis en pause (`scope.pause()`, jusqu'à `scope.resume()`). Pour reprendre un acteur que vous avez mis en pause, gardez l'API que sa factory a retournée et appelez dessus votre méthode de reprise : la poignée ne trouve plus l'acteur. Une scène couverte ou endormie n'endort pas ses acteurs dans ce sens : on les trouve toujours.
 
 `engine.destroyEntity(id)` sur l'entité d'un acteur fait ce que fait `despawn(id)`, et retourne `true`.
 
@@ -160,7 +160,7 @@ export const Bullet = defineActor(definePrefab([]), () => {
 });
 ```
 
-`get(id)` vaut `undefined`, et `has(id)` vaut `false`, pour un acteur détruit, un acteur endormi (son pool l'a relâché), un acteur en attente (sa factory attend une boucle de chunks), un acteur d'une autre définition et une entité qui n'est pas un acteur. Voir [`useActorLookup`](/fr/api/core#useactorlookup-def).
+`get(id)` vaut `undefined`, et `has(id)` vaut `false`, pour un acteur détruit, un acteur endormi (son pool l'a relâché, ou son scope a été mis en pause), un acteur en attente (sa factory attend une boucle de chunks), un acteur d'une autre définition et une entité qui n'est pas un acteur. Voir [`useActorLookup`](/fr/api/core#useactorlookup-def).
 
 ## Les traits
 
@@ -184,7 +184,7 @@ export const Hero = defineActor(definePrefab([]), () => {
 });
 ```
 
-`damageable(id)` est l'objet donné à `useTrait`, ou `undefined` pour un acteur sans le trait, une entité qui n'est pas un acteur, un acteur détruit, un acteur endormi (son pool l'a relâché) et un acteur en attente. Deux traits de même nom sont deux traits. Un acteur peut en avoir plusieurs. Donner deux fois le même trait garde le dernier.
+`damageable(id)` est l'objet donné à `useTrait`, ou `undefined` pour un acteur sans le trait, une entité qui n'est pas un acteur, un acteur détruit, un acteur endormi (son pool l'a relâché, ou son scope a été mis en pause) et un acteur en attente. Deux traits de même nom sont deux traits. Un acteur peut en avoir plusieurs. Donner deux fois le même trait garde le dernier.
 
 Utilisez `useActorLookup` quand vous connaissez la définition, et un trait quand vous ne la connaissez pas.
 
