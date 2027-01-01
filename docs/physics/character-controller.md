@@ -113,7 +113,7 @@ A `teleport`, a pool release and a dormant actor drop a turn that waits. A disab
 
 A capsule, a ball or a compound of them climbs a step by one rule, from 30 to 480 Hz:
 
-- A jump must clear the ledge: a hero in the air is not lifted onto a ledge it touches. Only a hero who stands, with `vy <= 0`, climbs.
+- A jump must clear the ledge: a hero in the air is not lifted onto a ledge it touches. Only a hero who stands, with `vy <= 0`, climbs. A hero stands on an edge that is under its round bottom at less than `slopeLimit`: with a radius of 0.3 and the default options, a jump can still end on the ledge when the feet are at most 0.07 m under its top.
 - The height of a step counts from the ground that carries the hero, not from the floor below it. So each stair counts alone, and it has no smallest tread: capsules climbed stairs with treads of 0.15 to 0.6 m in all of 43,200 runs.
 - There must be room for the hero on top of the step. If not, the step is a wall.
 - A ledge with a wall behind it must be deep enough to stand on: `(radius + skinWidth) * (1 - sin(slopeLimit))`, 0.094 m with a radius of 0.3 and the default options. On a shallower one, the hero stays down.

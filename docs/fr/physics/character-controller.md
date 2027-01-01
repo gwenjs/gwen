@@ -113,7 +113,7 @@ Un `teleport`, un retour au pool et un acteur endormi abandonnent une rotation e
 
 Une capsule, une boule ou un composé des deux franchit une marche selon une seule règle, de 30 à 480 Hz :
 
-- Un saut doit passer le rebord : un héros en l'air n'est pas hissé sur un rebord qu'il touche. Seul un héros posé, avec `vy <= 0`, monte.
+- Un saut doit passer le rebord : un héros en l'air n'est pas hissé sur un rebord qu'il touche. Seul un héros posé, avec `vy <= 0`, monte. Un héros tient sur une arête qui est sous son bas arrondi à moins de `slopeLimit` : avec un rayon de 0.3 et les options par défaut, un saut peut encore finir sur le rebord quand les pieds sont à 0.07 m au plus sous son haut.
 - La hauteur d'une marche se compte depuis le sol qui porte le héros, pas depuis le sol en dessous. Chaque marche d'un escalier compte donc seule, sans profondeur minimale : des capsules ont monté des escaliers de 0.15 à 0.6 m de profondeur de marche dans la totalité de 43 200 essais.
 - Il faut de la place pour le héros en haut de la marche. Sinon, la marche est un mur.
 - Un rebord devant un mur doit être assez profond pour s'y tenir : `(radius + skinWidth) * (1 - sin(slopeLimit))`, soit 0.094 m avec un rayon de 0.3 et les options par défaut. Sur un rebord moins profond, le héros reste en bas.
