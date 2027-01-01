@@ -3,6 +3,9 @@ import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 import { defineScene, onEnter } from "@gwenjs/core/scene";
 import * as glue from "@gwenjs/core/wasm/light/factory";
 import * as renderer from "@gwenjs/renderer-core";
+// What Vite writes for a small SVG: a `data:` url in a build, and a file.
+import badge from "../badge.svg";
+import badgeFile from "../badge.svg?no-inline";
 
 const HERO = "/pictures/hero.png";
 const crowd: renderer.Picture[] = [];
@@ -23,6 +26,7 @@ export const Main = defineScene("main", () => {
     globalThis.__pictures = {
       engine,
       crowd,
+      badges: [badge, badgeFile],
       ask: (url, key = url) => renderer.pictureOf(engine, { kind: "image", key, url }),
       pictureOf: renderer.pictureOf,
       forgetPicture: renderer.forgetPicture,
