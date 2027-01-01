@@ -180,4 +180,55 @@ describe("gwen:features — marks of passed-on options", () => {
     const itself = `export const defineLevel = function own(name, level) {\n  globalThis.again = own;\n  return defineScene(name, () => 1, level);\n};\n`;
     expect([isMarked(renamed), isMarked(itself)]).toEqual([false, false]);
   });
+
+  it("a wrapped eval is direct", () => {
+    const cases = {
+      wrapped: { statements: "(eval)(globalThis.text);" },
+      typed: { statements: "((eval))(globalThis.text);" },
+    };
+    const indirect = { sequence: { statements: "(0, eval)(globalThis.text);" } };
+    expect(markedForms(cases)).toEqual(every(cases, []));
+    expect(markedForms(indirect)).toEqual(every(indirect, ["whole", "spread", "key"]));
+  });
+
+  it("a written shadow beside a copy", () => {
+    const shadows: Record<string, Shape> = {
+      caught: { statements: "try { globalThis.f(); } catch (level) { level.a = 1; }" },
+      classed: { statements: "{ class level {} level.a = 1; }" },
+    };
+    /** The parameter is written outside the shadow. */
+    const written: Record<string, Shape> = {
+      afterCatch: { statements: "try {} catch (level) {} level.a = 1;" },
+      afterClass: { statements: "{ class level {} } level.a = 1;" },
+    };
+    expect(markedForms(shadows)).toEqual(every(shadows, ["whole", "spread", "key"]));
+    expect(markedForms(written)).toEqual(every(written, []));
+  });
+
+  it("a shadow around a copy", () => {
+    const around: Record<string, readonly [head: string, tail: string]> = {
+      caught: ["try { globalThis.f(); } catch (level) {", "}"],
+      classed: [`{ class level { static overlay = "modal"; }`, "}"],
+      switched: ["switch (globalThis.x) { case 1: class level {}", "}"],
+    };
+    const marked = Object.entries(around).flatMap(([name, [head, tail]]) =>
+      Object.entries(FORMS).flatMap(([form, options]) => {
+        const code = `export function defineLevel(name, level) {\n  ${head} return defineScene(name, () => 1, ${options}); ${tail}\n}\n`;
+        return isMarked(code) ? [`${name} ${form}`] : [];
+      }),
+    );
+    expect(marked).toEqual([]);
+  });
+
+  it("this takes no index", () => {
+    const indexes = (params: string) =>
+      Object.values(FORMS).map((options) => {
+        const code = fn({ params, options });
+        return usesOf(code, true, "a.ts")[0]?.tie?.index;
+      });
+    expect({
+      second: indexes("this: Window, name, level"),
+      first: indexes("this: Window, level, name"),
+    }).toEqual({ second: [1, 1, 1], first: [0, 0, 0] });
+  });
 });

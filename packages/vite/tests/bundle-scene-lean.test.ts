@@ -13,6 +13,8 @@ import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { build } from "./isolated-server.js";
 import { gwen } from "../src/index.js";
+import type { GwenDefiner } from "../src/pipeline/types.js";
+import { gwenFeaturesPlugin } from "../src/plugins/features.js";
 
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const fixture = path.join(repoRoot, "packages/vite/tests/fixtures/scene-lean");
@@ -910,5 +912,173 @@ ${preload}
   expect({ on: await built("  onPreload(() => {});"), off: await built("") }).toEqual({
     on: { navigation: false, holds: true },
     off: { navigation: false, holds: false },
+  });
+});
+
+// ─── A package function that passes its options to `defineScene` ─────────────
+
+const KIT_LEVEL: GwenDefiner = { call: "defineLevel", from: "my-kit", makes: "scene" };
+const TIED_LEVEL: GwenDefiner = { ...KIT_LEVEL, optionsAt: 1 };
+
+/** The head of `index.js` of the package: `log` says when the scene of a level is destroyed. */
+const KIT_HEAD = `
+import { onCleanup } from "@gwenjs/core";
+import { defineScene } from "@gwenjs/core/scene";
+const destroyed = () => onCleanup(() => globalThis.log.push("destroyed"));
+`;
+
+/** The game: the level `Cave`, then `body` with the engine started on it. */
+const kitGame = (body: string): string => `
+import { startScenes } from "@gwenjs/core/bootstrap";
+import { createEngine } from "@gwenjs/core/node";
+import { defineScene } from "@gwenjs/core/scene";
+import { defineLevel } from "my-kit";
+const log = (globalThis.log = []);
+const engine = await createEngine({ maxEntities: 16 });
+await engine.startExternal();
+engine.errors.on(({ code }) => log.push(code));
+try {
+  const Cave = defineLevel("Cave", { blocks: [] });
+  const Other = defineScene("Other", () => {});
+  const scenes = (registry) => {
+    registry.register(Cave);
+    registry.register(Other);
+  };
+${body}
+} catch (error) {
+  log.push(error.code, error.message);
+}
+console.log(JSON.stringify(log));
+await engine.stop();
+`;
+
+/** Starts `Cave` and leaves it by a `push`: a kept scene is not destroyed. */
+const LEAVE_BY_PUSH = `
+  await startScenes(engine, scenes, "Cave");
+  await engine.tryInject("scenes").push("Other");
+`;
+
+/**
+ * A production build on the built core of a game whose package `my-kit` has `kit` as `index.js`,
+ * with the definer `definer`, run in node.
+ */
+async function playKit(kit: string, main: string, definer: GwenDefiner) {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "gwen-lean-kit-")));
+  try {
+    mkdirSync(path.join(root, "node_modules/@gwenjs"), { recursive: true });
+    symlinkSync(coreRoot, path.join(root, "node_modules/@gwenjs/core"), "dir");
+    // `@gwenjs/core/node` looks for the wasm next to its own folder: `<dist>/../wasm`.
+    symlinkSync(path.join(coreRoot, "wasm"), path.join(root, "wasm"), "dir");
+    const game = {
+      "package.json": `{ "name": "game", "type": "module" }`,
+      "node_modules/my-kit/package.json": `{ "name": "my-kit", "type": "module" }`,
+      "node_modules/my-kit/index.js": kit,
+      "main.js": main,
+    };
+    for (const [file, text] of Object.entries(game)) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), text);
+    }
+    const plugin = gwenFeaturesPlugin(undefined, undefined, undefined, undefined, () => [definer]);
+    const result = await build({
+      root,
+      configFile: false,
+      mode: "production",
+      logLevel: "silent",
+      plugins: [plugin],
+      define: { __GWEN_DEV__: "false" },
+      ssr: { noExternal: true },
+      build: {
+        ssr: path.join(root, "main.js"),
+        outDir: path.join(root, "dist"),
+        minify: true,
+        rollupOptions: { output: { format: "es", entryFileNames: "out.mjs" } },
+      },
+    });
+    const chunks = (Array.isArray(result) ? result : [result])
+      .flatMap((group) => ("output" in group ? group.output : []))
+      .flatMap((item) => (item.type === "chunk" ? [item.code] : []));
+    const run = spawnSync(process.execPath, [path.join(root, "dist/out.mjs")], {
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+    expect(run.status, run.stderr).toBe(0);
+    const log: unknown = JSON.parse(run.stdout.trim().split("\n").at(-1) ?? "null");
+    return {
+      log,
+      keepAlive: plugin.api?.flags("ssr").get("sceneKeepAlive"),
+      min: chunks.reduce((sum, code) => sum + Buffer.byteLength(code), 0),
+      gzip: chunks.reduce((sum, code) => sum + gzipSync(code, { level: 9 }).length, 0),
+    };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/** What the run saw and the value of `sceneKeepAlive`. */
+async function left(kit: string) {
+  const { log, keepAlive } = await playKit(KIT_HEAD + kit, kitGame(LEAVE_BY_PUSH), TIED_LEVEL);
+  return { log, keepAlive };
+}
+
+it("a write in setup keeps the feature", async () => {
+  const level = (write: string): string => `
+export const defineLevel = (name, level) =>
+  defineScene(name, () => { destroyed(); ${write} }, level);
+`;
+
+  expect({
+    written: await left(level("level.keepAlive = true;")),
+    not: await left(level("")),
+  }).toEqual({
+    written: { log: [], keepAlive: true },
+    not: { log: ["destroyed"], keepAlive: false },
+  });
+});
+
+it("a helper write before a copy throws", async () => {
+  const kit = `
+const prepare = (level, name) => {
+  level.overlay = "modal";
+  return name;
+};
+export const defineLevel = (name, level) =>
+  defineScene(prepare(level, name), () => {}, { ...level });
+`;
+
+  const { log } = await playKit(KIT_HEAD + kit, kitGame(""), TIED_LEVEL);
+
+  expect(log).toEqual([
+    "CORE:FEATURE_DISABLED",
+    expect.stringContaining('features.sceneStack is off (defineScene("Cave", ..., { overlay }))'),
+  ]);
+});
+
+it("a write after a copy changes nothing", async () => {
+  const kit = `
+const late = (level) => {
+  level.keepAlive = true;
+};
+export const defineLevel = (name, level) => {
+  const scene = defineScene(name, destroyed, { ...level });
+  late(level);
+  return scene;
+};
+`;
+
+  expect(await left(kit)).toEqual({ log: ["destroyed"], keepAlive: false });
+});
+
+it("passing kit is smaller", async () => {
+  const kit = `${KIT_HEAD}export const defineLevel = (name, level) => defineScene(name, destroyed, level);\n`;
+  const main = kitGame(`  await startScenes(engine, scenes, "Cave");`);
+
+  const tied = await playKit(kit, main, TIED_LEVEL);
+  const plain = await playKit(kit, main, KIT_LEVEL);
+
+  expect({ tied: tied.log, min: tied.min < plain.min, gzip: tied.gzip < plain.gzip }).toEqual({
+    tied: [],
+    min: true,
+    gzip: true,
   });
 });
