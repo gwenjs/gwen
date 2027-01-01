@@ -10,6 +10,7 @@ import {
   writeBackdropCells,
   writeBackdropOrigin,
 } from "./backdrop.js";
+import { type CanvasWatch, createCanvasWatch, keepWitness } from "./canvas-watch.js";
 import { RendererErrorCodes } from "./errors.generated.js";
 
 /** What a cell shows, from its top left corner. One pixel of it is one world unit. */
@@ -99,8 +100,13 @@ interface Chunk extends BackdropCell {
   drop(): void;
 }
 
-/** A painter of backdrops, with its own chunks. */
-export function createBackdropPainter(): BackdropPainter {
+/**
+ * A painter of backdrops, with its own chunks. A turned view makes two small objects for each picture
+ * of the screen.
+ *
+ * When the browser empties its canvases, it forgets them all, then calls `onEmptied`: draw again there.
+ */
+export function createBackdropPainter(onEmptied?: () => void): BackdropPainter {
   const origin = { x: 0, y: 0 };
   const range: BackdropCells = { firstColumn: 0, firstRow: 0, endColumn: 0, endRow: 0 };
   /** Every chunk, the one seen the longest ago first. */
@@ -115,6 +121,29 @@ export function createBackdropPainter(): BackdropPainter {
   const release = (): void => {
     if (straight) straight.canvas.width = 0;
     straight = undefined;
+  };
+
+  /** For each picture of the scenery that holds a canvas and is not freed: forgets this canvas. */
+  const copied = new Set<() => void>();
+  let watch: CanvasWatch | undefined;
+
+  /** The browser emptied them all. A lost canvas is not drawn on again: WebKit paints it wrong. */
+  const emptied = (): void => {
+    for (const chunk of chunks) chunk.drop();
+    release();
+    for (const forget of copied) forget();
+    onEmptied?.();
+  };
+  /** A canvas is kept from now on: it is watched. */
+  const keep = (): void => {
+    if (watch) keepWitness();
+    else watch = createCanvasWatch(emptied);
+  };
+  /** Not at a signal: the renderer draws again in it, or later, with the same witness. */
+  const unkeep = (): void => {
+    if (chunks.size > 0 || straight || copied.size > 0) return;
+    watch?.stop();
+    watch = undefined;
   };
 
   const paint = (
@@ -175,7 +204,11 @@ export function createBackdropPainter(): BackdropPainter {
     const longest = Math.ceil(Math.hypot(width, height)) + 2;
     const shrink = Math.min(1, STRAIGHT / longest);
     const side = Math.min(STRAIGHT, longest);
-    straight ??= context.canvas.ownerDocument.createElement("canvas").getContext("2d") ?? undefined;
+    if (straight === undefined) {
+      const canvas = context.canvas.ownerDocument.createElement("canvas");
+      straight = canvas.getContext("2d") ?? undefined;
+      if (straight) keep();
+    }
     if (straight === undefined) {
       const error = noCanvas("The browser gives no canvas for a camera that turns.");
       for (const backdrop of backdrops) backdrop.fail(error);
@@ -228,13 +261,19 @@ export function createBackdropPainter(): BackdropPainter {
 
   return {
     beginPicture() {
+      let given = false;
       for (const chunk of chunks) {
         // Those of the last picture are at the end: they stay, however many they are.
         if (pixels <= MOST || chunk.seen === picture) break;
         chunk.drop();
+        given = true;
       }
       // The camera turns no more: it is as large as the screen, or more.
-      if (turned !== picture) release();
+      if (straight && turned !== picture) {
+        release();
+        given = true;
+      }
+      if (given) unkeep();
       picture += 1;
     },
     sort: (backdrops) =>
@@ -283,6 +322,8 @@ export function createBackdropPainter(): BackdropPainter {
             canvas.width = 0;
           },
         };
+        chunks.add(chunk);
+        keep();
         return chunk;
       };
       return {
@@ -300,7 +341,10 @@ export function createBackdropPainter(): BackdropPainter {
           chunks.add(chunk);
           return chunk;
         },
-        free: () => made.forEach((chunk) => chunk?.drop()),
+        free() {
+          made.forEach((chunk) => chunk?.drop());
+          unkeep();
+        },
       };
     },
     copiesOf(source, repeat) {
@@ -315,9 +359,9 @@ export function createBackdropPainter(): BackdropPainter {
           : Math.ceil(COPIED / side);
       const width = naturalWidth * (endless.x ? times(naturalWidth) : 1);
       const height = naturalHeight * (endless.y ? times(naturalHeight) : 1);
-      let copies: HTMLCanvasElement | undefined;
-      if (width > naturalWidth || height > naturalHeight) {
-        copies = source.ownerDocument.createElement("canvas");
+      let held: HTMLCanvasElement | undefined;
+      const make = (): BackdropCell => {
+        const copies = source.ownerDocument.createElement("canvas");
         [copies.width, copies.height] = [width, height];
         const context = copies.getContext("2d");
         if (!context) throw noCanvas("The browser gives no canvas for the scenery.");
@@ -325,22 +369,38 @@ export function createBackdropPainter(): BackdropPainter {
         // What is there is drawn beside itself, then under itself: twice as much each time.
         for (let done = naturalWidth; done < width; done *= 2) context.drawImage(copies, done, 0);
         for (let done = naturalHeight; done < height; done *= 2) context.drawImage(copies, 0, done);
-      }
-      const cell = { source: copies ?? source, width, height };
+        keep();
+        held = copies;
+        return { source: copies, width, height };
+      };
+      /** A canvas is needed: the picture alone is too small. */
+      const small = width > naturalWidth || height > naturalHeight;
+      let cell: BackdropCell | undefined = small ? make() : { source, width, height };
+      let freed = false;
+      const forget = (): void => {
+        if (held) held.width = 0;
+        cell = undefined;
+      };
+      if (small) copied.add(forget);
       return {
         width,
         height,
         columns: endless.x ? Number.POSITIVE_INFINITY : 1,
         rows: endless.y ? Number.POSITIVE_INFINITY : 1,
-        at: () => cell,
+        // Emptied by the browser: made again when it is next seen.
+        at: () => (freed ? cell : (cell ??= make())),
         free() {
-          if (copies) copies.width = 0;
+          if (!copied.delete(forget)) return;
+          freed = true;
+          forget();
+          unkeep();
         },
       };
     },
     end() {
       for (const chunk of chunks) chunk.drop();
       release();
+      unkeep();
     },
   };
 }

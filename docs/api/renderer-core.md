@@ -277,6 +277,24 @@ export function mapRenderer(context: CanvasRenderingContext2D, grid: TileGrid, s
 }
 ```
 
+### `createCanvasWatch()`
+
+When the graphics process of the browser stops and starts again, each kept canvas is empty, with no error. `createCanvasWatch(onEmptied)` calls `onEmptied` once for each loss, when the browser can draw again. In it, a renderer of pixels does three things:
+
+1. It forgets every canvas it keeps.
+2. It makes NEW canvases: in WebKit, a lost canvas that is drawn on again shows wrong colours.
+3. It draws again.
+
+`watch.stop()` ends the calls. All the watches of a page share one canvas of one pixel, made by the first one and given back by the last `stop`.
+
+`createBackdropPainter(onEmptied)` does this for its own canvases: it forgets its chunks, its copies and the canvas of a turned view, then calls `onEmptied`, where the renderer draws again. The cells that the renderer holds stay valid. Copies are made again when they are next seen: if the browser refuses the canvas then, `fail` gets `RENDERER:CANVAS_UNAVAILABLE`, and the next picture tries again.
+
+Limits:
+
+- Firefox: not proved. It is watched as Chromium is, but no loss of its graphics process could be made.
+- A loss while the page is hidden: not proved.
+- WebKit: the witness is a WebGL context. A page with too many contexts can drop it: it is made again once, when a canvas is next kept. Dropped again before a loss, it says nothing more. The same when the page gives no WebGL.
+
 ### `createCanvasBox()`
 
 ```ts check
