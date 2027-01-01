@@ -384,7 +384,7 @@ Cause. Sites de levée. `register()` et `registerKit()` ont été appelés aprè
 
 ### VITE:TRANSFORM_UNIT_FAILED {#vite-transform-unit-failed}
 
-Cause. Une unité du pipeline a levé une valeur qui ne passait pas par `ctx.raise`. Le message est `Transform "<name>" failed on <id>.` (`packages/vite/src/pipeline/kit-transform.ts`). `cause` est la valeur levée. L'enveloppe couvre les unités intégrées et les transformations de kit. Fix. Levez une `GwenError` depuis l'unité, ou corrigez le jet.
+Cause. Une unité du pipeline a levé une valeur qui ne passait pas par `ctx.raise`. Le message est `Transform "<name>" failed on <id>.` (`packages/vite/src/pipeline/kit-transform.ts`). `cause` est la valeur levée. L'enveloppe couvre les unités intégrées et les transformations de kit. Un `check` de `constantCalls` qui renvoie une promesse donne aussi ce code, avec son propre message : ``<rule>: `check` returned a promise, it must be synchronous.`` Fix. Levez une `GwenError` depuis l'unité, ou corrigez le jet.
 
 ### VITE:WASM_MODULE_DUPLICATE {#vite-wasm-module-duplicate}
 

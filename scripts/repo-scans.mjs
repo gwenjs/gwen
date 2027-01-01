@@ -97,6 +97,7 @@ export const SCANS = [
   ["packages/schema/tests/query-types-migration.test.ts", "docs/api/schema.md", "docs/fr/api/schema.md"],
   ["packages/schema/tests/removed-exports.test.ts", "packages/**"],
   ["packages/schema/tests/wasm-surface-source.test.ts", "packages/core/src/**"],
+  ["packages/vite/tests/definer-page.test.ts", "docs/kit/define-functions.md", "docs/fr/kit/define-functions.md"],
   ["packages/vite/tests/dev-strip-memory-view.test.ts", "packages/core/src/**", "packages/physics2d/src/**", "packages/schema/src/**"],
   ["packages/vite/tests/dev-strip.test.ts", "packages/*/package.json", "packages/physics2d/src/**", "packages/physics3d/src/**"],
   ["packages/vite/tests/errors-table.test.ts", "docs/api/errors.md", "docs/fr/api/errors.md"],
