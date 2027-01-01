@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { checkCastExemptions } from "./oxlint/cast-exemptions.mjs";
@@ -54,14 +54,14 @@ function lintFile(relPath) {
 /**
  * Writes `content` to `relPath` (under the repo root), lints that file with the repo
  * `oxlint.json`, removes the file (and the directory when `ownDir` is set), and
- * returns the exit status and stdout of oxlint.
+ * returns the exit status and stdout of oxlint, and `file`, the absolute path written.
  */
 function lintTemp(relPath, content, ownDir) {
   const file = join(root, relPath);
   try {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content);
-    return lintFile(relPath);
+    return { ...lintFile(relPath), file };
   } finally {
     rmSync(ownDir ?? file, { recursive: true, force: true });
   }
@@ -90,6 +90,13 @@ test("oxlint rejects a cast, a non-null assertion and any in packages src", live
   );
   assert.notEqual(ignored.status, 0, ignored.stdout);
   assert.ok(ignored.stdout.includes(RULE_TS_COMMENT), `ban-ts-comment id in:\n${ignored.stdout}`);
+});
+
+test("a linted sample is outside the repository and the real config still reports it", live, () => {
+  const sample = lintTemp(`packages/core/src/${unique()}.ts`, ANY);
+  assert.ok(relative(root, sample.file).startsWith(".."), `${sample.file} is outside ${root}`);
+  assert.notEqual(sample.status, 0, sample.stdout);
+  assert.ok(sample.stdout.includes(RULE_ANY), `any rule id in:\n${sample.stdout}`);
 });
 
 test("oxlint accepts as const and a described ts-expect-error", live, () => {
