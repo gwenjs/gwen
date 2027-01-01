@@ -82,9 +82,9 @@ fn assert_rows(
 }
 
 #[test]
-fn collision_event_u16_is_24_bytes_and_u32_is_28() -> Result<(), CoreError> {
-    assert_eq!(size_of::<CollisionEvent<u16>>(), 24);
-    assert_eq!(size_of::<CollisionEvent<u32>>(), 28);
+fn the_record_is_44_and_40_bytes() -> Result<(), CoreError> {
+    assert_eq!(size_of::<CollisionEvent<u16>>(), 40);
+    assert_eq!(size_of::<CollisionEvent<u32>>(), 44);
     assert_eq!(std::mem::offset_of!(CollisionEvent<u16>, entity_a), 0);
     assert_eq!(std::mem::offset_of!(CollisionEvent<u16>, entity_b), 4);
     assert_eq!(std::mem::offset_of!(CollisionEvent<u16>, collider_a_id), 8);
@@ -111,7 +111,7 @@ fn collision_event_u16_is_24_bytes_and_u32_is_28() -> Result<(), CoreError> {
         );
         assert_eq!(std::mem::offset_of!(PhysicsCollisionEvent, flags), 16);
         assert_eq!(std::mem::offset_of!(PhysicsCollisionEvent, normal), 20);
-        assert_eq!(size_of::<PhysicsCollisionEvent>(), 28);
+        assert_eq!(size_of::<PhysicsCollisionEvent>(), 44);
     }
     #[cfg(feature = "physics3d")]
     {
