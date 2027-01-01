@@ -145,6 +145,65 @@ const PICTURE_POINTS: readonly Point[] = [
   },
   {
     comment: true,
+    en: "An SVG can say no size: its root gives neither `width` nor `height` as a length (nothing, `100%`, `auto`).",
+    fr: "Un SVG peut ne dire aucune taille : sa racine ne donne ni `width` ni `height` en longueur (rien, `100%`, `auto`).",
+  },
+  {
+    comment: true,
+    en: "`pictureOf` then gives it the size of its `viewBox`, rounded, at least 1.",
+    fr: "`pictureOf` lui donne alors la taille de son `viewBox`, arrondie, au moins 1.",
+  },
+  {
+    comment: true,
+    en: "Without a usable `viewBox`, the size is 300 by 150.",
+    fr: "Sans `viewBox` utilisable, la taille est 300 sur 150.",
+  },
+  {
+    comment: true,
+    en: "`source` may then hold a `data:` url.",
+    fr: "`source` peut alors contenir une url `data:`.",
+  },
+  {
+    comment: true,
+    en: "To find such a file, some pictures are read a second time: those of natural width 300 or natural height 150 whose url names no bitmap.",
+    fr: "Pour trouver un tel fichier, certaines images sont lues une seconde fois : celles de largeur naturelle 300 ou de hauteur naturelle 150 dont l'url ne désigne pas un bitmap.",
+  },
+  {
+    comment: true,
+    en: "The second read uses `fetch`. A `data:` url is read without it.",
+    fr: "La seconde lecture utilise `fetch`. Une url `data:` est lue sans lui.",
+  },
+  {
+    en: "WebKit asks the server again at each second read, whatever the cache headers. Chromium and Firefox ask again only with `no-store`.",
+    fr: "WebKit redemande le fichier au serveur à chaque seconde lecture, quels que soient les en-têtes de cache. Chromium et Firefox ne le redemandent qu'avec `no-store`.",
+  },
+  {
+    comment: true,
+    en: "An SVG that cannot be read or repaired is refused: `RENDERER:IMAGE_LOAD_FAILED`.",
+    fr: "Un SVG qui ne peut pas être lu ou réparé est refusé : `RENDERER:IMAGE_LOAD_FAILED`.",
+  },
+  {
+    comment: true,
+    en: "To repair it, write `width` and `height` in the root of the SVG, not 300 wide nor 150 tall.",
+    fr: "Pour le réparer, écrivez `width` et `height` dans la racine du SVG, ni 300 de large ni 150 de haut.",
+  },
+  {
+    comment: true,
+    en: "Or allow the file in `connect-src` and `data:` in `img-src` of your CSP.",
+    fr: "Ou autorisez le fichier dans `connect-src` et `data:` dans `img-src` de votre CSP.",
+  },
+  {
+    comment: true,
+    en: "A url with no extension whose read fails is not refused: it stays as the browser sizes it.",
+    fr: "Une url sans extension dont la lecture échoue n'est pas refusée : elle reste à la taille que lui donne le navigateur.",
+  },
+  {
+    comment: true,
+    en: "A picture with a natural width or height of 0 is refused too: `RENDERER:IMAGE_LOAD_FAILED`, with no `cause`.",
+    fr: "Une image de largeur ou de hauteur naturelle 0 est refusée aussi : `RENDERER:IMAGE_LOAD_FAILED`, sans `cause`.",
+  },
+  {
+    comment: true,
     en: "The engine drops the url of `ref`, for a plugin that frees pictures: the next `pictureOf` is a new object and a new load.",
     fr: "Le moteur retire l'url de `ref`, pour un plugin qui libère des images : le `pictureOf` suivant est un nouvel objet et un nouveau chargement.",
   },
@@ -386,14 +445,6 @@ describe("docs #gwen/visual rules", () => {
   });
 
   it("an svg with no size", () => {
-    const comment = docComments(read("packages/renderer-core/src/picture-of.ts"));
-    // The size, what is refused, the CSP and the one more read.
-    const words = [
-      "An SVG whose root gives neither `width` nor `height` as a length (nothing, `100%`, `auto`) is given the size of its `viewBox`, rounded, at least 1, or 300 by 150 without a usable `viewBox`.",
-      "A picture with a natural width or height of 0 is refused: `RENDERER:IMAGE_LOAD_FAILED`.",
-      "a picture of natural width 300 or natural height 150 whose url names no bitmap is read once more, with `fetch` (a `data:` url is read without it).",
-      "An SVG that cannot be read or repaired is refused: write `width` and `height` in its root, or allow the file in `connect-src` and `data:` in `img-src`.",
-    ];
     expect(
       absent([
         {
@@ -406,7 +457,6 @@ describe("docs #gwen/visual rules", () => {
           text: frRules,
           words: "Pour un SVG sans taille, les pixels de `frame` sont les unités de son `viewBox`.",
         },
-        ...words.map((each) => ({ place: "picture-of.ts", text: comment, words: each })),
       ]),
     ).toEqual([]);
   });
