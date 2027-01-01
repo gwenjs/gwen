@@ -177,11 +177,11 @@ fn a_hero_held_by_a_stopped_door_is_not_pushed_into_a_wall() -> Checked {
 
 /// A hero of each round shape, thrown at the face of a ledge of `height`, its feet `under` its top
 /// there: from then on they only go down. `rise` is their vertical speed at the start, and they
-/// fall with `pull`.
+/// fall with `pull`. Where each ends, and the most one frame lifted them with no speed up.
 fn thrown(
     (height, under, step): (f32, f32, f32),
     (rise, pull, hz): (f32, f32, f32),
-) -> Checked<Vec<(Hero, Vector)>> {
+) -> Checked<Vec<(Hero, Vector, f32)>> {
     let mut ends = Vec::new();
     for hero in ROUND {
         let mut world = PhysicsWorld3D::new(0.0, -9.81, 0.0);
@@ -194,20 +194,17 @@ fn thrown(
         // The centre is this far over the feet: the rest height, less the skin of 0.02.
         let (x, y) = (1.0 - R - 0.01 - 3.0 * time, feet + hero.rest() - 0.02);
         hero_with(&mut world, (x, y), (step, 0.2), vec![hero.shape()])?;
-        let (dt, mut vy) = (1.0 / hz, rise);
+        let (dt, mut vy, mut lift) = (1.0 / hz, rise, 0.0_f32);
         for _ in 0..(0.5 * hz + time * hz) as usize {
             let before = pos(&world, 0).y;
             world.character_controller_move(0, 3.0, vy, 0.0, dt)?;
             world.step(dt)?;
-            let after = pos(&world, 0).y;
-            // No lift: a hero whose speed is not up never goes up.
-            holds(
-                vy > 0.0 || after < before + 0.001,
-                (hero, hz, before, after),
-            );
+            if vy <= 0.0 {
+                lift = lift.max(pos(&world, 0).y - before);
+            }
             vy -= pull * dt;
         }
-        ends.push((hero, pos(&world, 0)));
+        ends.push((hero, pos(&world, 0), lift));
     }
     Ok(ends)
 }
@@ -215,11 +212,12 @@ fn thrown(
 #[test]
 fn a_hero_who_falls_beside_a_ledge_is_not_lifted_onto_it() -> Checked {
     for step in [0.0, 0.35] {
-        for under in [0.15, 0.25, 0.29] {
+        for under in [0.08, 0.15, 0.25, 0.29] {
             for vy in [-0.5, -3.0] {
                 for hz in [30.0, 60.0, 144.0, 480.0] {
-                    for (hero, at) in thrown((3.0, under, step), (vy, 0.0, hz))? {
-                        holds(at.x < 1.0, (hero, step, under, vy, hz, at));
+                    for (hero, at, lift) in thrown((3.0, under, step), (vy, 0.0, hz))? {
+                        let seen = (hero, step, under, vy, hz, at, lift);
+                        holds(at.x < 1.0 && lift < 0.001, seen);
                     }
                 }
             }
@@ -231,8 +229,19 @@ fn a_hero_who_falls_beside_a_ledge_is_not_lifted_onto_it() -> Checked {
 #[test]
 fn a_jump_that_stops_under_a_ledge_does_not_land_on_it() -> Checked {
     for hz in [30.0, 60.0, 144.0] {
-        for (hero, at) in thrown((1.0, 0.28, 0.1), (3.75, 9.81, hz))? {
-            holds(at.x < 1.0, (hero, hz, at));
+        for (hero, at, lift) in thrown((1.0, 0.28, 0.1), (3.75, 9.81, hz))? {
+            holds(at.x < 1.0 && lift < 0.001, (hero, hz, at, lift));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_hero_can_still_end_on_a_ledge_whose_edge_comes_under_their_round_bottom() -> Checked {
+    // Feet 0.02 under the top: the edge is under the round bottom, at an angle they can walk.
+    for hz in [60.0, 144.0] {
+        for (hero, at, _) in thrown((3.0, 0.02, 0.35), (-0.5, 0.0, hz))? {
+            holds(at.x > 1.0 && at.y > 3.0, (hero, hz, at));
         }
     }
     Ok(())
