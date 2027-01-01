@@ -1,7 +1,7 @@
 /**
  * @file Draws backdrops on a 2D context, for a view. It knows no engine, no actor and no renderer.
  */
-import { GwenError, type BackdropStyle, type TileGrid } from "@gwenjs/schema";
+import { GwenError, type BackdropStyle, type SceneryLook, type TileGrid } from "@gwenjs/schema";
 import { getBackdropTile, type TilePicture } from "./backdrop-tiles.js";
 import {
   type BackdropCells,
@@ -19,10 +19,11 @@ export interface BackdropCell {
   readonly height: number;
 }
 
-/** A backdrop as a grid of cells of one size: the chunks of a map. */
+/** A backdrop as a grid of cells of one size: the chunks of a map, or the copies of a picture. */
 export interface BackdropGrid {
   readonly width: number;
   readonly height: number;
+  /** `Infinity`: no first and no last one. */
   readonly columns: number;
   readonly rows: number;
   /** Nothing to draw there: `undefined`. */
@@ -54,13 +55,31 @@ export interface BackdropPainter {
   draw(context: CanvasRenderingContext2D, view: BackdropView, backdrops: Iterable<Backdrop>): void;
   /** The cells of a map. */
   chunksOf(grid: TileGrid, source: HTMLImageElement, picture: TilePicture): BackdropGrid;
+  /** The cells of a picture of the scenery. */
+  copiesOf(source: HTMLImageElement, repeat?: SceneryLook["repeat"]): BackdropGrid;
+  /** Gives everything back: the chunks, and the canvas of a camera that turns. */
+  end(): void;
 }
+
+/** It has something to draw, for now. */
+const isShown = ({ present, cells, style }: Backdrop): boolean =>
+  present && cells !== undefined && style.visible !== false;
 
 /** The tiles of a chunk on each side. Less when they are large: a chunk is not wider than `WIDEST` pixels. */
 const TILES = 16;
 const WIDEST = 1024;
 /** The pixels that the chunks of all the maps keep, when fewer are seen: 64 MB. */
 const MOST = 16_777_216;
+/** A picture that repeats is held as many times as it takes to be this wide: fewer draws in a frame. */
+const COPIED = 256;
+/**
+ * The same on both axes, where the draws multiply: 1024 pixels on a side at most, 4 MB. A picture of 256 by 256,
+ * seen from far (zoom 0.1, 1920 by 1080), took 6.28 ms of work in a frame when held on 256 pixels, and 1.87 to
+ * 2.12 ms on 1024 (Chromium, Apple M4 Max).
+ */
+const COPIED_ON_BOTH = 1024;
+/** The side of the canvas of a camera that turns. Safari on iOS refused more than 4096 x 4096 pixels. */
+const STRAIGHT = 4096;
 
 interface Chunk extends BackdropCell {
   readonly source: HTMLCanvasElement;
@@ -77,6 +96,15 @@ export function createBackdropPainter(): BackdropPainter {
   const chunks = new Set<Chunk>();
   let pixels = 0;
   let picture = 0;
+  /** What a camera that turns sees, drawn straight. */
+  let straight: CanvasRenderingContext2D | undefined;
+  /** The last picture that used it. */
+  let turned = 0;
+
+  const release = (): void => {
+    if (straight) straight.canvas.width = 0;
+    straight = undefined;
+  };
 
   const paint = (
     context: CanvasRenderingContext2D,
@@ -101,6 +129,67 @@ export function createBackdropPainter(): BackdropPainter {
         context.drawImage(cell.source, left, top, right - left, bottom - top);
       }
     }
+  };
+
+  const paintAll = (
+    context: CanvasRenderingContext2D,
+    view: BackdropView,
+    backdrops: Iterable<Backdrop>,
+  ): void => {
+    for (const backdrop of backdrops) {
+      if (!isShown(backdrop)) continue;
+      const { opacity = 1 } = backdrop.style;
+      context.imageSmoothingEnabled = backdrop.smooth;
+      // The canvas ignores NaN, and what is not from 0 to 1.
+      context.globalAlpha = Number.isNaN(opacity) ? 1 : Math.min(1, Math.max(0, opacity));
+      try {
+        paint(context, view, backdrop);
+      } catch (error) {
+        backdrop.fail(error);
+      }
+    }
+  };
+
+  /**
+   * Draws them straight on a canvas of their own, then turns it in one piece: a whole pixel means nothing once
+   * turned. They have all the same `smooth`.
+   */
+  const turn = (
+    context: CanvasRenderingContext2D,
+    view: BackdropView,
+    backdrops: readonly Backdrop[],
+  ): void => {
+    const { width, height, angle } = view;
+    // The longest side at any angle: the canvas keeps its size while the camera turns.
+    const longest = Math.ceil(Math.hypot(width, height)) + 2;
+    const shrink = Math.min(1, STRAIGHT / longest);
+    const side = Math.min(STRAIGHT, longest);
+    straight ??= context.canvas.ownerDocument.createElement("canvas").getContext("2d") ?? undefined;
+    if (straight === undefined) {
+      const error = new GwenError(
+        RendererErrorCodes.CANVAS_UNAVAILABLE,
+        "The browser gives no canvas for a camera that turns.",
+      );
+      for (const backdrop of backdrops) backdrop.fail(error);
+      return;
+    }
+    const { canvas } = straight;
+    if (canvas.width < side) canvas.width = canvas.height = side;
+    turned = picture;
+    const [cos, sin] = [Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))];
+    const w = Math.min(side, Math.ceil((width * cos + height * sin) * shrink) + 2);
+    const h = Math.min(side, Math.ceil((width * sin + height * cos) * shrink) + 2);
+    straight.clearRect(0, 0, w, h);
+    const density = view.density * shrink;
+    paintAll(straight, { ...view, density, width: w, height: h, angle: 0 }, backdrops);
+    context.save();
+    context.globalAlpha = 1;
+    context.imageSmoothingEnabled = backdrops[0]?.smooth ?? true;
+    context.translate(width / 2, height / 2);
+    context.rotate(-angle);
+    context.scale(1 / shrink, 1 / shrink);
+    context.drawImage(canvas, 0, 0, w, h, -w / 2, -h / 2, w, h);
+    context.restore();
   };
 
   const makeChunk = (
@@ -146,6 +235,8 @@ export function createBackdropPainter(): BackdropPainter {
         if (pixels <= MOST || chunk.seen === picture) break;
         chunk.drop();
       }
+      // The camera turns no more: it is as large as the screen, or more.
+      if (turned !== picture) release();
       picture += 1;
     },
     sort: (backdrops) =>
@@ -153,18 +244,20 @@ export function createBackdropPainter(): BackdropPainter {
         (one, other) => (one.style.order ?? 0) - (other.style.order ?? 0) || one.rank - other.rank,
       ),
     draw(context, view, backdrops) {
-      for (const backdrop of backdrops) {
-        const { opacity = 1, visible = true } = backdrop.style;
-        if (!backdrop.present || !visible) continue;
-        context.imageSmoothingEnabled = backdrop.smooth;
-        // The canvas ignores NaN, and what is not from 0 to 1.
-        context.globalAlpha = Number.isNaN(opacity) ? 1 : Math.min(1, Math.max(0, opacity));
-        try {
-          paint(context, view, backdrop);
-        } catch (error) {
-          backdrop.fail(error);
-        }
+      if (view.angle === 0) {
+        paintAll(context, view, backdrops);
+        return;
       }
+      let group: Backdrop[] = [];
+      for (const backdrop of backdrops) {
+        if (!isShown(backdrop)) continue;
+        if (group[0] && group[0].smooth !== backdrop.smooth) {
+          turn(context, view, group);
+          group = [];
+        }
+        group.push(backdrop);
+      }
+      if (group.length > 0) turn(context, view, group);
     },
     chunksOf(grid, source, sheet) {
       const { mapWidthTiles, mapHeightTiles, tileSizePx: size = 16 } = grid;
@@ -211,6 +304,50 @@ export function createBackdropPainter(): BackdropPainter {
         },
         free: () => made.forEach((chunk) => chunk?.drop()),
       };
+    },
+    copiesOf(source, repeat) {
+      const { naturalWidth, naturalHeight } = source;
+      const endless = {
+        x: repeat === "x" || repeat === "both",
+        y: repeat === "y" || repeat === "both",
+      };
+      const times = (side: number): number =>
+        repeat === "both"
+          ? Math.max(1, Math.floor(COPIED_ON_BOTH / side))
+          : Math.ceil(COPIED / side);
+      const width = naturalWidth * (endless.x ? times(naturalWidth) : 1);
+      const height = naturalHeight * (endless.y ? times(naturalHeight) : 1);
+      let copies: HTMLCanvasElement | undefined;
+      if (width > naturalWidth || height > naturalHeight) {
+        copies = source.ownerDocument.createElement("canvas");
+        [copies.width, copies.height] = [width, height];
+        const context = copies.getContext("2d");
+        if (!context) {
+          throw new GwenError(
+            RendererErrorCodes.CANVAS_UNAVAILABLE,
+            "The browser gives no canvas for the scenery.",
+          );
+        }
+        context.drawImage(source, 0, 0, naturalWidth, naturalHeight);
+        // What is there is drawn beside itself, then under itself: twice as much each time.
+        for (let done = naturalWidth; done < width; done *= 2) context.drawImage(copies, done, 0);
+        for (let done = naturalHeight; done < height; done *= 2) context.drawImage(copies, 0, done);
+      }
+      const cell = { source: copies ?? source, width, height };
+      return {
+        width,
+        height,
+        columns: endless.x ? Number.POSITIVE_INFINITY : 1,
+        rows: endless.y ? Number.POSITIVE_INFINITY : 1,
+        at: () => cell,
+        free() {
+          if (copies) copies.width = 0;
+        },
+      };
+    },
+    end() {
+      for (const chunk of chunks) chunk.drop();
+      release();
     },
   };
 }

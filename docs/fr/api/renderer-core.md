@@ -556,13 +556,18 @@ Les trois renderers de `#gwen/backdrop` partagent ces fonctions, pour dessiner p
 
 `writeBackdropOrigin`, `getBackdropEdge`, `writeBackdropCells` et `getBackdropTile` n'allouent rien.
 
-`createBackdropPainter()` dessine des décors sur un canvas 2D, pour que les renderers à canvas dessinent pareil. Il ne connaît ni moteur, ni acteur, ni renderer : un renderer lui donne chaque `Backdrop`. Il ne tourne pas encore une carte : `view.angle` est ignoré, et une vue tournée est dessinée droite.
+`createBackdropPainter()` dessine des décors sur un canvas 2D, pour que les renderers à canvas dessinent pareil. Il ne connaît ni moteur, ni acteur, ni renderer : un renderer lui donne chaque `Backdrop`.
 
-- `painter.chunksOf(grid, sheet, picture)` donne les cases d'une carte, dessinée par morceaux, chacun fait la première fois qu'il est vu. Sans canvas 2D, `fail` reçoit `RENDERER:CANVAS_UNAVAILABLE`.
+Une vue tournée est dessinée droite sur un canvas à part, puis tournée d'une pièce. Les décors qui se suivent avec le même `smooth` sont tournés ensemble. Ce canvas fait 4096 pixels de côté au plus : une vue plus grande est dessinée plus petite, puis agrandie.
+
+- `painter.chunksOf(grid, sheet, picture)` donne les cases d'une carte, dessinée par morceaux, chacun fait la première fois qu'il est vu. Sans canvas 2D, `fail` reçoit `RENDERER:CANVAS_UNAVAILABLE`, et de même pour une vue tournée.
+- `painter.copiesOf(picture, repeat)` donne les cases d'une image du décor. Sur un axe nommé par `repeat` (`'x'`, `'y'`, `'both'`), il n'y a ni première ni dernière copie. Une petite image qui se répète est gardée plusieurs fois sur un même canvas. Sans canvas 2D, l'appel lève `RENDERER:CANVAS_UNAVAILABLE`.
+- Appelez `chunksOf` et `copiesOf` une fois l'image chargée. Avant cela, un morceau une fois vu reste vide, et les copies de `copiesOf` ne sont jamais dessinées.
 - `painter.sort(backdrops)` les trie sur place, du fond vers l'avant : `order`, puis `rank`. Appelez-le quand l'un est ajouté et quand un `order` change.
-- `painter.beginPicture()` : appelez-le une fois avant chaque image. Au-delà de sa limite de mémoire, il rend les morceaux vus il y a le plus longtemps, jamais un de la dernière image.
-- `painter.draw(context, view, backdrops)` les dessine, le premier au fond.
-- `cells.free()` rend les morceaux d'une carte. Appelez-le quand son décor part.
+- `painter.beginPicture()` : appelez-le une fois avant chaque image. Au-delà de sa limite de mémoire, il rend les morceaux vus il y a le plus longtemps, jamais un de la dernière image. Quand la caméra ne tourne plus, il rend aussi le canvas de la vue tournée.
+- `painter.draw(context, view, backdrops)` les dessine, le premier au fond. `fail` peut être appelé à chaque image tant que le navigateur refuse : signalez l'échec une fois.
+- `cells.free()` rend les morceaux d'une carte, ou le canvas de `copiesOf`. Appelez-le quand son décor part.
+- Appelez `painter.end()` quand le renderer s'arrête : il rend les morceaux de toutes les cartes et le canvas d'une caméra qui tourne. Les cases de `copiesOf` demandent encore `free()`.
 
 ### Un renderer qui utilise le peintre
 
@@ -581,7 +586,7 @@ export function mapRenderer(context: CanvasRenderingContext2D, grid: TileGrid, s
     painter.beginPicture()
     painter.draw(context, view, backdrops)
   }
-  return { render, stop: () => cells.free() }
+  return { render, stop: () => painter.end() }
 }
 ```
 
