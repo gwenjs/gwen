@@ -17,6 +17,11 @@ it("boxes cover drawn tiles", () =>
     const mirrored = filled.map((_, at) => filled[at - 2 * (at % width) + width - 1]);
     expect(mirrored).not.toEqual(filled);
     expect([...filled].reverse()).not.toEqual(filled);
+    // Nor with its rows in reverse order: a map turned over would not show.
+    const turned = filled.map(
+      (_, at) => filled[filled.length - width * (1 + Math.floor(at / width)) + (at % width)],
+    );
+    expect(turned).not.toEqual(filled);
 
     // The number of boxes on each cell of the map.
     const boxed = tiles.map(() => 0);
