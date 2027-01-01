@@ -10,6 +10,9 @@
  * A reload reads again what jiti read outside `node_modules`, and what imports it. Node keeps what
  * it read for the life of the process: no reload reads that again.
  *
+ * Limit: the walk after a read never enters a package of the framework (`@gwenjs/`). A person who
+ * changes the sources of a linked one restarts `gwen dev`.
+ *
  * Limit: a CommonJS file that somebody else first requires while jiti reads counts as read by
  * jiti, so a reload can run it again.
  */
@@ -55,13 +58,14 @@ function outsideNodeModules(file: string): boolean {
 }
 
 /** A specifier in the text of a file. A false hit only adds a file to watch. */
-const SPECIFIER = /\b(?:from|import|require)\s*\(?\s*["']([^"'\n]+)["']/g;
+const SPECIFIER = /\b(?:from|import|require)\s*\(?\s*["'](?!@gwenjs\/|node:)([^"'\n]+)["']/g;
 
 /**
  * `noted`, and the files that `file` and they name in their text, outside `node_modules`: Node asks
  * its hooks nothing for a module it already holds. The time a hook noted at the load is kept.
+ * A file of `framework` keeps its time, and its text is not read.
  */
-function withNamed(file: string, noted: Read["files"]): Read["files"] {
+function withNamed(file: string, { files: noted, framework }: Read): Read["files"] {
   const jiti = createJiti(file, { fsCache: false });
   const files = new Set([file, ...noted.keys()]);
   const times: Read["files"] = new Map();
@@ -69,6 +73,7 @@ function withNamed(file: string, noted: Read["files"]): Read["files"] {
     try {
       times.set(each, timeOf(each));
       const parentURL = pathToFileURL(each).href;
+      if (framework.has(parentURL)) continue;
       for (const [, specifier = ""] of readFileSync(each, "utf8").matchAll(SPECIFIER)) {
         const url = jiti.esmResolve(specifier, { try: true, parentURL });
         const named = url?.startsWith("file:") ? fileURLToPath(url) : undefined;
@@ -150,7 +155,7 @@ export async function importUserFile(
   // Once such a file changes, jiti reads the config for good: its time stays another than this one.
   const held = config && hooked.get(path);
   if (held && [...held].some(([each, time]) => timeOf(each) !== time)) return byJiti();
-  const read: Read = { files: new Map(), spoke: false };
+  const read: Read = { files: new Map(), framework: new Set(), spoke: false };
   if (config) reads.add(read);
   try {
     return await readByNode(path);
@@ -158,6 +163,6 @@ export async function importUserFile(
     return await byJiti({ error });
   } finally {
     reads.delete(read);
-    if (read.spoke) hooked.set(path, withNamed(path, read.files));
+    if (read.spoke) hooked.set(path, withNamed(path, read));
   }
 }
