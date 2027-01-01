@@ -45,6 +45,7 @@
       "unpackEntityId",
       "useEngine",
       "useHook",
+      "watchPause",
       "withAsyncContext",
       "withCleanup"
     ],

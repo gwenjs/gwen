@@ -68,7 +68,8 @@ export class GwenScope implements IGwenScope {
   private _children: GwenScope[] = [];
   /** The scopes born under this scene scope, null on any other scope. Halting walks it, not `_children`. @internal */
   _owned: Set<GwenScope> | null = null;
-  private _disposed = false;
+  /** `true` once `dispose()` started. `watchPause` reads it. @internal */
+  _disposed = false;
   private _hookCount = 0;
   private _stateFns: ((state: GwenScopeState, previous: GwenScopeState) => void)[] | null = null;
   private _seen: GwenScopeState = "active";

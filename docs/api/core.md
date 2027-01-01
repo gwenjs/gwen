@@ -11,7 +11,7 @@ description: "API reference for @gwenjs/core."
 
 The flat import. Engine bootstrap, shared types, WASM utilities.
 
-**Key exports:** `createEngine`, `useEngine`, `GwenContextError`, `GwenPlugin` (type), `GwenEngine` (type), `GwenProvides` (type), `GwenRuntimeHooks` (type), `createLogger`, `setupGwen`.
+**Key exports:** `createEngine`, `useEngine`, `GwenContextError`, `GwenPlugin` (type), `GwenEngine` (type), `GwenProvides` (type), `GwenRuntimeHooks` (type), `createLogger`, `setupGwen`, `watchPause`.
 
 **Usage:**
 ```ts check
@@ -409,6 +409,45 @@ const hookName: "CORE:HOOK_NAME_INVALID" = CoreErrorCodes.HOOK_NAME_INVALID;
 ```
 
 **Description.** Object of the error codes thrown by the core engine. Each value is its key prefixed with `CORE:`.
+
+### watchPause(scope, fn)
+
+**Signature:**
+```ts check
+import { watchPause } from "@gwenjs/core";
+import type { IGwenScope } from "@gwenjs/schema";
+
+const check: (scope: IGwenScope, fn: (paused: boolean) => void) => () => void = watchPause;
+```
+
+**Description.** For plugin authors. Calls `fn` with whether `scope` is paused, at once, then at each change, never with the same answer twice in a row. A `scope.state` that reads `covered` or `asleep` says nothing of a pause, and this function does. What counts: a `pause()` of the game, the pool of an actor, the pause of an actor for a state of its `useStates()`, and a scene that pauses its systems while it enters. A modal scene and a sleeping scene do not count: read `scope.state` for them. Once the scope has ended, `fn` is not called. A `fn` that throws at once is not kept, and the caller gets the error. A later throw goes to the error bus as `CORE:PLUGIN_RUNTIME_ERROR`, and the other watchers still run. A scope that GWEN did not make gets `scope.state === "dormant"` at once, then follows its `onStateChange` on `active` and `dormant` only.
+
+**Returns:** `() => void` — stops the calls.
+
+**Example:**
+```ts run
+import assert from "node:assert/strict";
+import { watchPause } from "@gwenjs/core";
+import { defineSystem } from "@gwenjs/core/system";
+import { getCurrentScope } from "@gwenjs/kit";
+
+const heard: boolean[] = [];
+let pause = () => {};
+let resume = () => {};
+const Watcher = defineSystem("DocsApiWatchPause", () => {
+  const scope = getCurrentScope();
+  assert.ok(scope);
+  scope.onCleanup(watchPause(scope, (paused) => heard.push(paused)));
+  pause = () => scope.pause();
+  resume = () => scope.resume();
+});
+await engine.use(Watcher());
+
+pause();
+pause();
+resume();
+assert.deepEqual(heard, [false, true, false]);
+```
 
 ## `@gwenjs/core/system`
 

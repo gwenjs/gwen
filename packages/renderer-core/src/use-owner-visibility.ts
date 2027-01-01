@@ -4,7 +4,7 @@
  */
 
 import { onDisable, onEnable, useEntityId } from "#gwen/actor";
-import { isEntityDormant, useEngine } from "#gwen/core";
+import { isEntityDormant, useEngine, watchPause } from "#gwen/core";
 import { getCurrentScope, GwenContextError, GwenContextErrorCodes } from "@gwenjs/kit";
 
 /**
@@ -12,21 +12,18 @@ import { getCurrentScope, GwenContextError, GwenContextErrorCodes } from "@gwenj
  * actor, the system or the scene whose factory calls, and "visible" says nothing of the frame of
  * the camera. Call it in the factory itself.
  *
- * Not visible: while its scene sleeps, while its actor waits in its pool, while the game pauses it.
- * Visible under a modal scene. `show` never gets the same answer twice in a row.
+ * Not visible: while its scene sleeps, while its actor waits in its pool, while the game pauses it,
+ * also under a modal scene. A modal scene alone hides nothing. `show` never gets the same answer
+ * twice in a row.
  *
  * `{ sleepHides: false }` is for a look put in something that already hides with its scene, like a
  * slot of an HTML layer: the sleep of the scene no longer counts, so no empty picture shows while
- * the next scene enters. The pool counts at once, also during the sleep. A pause made during the
- * sleep counts at the wake.
+ * the next scene enters. The pool and the pause count at once, also during the sleep.
  *
- * Known limits: an actor with no component never reads as dormant, so a hot reload in its pool
- * under a modal scene shows it; a `pause()` or a `resume()` made under a modal scene is seen when
- * the modal closes. In dev, an actor that the game resumes while it waits in its pool is shown by a
- * hot reload with no modal scene, until its next release. With `sleepHides: false`, a pause or a
- * resume made while the scene sleeps is seen at the wake: an actor that another scene takes from
- * the pool then, and that pauses in its `onReset`, shows until the wake. A system of a scene gets
- * `false` then `true` at the wake: its scene pauses it while it enters.
+ * Known limits: in dev, an actor that the game resumes while it waits in its pool is shown by a hot
+ * reload, until its next release, when no modal scene is open or the actor has no component. With
+ * `sleepHides: false`, a system of a scene gets `false` then `true` at the wake: its scene pauses it
+ * while it enters.
  *
  * @param caller The function that the game called: the error names it.
  * @param options `sleepHides` is `true` by default.
@@ -44,7 +41,7 @@ export function useOwnerVisibility(
   const isActor = scope.meta.type === "actor";
   // First: after the factory of an actor, it is this read that throws, with the name of `caller`.
   const entity = isActor ? useEntityId(caller) : undefined;
-  let paused = scope.state === "dormant";
+  let paused = false;
   // True at the start for a hot reload of a pooled actor: its scope is paused, or covered by a modal.
   // A dormant entity says nothing under an `asleep` scope, nor under an `active` one: a look made
   // while the scene wakes finds its entity not woken yet.
@@ -60,12 +57,13 @@ export function useOwnerVisibility(
     told = shown;
     show(shown);
   };
-  tell();
-  scope.onStateChange((state) => {
-    // `covered` and `asleep` say nothing of a pause.
-    if (state === "active" || state === "dormant") paused = state === "dormant";
+  // The first call of `tell`.
+  watchPause(scope, (value) => {
+    paused = value;
     tell();
   });
+  // For the sleep and the wake of the scene.
+  scope.onStateChange(tell);
   if (!isActor) return;
   // Under a modal scene the state is `covered`, in the pool or not: only the pool tells.
   onDisable(() => {
@@ -74,8 +72,6 @@ export function useOwnerVisibility(
   });
   onEnable(() => {
     pooled = false;
-    // The game may have paused it since, in `onReset`.
-    paused = scope.state === "dormant";
     tell();
   });
 }

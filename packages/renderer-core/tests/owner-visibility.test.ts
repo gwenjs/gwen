@@ -21,6 +21,7 @@ import * as api from "../src/index.js";
 
 const Tag = defineComponent({ name: "OwnerSeenTag", schema: { v: Types.f32 } });
 const body = definePrefab([{ def: Tag, defaults: { v: 0 } }]);
+const bare = definePrefab([]);
 
 const engines: GwenEngine[] = [];
 
@@ -81,7 +82,7 @@ const actorOf = (
   into: Heard,
   more: () => void = () => {},
   option?: Option,
-  prefab = body,
+  prefab: typeof body | typeof bare = body,
 ) => {
   const watch = watching(into, option);
   return defineActor(name, prefab, () => {
@@ -96,7 +97,12 @@ const actorOf = (
  * scene, so that the scene owns the actor; a release is flushed by a frame. A `kept` level sleeps
  * under `Menu`, which uses the pool too: `takeFromMenu` acquires while `Level` sleeps.
  */
-async function openPool(more: () => void = () => {}, kept = false, option?: Option, prefab = body) {
+async function openPool(
+  more: () => void = () => {},
+  kept = false,
+  option?: Option,
+  prefab: typeof body | typeof bare = body,
+) {
   const seen = heard();
   const make = () => actorOf("Pooled", seen, more, option, prefab);
   const Actor = make();
@@ -742,7 +748,7 @@ describe("useOwnerVisibility", () => {
 
   // A hot swap runs the new factory in a dev build only
   it.runIf(__GWEN_DEV__)("reload, no component", async () => {
-    const game = await openPool(undefined, false, undefined, definePrefab([]));
+    const game = await openPool(undefined, false, undefined, bare);
     await game.release(game.acquire());
     await game.go.push("Pause");
     game.seen.answers.length = 0;

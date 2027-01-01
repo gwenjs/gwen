@@ -175,6 +175,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "unpackEntityId",
     "useEngine",
     "useHook",
+    "watchPause",
     "withAsyncContext",
     "withCleanup",
   ],

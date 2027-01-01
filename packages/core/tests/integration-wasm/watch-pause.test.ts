@@ -1,7 +1,7 @@
 /** On real wasm, `watchPause` tells when a scope is paused on its own, and nothing else. */
 import { afterEach, describe, expect, it } from "vitest";
 import { getCurrentScope } from "@gwenjs/kit";
-import type { EntityId, GwenScopeState, IGwenScope } from "@gwenjs/schema";
+import type { GwenScopeState, IGwenScope } from "@gwenjs/schema";
 
 import * as core from "../../src/index.js";
 import type { GwenEngine } from "../../src/index.js";
