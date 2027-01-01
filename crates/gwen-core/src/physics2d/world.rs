@@ -25,6 +25,7 @@ mod character_push;
 mod collider_setters;
 mod collider_shape;
 mod colliders;
+mod hit;
 mod joints;
 mod mass;
 mod points;

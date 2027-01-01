@@ -1,84 +1,6 @@
 use super::points::{replace_joint_contacts, same_run};
 use super::tilemap_seam::{ChunkBoxes, FLUSH};
 use super::*;
-use crate::physics_common::events::SENSOR_PAIR;
-
-/// The world normal from collider 1 to collider 2: the manifold of the deepest contact, else
-/// the first one, else zero. A compound pair can have an empty first manifold.
-fn contact_normal(pair: &ContactPair) -> Vector {
-    pair.find_deepest_contact()
-        .map(|(manifold, _)| manifold)
-        .or_else(|| pair.manifolds().first())
-        .map_or(Vector::ZERO, |manifold| manifold.data.normal)
-}
-
-/// The event the handler stores, or `None` when a collider is unknown or its entity is `u32::MAX`.
-/// A collider in `removed` sets `flags` bit 1 (value 2) for side A, bit 2 (value 4) for side B.
-/// A sensor pair sets [`SENSOR_PAIR`].
-fn collision_record(
-    colliders: &ColliderSet,
-    removed: &FxHashMap<ColliderHandle, u128>,
-    event: CollisionEvent,
-    contact_pair: Option<&ContactPair>,
-) -> Option<StaticCollisionEvent> {
-    let mut flags = u8::from(event.started());
-    if event.sensor() {
-        flags |= SENSOR_PAIR;
-    }
-    let mut side = |handle: ColliderHandle, bit: u8| {
-        let data = colliders.get(handle).map(|c| c.user_data).or_else(|| {
-            removed.get(&handle).map(|&data| {
-                flags |= bit;
-                data
-            })
-        });
-        data.map_or((u32::MAX, None), unpack_collider_user_data)
-    };
-    let (ea, ca) = side(event.collider1(), 2);
-    let (eb, cb) = side(event.collider2(), 4);
-    if ea == u32::MAX || eb == u32::MAX {
-        return None;
-    }
-    // Zero for an ended contact, so nothing is left over from an old step. A sensor has no pair.
-    let normal = contact_pair
-        .filter(|_| event.started())
-        .map_or(Vector::ZERO, contact_normal);
-    Some(StaticCollisionEvent {
-        entity_a: ea,
-        entity_b: eb,
-        collider_a_id: ca.unwrap_or(u32::MAX),
-        collider_b_id: cb.unwrap_or(u32::MAX),
-        flags,
-        normal: [normal.x, normal.y],
-    })
-}
-
-impl EventHandler for EventCollector<'_> {
-    fn handle_collision_event(
-        &self,
-        _bodies: &RigidBodySet,
-        colliders: &ColliderSet,
-        event: CollisionEvent,
-        contact_pair: Option<&ContactPair>,
-    ) {
-        let mut guard = self.buf.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(record) = collision_record(colliders, &guard.removed, event, contact_pair) {
-            guard.push_of(event.collider1(), event.collider2(), record);
-        }
-    }
-
-    fn handle_contact_force_event(
-        &self,
-        _dt: f32,
-        _bodies: &RigidBodySet,
-        _colliders: &ColliderSet,
-        _contact_pair: &ContactPair,
-        _total_force_magnitude: f32,
-    ) {
-    }
-
-    fn handle_soft_body_tear_event(&self, _soft_bodies: &SoftBodySet, _event: &SoftBodyTearEvent) {}
-}
 
 /// The latches of `update_as_oneway_platform`, which `hold_face` shares. `BELOW` is for a pair
 /// that passes through: `StepHooks` gives it back as `FORBIDDEN`, so Rapier never reads it.
@@ -318,6 +240,7 @@ impl PhysicsWorld {
         self.update_default_ccd(delta);
         self.integration_params.dt = delta;
         self.collision_events.clear();
+        self.collision_events.top = self.top();
         let up = self.up();
         let hooks = StepHooks {
             passing: passing_segments(
