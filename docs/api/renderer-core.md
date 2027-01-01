@@ -532,7 +532,7 @@ over same-named keys in `extension`.
 The picture of an `AssetRef<'image'>`, for a renderer that draws pixels: `{ source, ready }`.
 
 ```ts check
-import { pictureOf, type Picture } from '@gwenjs/renderer-core'
+import { getPictureName, pictureOf, type Picture } from '@gwenjs/renderer-core'
 import type { AssetRef, GwenPluginEngine } from '@gwenjs/schema'
 
 declare const engine: GwenPluginEngine
@@ -543,11 +543,15 @@ const picture: Picture = pictureOf(engine, ref)
 function draw(): void {
   if (picture.source !== undefined) context.drawImage(picture.source, 0, 0)
 }
+// For a message of your renderer: a `data:` url is named short.
+export function pictureRefused(why: string): string {
+  return `The picture "${getPictureName(ref)}" cannot be drawn: ${why}.`
+}
 ```
 
 - While the file loads, `source` is undefined and `ready` is pending. It is the same object for everybody, and it is filled in place: a renderer reads `source` when it draws and draws nothing until then. There is no placeholder.
 - Two looks, or ten actors, with one url get the same object, so one load. The url is the file: another `key` changes nothing, and each engine has its own pictures. A url already asked comes first, then a load. `pictureOf` never reads the `assets` service: a plugin that preloads pictures calls `pictureOf` too, so there is one object. A picture loaded another way is loaded again by the loader (the cache of the browser may answer).
-- A picture that cannot be loaded rejects `ready` with `RENDERER:IMAGE_LOAD_FAILED`: the url is in the message and the browser error is its `cause`. The engine forgets the url: the next `pictureOf` is a new object and a new request. The old object stays failed. The loader never tries again alone. `ready` stays rejected and is not caught inside: when no renderer handles it, the browser reports it, with the url. A renderer must not swallow it.
+- A picture that cannot be loaded rejects `ready` with `RENDERER:IMAGE_LOAD_FAILED`: the url is in the message and the browser error is its `cause`. The engine forgets the url: the next `pictureOf` is a new object and a new request. The old object stays failed. The loader never tries again alone. `ready` stays rejected and is not caught inside: when no renderer handles it, the browser reports it, with the url. A renderer must not swallow it. A `data:` url is named short in these messages, see `getPictureName(ref)`.
 - The loader holds the engine weakly and opens nothing else, so there is nothing to call when the engine ends. A load that ends after the engine throws nothing. After `engine.stop()`, `pictureOf` throws `CORE:ENGINE_DISPOSED`. The GPU textures belong to each renderer.
 - `source` is always an `HTMLImageElement`, its alpha is not multiplied.
 - A url of another origin is loaded with `crossOrigin = "anonymous"`, else a canvas and WebGL refuse its pixels later. A url of the same origin gets no attribute, so a CSS picture of the same file can use the same cache. The server of the other origin must send `Access-Control-Allow-Origin`, with `*` or the origin of the game. Without it: `RENDERER:IMAGE_LOAD_FAILED`.
@@ -560,6 +564,18 @@ function draw(): void {
 - To repair it, write `width` and `height` in the root of the SVG, not 300 wide nor 150 tall. Or allow the file in `connect-src` and `data:` in `img-src` of your CSP.
 - A url with no extension whose read fails is not refused: it stays as the browser sizes it.
 - A picture with a natural width or height of 0 is refused too: `RENDERER:IMAGE_LOAD_FAILED`, with no `cause`.
+- Known limit: an SVG in UTF-16 with no size is not repaired. It stays 300 by 150, with no message. Save it in UTF-8.
+- Known limit: a `<?xml-stylesheet?>` before the root is lost when the file is repaired. Put the style in the root, or write a size.
+
+### `getPictureName(ref)`
+
+The url of an `AssetRef<'image'>`, short enough for a message of a renderer. The example of `pictureOf` uses it: ``The picture "${getPictureName(ref)}" cannot be drawn.``
+
+- A url that is not `data:` is returned as it is.
+- A `data:` url holds its whole file. It becomes the media type it says, with no parameter, its length, and six hexadecimal digits from all its characters: `data:image/svg+xml (1204 characters, 3f9a1c)`.
+- With no comma, no type, or a type that is not a plain `word/word` of at most 100 characters: `data: (1204 characters, 3f9a1c)`.
+- The same url has the same name at each start and in each browser. It is a name to read, not a key: two urls can have the same six digits.
+- It needs no engine and no DOM, and throws nothing.
 
 ### `forgetPicture(engine, ref)`
 

@@ -255,7 +255,7 @@ Exemple : lisez `screen = engine.inject('screenService')` une fois, gardez un se
 L'image d'un `AssetRef<'image'>`, pour un renderer qui dessine des pixels : `{ source, ready }`.
 
 ```ts check
-import { pictureOf, type Picture } from '@gwenjs/renderer-core'
+import { getPictureName, pictureOf, type Picture } from '@gwenjs/renderer-core'
 import type { AssetRef, GwenPluginEngine } from '@gwenjs/schema'
 
 declare const engine: GwenPluginEngine
@@ -266,11 +266,15 @@ const picture: Picture = pictureOf(engine, ref)
 function draw(): void {
   if (picture.source !== undefined) context.drawImage(picture.source, 0, 0)
 }
+// Pour un message de votre renderer : une url `data:` est nommée en court.
+export function pictureRefused(why: string): string {
+  return `The picture "${getPictureName(ref)}" cannot be drawn: ${why}.`
+}
 ```
 
 - Tant que le fichier charge, `source` est indéfini et `ready` est en attente. C'est le même objet pour tous, rempli sur place : un renderer lit `source` quand il dessine et ne dessine rien avant. Il n'y a pas d'image d'attente.
 - Deux looks, ou dix acteurs, avec une même url reçoivent le même objet, donc un seul chargement. L'url désigne le fichier : une autre `key` ne change rien, et chaque moteur a ses propres images. Une url déjà demandée passe d'abord, puis un chargement. `pictureOf` ne lit jamais le service `assets` : un plugin qui précharge des images appelle aussi `pictureOf`, il n'y a donc qu'un objet. Une image chargée autrement est chargée de nouveau par le chargeur (le cache du navigateur peut répondre).
-- Une image qui ne peut pas être chargée rejette `ready` avec `RENDERER:IMAGE_LOAD_FAILED` : l'url est dans le message et l'erreur du navigateur est sa `cause`. Le moteur oublie l'url : le `pictureOf` suivant est un nouvel objet et une nouvelle requête. L'ancien objet reste en échec. Le chargeur ne réessaie jamais seul. `ready` reste rejetée et n'est pas attrapée à l'intérieur : quand aucun renderer ne la traite, le navigateur la signale, avec l'url. Un renderer ne doit pas l'avaler.
+- Une image qui ne peut pas être chargée rejette `ready` avec `RENDERER:IMAGE_LOAD_FAILED` : l'url est dans le message et l'erreur du navigateur est sa `cause`. Le moteur oublie l'url : le `pictureOf` suivant est un nouvel objet et une nouvelle requête. L'ancien objet reste en échec. Le chargeur ne réessaie jamais seul. `ready` reste rejetée et n'est pas attrapée à l'intérieur : quand aucun renderer ne la traite, le navigateur la signale, avec l'url. Un renderer ne doit pas l'avaler. Une url `data:` est nommée en court dans ces messages, voir `getPictureName(ref)`.
 - Le chargeur tient le moteur faiblement et n'ouvre rien d'autre : il n'y a rien à appeler à la fin du moteur. Un chargement qui finit après le moteur ne lève rien. Après `engine.stop()`, `pictureOf` lève `CORE:ENGINE_DISPOSED`. Les textures GPU appartiennent à chaque renderer.
 - `source` est toujours un `HTMLImageElement`, son alpha n'est pas multiplié.
 - Une url d'une autre origine est chargée avec `crossOrigin = "anonymous"`, sinon un canvas et WebGL refuseraient ensuite ses pixels. Une url de la même origine ne reçoit aucun attribut : une image CSS du même fichier peut utiliser le même cache. Le serveur de l'autre origine doit envoyer `Access-Control-Allow-Origin`, avec `*` ou l'origine du jeu. Sans lui : `RENDERER:IMAGE_LOAD_FAILED`.
@@ -283,6 +287,18 @@ function draw(): void {
 - Pour le réparer, écrivez `width` et `height` dans la racine du SVG, ni 300 de large ni 150 de haut. Ou autorisez le fichier dans `connect-src` et `data:` dans `img-src` de votre CSP.
 - Une url sans extension dont la lecture échoue n'est pas refusée : elle reste à la taille que lui donne le navigateur.
 - Une image de largeur ou de hauteur naturelle 0 est refusée aussi : `RENDERER:IMAGE_LOAD_FAILED`, sans `cause`.
+- Limite connue : un SVG en UTF-16 sans taille n'est pas réparé. Il reste à 300 sur 150, sans message. Enregistrez-le en UTF-8.
+- Limite connue : un `<?xml-stylesheet?>` avant la racine est perdu quand le fichier est réparé. Mettez le style dans la racine, ou écrivez une taille.
+
+## `getPictureName(ref)`
+
+L'url d'un `AssetRef<'image'>`, assez courte pour le message d'un renderer. L'exemple de `pictureOf` l'utilise : ``The picture "${getPictureName(ref)}" cannot be drawn.``
+
+- Une url qui n'est pas `data:` est rendue telle quelle.
+- Une url `data:` contient tout son fichier. Elle devient le type de média qu'elle dit, sans paramètre, sa longueur, et six chiffres hexadécimaux tirés de tous ses caractères : `data:image/svg+xml (1204 characters, 3f9a1c)`.
+- Sans virgule, sans type, ou avec un type qui n'est pas un simple `word/word` d'au plus 100 caractères : `data: (1204 characters, 3f9a1c)`.
+- La même url a le même nom à chaque démarrage et dans chaque navigateur. C'est un nom à lire, pas une clé : deux urls peuvent avoir les mêmes six chiffres.
+- Il ne demande ni moteur ni DOM, et ne lève rien.
 
 ## `forgetPicture(engine, ref)`
 

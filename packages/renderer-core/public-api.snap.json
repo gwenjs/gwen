@@ -23,6 +23,7 @@
       "createCanvasBox",
       "defineRendererService",
       "forgetPicture",
+      "getPictureName",
       "indexedDbStorage",
       "pictureOf",
       "readCameraPose",
