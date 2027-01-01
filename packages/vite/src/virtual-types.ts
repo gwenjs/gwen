@@ -12,7 +12,7 @@ export function engineEntryDeclarations(): string {
 }
 
 /** The entries schema declares. A key added to `GwenContractEntries` is a type error here. */
-const CONTRACT_ENTRIES = { visual: true, hud: true } satisfies Record<
+const CONTRACT_ENTRIES = { visual: true, hud: true, backdrop: true } satisfies Record<
   keyof GwenContractEntries,
   true
 >;

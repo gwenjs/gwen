@@ -7,7 +7,10 @@
 import type { GwenContractEntries } from "@gwenjs/schema";
 
 /** The entries schema declares. A key added to `GwenContractEntries` is a type error here. */
-const KNOWN_ENTRIES = { visual: true, hud: true } satisfies Record<keyof GwenContractEntries, true>;
+const KNOWN_ENTRIES = { visual: true, hud: true, backdrop: true } satisfies Record<
+  keyof GwenContractEntries,
+  true
+>;
 
 /** A game resolves `@gwenjs/app`, not `@gwenjs/schema` (strict pnpm). */
 function entryBlock(entry: string): string {

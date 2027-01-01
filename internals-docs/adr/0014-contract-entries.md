@@ -12,6 +12,7 @@ A contract entry is an id `#gwen/<entry>` that a package imports without naming 
 |---|---|
 | `#gwen/visual` | Looks that follow an actor: boxes and pictures |
 | `#gwen/hud` | Text fixed on the screen |
+| `#gwen/backdrop` | Maps of tiles and scenery behind or in front of the looks, with parallax |
 
 A package adds its own entry by declaration merging.
 

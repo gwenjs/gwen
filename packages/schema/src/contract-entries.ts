@@ -4,6 +4,7 @@
  *
  * @module
  */
+import type { BackdropEntry } from "./backdrop.js";
 import type { HudEntry, VisualEntry } from "./visual.js";
 
 /**
@@ -14,6 +15,7 @@ import type { HudEntry, VisualEntry } from "./visual.js";
 export interface GwenContractEntries {
   visual: VisualEntry;
   hud: HudEntry;
+  backdrop: BackdropEntry;
 }
 
 /**
