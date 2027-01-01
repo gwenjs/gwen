@@ -23,6 +23,8 @@ export interface Game {
   readonly move: () => void;
   /** One step of the game. No display frame is drawn. */
   readonly step: () => Promise<void>;
+  /** The game leaves the scene of the page for another one. */
+  readonly leave: () => Promise<void>;
   /** The display frames that are asked for, and those they ask for. */
   readonly draw: () => Promise<void>;
 }
@@ -57,7 +59,15 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
   try {
     await engine.use(RenderHostPlugin());
     const Main = defineScene("backdrop-main", page.backdropPage(backdrop));
-    await startScenes(engine, (registry) => registry.register(Main), Main.sceneName);
+    const Other = defineScene("backdrop-other", () => {});
+    await startScenes(
+      engine,
+      (registry) => {
+        registry.register(Main);
+        registry.register(Other);
+      },
+      Main.sceneName,
+    );
     const show = globalThis.__gwenBackdrop;
     expect(show, "the page takes steps").toBeDefined();
     if (!show) return;
@@ -83,6 +93,11 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
         await setImmediate();
         await engine.advance(1 / 60);
         await setImmediate();
+      },
+      async leave() {
+        const left = engine.inject("scenes").replace(Other.sceneName);
+        await engine.advance(1 / 60);
+        await left;
       },
       async draw() {
         for (let round = 0; round < 4; round++) {
