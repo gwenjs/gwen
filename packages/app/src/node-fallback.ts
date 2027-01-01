@@ -28,6 +28,8 @@ const node: { registerHooks?: Function; stripTypeScriptTypes?: Function } & obje
 /** One read by Node: what it loaded outside `node_modules`, and whether the hook spoke. */
 export interface Read {
   readonly files: Map<string, number | undefined>;
+  /** The addresses of the framework asked during the read: their text is never read. */
+  readonly framework: Set<string>;
   spoke: boolean;
 }
 
@@ -77,10 +79,18 @@ function refuses(source: string): boolean {
 
 function register(reads: Set<Read>): void {
   const spoke = () => reads.forEach((read) => (read.spoke = true));
+  /** Marks what `@gwenjs/` names, and what a marked file names by a relative path. */
+  const mark = (found: { url: string }, specifier: string, parent = ""): { url: string } => {
+    for (const { framework } of reads) {
+      const inside = specifier.startsWith(".") && framework.has(parent);
+      if (inside || specifier.startsWith("@gwenjs/")) framework.add(found.url);
+    }
+    return found;
+  };
   const hooks: Hooks = {
     resolve(specifier, context, next) {
       try {
-        return next(specifier, context);
+        return mark(next(specifier, context), specifier, context.parentURL);
       } catch (first) {
         const { parentURL } = context;
         if (!MISS.test(codeOf(first))) throw first;
@@ -88,7 +98,7 @@ function register(reads: Set<Read>): void {
         const found = standsFor(specifier, parentURL);
         if (found === undefined) throw first;
         spoke();
-        return next(found, context);
+        return mark(next(found, context), specifier, parentURL);
       }
     },
     load(url, context, next) {
