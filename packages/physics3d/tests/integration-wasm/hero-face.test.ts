@@ -12,11 +12,13 @@ import {
   useEntityId,
   useTransform3D,
 } from "#gwen/actor";
+import { onUpdate } from "#gwen/system";
 import { setEntityDormant } from "@gwenjs/core/testing";
 import { defineCollisions } from "@gwenjs/physics-core";
 import type { EntityId, TransformSample3D } from "@gwenjs/schema";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
+import { useKinematicBody } from "../../src/composables/use-kinematic-body";
 import {
   useCharacterController,
   type UseCharacterControllerHandle,
@@ -332,6 +334,52 @@ describe("hero.face 3D", () => {
     third.physics.setBodyState(moved, { position: { x: 20, y: 0, z: 0 } });
     await third.advance(1);
     looks(third, last, PLUS_X, "the wall gone");
+  });
+
+  it("a hero on a moving lift turns at once", async () => {
+    // Down faster than the skin per step, and up: the lift is a solid the hero stands on.
+    for (const speed of [-2, -3, 2]) {
+      const world = await openActorWorld(0);
+      let rising = 0;
+      let lift: EntityId | undefined;
+      await world.spawn(() => {
+        lift = useEntityId();
+        const body = useKinematicBody();
+        useBoxCollider({ w: 4, h: 0.5, d: 4 });
+        onUpdate(() => body.setVelocity(0, rising, 0));
+      });
+      // The box rests on the top of the lift, by the skin.
+      const made = await spawnHero(world, { at: [0, 0.77, 0], collider: longBox });
+      const ride = async (steps: number) => {
+        for (let step = 0; step < steps; step += 1) {
+          made.hero.move({ x: 0, y: -3, z: 0 }, DT);
+          await world.advance(1);
+        }
+      };
+      await ride(3);
+      rising = speed;
+      await ride(20);
+      expect(made.hero.groundEntity, `lift ${speed}`).toBe(lift);
+      face(made.hero, 1, 0);
+      await ride(1);
+      looks(world, made, PLUS_X, `lift ${speed}`);
+    }
+  });
+
+  it("of two heroes that turn into each other, one waits", async () => {
+    // Apart as they look now, and 0.8 into each other if both turned.
+    const world = await openActorWorld(0);
+    const left = await spawnHero(world, { at: [-0.6, 0, 0], collider: longBox });
+    const right = await spawnHero(world, { at: [0.6, 0, 0], collider: longBox });
+    await world.advance(1);
+    face(left.hero, 1, 0);
+    face(right.hero, 1, 0);
+    const turnedHeroes = () =>
+      [left, right].filter((made) => Math.abs(turned(world, made.id)[0] ?? 0) > 0.5).length;
+    await world.advance(1);
+    expect(turnedHeroes(), "in the step of the wish").toBe(1);
+    await world.advance(5);
+    expect(turnedHeroes(), "later").toBe(1);
   });
 
   it("only new solids hold a turn", async () => {
