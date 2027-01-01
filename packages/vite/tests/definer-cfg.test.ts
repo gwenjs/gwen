@@ -2,7 +2,7 @@
  * The `definers` of the modules of a game, through `gwen()` (#2068): a real `gwen.config.ts`, a
  * real dev server and a real `vite build`. A definer that is surely wrong stops both.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { createLogger, type Plugin, type UserConfig, type ViteDevServer } from "vite";
@@ -42,6 +42,15 @@ function wrongCallIssue(module: string) {
     received: expect.stringContaining('"acme-kit" does not export "defineNope". It exports '),
     owner: module,
   };
+}
+
+const CONFIG_FILES = ["gwen.config.mjs", "gwen.config.ts"] as const;
+
+/** A game whose only config file, `file`, declares the wrong definer `nope`. */
+function wrongGame(file: (typeof CONFIG_FILES)[number]): string {
+  const root = openGame({ ...PLAIN, [file]: configOf({ game: [nope] }) });
+  if (file !== "gwen.config.ts") rmSync(join(root, "gwen.config.ts"));
+  return root;
 }
 
 const servers: ViteDevServer[] = [];
@@ -161,6 +170,29 @@ describe("definers of a game", { timeout: TIMEOUT }, () => {
     expect(build.code).toBe("APP:CONFIG_INVALID");
     expect(dev).toMatchObject({ code: "APP:CONFIG_INVALID", issues: [wrongCallIssue("game")] });
     expect(dev).toHaveProperty("message", expect.stringContaining(wrongCall("game")));
+  });
+
+  it("a build names the config file of the game", async () => {
+    for (const file of CONFIG_FILES) {
+      const root = wrongGame(file);
+
+      const build = await buildOf(root);
+
+      expect(build.message).toContain(`Invalid gwen.config (${join(root, file)}):`);
+      expect(build.message).toContain(wrongCall("game"));
+    }
+  });
+
+  it("the start of dev names the config file of the game", async () => {
+    for (const file of CONFIG_FILES) {
+      const root = wrongGame(file);
+
+      const dev = await startOf(root);
+
+      const head = `Invalid gwen.config (${join(root, file)}):`;
+      expect(dev).toHaveProperty("message", expect.stringContaining(head));
+      expect(dev).toHaveProperty("issues", [wrongCallIssue("game")]);
+    }
   });
 
   it("all wrong ones in one error", async () => {

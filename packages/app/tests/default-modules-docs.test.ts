@@ -58,15 +58,29 @@ const read = (file: string): string =>
 
 /** The lines of `vite/src/index.ts` that the custom module pages cite, with what each one holds. */
 const INDEX_CITES: ReadonlyMap<number, string> = new Map([
-  [286, "swap.take(() => (projectRoot = viteRoot = loading));"],
-  [476, 'match: (file) => path.resolve(file) === path.resolve(projectRoot, "gwen.config.ts"),'],
-  [477, "code: ViteErrorCodes.HMR_CONFIG_CHANGED,"],
-  [485, 'return underDir(path.resolve(projectRoot, dir ?? "src/modules"), file);'],
-  [487, "code: ViteErrorCodes.HMR_MODULE_CHANGED,"],
+  [287, "swap.take(() => (projectRoot = viteRoot = loading));"],
+  [477, 'match: (file) => path.resolve(file) === path.resolve(projectRoot, "gwen.config.ts"),'],
+  [478, "code: ViteErrorCodes.HMR_CONFIG_CHANGED,"],
+  [486, 'return underDir(path.resolve(projectRoot, dir ?? "src/modules"), file);'],
+  [488, "code: ViteErrorCodes.HMR_MODULE_CHANGED,"],
 ]);
 
+/** The `app.ts` cites of the engine guide, in page order, each with the lines it names. */
+const APP_CITES: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ["270", ["* 2. Deep-merges user options with module defaults (user values win)."]],
+  [
+    "330-332",
+    [
+      "if (config.vite) {",
+      "this._viteConfigExtenders.push(() => config.vite as Partial<ViteUserConfig>); // boundary: the user vite config is an untyped record in GwenUserConfig",
+      "}",
+    ],
+  ],
+  ["436", ["* The user `vite` key is already the last extender (`setupModules`)."]],
+];
+
 describe("contract entries in the docs", () => {
-  it("pages cite the watch codes", () => {
+  it("pages cite the watch lines of vite", () => {
     const source = read("packages/vite/src/index.ts").split("\n");
     for (const file of ["docs/kit/custom-module.md", "docs/fr/kit/custom-module.md"]) {
       const cites = [...read(file).matchAll(/packages\/vite\/src\/index\.ts:(\d+)/g)].map((m) =>
@@ -77,6 +91,26 @@ describe("contract entries in the docs", () => {
         expect(source[line - 1]?.trim(), `${file} cites ${line}`).toBe(INDEX_CITES.get(line));
       }
     }
+  });
+
+  it("the engine guide cites the lines it names", () => {
+    const app = read("packages/app/src/app.ts").split("\n");
+    const vite = read("packages/vite/src/index.ts").split("\n");
+    for (const file of ["docs/essentials/engine.md", "docs/fr/essentials/engine.md"]) {
+      const page = read(file);
+      const cites = [...page.matchAll(/packages\/app\/src\/app\.ts:([\d-]+)/g)].map((m) => m[1]);
+      expect(cites, file).toEqual(APP_CITES.map(([range]) => range));
+      expect(page, file).toContain("`packages/vite/src/index.ts:287-324`");
+    }
+    for (const [range, lines] of APP_CITES) {
+      const [first = 0, last = first] = range.split("-").map(Number);
+      expect(
+        app.slice(first - 1, last).map((line) => line.trim()),
+        `app.ts:${range}`,
+      ).toEqual(lines);
+    }
+    expect(vite[286]?.trim()).toBe("swap.take(() => (projectRoot = viteRoot = loading));");
+    expect(vite[323]?.trim()).toBe("},");
   });
 
   it("pages document entries", () => {

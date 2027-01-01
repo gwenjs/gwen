@@ -173,6 +173,54 @@ describe("line citations of the reload pages", () => {
   );
 });
 
+/** Per section of the error pages: its `index.ts` cites in page order, with the text of each line. */
+const ERROR_CITES = [
+  [
+    "vite-hmr-scene-set-changed",
+    [
+      [362, "_sceneState = sceneStateOf(scenes, _resolved?.mainScene, true);"],
+      [461, "queueReload(devServer, {"],
+      [157, 'if (parts.length === 0) parts.push("a scene changed its export");'],
+      [150, "if (added.length === 0 && removed.length === 0 && before?.main !== after.main) {"],
+    ],
+  ],
+  ["vite-hmr-module-changed", [[482, "watchRestart(devServer, {"]]],
+  ["vite-hmr-config-changed", [[476, "watchRestart(devServer, {"]]],
+] as const;
+
+describe("line citations of the dev server codes", () => {
+  it("both error pages cite the scene set and restart lines", () => {
+    const source = pageText("packages/vite/src/index.ts").split("\n");
+    for (const file of BOTH("api/errors.md")) {
+      const page = pageText(file);
+      for (const [anchor, cites] of ERROR_CITES) {
+        const found = sectionOf(page, anchor).matchAll(/packages\/vite\/src\/index\.ts:(\d+)/g);
+        expect(
+          [...found].map((match) => Number(match[1])),
+          `${file} ${anchor}`,
+        ).toEqual(cites.map(([line]) => line));
+        for (const [line, text] of cites) expect(source[line - 1]?.trim(), `${line}`).toBe(text);
+      }
+    }
+  });
+
+  it("both build pipeline pages cite the variant guard lines", () => {
+    const source = pageText("packages/vite/src/index.ts").split("\n");
+    for (const file of BOTH("advanced/build-pipeline.md")) {
+      expect(pageText(file), file).toContain("`packages/vite/src/index.ts:236-242`");
+    }
+    expect(source.slice(235, 242).map((line) => line.trim())).toEqual([
+      "pipeline.api.register(",
+      "createVariantGuard({",
+      "root,",
+      "variant: gwenConfig.engine.variant,",
+      "...installedBy(gwenConfig, app, APP_PACKAGE_JSON, () => _underVitest),",
+      "}),",
+      ");",
+    ]);
+  });
+});
+
 const SWAP_ANCHORS = ["vite-hmr-extension-api-mismatch", "vite-hmr-plugin-swap-failed"] as const;
 
 const SWAP_CODES = [
