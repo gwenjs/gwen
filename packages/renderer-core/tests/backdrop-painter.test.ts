@@ -534,6 +534,7 @@ const noCanvas = (words: string): unknown =>
     name: "GwenError",
     code: "RENDERER:CANVAS_UNAVAILABLE",
     message: expect.stringContaining(words),
+    hint: __GWEN_DEV__ ? expect.stringContaining("smaller canvases") : undefined,
   });
 
 /** From now on, the browser gives no context to a canvas that has none yet. */
