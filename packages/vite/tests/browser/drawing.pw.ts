@@ -38,6 +38,7 @@ const CASES = [
   "size-side",
   "size-repeat",
   "size-set",
+  "picture-svg",
   "pool-no-transform",
   "modal-pool-no-transform",
   "woke",
@@ -209,8 +210,13 @@ test("the pictures pass", async ({ browser }) => {
   expect(await check(browser, { errors })).toEqual([]);
   expect(await check(browser, { density: 2, errors })).toEqual([]);
   expect(errors).toEqual([]);
-  expect(PICTURES).toHaveLength(23);
+  expect(PICTURES).toHaveLength(24);
   await fails(browser, "no-picture", ...PICTURES);
+});
+
+test("an SVG loaded by a plain Image", async ({ browser }) => {
+  // The browser sizes it 300 by 150: its texels are not where the sheet has them.
+  await fails(browser, "svg-plain", "picture-svg");
 });
 
 test("planted picture faults", async ({ browser }) => {
@@ -222,6 +228,7 @@ test("planted picture faults", async ({ browser }) => {
       "size-none",
       "size-side",
       "size-set",
+      "picture-svg",
       "picture-frame-repeat",
       "picture-late-frame",
     ],
@@ -254,8 +261,9 @@ test("a picture painted wrong", async ({ browser }) => {
   await fails(browser, "flip-x", "picture-flip-x", "picture-anchor");
   await fails(browser, "flip-y", "picture-flip-y", "picture-anchor");
   await fails(browser, "picture-tint", "picture-tint", "tint-turned", "picture-late-tint");
-  await fails(browser, "picture-repeat", "picture-repeat", "size-repeat", "picture-frame-repeat");
-  await fails(browser, "picture-anchor", "picture-anchor");
+  const repeated = ["picture-repeat", "size-repeat", "picture-svg", "picture-frame-repeat"];
+  await fails(browser, "picture-repeat", ...repeated);
+  await fails(browser, "picture-anchor", "picture-anchor", "picture-svg");
 });
 
 test("a smooth picture drawn wrong", async ({ browser }) => {
