@@ -174,3 +174,105 @@ fn a_hero_held_by_a_stopped_door_is_not_pushed_into_a_wall() -> Checked {
     }
     Ok(())
 }
+
+/// A hero of each round shape, thrown at the face of a ledge of `height`, its feet `under` its top
+/// there: from then on they only go down. `rise` is their vertical speed at the start, and they
+/// fall with `pull`.
+fn thrown(
+    (height, under, step): (f32, f32, f32),
+    (rise, pull, hz): (f32, f32, f32),
+) -> Checked<Vec<(Hero, Vector)>> {
+    let mut ends = Vec::new();
+    for hero in ROUND {
+        let mut world = PhysicsWorld3D::new(0.0, -9.81, 0.0);
+        // The ledge stands on nothing: its face is at x = 1, its top at `height`.
+        solid(&mut world, block(3.0, height / 2.0, 2.0, height / 2.0));
+        // Where the feet are when the side of the hero reaches the face.
+        let reached = height - under;
+        let time = if pull > 0.0 { rise / pull } else { 0.0 };
+        let feet = reached - rise * time / 2.0;
+        // The centre is this far over the feet: the rest height, less the skin of 0.02.
+        let (x, y) = (1.0 - R - 0.01 - 3.0 * time, feet + hero.rest() - 0.02);
+        hero_with(&mut world, (x, y), (step, 0.2), vec![hero.shape()])?;
+        let (dt, mut vy) = (1.0 / hz, rise);
+        for _ in 0..(0.5 * hz + time * hz) as usize {
+            let before = pos(&world, 0).y;
+            world.character_controller_move(0, 3.0, vy, 0.0, dt)?;
+            world.step(dt)?;
+            let after = pos(&world, 0).y;
+            // No lift: a hero whose speed is not up never goes up.
+            holds(
+                vy > 0.0 || after < before + 0.001,
+                (hero, hz, before, after),
+            );
+            vy -= pull * dt;
+        }
+        ends.push((hero, pos(&world, 0)));
+    }
+    Ok(ends)
+}
+
+#[test]
+fn a_hero_who_falls_beside_a_ledge_is_not_lifted_onto_it() -> Checked {
+    for step in [0.0, 0.35] {
+        for under in [0.15, 0.25, 0.29] {
+            for vy in [-0.5, -3.0] {
+                for hz in [30.0, 60.0, 144.0, 480.0] {
+                    for (hero, at) in thrown((3.0, under, step), (vy, 0.0, hz))? {
+                        holds(at.x < 1.0, (hero, step, under, vy, hz, at));
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_jump_that_stops_under_a_ledge_does_not_land_on_it() -> Checked {
+    for hz in [30.0, 60.0, 144.0] {
+        for (hero, at) in thrown((1.0, 0.28, 0.1), (3.75, 9.81, hz))? {
+            holds(at.x < 1.0, (hero, hz, at));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_compound_of_two_balls_does_not_float_over_a_ridge_between_them() -> Checked {
+    // Neither ball touches the ridge: it is 0.2 m wide, and they are 0.3 m apart.
+    for height in [0.15, 0.25] {
+        let mut world = PhysicsWorld3D::new(0.0, -9.81, 0.0);
+        solid(
+            &mut world,
+            ColliderBuilder::cuboid(20.0, 0.5, 20.0).translation(Vector::Y * -0.5),
+        );
+        let mut points = Vec::new();
+        for (x, y) in [(-0.1, 0.0), (-0.1, height), (0.1, height), (0.1, 0.0)] {
+            points.extend([Vector::new(x, y, -5.0), Vector::new(x, y, 5.0)]);
+        }
+        let quads = [0, 2, 4].map(|a: u32| [[a, a + 1, a + 2], [a + 2, a + 1, a + 3]]);
+        let mesh = ColliderBuilder::trimesh(points, quads.concat());
+        solid(
+            &mut world,
+            mesh.map_err(|_| Physics3DError::InvalidCollider {
+                reason: InvalidColliderReason::UnknownShapeKind,
+            })?,
+        );
+        let ball = |x| {
+            let at = Pose::from_translation(Vector::X * x);
+            (at, SharedShape::ball(0.3))
+        };
+        let shape = ColliderBuilder::compound(vec![ball(-0.45), ball(0.45)]);
+        hero_with(&mut world, (0.0, 0.32), (0.35, 0.2), vec![shape])?;
+        for frame in 0..120 {
+            let along = if frame < 60 { 0.0 } else { 1.0 };
+            world.character_controller_move(0, 0.0, -3.0, along, DT)?;
+            world.step(DT)?;
+            let y = pos(&world, 0).y;
+            holds((y - 0.32).abs() < 0.005, (height, frame, y));
+            holds(world.cc_state[0] == 1.0, (height, frame));
+        }
+    }
+    Ok(())
+}
