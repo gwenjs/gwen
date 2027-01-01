@@ -42,7 +42,8 @@ function returned(witness: Witness): void {
     try {
       watch.onEmptied();
     } catch (error) {
-      reportError(error);
+      // An old browser has no `reportError`.
+      (typeof reportError === "function" ? reportError : console.error)(error);
     }
   }
   telling = false;
@@ -99,7 +100,7 @@ function webglWitness(canvas: HTMLCanvasElement): Witness | undefined {
  * one returns, as the new one can push out the context of a 3D game. Call it when a canvas is kept.
  */
 export function keepWitness(): void {
-  const last = witnesses.at(-1);
+  const last = witnesses[witnesses.length - 1];
   if (last && (!last.lost || remade)) return;
   if (typeof CanvasRenderingContext2D === "undefined") return;
   const canvas = document.createElement("canvas");

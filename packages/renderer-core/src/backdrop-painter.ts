@@ -126,9 +126,12 @@ export function createBackdropPainter(onEmptied?: () => void): BackdropPainter {
   /** For each picture of the scenery that holds a canvas and is not freed: forgets this canvas. */
   const copied = new Set<() => void>();
   let watch: CanvasWatch | undefined;
+  /** The picture of the last signal. One drawn picture later, it says what is kept again. */
+  let emptiedAt = Number.NaN;
 
   /** The browser emptied them all. A lost canvas is not drawn on again: WebKit paints it wrong. */
   const emptied = (): void => {
+    emptiedAt = picture;
     for (const chunk of chunks) chunk.drop();
     release();
     for (const forget of copied) forget();
@@ -273,7 +276,7 @@ export function createBackdropPainter(onEmptied?: () => void): BackdropPainter {
         release();
         given = true;
       }
-      if (given) unkeep();
+      if (given || picture === emptiedAt + 1) unkeep();
       picture += 1;
     },
     sort: (backdrops) =>
