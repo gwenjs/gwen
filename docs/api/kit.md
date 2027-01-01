@@ -285,6 +285,8 @@ export const definition: Equal<GwenModuleDefinition<Options>, EngineDefinition<O
 
 `constantCalls` lists the calls of the module that take constant data, see [`GwenConstantCall`](./schema#constant-calls). It is data, read without running `setup`. A wrong entry, or a name used twice, is an `APP:CONFIG_INVALID` issue with its path, for example `<module>.constantCalls.0.argument`. `GwenApp.constantCalls` lists the rules. `@gwenjs/vite` runs `check` while the game builds: see [Constant Calls](../kit/constant-calls).
 
+`definers` lists the functions of the module's package that make what a function of GWEN makes, see [`GwenDefiner`](./schema#definers): `gwen()` gives `definers` to the build.
+
 #### GwenKit
 
 The build-time API passed to `setup()`:

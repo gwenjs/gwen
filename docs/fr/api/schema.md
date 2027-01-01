@@ -152,7 +152,9 @@ Un module dit dans `constantCalls` qu'un appel de son paquet prend des données 
 
 Un module dit dans `definers` qu'une fonction de son paquet fabrique ce que fabrique une fonction de GWEN. `GwenDefiner` est un type, exporté par `@gwenjs/schema` et `@gwenjs/kit/module`.
 
-`gwen()` ne lit pas encore `definers` : en déclarer une ne change rien au build. `GwenApp.definers` les liste. Une entrée fausse, ou le même couple `call` et `from` deux fois, est un problème `APP:CONFIG_INVALID` avec son chemin, par exemple `<module>.definers.0.makes`. `from` ne nomme jamais GWEN : une dépendance `@gwenjs/` de `@gwenjs/app`, avec tout sous-chemin, `#gwen` et `#gwen/<x>` sont refusés.
+`gwen()` donne `definers` au build : un appel d'une fonction déclarée est lu comme l'appel de GWEN qu'il remplace. `GwenApp.definers` les liste. Une entrée fausse, ou le même couple `call` et `from` deux fois, est un problème `APP:CONFIG_INVALID` avec son chemin, par exemple `<module>.definers.0.makes`. `from` ne nomme jamais GWEN : une dépendance `@gwenjs/` de `@gwenjs/app`, avec tout sous-chemin, `#gwen` et `#gwen/<x>` sont refusés.
+
+`vite build` et le démarrage du serveur de développement s'arrêtent aussi sur une fonction déclarée à coup sûr fausse, avec `APP:CONFIG_INVALID` : `from` ne se résout pas (`<module>.definers.0.from`), ou n'exporte pas `call` (`<module>.definers.0.call`). Une seule erreur les contient toutes. Un `from` qui se résout sous `node_modules` n'est pas lu, et un module apporté par un autre peut avoir un `from` que le jeu ne voit pas.
 
 ### GwenDefiner
 

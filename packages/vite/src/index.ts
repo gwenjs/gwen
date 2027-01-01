@@ -19,6 +19,7 @@ import {
   gwenWasmModulesDtsPlugin,
 } from "./plugins/index.js";
 import { withDebug, type GwenDebugOption } from "./debug-option.js";
+import { definerCheckPlugin, scanOptions } from "./definer-check.js";
 import { entryModuleId, GWEN_ENTRY_ID, withEntryTag } from "./entry-tag.js";
 import { ViteErrorCodes } from "./errors.generated.js";
 import { atGameRoot, gameFolder, movedRootPlugin, type GameRootApi } from "./game-root.js";
@@ -86,7 +87,6 @@ export interface GwenPluginOptions extends GwenDebugOption, RootOption {
 }
 
 // ── Virtual module IDs ────────────────────────────────────────────────────────
-
 const VIRTUAL_MANIFEST_ID = "virtual:gwen-manifest";
 const RESOLVED_VIRTUAL_MANIFEST = "\0" + VIRTUAL_MANIFEST_ID;
 
@@ -210,7 +210,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
   /** The scenes of the game, each with its address for the root of Vite. */
   function readScenes(): SceneInfo[] {
-    return scanScenes(projectRoot, { autoImports: _sharedAutoImports }).map((scene) => ({
+    return scanScenes(projectRoot, scanOptions(_sharedAutoImports, _app)).map((scene) => ({
       ...scene,
       relPath: fileAddress(path.join(projectRoot, scene.relPath), viteRoot),
     }));
@@ -258,7 +258,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       _sceneState = undefined;
       localPluginsScan.dir = gwenConfig.localPluginsDir ?? "src/plugins";
       _sharedAutoImports.splice(0, _sharedAutoImports.length, ...app.autoImports);
-      pipeline.reconfigure(optimizerSetup(optimizer));
+      pipeline.reconfigure({ ...optimizerSetup(optimizer), definers: app.definers });
     });
   }
 
@@ -587,7 +587,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     undefined,
     () => _next?.app.features.list(),
     () => loading,
-    undefined,
+    () => _next?.app.definers,
     () => _next?.rooted.config.engine.debug,
   );
 
@@ -612,7 +612,8 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     ),
     ...gwenReleasePlugins(),
     heldStart(gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }), swap),
-    gwenHooksPlugin({ autoImports: _sharedAutoImports }),
+    heldStart(gwenHooksPlugin({ autoImports: _sharedAutoImports }), swap),
+    definerCheckPlugin(() => _next?.app, mainPlugin.api.gameRoot),
     gwenLocalPluginsPlugin(localPluginsScan),
     heldStart(
       gwenWasmModulesDtsPlugin({
