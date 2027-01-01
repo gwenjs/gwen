@@ -19,7 +19,11 @@ const CHILD = fileURLToPath(new URL("fixtures/node-fallback/load.mjs", import.me
 /** The old versions of Node. On one of them, only the old side can be played. */
 const OLD = "<22.22.3 || >=24.0.0 <24.11.1 || 25.0";
 const REAL_OLD = satisfies(process.versions.node, OLD);
-const NOT_PLAYED = `not played: Node ${process.versions.node} is old`;
+const NO_GOOD = `not played: Node ${process.versions.node} is old`;
+/** From these, Node calls `load` before the microtask an old Node needs: none can be played there. */
+const EAGER = ">=24.12.0 <25.0.0 || >=25.2.0";
+const REAL_EAGER = satisfies(process.versions.node, EAGER);
+const NO_OLD = `not played: Node ${process.versions.node} calls load before a microtask`;
 
 const bases: string[] = [];
 
@@ -82,23 +86,29 @@ async function child(
 const onGood = async (
   job: Readonly<Record<string, unknown>>,
   more?: Readonly<Record<string, string>>,
-): Promise<unknown> => (REAL_OLD ? NOT_PLAYED : child(job, more));
+): Promise<unknown> => (REAL_OLD ? NO_GOOD : child(job, more));
 
-/** `job` on the two sides at once: `old` plays an old Node, `good` runs on this one. */
+/** `job` on an old Node, which this one plays when it is not old itself. */
+const onOld = async (
+  job: Readonly<Record<string, unknown>>,
+  more?: Readonly<Record<string, string>>,
+): Promise<unknown> => (REAL_EAGER ? NO_OLD : child({ ...job, old: true }, more));
+
+/** `job` on the two sides at once. */
 async function sides(
   job: Readonly<Record<string, unknown>>,
   more?: Readonly<Record<string, string>>,
 ): Promise<{ old: unknown; good: unknown }> {
-  const [old, good] = await Promise.all([child({ ...job, old: true }, more), onGood(job, more)]);
+  const [old, good] = await Promise.all([onOld(job, more), onGood(job, more)]);
   return { old, good };
 }
 
 /** A good Node: one `load` hook, the same for the whole process. */
-const kept = (got: unknown): unknown => (REAL_OLD ? NOT_PLAYED : { got, left: 1, registered: 1 });
+const kept = (got: unknown): unknown => (REAL_OLD ? NO_GOOD : { got, left: 1, registered: 1 });
 
 /** What the two sides give: `got` with no `load` hook left, `good` with the one that stays. */
 const right = (got: unknown, good: unknown = got) => ({
-  old: { got, left: 0, registered: expect.any(Number) },
+  old: REAL_EAGER ? NO_OLD : { got, left: 0, registered: expect.any(Number) },
   good: kept(good),
 });
 
