@@ -38,7 +38,8 @@ impl PhysicsWorld3D {
     }
 
     /// Before the pipeline: gives each wish that fits to the next pose of its body, place kept.
-    /// Every look is at where the others are now, so the order of the heroes does not count.
+    /// A look is at where the others go at this step: of two heroes that would turn into each
+    /// other, one turns and the other waits.
     pub(super) fn turn_characters(&mut self) {
         let PhysicsWorld3D {
             cc_controllers,
@@ -66,9 +67,10 @@ impl PhysicsWorld3D {
 }
 
 /// Says whether the hull of `handle`, turned to `facing` at the next place of its body, overlaps
-/// no static or kinematic solid that the hull does not overlap where it is. Sensors, dynamic
-/// bodies and excluded groups do not count. Every collider of the world is looked at, not the
-/// broad phase: that one does not know a wall made or moved since the last step.
+/// no static or kinematic solid, at its next place too, that the hull does not overlap where both
+/// are now. A lift that has its hero on it then holds no turn. Sensors, dynamic bodies and
+/// excluded groups do not count. Every collider of the world is looked at, not the broad phase:
+/// that one does not know a wall made or moved since the last step.
 fn fits(
     bodies: &RigidBodySet,
     colliders: &ColliderSet,
@@ -106,14 +108,14 @@ fn fits(
             return false;
         }
         // From the body: the collider of a body that was moved follows at the step only.
-        let at = parent
-            .zip(collider.position_wrt_parent())
-            .map_or(*collider.position(), |(body, local)| {
-                body.position() * local
-            });
+        let held = parent.zip(collider.position_wrt_parent());
+        let alone = *collider.position();
+        let here = held.map_or(alone, |(body, local)| body.position() * local);
+        // The hero is looked at where it goes, so the others are too.
+        let there = held.map_or(alone, |(body, local)| body.next_position() * local);
         let shape = collider.shape();
-        area.intersects(&shape.compute_aabb(&at))
-            && hull.overlaps(&next, (&at, shape))
-            && !hull.overlaps(&now, (&at, shape))
+        area.intersects(&shape.compute_aabb(&there))
+            && hull.overlaps(&next, (&there, shape))
+            && !hull.overlaps(&now, (&here, shape))
     })
 }
