@@ -1,4 +1,4 @@
-/** The two pictures of the drawing cases, and what a look of one must show. */
+/** The pictures of the drawing cases, and what a look of one must show. */
 import type { AssetRef, ImageLook } from "@gwenjs/schema";
 import type { Rgb } from "./cases.js";
 
@@ -6,6 +6,8 @@ import type { Rgb } from "./cases.js";
 export interface Sheet extends AssetRef<"image"> {
   /** The side of one square, in pixels of the file. */
   readonly block: number;
+  /** The same squares in a file that a plain `Image` sizes right: the reference draws it instead. */
+  readonly reference?: Sheet;
 }
 
 /** A look of one of these pictures. */
@@ -37,7 +39,22 @@ export const SHEET = sheet(
   10,
   "iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAANUlEQVR42u3NsQ0AMAwCwR/dmxN5AQqnfUSH0BEo5WNOKEVYWFj4DFP3+t13SaZVWFhY+Aw/rcoWVfYv/0oAAAAASUVORK5CYII=",
 );
-export const PICTURES: readonly Sheet[] = [TINY, SHEET];
+const squares = COLOURS.flatMap((row, y) =>
+  row.map(
+    (rgb, x) =>
+      `<rect x="${x * 10}" y="${y * 10}" width="10" height="10" fill="rgb(${rgb.join()})"/>`,
+  ),
+);
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" shape-rendering="crispEdges">${squares.join("")}</svg>`;
+/** The squares of `SHEET` as an SVG that says no size: a `viewBox` of 40 by 20 alone. */
+export const SVG_SHEET: Sheet = {
+  kind: "image",
+  key: "drawing-svg",
+  block: 10,
+  url: `data:image/svg+xml,${encodeURIComponent(svg)}`,
+  reference: SHEET,
+};
+export const PICTURES: readonly Sheet[] = [TINY, SHEET, SVG_SHEET];
 
 type Frame = readonly [x: number, y: number, w: number, h: number];
 

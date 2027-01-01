@@ -2,6 +2,7 @@
 import type { BoxLook, HexColor, ImageLook } from "@gwenjs/schema";
 import {
   SHEET,
+  SVG_SHEET,
   TINY,
   isMix,
   pictureOf,
@@ -228,6 +229,16 @@ export const CASES: readonly Case[] = [
     actor([pic(SHEET, { frame: [0, 0, 40, 20], w: 40 }, { frame: [0, 0, 20, 20] })],
       { at: [0, 30] }),
   ] },
+  // No size, `w` and `h`, a frame, a repeat. The anchor of the first keeps a box of 300 by 150, what
+  // the browser gives the file, in this cell or off the screen: the cell is at the bottom right.
+  { name: "picture-svg",
+    points: [[-45, -55], [-15, -45], [32, -50], [62, -30], [-50, 10], [-30, 30], [55, 25], [65, 55]],
+    actors: [
+      actor([pic(SVG_SHEET, { anchor: [0, 0] })], { at: [-50, -60] }),
+      actor([pic(SVG_SHEET, { w: 60, h: 40 })], { at: [40, -40] }),
+      actor([pic(SVG_SHEET, { frame: [10, 0, 20, 20], w: 40, h: 40 })], { at: [-40, 20] }),
+      actor([pic(SVG_SHEET, { repeat: [40, 20], w: 80, h: 40 })], { at: [30, 40] }),
+    ] },
   bare("pool-no-transform", -60, "pool", 3.5),
   bare("modal-pool-no-transform", 60, "modal-pool", -2.5),
   { name: "woke", band: ["sleep", 60], points: [[0, 0], [40, 0]], actors: [
