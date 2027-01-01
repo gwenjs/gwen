@@ -247,7 +247,7 @@ The three renderers of `#gwen/backdrop` share these functions, so that they draw
 
 - `painter.chunksOf(grid, sheet, picture)` gives the cells of a map, drawn in chunks, each made the first time it is seen. With no 2D canvas, `fail` gets `RENDERER:CANVAS_UNAVAILABLE`.
 - `painter.sort(backdrops)` sorts them in place, back to front: `order`, then `rank`. Call it when one is added and when an `order` changes.
-- `painter.beginPicture()`: call it once before each picture. Past 64 MB of chunks, it gives back those seen the longest ago, never one of the last picture.
+- `painter.beginPicture()`: call it once before each picture. Past its memory limit, it gives back the chunks seen the longest ago, never one of the last picture.
 - `painter.draw(context, view, backdrops)` draws them, the first one at the back.
 - `cells.free()` gives back the chunks of a map. Call it when its backdrop leaves.
 
