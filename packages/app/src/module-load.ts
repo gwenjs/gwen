@@ -7,6 +7,7 @@ import { validateGwenModule, type AnyGwenModule } from "@gwenjs/kit/module";
 import { DEFAULT_MODULES } from "./default-modules";
 import { AppErrorCodes, causeText } from "./error-codes";
 import type { FrameworkProviderTable } from "./framework-providers";
+import { kitCause } from "./node-fallback";
 import type { LoadedModule } from "./module-prepare";
 
 /**
@@ -45,10 +46,19 @@ export async function loadSlot(
   } catch (cause) {
     throw new GwenError(
       AppErrorCodes.MODULE_LOAD_FAILED,
-      `Failed to load the module of "${path}", brought by "${owner}". Cause: ${causeText(cause)}`,
+      `Failed to load the module of "${path}", brought by "${owner}". Cause: ${kitCause(cause)}`,
       { cause },
     );
   }
+}
+
+/** `APP:MODULE_SETUP_FAILED` for what the `setup()` of the module `label` threw. */
+export function setupError(label: string, cause: unknown): GwenError {
+  return new GwenError(
+    AppErrorCodes.MODULE_SETUP_FAILED,
+    `${label} setup() threw: ${kitCause(cause)}`,
+    { cause },
+  );
 }
 
 /** Each default module, in the order of `DEFAULT_MODULES`. */

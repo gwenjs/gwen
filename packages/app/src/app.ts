@@ -7,7 +7,7 @@
  * @internal — not part of the public API surface. Use `@gwenjs/app` exports.
  */
 
-import { GwenError, type GwenPlugin, type PluginDeclaration } from "@gwenjs/schema";
+import type { GwenPlugin, PluginDeclaration } from "@gwenjs/schema";
 import { type AutoImport, type VitePlugin, type ViteUserConfig } from "@gwenjs/kit";
 import {
   type GwenBuildHooks,
@@ -29,7 +29,8 @@ import { defaultCoreBuild, type CoreBuildResolution } from "./core-build";
 import { GwenAppConfigError } from "./config-error";
 import { checkPluginDeclaration, storedPluginDeclaration } from "./plugin-declaration";
 import { BOOTSTRAP_PLUGIN_NAMES } from "./default-modules";
-import { AppErrorCodes, causeText } from "./error-codes";
+import { setupError } from "./module-load";
+import { limited } from "./node-fallback";
 import { FRAMEWORK_PROVIDERS, type FrameworkProviderTable } from "./framework-providers";
 import {
   engineServiceKeys,
@@ -547,7 +548,7 @@ export class GwenApp {
         // forwarding a generic event key through this wrapper method.
         // `as never` is a local escape hatch that keeps strict typing at the
         // call sites while avoiding a broad `any` cast in framework internals.
-        app.buildHooks.hook(event, fn as never); // boundary: hookable cannot keep the callback type through a generic event key
+        app.buildHooks.hook(event, limited(moduleName, event, fn) as never); // boundary: hookable cannot keep the callback type through a generic event key
       },
 
       /**
@@ -570,11 +571,7 @@ export class GwenApp {
     try {
       await mod.setup(options, kit);
     } catch (cause) {
-      throw new GwenError(
-        AppErrorCodes.MODULE_SETUP_FAILED,
-        `${label} setup() threw: ${causeText(cause)}`,
-        { cause },
-      );
+      throw setupError(label, cause);
     }
     await this.buildHooks.callHook("module:done", mod);
   }
