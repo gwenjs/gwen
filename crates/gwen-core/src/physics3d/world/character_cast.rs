@@ -1,8 +1,9 @@
 //! The one place that chooses the geometry of a contact and of a cast.
 //!
 //! A box against a round shape, a capsule, a ball or a compound of them, is computed exactly, by
-//! [`exact`]. The rest is parry's. Three things of its cast between two boxes are repaired here, and
-//! only together do they hold:
+//! [`exact`], and so is the cast against a triangle of a mesh or of a heightfield. The rest is
+//! parry's. Three things of its cast between two boxes are repaired here, and only together do they
+//! hold:
 //! - its precision falls with the size of the box: against a box 100 m wide its time of impact is
 //!   off by about 1 cm, half of a 2 cm skin, and boxes of 4 to 6 m are enough to sink a shape. A
 //!   box is cut down to the part the cast can reach, which parry casts well against.
@@ -11,9 +12,13 @@
 //! - a move along a face can get a hit on it, and the move stops there.
 
 use super::collider_shape::unsupported;
-use super::exact::{self, Round};
+use super::exact::{self, Round, Solid};
+use super::triangle::Face;
 use rapier3d::math::{Pose, Real, Vector};
 use rapier3d::parry::bounding_volume::BoundingVolume;
+use rapier3d::parry::query::details::{
+    cast_shapes_composite_shape_shape, cast_shapes_heightfield_shape,
+};
 use rapier3d::parry::query::{
     ClosestPoints, Contact, DefaultQueryDispatcher, NonlinearRigidMotion, QueryDispatcher,
     ShapeCastHit, ShapeCastOptions, ShapeDistance, ShapeIntersection, Unsupported,
@@ -138,8 +143,29 @@ pub(super) fn contact(
     Ok(found)
 }
 
-/// Answers for a box and a round shape, exactly: `cast_shapes` with the box first, `contact` with
-/// the box second, as a move asks them. Else `Unsupported`, so that the next dispatcher answers.
+/// The first hit of a round `shape` at `pos12` on the box or the triangle `whole`.
+fn round_cast(
+    pos12: &Pose,
+    local_vel12: Vector,
+    whole: &impl Solid,
+    shape: &dyn Shape,
+    options: ShapeCastOptions,
+) -> Option<ShapeCastHit> {
+    least_of_parts(
+        shape,
+        pos12,
+        |from, round| exact::cast(from, local_vel12, whole, round, options),
+        |hit| hit.time_of_impact,
+        |hit, at| {
+            hit.witness2 = *at * hit.witness2;
+            hit.normal2 = at.rotation * hit.normal2;
+        },
+    )
+}
+
+/// Answers for a round shape, exactly: `cast_shapes` with a box, a triangle, a mesh or a
+/// heightfield first, `contact` with a box second, as a move asks them. Else `Unsupported`, so that
+/// the next dispatcher answers.
 pub(super) struct RoundCasts;
 
 impl QueryDispatcher for RoundCasts {
@@ -151,17 +177,26 @@ impl QueryDispatcher for RoundCasts {
         g2: &dyn Shape,
         options: ShapeCastOptions,
     ) -> Result<Option<ShapeCastHit>, Unsupported> {
-        let whole = g1.as_cuboid().filter(|_| is_round(g2)).ok_or(Unsupported)?;
-        Ok(least_of_parts(
-            g2,
-            pos12,
-            |from, round| exact::cast(from, local_vel12, whole, round, options),
-            |hit| hit.time_of_impact,
-            |hit, at| {
-                hit.witness2 = *at * hit.witness2;
-                hit.normal2 = at.rotation * hit.normal2;
-            },
-        ))
+        if !is_round(g2) {
+            return Err(Unsupported);
+        }
+        // A mesh and a heightfield are opened here: each of their triangles is asked of `self`.
+        if let Some(mesh) = g1.as_trimesh() {
+            let hit =
+                cast_shapes_composite_shape_shape(self, pos12, local_vel12, mesh, g2, options);
+            return Ok(hit);
+        }
+        if let Some(field) = g1.as_heightfield() {
+            return cast_shapes_heightfield_shape(self, pos12, local_vel12, field, g2, options);
+        }
+        if let Some(whole) = g1.as_cuboid() {
+            return Ok(round_cast(pos12, local_vel12, whole, g2, options));
+        }
+        let triangle = g1.as_triangle().ok_or(Unsupported)?;
+        let corners = [triangle.a, triangle.b, triangle.c].map(Vector::as_dvec3);
+        let hit =
+            Face::new(corners).and_then(|face| round_cast(pos12, local_vel12, &face, g2, options));
+        Ok(hit)
     }
 
     fn contact(

@@ -1,9 +1,12 @@
-//! The contact and the cast of a box against a round shape, a capsule or a ball, by direct
-//! geometry: parry computes them by approximation, and its error grows with the size of the box.
+//! The contact and the cast of a box, and the cast of a triangle, against a round shape, a capsule
+//! or a ball, by direct geometry: parry computes them by approximation, and its error grows with
+//! the size of the box or of the triangle.
 //!
-//! All is computed in `f64`, in the frame of the box. A round shape is a segment and a radius.
-//! This file uses rapier alone: `tests/physics3d_character_exact.rs` includes it on its own.
+//! All is computed in `f64`, in the frame of the box or of the triangle. A round shape is a segment
+//! and a radius. This file uses rapier and `character_triangle.rs` alone:
+//! `tests/physics3d_character_exact.rs` includes both on their own.
 
+use super::character_triangle::{Face, Near};
 use rapier3d::math::{Pose, Real, Vector};
 use rapier3d::parry::glamx::DVec3;
 use rapier3d::parry::query::{Contact, ShapeCastHit, ShapeCastOptions, ShapeCastStatus};
@@ -41,14 +44,22 @@ impl Round {
     }
 }
 
-/// Where a segment is closest to a box centred on the origin.
-struct Near {
-    /// From the segment to the box; negative: the depth to get out.
-    dist: f64,
-    /// Out of the box, unit.
-    normal: DVec3,
-    /// On the segment.
-    on_segment: DVec3,
+/// What a segment is cast against: a box centred on the origin, or a triangle.
+pub(super) trait Solid {
+    /// The segment from `a` over `d` against it.
+    fn nearest(&self, a: DVec3, d: DVec3) -> Near;
+}
+
+impl Solid for Cuboid {
+    fn nearest(&self, a: DVec3, d: DVec3) -> Near {
+        nearest(a, d, self.half_extents.as_dvec3())
+    }
+}
+
+impl Solid for Face {
+    fn nearest(&self, a: DVec3, d: DVec3) -> Near {
+        Face::nearest(self, a, d)
+    }
 }
 
 /// What of `p` is out of the box of half sizes `half`.
@@ -109,6 +120,7 @@ fn nearest(a: DVec3, d: DVec3, half: DVec3) -> Near {
             dist,
             normal,
             on_segment,
+            on_solid: on_segment.clamp(-half, half),
         };
     }
     inside(a, d, half)
@@ -136,10 +148,17 @@ fn inside(a: DVec3, d: DVec3, half: DVec3) -> Near {
     // Moved out by the depth, the segment touches the box where it was deepest. A flat one is
     // deepest all along, and its middle may be beside the box.
     let on_segment = a + d * closest(a + normal * depth, d, half);
+    let dist = -depth;
+    let on_solid = if dist >= 0.0 {
+        on_segment.clamp(-half, half)
+    } else {
+        on_segment - normal * dist
+    };
     Near {
-        dist: -depth,
+        dist,
         normal,
         on_segment,
+        on_solid,
     }
 }
 
@@ -152,18 +171,13 @@ fn placed(pos12: &Pose, round: Round) -> (DVec3, DVec3) {
     (a, b - a)
 }
 
-/// The contact of `near`, the box first, with `round` turned as at `pos12` and moved to `at`.
-fn contact_at(pos12: &Pose, at: DVec3, near: &Near, round: Round, half: DVec3) -> Contact {
+/// The contact of `near`, the solid first, with `round` turned as at `pos12` and moved to `at`.
+fn contact_at(pos12: &Pose, at: DVec3, near: &Near, round: Round) -> Contact {
     let normal = near.normal;
     let back = pos12.rotation.as_dquat().conjugate();
     let on_round = near.on_segment - normal * f64::from(round.radius);
-    let on_box = if near.dist >= 0.0 {
-        near.on_segment.clamp(-half, half)
-    } else {
-        near.on_segment - normal * near.dist
-    };
     Contact {
-        point1: on_box.as_vec3(),
+        point1: near.on_solid.as_vec3(),
         point2: (back * (on_round - at)).as_vec3(),
         normal1: normal.as_vec3(),
         normal2: (back * -normal).as_vec3(),
@@ -184,27 +198,26 @@ pub(super) fn contact(
     let half = whole.half_extents.as_dvec3();
     let (a, d) = placed(pos12, round);
     let at = pos12.translation.as_dvec3();
-    let found = contact_at(pos12, at, &nearest(a, d, half), round, half);
+    let found = contact_at(pos12, at, &nearest(a, d, half), round);
     (found.dist <= prediction).then_some(found)
 }
 
-/// The cast against the box `whole`, first, of `round`, second, placed by `pos12` in the frame of
-/// the box and moving by `vel12` in it. The options mean what they mean to parry.
+/// The cast against the box or the triangle `whole`, first, of `round`, second, placed by `pos12`
+/// in its frame and moving by `vel12` in it. The options mean what they mean to parry.
 pub(super) fn cast(
     pos12: &Pose,
     vel12: Vector,
-    whole: &Cuboid,
+    whole: &impl Solid,
     round: Round,
     options: ShapeCastOptions,
 ) -> Option<ShapeCastHit> {
-    let half = whole.half_extents.as_dvec3();
     let (a, d) = placed(pos12, round);
     let velocity = vel12.as_dvec3();
     let wanted = f64::from(round.radius) + f64::from(options.target_distance);
     let limit = f64::from(options.max_time_of_impact);
     let level = ALONG * velocity.length();
     let mut time = 0.0;
-    let mut near = nearest(a, d, half);
+    let mut near = whole.nearest(a, d);
     let started_within = near.dist <= wanted + CLOSED;
     // The distance is convex in time: each tangent step stays under the true time.
     for turn in 0..32 {
@@ -225,10 +238,10 @@ pub(super) fn cast(
         if time > limit {
             return None;
         }
-        near = nearest(a + velocity * time, d, half);
+        near = whole.nearest(a + velocity * time, d);
     }
     let at = pos12.translation.as_dvec3() + velocity * time;
-    let found = contact_at(pos12, at, &near, round, half);
+    let found = contact_at(pos12, at, &near, round);
     Some(ShapeCastHit {
         time_of_impact: time as Real,
         witness1: found.point1,

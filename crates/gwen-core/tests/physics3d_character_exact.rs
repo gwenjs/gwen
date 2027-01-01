@@ -1,6 +1,6 @@
-//! The exact contact and cast of a box and a round shape. The file is included alone: it compiles
-//! only while it needs no other module of the crate. Each answer is held against a closed value or a
-//! sampling of the segment.
+//! The exact contact and cast of a box and a round shape, and the cast of a triangle. The two files
+//! are included alone: they compile only while they need no other module of the crate. Each answer is
+//! held against a closed value or a sampling of the segment.
 
 #![cfg(feature = "physics3d")]
 #![allow(
@@ -10,8 +10,11 @@
 
 #[path = "../src/physics3d/world/character_exact.rs"]
 mod character_exact;
+#[path = "../src/physics3d/world/character_triangle.rs"]
+mod character_triangle;
 
 use character_exact::{cast, contact, Round};
+use character_triangle::Face;
 use rapier3d::math::{Pose, Real, Rotation, Vector};
 use rapier3d::parry::glamx::DVec3;
 use rapier3d::parry::query::{self, Contact, ShapeCastHit, ShapeCastOptions, ShapeCastStatus};
@@ -491,4 +494,55 @@ fn only_capsule_or_ball_is_round() {
         Round::of(&compound).is_some(),
     ];
     assert_eq!(round, [true, true, false, false]);
+}
+
+/// A triangle of the ground plane: `x` and `z` are over zero, and `x + z` is under 4.
+fn wedge() -> Checked<Face> {
+    let corners = [DVec3::ZERO, DVec3::Z * 4.0, DVec3::X * 4.0];
+    Face::new(corners).ok_or("a triangle with an area")
+}
+
+#[test]
+fn a_triangle_stops_the_cast_on_its_face_its_side_and_its_corner() -> Checked {
+    let face = wedge()?;
+    // A place of the triangle, and a way out of it.
+    let features = [
+        (Vector::new(1.0, 0.0, 1.0), Vector::Y),
+        (
+            Vector::new(2.0, 0.0, 2.0),
+            Vector::new(0.5, 0.5_f32.sqrt(), 0.5),
+        ),
+        (
+            Vector::new(4.0, 0.0, 0.0),
+            Vector::new(1.0, 1.0, -1.0).normalize(),
+        ),
+    ];
+    for hero in [capsule(RISE)?, ball()?] {
+        for (feature, out) in features {
+            let pos12 = over(feature, out, 1.0, hero.1);
+            let found = cast(&pos12, out * -2.0, &face, hero.0, options(false)).ok_or("a hit")?;
+            let on_round = -out * RADIUS - Vector::Y * hero.1;
+            let right = (found.time_of_impact - 0.49).abs() <= NEAR
+                && close(found.normal1, out, NEAR)
+                && close(found.normal2, -out, NEAR)
+                && close(found.witness1, feature, NEAR)
+                && close(found.witness2, on_round, NEAR)
+                && found.status == ShapeCastStatus::Converged;
+            assert_eq!(right, true, "{feature}: {found:?}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_lying_capsule_past_a_side_is_met_at_the_middle_of_what_is_over_the_triangle() -> Checked {
+    let round = Round::of(&Capsule::new_x(1.0, RADIUS)).ok_or("a capsule is round")?;
+    // Half of its segment, from `x = -1` to 1, is past the side at `x = 0`.
+    let pos12 = Pose::from_translation(Vector::new(0.0, 1.0, 1.0));
+    let found = cast(&pos12, Vector::Y * -2.0, &wedge()?, round, options(false)).ok_or("a hit")?;
+    let right = (found.time_of_impact - 0.34).abs() <= NEAR
+        && close(found.witness1, Vector::new(0.5, 0.0, 1.0), NEAR)
+        && close(found.witness2, Vector::new(0.5, -RADIUS, 0.0), NEAR);
+    assert_eq!(right, true, "{found:?}");
+    Ok(())
 }
