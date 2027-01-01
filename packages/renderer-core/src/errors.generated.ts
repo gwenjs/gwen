@@ -24,6 +24,8 @@ export const RendererErrorCodes = {
   IMAGE_LOAD_FAILED: "RENDERER:IMAGE_LOAD_FAILED",
   /** `checkHexColor` was given a text that is not a hex colour. Thrown in development only. */
   COLOR_INVALID: "RENDERER:COLOR_INVALID",
+  /** `getTileGridFault` found a fault in a map of tiles, or in the size of its picture. In development only. */
+  TILES_INVALID: "RENDERER:TILES_INVALID",
 } as const;
 
 export const ScreenErrorCodes = {

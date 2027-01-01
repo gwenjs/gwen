@@ -89,7 +89,7 @@ L'éditeur a besoin des déclarations de module des six entrées. `@gwenjs/vite/
 
 Chaque entrée exporte alors ce qu'exporte son module du core, avec les mêmes types.
 
-`#gwen/visual` et `#gwen/hud` ne sont pas des entrées du moteur. Ce sont des entrées de contrat : un module du jeu les implémente, et leurs types viennent du contrat (`GwenContractEntries`), pas de ce module. `@gwenjs/vite/virtual` déclare les deux, pour l'auteur d'un kit. Pour un jeu, `gwen prepare` les écrit dans `.gwen/types/contracts.d.ts`.
+`#gwen/visual`, `#gwen/hud` et `#gwen/backdrop` ne sont pas des entrées du moteur. Ce sont des entrées de contrat : un module du jeu les implémente, et leurs types viennent du contrat (`GwenContractEntries`), pas de ce module. `@gwenjs/vite/virtual` déclare les trois, pour l'auteur d'un kit. Pour un jeu, `gwen prepare` les écrit dans `.gwen/types/contracts.d.ts`.
 
 ## Manifeste {#manifest}
 

@@ -62,6 +62,8 @@ export const LevelScene = defineScene("level", () => {
 
 ## Une carte fausse
 
+Toutes les fautes ont un seul code, `RENDERER:TILES_INVALID` : le message nomme la première faute et sa place.
+
 | Faute | Développement | Production |
 |---|---|---|
 | Un côté de la carte ou `tileSizePx` n'est pas un nombre entier supérieur à 0 | lève à l'appel | rien n'est dessiné |

@@ -89,7 +89,7 @@ The editor needs the module declarations of the six entries. `@gwenjs/vite/virtu
 
 Each entry then exports what its core module exports, with the same types.
 
-`#gwen/visual` and `#gwen/hud` are not engine entries. They are contract entries: a module of the game implements them, and their types come from the contract (`GwenContractEntries`), not from that module. `@gwenjs/vite/virtual` declares both, for the author of a kit. For a game, `gwen prepare` writes them in `.gwen/types/contracts.d.ts`.
+`#gwen/visual`, `#gwen/hud` and `#gwen/backdrop` are not engine entries. They are contract entries: a module of the game implements them, and their types come from the contract (`GwenContractEntries`), not from that module. `@gwenjs/vite/virtual` declares all three, for the author of a kit. For a game, `gwen prepare` writes them in `.gwen/types/contracts.d.ts`.
 
 ## Manifest {#manifest}
 
