@@ -79,6 +79,18 @@ describe("pictures bundle", () => {
     expect(used).not.toContain("import(");
   });
 
+  it("isSvgPicture alone holds no loader", async () => {
+    // A build that fails is the text of its error, so the assertion below says it.
+    const alone = await bundleOf("svg.ts", false).catch((error: unknown) => String(error));
+    // What only `isSvgPicture` writes.
+    expect(alone).toContain("getEntriesByName");
+    // No loader, and no repair of an SVG.
+    for (const words of [...LOADER, "preserveAspectRatio"]) expect(alone).not.toContain(words);
+    for (const entry of ["none.ts", "picture.ts"]) {
+      expect(await bundleOf(entry, false)).not.toContain("getEntriesByName");
+    }
+  });
+
   it("getPictureName only in a build that calls it", async () => {
     const named = await bundleOf("name.ts", false);
     // What only the short name of a `data:` url writes.
