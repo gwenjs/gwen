@@ -385,6 +385,32 @@ describe("docs #gwen/visual rules", () => {
     ).toEqual([]);
   });
 
+  it("an svg with no size", () => {
+    const comment = docComments(read("packages/renderer-core/src/picture-of.ts"));
+    // The size, what is refused, the CSP and the one more read.
+    const words = [
+      "An SVG whose root gives neither `width` nor `height` as a length (nothing, `100%`, `auto`) is given the size of its `viewBox`, rounded, at least 1, or 300 by 150 without a usable `viewBox`.",
+      "A picture with a natural width or height of 0 is refused: `RENDERER:IMAGE_LOAD_FAILED`.",
+      "a picture of natural width 300 or natural height 150 whose url names no bitmap is read once more, with `fetch` (a `data:` url is read without it).",
+      "An SVG that cannot be read or repaired is refused: write `width` and `height` in its root, or allow the file in `connect-src` and `data:` in `img-src`.",
+    ];
+    expect(
+      absent([
+        {
+          place: "EN visual page",
+          text: enRules,
+          words: "For an SVG with no size, the pixels of `frame` are the units of its `viewBox`.",
+        },
+        {
+          place: "FR visual page",
+          text: frRules,
+          words: "Pour un SVG sans taille, les pixels de `frame` sont les unités de son `viewBox`.",
+        },
+        ...words.map((each) => ({ place: "picture-of.ts", text: comment, words: each })),
+      ]),
+    ).toEqual([]);
+  });
+
   it("pictures and colours pages", () => {
     const enCore = flat(read("docs/api/renderer-core.md"));
     const frCore = flat(read("docs/fr/api/renderer-core.md"));
