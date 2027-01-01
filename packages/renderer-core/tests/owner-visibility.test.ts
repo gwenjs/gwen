@@ -425,6 +425,37 @@ describe("useOwnerVisibility", () => {
     expect(seen.answers).toEqual([false, true]);
   });
 
+  it("a state hides in a pause", async () => {
+    const runs: boolean[][] = [];
+    for (const modal of [false, true]) {
+      const seen = heard();
+      const watch = watching(seen);
+      const actors: IGwenScope[] = [];
+      const Actor = defineActor("OwnerState", body, () => {
+        const scope = getCurrentScope();
+        if (scope !== null) actors.push(scope);
+        useStates("idle", { idle: { enter: watch } });
+        return {};
+      });
+      const Level = defineScene("Level", () => {
+        const spawner = useActor(Actor);
+        onEnter(() => void spawner.spawn());
+      });
+      const { go } = await open(Level, pause());
+      actors[0]?.pause();
+      if (modal) {
+        await go.push("Pause");
+        await go.back();
+      }
+      actors[0]?.resume();
+      runs.push(seen.answers);
+    }
+    expect(runs).toEqual([
+      [true, false, true],
+      [true, false, true],
+    ]);
+  });
+
   it("paused in onReset, hidden until resumed", async () => {
     const game = await openPool(() => {
       const scope = getCurrentScope();
