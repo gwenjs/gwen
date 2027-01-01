@@ -53,6 +53,11 @@ const svg = (root: string, box: Box = [0, 0, 40, 20]): string =>
 const bare = (w: number, h: number): string => svg(`viewBox="0 0 ${w} ${h}"`, [0, 0, w, h]);
 const SIZED = svg('width="40" height="20" viewBox="0 0 40 20"');
 const LARGE = svg('width="300" height="150"', [0, 0, 300, 150]);
+/** The four colours, where the first one is red only if `eacute` is read as the letter é. */
+const accented = (eacute: string): string =>
+  `<svg ${NS} viewBox="0 0 40 20"><style>rect[class]{fill:black}rect.\\E9 {fill:red}</style>` +
+  `<rect class="${eacute}" width="20" height="10"/>${quarters([0, 0, 40, 20]).replace(/<rect[^>]*>/, "")}</svg>`;
+const LATIN = '<?xml version="1.0" encoding="iso-8859-1"?>';
 
 /** A PNG of the four colours. */
 function png(w: number, h: number): Buffer {
@@ -355,6 +360,8 @@ test("roots", async () => {
     prolog: [prolog + svg(box), "40x20 rgby"],
     empty: [svg(`width="" ${box}`), "40x20 rgby"],
     word: [svg(`width="abc" ${box}`), "40x20 rgby"],
+    // A prolog of another encoding, in a file of ASCII only.
+    latin: [LATIN + accented("&#233;"), "40x20 rgby"],
   } as const;
   const thin = serve("/pictures/thin.svg", asSvg(svg('viewBox="0 0 0.2 20"', [0, 0, 0.2, 20])));
   // A `viewBox` that cannot be used: only the size is asked.
@@ -389,6 +396,56 @@ test("roots", async () => {
     for (const url of own) {
       expect((await load(page, url)).src, name).toMatch(new RegExp(`${url}$`));
     }
+  });
+});
+
+test("encodings", async () => {
+  // Bytes that are not UTF-8. Chromium decodes none of them, before any repair.
+  const bytes = (prolog: string): Buffer => Buffer.from(prolog + accented("é"), "latin1");
+  const latin = "image/svg+xml; charset=iso-8859-1";
+  const rows = [
+    // The name of the row, the type and the prolog, then what Firefox and WebKit draw.
+    ["prolog", "image/svg+xml", LATIN, "rgby", "rgby"],
+    ["header", latin, "", "rgby", REFUSED],
+    // Of two names, the one that says UTF-8 is false.
+    ["false-prolog", latin, '<?xml version="1.0" encoding="UTF-8"?>', "rgby", REFUSED],
+  ] as const;
+  const percent = (prolog: string): string =>
+    [...bytes(prolog)].map((byte) => `%${byte.toString(16).padStart(2, "0")}`).join("");
+  const cases = [
+    ...rows.map(([id, contentType, prolog, inFirefox, inWebkit]) => ({
+      url: serve(`/pictures/${id}.svg`, { contentType, body: bytes(prolog) }),
+      inFirefox,
+      inWebkit,
+    })),
+    {
+      url: `data:image/svg+xml;base64,${bytes(LATIN).toString("base64")}`,
+      inFirefox: "rgby",
+      inWebkit: "rgby",
+    },
+    { url: `data:image/svg+xml,${percent(LATIN)}`, inFirefox: "rgby", inWebkit: "rgby" },
+    // The false name is here in the type. WebKit keeps no charset of a served answer.
+    {
+      url: `data:image/svg+xml;charset=utf-8,${percent(LATIN)}`,
+      inFirefox: REFUSED,
+      inWebkit: "rgby",
+    },
+    {
+      url: `data:image/svg+xml;charset=iso-8859-1,${percent("")}`,
+      inFirefox: "rgby",
+      inWebkit: REFUSED,
+    },
+  ];
+  await inEach(dev, async ({ name, page }) => {
+    const seen = await Promise.all(cases.map(({ url }) => load(page, url)));
+    expect(
+      seen.map(({ stretched, refused }) => stretched ?? refused),
+      name,
+    ).toEqual(
+      cases.map(({ inFirefox, inWebkit }) =>
+        name === "chromium" ? REFUSED : name === "firefox" ? inFirefox : inWebkit,
+      ),
+    );
   });
 });
 
@@ -523,13 +580,10 @@ const onlyAssets = (): string => `connect-src ${built?.url}assets/`;
 
 test("data url", async () => {
   const text = svg('viewBox="0 0 40 20"');
-  // The class is matched by an escape: a text decoded byte by byte loses the colour.
-  const accented =
-    `<svg ${NS} viewBox="0 0 40 20"><style>rect[class]{fill:black}rect.\\E9 {fill:red}</style>` +
-    `<rect class="é" width="20" height="10"/>${quarters([0, 0, 40, 20]).replace(/<rect[^>]*>/, "")}</svg>`;
   const urls = [
     `data:image/svg+xml,${encodeURIComponent(text)}`,
-    `data:image/svg+xml;base64,${Buffer.from(accented).toString("base64")}`,
+    // A text decoded byte by byte loses the colour.
+    `data:image/svg+xml;base64,${Buffer.from(accented("é")).toString("base64")}`,
     // Not encoded, with a `%` that starts no escape.
     `data:image/svg+xml,${svg('width="100%" viewBox="0 0 40 20"')}`,
   ];
