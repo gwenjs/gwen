@@ -76,9 +76,15 @@ async function open(
 const pause = () => defineScene("Pause", () => {}, { overlay: "modal" });
 
 /** An actor `name` whose factory watches into `into`, then runs `more`. */
-const actorOf = (name: string, into: Heard, more: () => void = () => {}, option?: Option) => {
+const actorOf = (
+  name: string,
+  into: Heard,
+  more: () => void = () => {},
+  option?: Option,
+  prefab = body,
+) => {
   const watch = watching(into, option);
-  return defineActor(name, body, () => {
+  return defineActor(name, prefab, () => {
     watch();
     more();
     return {};
@@ -90,9 +96,9 @@ const actorOf = (name: string, into: Heard, more: () => void = () => {}, option?
  * scene, so that the scene owns the actor; a release is flushed by a frame. A `kept` level sleeps
  * under `Menu`, which uses the pool too: `takeFromMenu` acquires while `Level` sleeps.
  */
-async function openPool(more: () => void = () => {}, kept = false, option?: Option) {
+async function openPool(more: () => void = () => {}, kept = false, option?: Option, prefab = body) {
   const seen = heard();
-  const make = () => actorOf("Pooled", seen, more, option);
+  const make = () => actorOf("Pooled", seen, more, option, prefab);
   const Actor = make();
   const Pool = defineActorPool(Actor, { size: 1 });
   const level: {
@@ -289,6 +295,12 @@ async function sleepScenarios(option?: Option) {
   await takenAsleep.wake();
   takenAsleep.resume();
 
+  const resumedAsleep = await openSleeper(option);
+  await resumedAsleep.sleep();
+  resumedAsleep.pause();
+  resumedAsleep.resume();
+  await resumedAsleep.wake();
+
   return {
     level: await sleepOfLevel(option),
     woken: woken.steps,
@@ -296,6 +308,7 @@ async function sleepScenarios(option?: Option) {
     pausedBefore: pausedBefore.steps,
     pausedAsleep: pausedAsleep.steps,
     takenAsleep: takenAsleep.steps,
+    resumedAsleep: resumedAsleep.steps,
   };
 }
 
@@ -601,7 +614,7 @@ describe("useOwnerVisibility", () => {
     expect(two.answers).toEqual([true, false]);
   });
 
-  it("sleepHides false: only the pool and the pause hide", async () => {
+  it("asleep pause, no sleepHides", async () => {
     expect(await sleepScenarios({ sleepHides: false })).toEqual({
       // A scene pauses its systems while it enters, at the wake too
       level: {
@@ -611,10 +624,11 @@ describe("useOwnerVisibility", () => {
       woken: [[true], [], []],
       released: [[true], [], [false], [], [true]],
       pausedBefore: [[true], [false], [], [], [true]],
-      // A pause made while the scene sleeps is told at the wake
-      pausedAsleep: [[true], [], [], [false], [true]],
-      // Its `onReset` pause is told at the wake too: `true` until then
-      takenAsleep: [[true], [], [false], [true], [false], [true]],
+      // A pause or a resume made while the scene sleeps is told at once
+      pausedAsleep: [[true], [], [false], [], [true]],
+      // Its `onReset` pause too: no `true` before the game resumes it
+      takenAsleep: [[true], [], [false], [], [], [true]],
+      resumedAsleep: [[true], [], [false], [true], []],
     });
     expect(await sleepScenarios()).toEqual({
       level: {
@@ -626,6 +640,7 @@ describe("useOwnerVisibility", () => {
       pausedBefore: [[true], [false], [], [], [true]],
       pausedAsleep: [[true], [false], [], [], [true]],
       takenAsleep: [[true], [false], [], [], [], [true]],
+      resumedAsleep: [[true], [false], [], [], [true]],
     });
   });
 
@@ -639,5 +654,122 @@ describe("useOwnerVisibility", () => {
         expect(kept, `${label}, sleepHides: false`).toEqual([[true], []]);
       }
     }
+  });
+
+  it("new state hidden", async () => {
+    const seen = heard();
+    const watch = watching(seen);
+    const actors: IGwenScope[] = [];
+    let enterNext = (): void => {};
+    const Actor = defineActor("OwnerNewState", body, () => {
+      const scope = getCurrentScope();
+      if (scope !== null) actors.push(scope);
+      const states = useStates("idle", { idle: {}, next: { enter: watch } });
+      enterNext = () => states.go("next");
+      return {};
+    });
+    const Level = defineScene("Level", () => {
+      const spawner = useActor(Actor);
+      onEnter(() => void spawner.spawn());
+    });
+    const { engine, go } = await open(Level, pause());
+    actors[0]?.pause();
+    await go.push("Pause");
+    engine.run(enterNext);
+    expect(seen.answers).toEqual([false]);
+    await go.back();
+    expect(seen.answers).toEqual([false]);
+    actors[0]?.resume();
+    expect(seen.answers).toEqual([false, true]);
+  });
+
+  it("pause, resume, modal", async () => {
+    const seen = heard();
+    const Actor = actorOf("UnderModal", seen);
+    const Level = defineScene("Level", () => {
+      const actors = useActor(Actor);
+      onEnter(() => void actors.spawn());
+    });
+    const { go } = await open(Level, pause());
+    await go.push("Pause");
+    seen.scope?.pause();
+    expect(seen.answers).toEqual([true, false]);
+    seen.scope?.resume();
+    expect(seen.answers).toEqual([true, false, true]);
+
+    // A pooled actor that the game resumes stays hidden
+    for (const modal of [false, true]) {
+      const game = await openPool();
+      const id = game.acquire();
+      if (modal) await game.go.push("Pause");
+      await game.release(id);
+      game.seen.answers.length = 0;
+      game.seen.scope?.resume();
+      expect(game.seen.answers, `modal: ${modal}`).toEqual([]);
+    }
+
+    // So does one whose acquire fails
+    let fails = false;
+    const failing = await openPool(() => {
+      onReset(() => {
+        if (fails) throw new Error("reset failed");
+      });
+    });
+    await failing.release(failing.acquire());
+    fails = true;
+    failing.seen.answers.length = 0;
+    expect(() => failing.acquire()).toThrow("reset failed");
+    expect(failing.seen.answers).toEqual([]);
+
+    // A first `show` that throws fails the spawn
+    const useOwnerVisibility = visibility();
+    const boom = new Error("boom");
+    const Broken = defineActor("OwnerBroken", body, () => {
+      useOwnerVisibility("useProbe", () => {
+        throw boom;
+      });
+      return {};
+    });
+    let spawn = (): void => {};
+    const { engine } = await open(
+      defineScene("Level", () => {
+        const actors = useActor(Broken);
+        spawn = () => void actors.spawn();
+      }),
+    );
+    expect(() => engine.run(spawn)).toThrow(boom);
+  });
+
+  // A hot swap runs the new factory in a dev build only
+  it.runIf(__GWEN_DEV__)("reload, no component", async () => {
+    const game = await openPool(undefined, false, undefined, definePrefab([]));
+    await game.release(game.acquire());
+    await game.go.push("Pause");
+    game.seen.answers.length = 0;
+    await game.reload();
+    expect(game.seen.answers).toEqual([false]);
+    game.acquire();
+    expect(game.seen.answers).toEqual([false, true]);
+  });
+
+  it.runIf(__GWEN_DEV__)("reload, paused", async () => {
+    const held = await openPool();
+    held.acquire();
+    held.seen.scope?.pause();
+    await held.go.push("Pause");
+    held.seen.answers.length = 0;
+    await held.reload();
+    expect(held.seen.answers).toEqual([false]);
+    held.seen.scope?.resume();
+    expect(held.seen.answers).toEqual([false, true]);
+
+    // Released, then resumed by the game: it still waits in its pool
+    const game = await openPool();
+    await game.release(game.acquire());
+    game.seen.scope?.resume();
+    await game.go.push("Pause");
+    game.seen.answers.length = 0;
+    await game.reload();
+    expect(game.seen.answers).toEqual([false]);
   });
 });
