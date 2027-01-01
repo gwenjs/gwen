@@ -41,8 +41,14 @@ function floor(tiles: number[], name?: string): TilemapPhysicsChunk {
 
 async function openWorld() {
   const handle = await createRealEngine({ variant: "physics2d", maxEntities: 32, physicsHz: 60 });
-  opened.push(handle);
-  await handle.engine.use(Physics2DPlugin({ maxEntities: 32, gravity: { x: 0, y: 500 } }));
+  let started = false;
+  try {
+    await handle.engine.use(Physics2DPlugin({ maxEntities: 32, gravity: { x: 0, y: 500 } }));
+    opened.push(handle);
+    started = true;
+  } finally {
+    if (!started) await handle.dispose();
+  }
   const physics = handle.engine.inject("physics2d");
   const boxes: EntityId[] = [];
   return {
