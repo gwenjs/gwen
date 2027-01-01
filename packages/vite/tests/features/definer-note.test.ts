@@ -185,6 +185,7 @@ describe("gwen:features — why a package keeps the doubt", { timeout: 60_000 },
     });
 
     // A linked package: its notes of today without `engine.debug`, and no line.
+    game.write("main.js", call());
     const linked = path.join(game.outside, "my-kit");
     fs.mkdirSync(linked);
     fs.writeFileSync(path.join(linked, "package.json"), `{ "name": "my-kit", "type": "module" }`);
@@ -274,19 +275,26 @@ describe("gwen:features — why a package keeps the doubt", { timeout: 60_000 },
       "text.js": `globalThis.word = "evaluate";\nexport const text = 1;\n`,
       "escape.js": `globalThis.letter = "\\u0041";\nexport const escape = 1;\n`,
     });
-    const plugin = gwenFeaturesPlugin(undefined, undefined, undefined, undefined, () => [LEVEL]);
-    await build({
-      root: game.root,
-      configFile: false,
-      logLevel: "silent",
-      plugins: [plugin],
-      build: {
-        write: false,
-        minify: false,
-        rolldownOptions: { input: path.join(game.root, "main.js") },
-      },
-    });
-    const walked = ["escape", "held", "level", "mid", "text"];
-    expect(plugin.api?.walked?.()).toEqual(walked.map((name) => `node_modules/my-kit/${name}.js`));
+    const walked = async (debug: boolean) => {
+      const no = undefined;
+      const definers = () => [LEVEL];
+      const plugin = gwenFeaturesPlugin(no, no, no, no, definers, () => debug);
+      await build({
+        root: game.root,
+        configFile: false,
+        logLevel: "silent",
+        plugins: [plugin],
+        build: {
+          write: false,
+          minify: false,
+          rolldownOptions: { input: path.join(game.root, "main.js") },
+        },
+      });
+      return plugin.api?.walked?.();
+    };
+    const modules = (...names: string[]) => names.map((name) => `node_modules/my-kit/${name}.js`);
+    expect(await walked(false)).toEqual(modules("escape", "level", "mid", "text"));
+    // With `engine.debug`, the line of `held.js` needs its names too.
+    expect(await walked(true)).toEqual(modules("escape", "held", "level", "mid", "text"));
   });
 });
