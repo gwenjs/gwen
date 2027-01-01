@@ -521,7 +521,9 @@ class Scan {
 /**
  * The uses of optional features in one parsed module, in source order, one per feature and line,
  * two when a doubt of a rule alone comes before one the scan could not read. A silent use
- * (`x[name](…)`) is one more: it hides no use of its line, and none hides it.
+ * (`x[name](…)`) is one more: it hides no use of its line, and none hides it. A sure use takes the
+ * place of a guess and of a doubt of a rule.
+ * A doubt of the scan itself (the scene navigator) that comes first stays: the sure use is dropped.
  * `rules` are the rules the modules declare, already narrowed to this module. `reachAt`, for a
  * package module, gives each use its reach: two units of a line then keep a use each.
  * `marks`: the module is of a package and a definer says where its options are. `"held"`
@@ -542,10 +544,12 @@ export function scanProgram(
   scan.run();
   // The `place` rules share one feature: the calls read by name are read once.
   const place = rules.find((rule) => rule.place === true);
+  const declared = declaredUses(program, rules, importAt, methodSites(facts, rules));
+  const ruled = new Set<Found>(declared);
   const found = [
     ...scan.found,
     ...(definers === undefined ? [] : definerUses(program, definers, facts, importAt)),
-    ...declaredUses(program, rules, importAt, methodSites(facts, rules)),
+    ...declared,
     ...(place === undefined ? [] : placeUses(program, facts, place.feature)),
   ];
   const uses = new Map<string, FeatureUse & { readonly guess: boolean }>();
@@ -564,7 +568,7 @@ export function scanProgram(
     const beside = (uses.get(own) ?? hushed)?.quiet === true && doubt && quiet !== true;
     const key = silent ? `${own}:silent` : beside ? `${own}:unread` : own;
     const kept = uses.get(key);
-    // The first use of a key stays, but a guess gives way to a sure one.
+    // The first use of a key stays, but a replaceable one gives way to a sure one.
     if (kept !== undefined && (!kept.guess || doubt)) continue;
     const rest = {
       ...(quiet && { quiet }),
@@ -574,8 +578,8 @@ export function scanProgram(
       ...(held && { held }),
       ...(via && { via }),
     };
-    // A doubt after a silent use of the line still gives way to a sure one.
-    const replaceable = guess === true || (hushed !== undefined && doubt);
+    // A doubt of a rule gives way to a sure one.
+    const replaceable = guess === true || (doubt && ruled.has(one));
     uses.set(key, { feature, what, file, line, doubt, guess: replaceable, ...rest });
   }
   return [...uses.values()].map(({ guess: _guess, ...use }) => use);
