@@ -8,8 +8,11 @@
  *
  * Limits:
  * - Before those versions, such a CommonJS file still fails when it is imported in the same turn as
- *   an `import.meta.resolve()` of a refused file, or when a required CommonJS file runs the
- *   `import()` of both at its top level. Move the import, list the kit, or update Node.
+ *   an `import.meta.resolve()` of a refused file, or as a `require()` that read one twice, or when a
+ *   required CommonJS file runs the `import()` of both at its top level. Move the import, list the
+ *   kit, or update Node.
+ * - Before those versions, it also fails beside a refused file that a failed `require()` read and
+ *   that did not run. Restart the process.
  * - A `resolve` hook added after this one that answers and does not call the next one gives its
  *   refused file to Node alone. Add that hook before the first read, or list the kit.
  */
@@ -137,7 +140,7 @@ function requiring(): (url: string, context: Context) => boolean {
 /**
  * What a transformed file asks as its code starts: its graph is linked, so Node holds it. Before
  * that, Node 24.15 and later can forget a file that loaded, as one whose dependency is missing, and
- * load it again. An old Node forgets none: there its load says that Node holds it.
+ * load it again. An old Node forgets no file of an `import`: there its load says that Node holds it.
  */
 const RUNS = "gwen:runs";
 
@@ -153,6 +156,8 @@ function onDemand(spoke: () => void, held: Set<string>): (url: string, required:
   const old = satisfies(process.versions.node, OLD);
   /** The addresses of the refused files whose load did not come yet. */
   const waiting = new Set<string>();
+  /** Those that a `require` waits for: when it fails at its link, Node can forget them. */
+  const byRequire = new Set<string>();
   let hook: Registered | undefined;
   const off = (): void => {
     hook?.deregister();
@@ -162,7 +167,8 @@ function onDemand(spoke: () => void, held: Set<string>): (url: string, required:
     if (!own(url)) return next(url, context);
     const file = fileURLToPath(url);
     // A hook above ours can change the address. The one that waits can be that of another load.
-    const waited = waiting.delete(url) || [...waiting].some((each) => fileURLToPath(each) === file);
+    const exact = waiting.delete(url);
+    const waited = exact || [...waiting].some((each) => fileURLToPath(each) === file);
     if (!waited) return next(url, context);
     // An old Node gets the hook back for the next refused file, see below.
     if (old || waiting.size === 0) off();
@@ -184,7 +190,8 @@ function onDemand(spoke: () => void, held: Set<string>): (url: string, required:
     // On line 1, so that the lines of the errors stay.
     const read = `import.meta.resolve("${RUNS}");${transformed(file, source)}`;
     // On an old Node, a second `import` before the code runs would leave a hook that no load takes.
-    if (old) held.add(url);
+    // A changed address is not one a `resolve` gave: nothing is known of it.
+    if (old && exact && !byRequire.delete(url)) held.add(url);
     return { format: "module", source: read, shortCircuit: true };
   };
   const on = (): void => {
@@ -193,11 +200,14 @@ function onDemand(spoke: () => void, held: Set<string>): (url: string, required:
   /** What was resolved and never loaded: `import.meta.resolve`, an import given up. */
   const drop = (): void => {
     waiting.clear();
+    byRequire.clear();
     off();
   };
   return (url, required) => {
     // A `require` asks `load` again for a file that Node holds.
     if (!required && held.has(url)) return;
+    if (required) byRequire.add(url);
+    else byRequire.delete(url);
     waiting.add(url);
     // An old Node resolves all the imports, then loads them one after the other, a microtask each:
     // so the hook is never there for the file next to a refused one.
