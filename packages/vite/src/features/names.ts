@@ -97,6 +97,8 @@ export interface FeatureUse {
   readonly doubt: boolean;
   /** A doubt of its rule alone, on code the scan read: a normal build prints no note. */
   readonly quiet?: true;
+  /** A doubt no warning speaks of: `x[name](…)` of a `method` rule. */
+  readonly silent?: true;
   /** In a package module, when the use counts. None: always. */
   readonly reach?: Reach;
   /** Only when the caller of the scan asks for marks. */

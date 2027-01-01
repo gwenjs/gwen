@@ -6,7 +6,7 @@
 import type { CallExpression, Node } from "oxc-parser";
 import { isMethodRule, type DeclaredRule } from "./names.js";
 import type { ModuleFacts } from "./scan.js";
-import { calledName, keyName, WRAPPERS } from "./scene-options.js";
+import { calledName, INERT, keyName, WRAPPERS } from "./scene-options.js";
 
 export interface MethodSite {
   readonly node: Node;
@@ -16,10 +16,12 @@ export interface MethodSite {
   readonly call?: CallExpression;
 }
 
-/** True for a member an assignment writes: it is not read. */
-function isWritten(member: Node, parent: Node | undefined): boolean {
-  if (parent?.type === "ArrayPattern") return true;
-  return parent?.type === "AssignmentExpression" && parent.left === member;
+/** True for a read that gives the member on: not written, not only tested or computed. */
+function isTaken(member: Node, parent: Node | undefined): boolean {
+  if (parent === undefined) return true;
+  if (parent.type === "ArrayPattern" || INERT.has(parent.type)) return false;
+  if (parent.type === "ConditionalExpression") return parent.test !== member;
+  return parent.type !== "AssignmentExpression" || parent.left !== member;
 }
 
 /** The sites of one module for the `method` rules of `rules`. None of them: nothing is read. */
@@ -42,7 +44,7 @@ export function methodSites(facts: ModuleFacts, rules: readonly DeclaredRule[]):
     }
     if (parent?.type === "CallExpression" && parent.callee === value) {
       sites.push({ node, method, call: parent });
-    } else if (!unread && !isWritten(value, parent)) sites.push({ node, method });
+    } else if (!unread && isTaken(value, parent)) sites.push({ node, method });
   }
   for (const pattern of facts.patterns) {
     if (pattern.type !== "ObjectPattern") continue;
