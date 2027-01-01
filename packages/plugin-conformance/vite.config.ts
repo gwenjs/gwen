@@ -30,6 +30,7 @@ export default defineConfig({
         "hud-page": resolve(__dirname, "src/hud-page.ts"),
         clock: resolve(__dirname, "src/clock.ts"),
         "clock-page": resolve(__dirname, "src/clock-page.ts"),
+        "backdrop-page": resolve(__dirname, "src/backdrop-page.ts"),
       },
       formats: ["es"],
       fileName: (_format, entryName) => `${entryName}.js`,
