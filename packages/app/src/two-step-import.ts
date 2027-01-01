@@ -9,16 +9,15 @@
  *
  * A reload reads again what jiti read outside `node_modules`, and what imports it. Node keeps what
  * it read for the life of the process: no reload reads that again.
- * A new `gwen()` does not see a save of only a file that Node held before it read the config.
  *
  * Limit: a CommonJS file that somebody else first requires while jiti reads counts as read by
  * jiti, so a reload can run it again.
  */
 
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createJiti } from "jiti";
 import { nodeFallback, type Read } from "./node-fallback";
 
@@ -53,6 +52,33 @@ function timeOf(file: string): number | undefined {
 
 function outsideNodeModules(file: string): boolean {
   return !file.replaceAll("\\", "/").includes("/node_modules/");
+}
+
+/** A specifier in the text of a file. A false hit only adds a file to watch. */
+const SPECIFIER = /\b(?:from|import|require)\s*\(?\s*["']([^"'\n]+)["']/g;
+
+/**
+ * `noted`, and the files that `file` and they name in their text, outside `node_modules`: Node asks
+ * its hooks nothing for a module it already holds. The time a hook noted at the load is kept.
+ */
+function withNamed(file: string, noted: Read["files"]): Read["files"] {
+  const jiti = createJiti(file, { fsCache: false });
+  const files = new Set([file, ...noted.keys()]);
+  const times: Read["files"] = new Map();
+  for (const each of files) {
+    try {
+      times.set(each, timeOf(each));
+      const parentURL = pathToFileURL(each).href;
+      for (const [, specifier = ""] of readFileSync(each, "utf8").matchAll(SPECIFIER)) {
+        const url = jiti.esmResolve(specifier, { try: true, parentURL });
+        const named = url?.startsWith("file:") ? fileURLToPath(url) : undefined;
+        if (named !== undefined && outsideNodeModules(named)) files.add(named);
+      }
+    } catch {
+      // A folder, or a file with no right to read: it alone is skipped, the config is good.
+    }
+  }
+  return new Map([...times, ...noted]);
 }
 
 async function readByJiti(file: string, interopDefault: boolean): Promise<unknown> {
@@ -132,6 +158,6 @@ export async function importUserFile(
     return await byJiti({ error });
   } finally {
     reads.delete(read);
-    if (read.spoke) hooked.set(path, read.files);
+    if (read.spoke) hooked.set(path, withNamed(path, read.files));
   }
 }
