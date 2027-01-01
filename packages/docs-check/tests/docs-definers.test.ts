@@ -132,12 +132,46 @@ describe("definers", () => {
     }
   });
 
+  it("takesName names three kinds", () => {
+    const english = [
+      "The build writes it for an actor, a system and a prefab only.",
+      "The game names the other kinds.",
+    ];
+    const french = [
+      "Le build l'écrit pour un acteur, un système et un prefab seulement.",
+      "Le jeu nomme les autres sortes.",
+    ];
+    const pages = [
+      {
+        file: DEFINER,
+        doc: memberDoc(DEFINER, "GwenDefiner", "takesName"),
+        said: english,
+        old: "for every kind",
+      },
+      ...(
+        [
+          ["docs/api", english, "for every kind"],
+          ["docs/fr/api", french, "pour chaque sorte"],
+        ] as const
+      ).map(([dir, said, old]) => ({
+        file: `${dir}/schema.md`,
+        doc: section(text(`${dir}/schema.md`), "{#definers}"),
+        said,
+        old,
+      })),
+    ];
+    for (const { file, doc, said, old } of pages) {
+      for (const sentence of said) expect(doc, file).toContain(sentence);
+      expect(doc, file).not.toContain(old);
+    }
+  });
+
   it("JSDoc states each field rule", () => {
     const rules = {
       call: ["The name exported"],
       from: ["letter for letter", "from two paths declares both"],
       makes: ["function of GWEN"],
-      takesName: ["FIRST argument", "for every kind", "nothing is added to the call"],
+      takesName: ["FIRST argument", "nothing is added to the call"],
       optionsAt: [
         "given to `defineScene` as it is",
         "renames or computes an option does not set it",
