@@ -387,7 +387,7 @@ const DEV = fileURLToPath(new URL("fixtures/node-fallback/dev.mjs", import.meta.
 const SOURCES_HOOK = new URL("fixtures/one-loader/register.mjs", import.meta.url).href;
 
 /** What `dev.mjs` says of two dev servers of one process on the games at `roots`. */
-async function twoServers(roots: readonly string[], log: string): Promise<unknown> {
+async function twoServers(roots: readonly string[], log: string, old: boolean): Promise<unknown> {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
       ([key]) => !key.startsWith("VITEST") && key !== "NODE_ENV" && key !== "NODE_OPTIONS",
@@ -395,7 +395,7 @@ async function twoServers(roots: readonly string[], log: string): Promise<unknow
   );
   const server = spawn(
     process.execPath,
-    ["--import", SOURCES_HOOK, DEV, JSON.stringify({ roots })],
+    ["--import", SOURCES_HOOK, DEV, JSON.stringify({ roots, old })],
     { cwd: roots[0], env: { ...env, GWEN_DEV: String(__GWEN_DEV__), LOG: log } },
   );
   let out = "";
@@ -408,8 +408,9 @@ async function twoServers(roots: readonly string[], log: string): Promise<unknow
   return JSON.parse(last);
 }
 
-it.runIf(__GWEN_DEV__)("two dev servers", { timeout: TIMEOUT }, async () => {
-  const roots = ["one", "two"].map((name) =>
+/** Two games, each with a kit that imports a file Node will refuse. */
+const twoGames = (): string[] =>
+  ["one", "two"].map((name) =>
     project({
       game: config("a()", true),
       kits: {
@@ -420,13 +421,29 @@ it.runIf(__GWEN_DEV__)("two dev servers", { timeout: TIMEOUT }, async () => {
       },
     }),
   );
+
+/** One side of `two dev servers`: what `dev.mjs` says, and what the kits said. */
+async function side(old: boolean): Promise<unknown> {
+  const roots = twoGames();
   const log = join(roots[0] ?? "", "../servers.log");
   writeFileSync(log, "");
-  const told = await twoServers(roots, log);
-  expect({ told, said: [...new Set(readFileSync(log, "utf8").trim().split("\n"))].sort() }).toEqual(
-    {
-      told: { spoke: true, left: 0 },
-      said: ["PROBE one", "PROBE two"],
-    },
-  );
+  const told = await twoServers(roots, log, old);
+  return { told, said: [...new Set(readFileSync(log, "utf8").trim().split("\n"))].sort() };
+}
+
+it.runIf(__GWEN_DEV__)("two dev servers", { timeout: TIMEOUT }, async () => {
+  // Any `load` hook breaks the `import()` of CommonJS on an old Node. A good one keeps its hook.
+  const [major = 0, minor = 0, patch = 0] = process.versions.node.split(".").map(Number);
+  const node = major * 1_000_000 + minor * 1000 + patch;
+  const realOld =
+    node < 22_022_003 ||
+    (node >= 24_000_000 && node < 24_011_001) ||
+    (node >= 25_000_000 && node < 25_001_000);
+  const notPlayed = `not played: Node ${process.versions.node} is old`;
+  const said = ["PROBE one", "PROBE two"];
+  const [old, good] = await Promise.all([side(true), realOld ? notPlayed : side(false)]);
+  expect({ old, good }).toEqual({
+    old: { told: { registered: expect.any(Number), left: 0 }, said },
+    good: realOld ? notPlayed : { told: { registered: 1, left: 1 }, said },
+  });
 });

@@ -1,6 +1,6 @@
 /**
  * One job of `node-fallback-load.test.ts` in a plain Node process. It prints, as JSON, what the job
- * `got` and how many `load` hooks of `@gwenjs/app` are `left` after it.
+ * `got`, how many `load` hooks `@gwenjs/app` `registered` and how many are `left` after it.
  */
 
 import { rmSync, writeFileSync } from "node:fs";
@@ -37,6 +37,11 @@ syncBuiltinESMExports();
 await import(job.register);
 registered = 0;
 left = 0;
+// The old side: `@gwenjs/app` reads the version of Node at its registration.
+if (job.old) {
+  const versions = { ...process.versions, node: "22.18.0" };
+  Object.defineProperty(process, "versions", { value: versions });
+}
 const { importUserFile } = await import("../../../src/two-step-import.ts");
 dropSources();
 
@@ -137,6 +142,16 @@ const jobs = {
     return (await settle(async () => import(at("gone.ts")))).code;
   },
   "other hook": async () => values("other.ts", "h1.ts"),
+  /** A hook added after the first read that answers and does not call the next one. */
+  async "answered alone"() {
+    real({
+      resolve: (specifier, context, next) =>
+        specifier === "alone:h1"
+          ? { url: at("h1.ts"), shortCircuit: true }
+          : next(specifier, context),
+    });
+    return (await import("alone:h1")).v;
+  },
   /** A refused file whose dependency is missing, then made: Node can ask its `load` again. */
   async "dependency made"() {
     const first = (await settle(async () => import(at("late.ts")))).code;
@@ -187,5 +202,5 @@ if (job.run === "other hook") {
 await importUserFile(join(job.root, "gwen.config.ts"), (error) => error, { fresh: false });
 const got = await settle(jobs[job.run]);
 await turn();
-process.stdout.write(`${JSON.stringify({ got, left })}\n`);
+process.stdout.write(`${JSON.stringify({ got, left, registered })}\n`);
 process.exit(0);
