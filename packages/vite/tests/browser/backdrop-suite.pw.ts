@@ -71,6 +71,26 @@ test("planted turn faults", async ({ browser }) => {
   for (const fault of ["upright", "counter-turn"]) {
     expect((await said(browser, { fault })).split("\n"), fault).toEqual(way);
   }
+  // A turn around the origin of the world is seen only with a camera far from it.
+  const turned = ["turn-1", "turn-1.5"].map((step) =>
+    expect.stringMatching(new RegExp(`^case "turn": at step "${step}", `)),
+  );
+  for (const density of [1, 2]) {
+    const lines = (await said(browser, { fault: "off-pivot", density })).split("\n");
+    expect(lines, `off-pivot at density ${density}`).toEqual(turned);
+  }
+});
+
+test("a part of a tile out of its place has its own text", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const lines = (await said(browser, { fault: "plain" })).split("\n");
+  expect(lines.filter((line) => !line.startsWith('case "map"'))).toEqual(
+    ["gap-1.5", "gap-3.7", "gap-0.9", "turn-1", "turn-1.5"].map((step) =>
+      expect.stringMatching(
+        new RegExp(`at step "${step}", .*, a part of a tile that is not at this place$`),
+      ),
+    ),
+  );
 });
 
 test("planted map faults", async ({ browser }) => {
