@@ -241,7 +241,7 @@ The other findings of `imports`:
 - A name that the entry does not export is `IMPORT_NOT_PUBLIC`.
 - A package that `peerDependencies` does not declare is `IMPORT_UNDECLARED`. A test file may use `devDependencies` too.
 
-A [contract entry](/kit/custom-module#contract-entries), `#gwen/visual` or `#gwen/hud`, is accepted. No package provides it, so `imports` asks no package for them, and a name the entry lacks is `IMPORT_NOT_PUBLIC`. A package that imports `#gwen/visual` lists a `@gwenjs/*` package in its `dependencies`, `peerDependencies` or `devDependencies`. The server build and Vitest then bundle it, so the entry resolves there too. `peers` counts such an import in `src` as a use of the `@gwenjs/core` peer. The runtime check has no renderer: each name of an entry loads, and a call throws.
+A [contract entry](/kit/custom-module#contract-entries), `#gwen/visual`, `#gwen/hud` or `#gwen/backdrop`, is accepted. No package provides it, so `imports` asks no package for them, and a name the entry lacks is `IMPORT_NOT_PUBLIC`. A package that imports `#gwen/visual` lists a `@gwenjs/*` package in its `dependencies`, `peerDependencies` or `devDependencies`. The server build and Vitest then bundle it, so the entry resolves there too. `peers` counts such an import in `src` as a use of the `@gwenjs/core` peer. The runtime check has no renderer: each name of an entry loads, and a call throws.
 
 The `peers` check compares each framework peer with its range in `FRAMEWORK_RANGES`. The linked group uses `CORE_RANGE`. A framework `devDependencies` entry must be an exact version.
 
@@ -383,6 +383,14 @@ For each case the page sets the speed, creates a new actor, counts game time, th
 - `speed-0`: at speed 0, the clip stays on its first cell.
 
 A renderer repository that runs this suite also installs the package of pictures and `@gwenjs/cli`, the way the [drawing suite](#drawing) installs the CLI. The job adds `--publish https://github.com/gwenjs/sprite`: `--publish` may be given more than once, so this one goes beside that of the CLI. It installs both with `--cmd "pnpm add -D @gwenjs/cli @gwenjs/sprite"`, in its throw-away copy of the repository. Never commit that change.
+
+## Backdrop suite {#backdrop}
+
+A renderer of `#gwen/backdrop` runs this suite. Today it has its page only: you can look at the steps. The check comes later.
+
+Make a test app like that of the drawing suite, in its own folder, with no `under.ts` and no `cover.ts`. Its config brings the module that implements `backdrop`. In `src/scenes/main.ts`, the content of the main scene is `backdropPage(backdrop)`: `backdrop` is `import * as backdrop from "#gwen/backdrop"`, and `backdropPage` comes from `@gwenjs/plugin-conformance/backdrop-page`.
+
+In the page, `globalThis.__gwenBackdrop(name)` shows one step: `map-0.75`, `map-1`, `map-1.5` or `map-2`, named after its zoom. Each draws the same map of tiles with `useTiles`, hard pixels, and writes a camera at a whole place at each step of the game. It answers `true` once the camera has been through two steps and a frame is drawn, and `false` for another name. It does not wait for the picture of the map.
 
 ## Errors {#errors}
 

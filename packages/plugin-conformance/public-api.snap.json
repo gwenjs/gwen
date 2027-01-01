@@ -53,5 +53,9 @@
   "./clock-page": {
     "values": ["clockPage"],
     "types": ["ClockSheet"]
+  },
+  "./backdrop-page": {
+    "values": ["backdropPage"],
+    "types": []
   }
 }

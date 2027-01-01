@@ -241,7 +241,7 @@ Les autres constats de `imports` :
 - Un nom que l'entrée n'exporte pas est `IMPORT_NOT_PUBLIC`.
 - Un paquet que `peerDependencies` ne déclare pas est `IMPORT_UNDECLARED`. Un fichier de test peut aussi utiliser `devDependencies`.
 
-Une [entrée de contrat](/fr/kit/custom-module#contract-entries), `#gwen/visual` ou `#gwen/hud`, est acceptée. Aucun paquet ne la fournit : `imports` ne demande aucun paquet pour elles, et un nom absent de l'entrée est `IMPORT_NOT_PUBLIC`. Un paquet qui importe `#gwen/visual` liste un paquet `@gwenjs/*` dans ses `dependencies`, `peerDependencies` ou `devDependencies`. Le build serveur et Vitest l'incluent alors dans leur bundle, et l'entrée s'y résout aussi. `peers` compte un tel import dans `src` comme un usage du peer `@gwenjs/core`. La vérification runtime n'a pas de renderer : chaque nom d'une entrée se charge, et un appel lance une erreur.
+Une [entrée de contrat](/fr/kit/custom-module#contract-entries), `#gwen/visual`, `#gwen/hud` ou `#gwen/backdrop`, est acceptée. Aucun paquet ne la fournit : `imports` ne demande aucun paquet pour elles, et un nom absent de l'entrée est `IMPORT_NOT_PUBLIC`. Un paquet qui importe `#gwen/visual` liste un paquet `@gwenjs/*` dans ses `dependencies`, `peerDependencies` ou `devDependencies`. Le build serveur et Vitest l'incluent alors dans leur bundle, et l'entrée s'y résout aussi. `peers` compte un tel import dans `src` comme un usage du peer `@gwenjs/core`. La vérification runtime n'a pas de renderer : chaque nom d'une entrée se charge, et un appel lance une erreur.
 
 La vérification `peers` compare chaque peer du framework avec sa plage dans `FRAMEWORK_RANGES`. Le groupe lié utilise `CORE_RANGE`. Une entrée `devDependencies` du framework doit être une version exacte.
 
@@ -383,6 +383,14 @@ Pour chaque cas, la page règle la vitesse, crée un nouvel acteur, compte le te
 - `speed-0` : à la vitesse 0, le clip reste sur sa première case.
 
 Un dépôt de renderer qui lance cette suite installe aussi le paquet d'images et `@gwenjs/cli`, comme la [suite de dessin](#drawing) installe la CLI. Le job ajoute `--publish https://github.com/gwenjs/sprite` : `--publish` peut être donné plusieurs fois, celui-ci s'ajoute donc à celui de la CLI. Il installe les deux avec `--cmd "pnpm add -D @gwenjs/cli @gwenjs/sprite"`, dans sa copie jetable du dépôt. Ne commitez jamais ce changement.
+
+## Suite de décor {#backdrop}
+
+Un renderer de `#gwen/backdrop` lance cette suite. Elle n'a aujourd'hui que sa page : vous pouvez regarder les étapes. La vérification viendra plus tard.
+
+Faites une application de test comme celle de la suite de dessin, dans son propre dossier, sans `under.ts` ni `cover.ts`. Sa config apporte le module qui implémente `backdrop`. Dans `src/scenes/main.ts`, le contenu de la scène principale est `backdropPage(backdrop)` : `backdrop` est `import * as backdrop from "#gwen/backdrop"`, et `backdropPage` vient de `@gwenjs/plugin-conformance/backdrop-page`.
+
+Dans la page, `globalThis.__gwenBackdrop(name)` montre une étape : `map-0.75`, `map-1`, `map-1.5` ou `map-2`, nommée d'après son zoom. Chacune dessine la même carte de tuiles avec `useTiles`, à pixels nets, et écrit une caméra à une place entière à chaque pas du jeu. La réponse est `true` quand la caméra a passé deux pas et qu'une image est dessinée, et `false` pour un autre nom. La page n'attend pas l'image de la carte.
 
 ## Erreurs {#errors}
 
