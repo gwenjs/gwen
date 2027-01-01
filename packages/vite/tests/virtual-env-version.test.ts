@@ -49,22 +49,31 @@ function installCoreManifest(manifest: Record<string, unknown>): void {
   };
 }
 
-/** `load` of `virtual:gwen/env` through the plugin container of a real dev server. */
+/**
+ * `load` of `virtual:gwen/env` through the plugin container of a real dev server. The server root is
+ * a folder of its own: the time of a server rooted in the temporary folder grows with what the
+ * machine keeps there.
+ */
 async function loadEnvModule(): Promise<string> {
-  const server = await createServer({
-    configFile: false,
-    root: os.tmpdir(),
-    logLevel: "silent",
-    appType: "custom",
-    plugins: [gwenVirtualPlugin(), withoutPrebundle()],
-    server: { middlewareMode: true, hmr: false, watch: null },
-  });
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "gwen-vite-env-root-"));
   try {
-    const out = await server.environments.client.pluginContainer.load(ENV_ID);
-    if (typeof out !== "string") throw new Error("virtual:gwen/env did not load");
-    return out;
+    const server = await createServer({
+      configFile: false,
+      root,
+      logLevel: "silent",
+      appType: "custom",
+      plugins: [gwenVirtualPlugin(), withoutPrebundle()],
+      server: { middlewareMode: true, hmr: false, watch: null },
+    });
+    try {
+      const out = await server.environments.client.pluginContainer.load(ENV_ID);
+      if (typeof out !== "string") throw new Error("virtual:gwen/env did not load");
+      return out;
+    } finally {
+      await server.close();
+    }
   } finally {
-    await server.close();
+    fs.rmSync(root, { recursive: true, force: true });
   }
 }
 
