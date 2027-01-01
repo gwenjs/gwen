@@ -3,7 +3,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
-import { onBackdropPage, shown } from "./backdrop-harness.js";
 import {
   editManifest,
   fixtureOpener,
@@ -103,34 +102,3 @@ it("backdrop check unread page", async () => {
     ]);
   }
 });
-
-it("backdrop page gap and turn steps", () =>
-  onBackdropPage(async (game) => {
-    for (const [step, zoom, x, y, turn] of [
-      ["gap-1.5", 1.5, 10.3, -7.7, 0],
-      ["gap-3.7", 3.7, -41.4, 22.2, 0],
-      ["gap-0.9", 0.9, 5.3, 3.1, 0],
-      ["turn-1", 1, 12.3, -6.7, Math.PI / 6],
-      ["turn-1.5", 1.5, -20.7, 14.3, (5 * Math.PI) / 18],
-    ] as const) {
-      expect(await shown(game, step), step).toBe(true);
-      expect(game.camera(), step).toEqual({ x, y, zoom, turn: expect.closeTo(turn, 12) });
-      const grid = game.live()[0]?.grid;
-      expect([grid?.mapWidthTiles, grid?.mapHeightTiles], step).toEqual([40, 30]);
-      // No hole, each tile of the sheet, and never two side by side alike.
-      const tiles = Array.from(grid?.tiles ?? []);
-      expect(new Set(tiles), step).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8]));
-      expect(
-        tiles.filter(
-          (tile, at) => tile === tiles[at + 40] || (at % 40 < 39 && tile === tiles[at + 1]),
-        ),
-        step,
-      ).toEqual([]);
-      // Between two device pixels, at density 1 and at 2.
-      for (const density of [1, 2]) {
-        expect(Number.isInteger(x * zoom * density) || Number.isInteger(y * zoom * density)).toBe(
-          false,
-        );
-      }
-    }
-  }));

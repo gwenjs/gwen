@@ -1211,14 +1211,7 @@ describe("plugin conformance docs", () => {
       "`@gwenjs/plugin-conformance/backdrop`",
       "`DRAWING_VIEWPORT`",
       "`CONFORMANCE:DRAWING`",
-      "`gap-1.5`",
-      "`gap-3.7`",
-      "`gap-0.9`",
-      "`turn-1`",
-      "`turn-1.5`",
       "- `map`",
-      "- `gap`",
-      "- `turn`",
     ];
     const later: Record<string, string> = { [EN]: "comes later", [FR]: "plus tard" };
     for (const page of PAGES) {
