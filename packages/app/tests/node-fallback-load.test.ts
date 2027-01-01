@@ -252,6 +252,18 @@ it.runIf(__GWEN_DEV__)("changed then read", { timeout: TIMEOUT }, async () => {
   expect(await sides({ run: "changed" }, more)).toEqual(
     right({ failed: [true, true, true], read: [5, 5, 5, 5] }),
   );
+  // Before 22.20.0 and 24.8.0, Node keeps a failed `import()`: the file saved since is not read.
+  const keeps = satisfies(process.versions.node, "<22.20.0 || >=24.0.0 <24.8.0");
+  const bad = "enum E { x = 1 }\nclass A {\n  accessor x = 1;\n}\n";
+  const failing = {
+    "bad.ts": bad,
+    "under.ts": bad,
+    "over.ts": 'export { v } from "./under.ts";\n',
+  };
+  const saved = keeps ? ["bad.ts", "under.ts"] : [5, 5];
+  expect(await sides({ run: "failed then saved" }, failing)).toEqual(
+    right(["bad.ts", "bad.ts", "under.ts", ...saved]),
+  );
   const late =
     'import { x } from "./dep.ts";\nenum E { y = 1 }\nexport const v: number = x * E.y;\n';
   // From 24.15, Node forgets the failure and asks the `load` again; before, it keeps it.

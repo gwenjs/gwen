@@ -183,6 +183,25 @@ const jobs = {
     }
     return { failed, read };
   },
+  /** A refused file that jiti cannot transform, imported twice, then saved as one it can. */
+  async "failed then saved"() {
+    const told = [];
+    const read = async (file) => {
+      const got = await settle(async () => (await import(at(file))).v);
+      // The error of jiti says the path of the file that it cannot transform.
+      const path = got.message?.match(/jiti cannot transform \S*\/(\w+\.ts):/)?.[1];
+      told.push(path ?? got.code ?? got);
+    };
+    await read("bad.ts");
+    await read("bad.ts");
+    await read("over.ts");
+    for (const file of ["bad.ts", "under.ts"]) {
+      await write(file, "enum E { x = 5 }\nexport const v: number = E.x;\n");
+    }
+    await read("bad.ts");
+    await read("under.ts");
+    return told;
+  },
   async changed() {
     const fails = (file) => settle(async () => require(file)).then((told) => told.message !== "");
     const failed = [await fails("./syntax.ts"), await fails("./jiti.ts")];
