@@ -158,7 +158,11 @@ import { physics2D } from "../src/plugin/index.js";
 function slotId(slot: number) {
   return createEntityId(slot, 0);
 }
-import { BODY_KIND_CODE, readCollisionEventsFromBuffer } from "../src/types/index";
+import {
+  BODY_KIND_CODE,
+  PHYSICS2D_WASM_EVENT_STRIDE,
+  readCollisionEventsFromBuffer,
+} from "../src/types/index";
 
 // ── Helpers: lifecycle via the new plugin interface ───────────────────────────
 
@@ -819,7 +823,8 @@ describe("Physics2DPlugin", () => {
     mockWasmPlugin.physics_get_collision_events_ptr.mockReturnValue(0);
     mockWasmPlugin.physics_get_collision_event_count.mockReturnValue(2);
 
-    // Event 0 — PhysicsCollisionEvent, 28 bytes, flags bit 0 = started
+    // Event 0 — PhysicsCollisionEvent, flags bit 0 = started
+    const stride = PHYSICS2D_WASM_EVENT_STRIDE;
     view.setUint32(0, 1, true);
     view.setUint32(4, 2, true);
     view.setUint32(8, 0xffffffff, true);
@@ -827,11 +832,11 @@ describe("Physics2DPlugin", () => {
     view.setUint8(16, 1);
 
     // Event 1
-    view.setUint32(28, 3, true);
-    view.setUint32(32, 4, true);
-    view.setUint32(36, 0xffffffff, true);
-    view.setUint32(40, 0xffffffff, true);
-    view.setUint8(44, 0);
+    view.setUint32(stride, 3, true);
+    view.setUint32(stride + 4, 4, true);
+    view.setUint32(stride + 8, 0xffffffff, true);
+    view.setUint32(stride + 12, 0xffffffff, true);
+    view.setUint8(stride + 16, 0);
 
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
@@ -842,7 +847,8 @@ describe("Physics2DPlugin", () => {
     const events = physics.getCollisionEventsBatch().events;
     expect(events).toHaveLength(2);
     expect(events[0]).toEqual(expect.objectContaining({ started: true }));
-    expect(events[1]).toEqual(expect.objectContaining({ started: false }));
+    // Read from the second record: a wrong stride reads the zeros between the two.
+    expect(events[1]).toEqual(expect.objectContaining({ slotA: 3, slotB: 4, started: false }));
   });
 
   it("getCollisionEventsBatch reuses the same decoded batch object within a frame", async () => {

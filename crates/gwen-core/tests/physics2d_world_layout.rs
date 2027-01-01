@@ -8,8 +8,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-const STEP_ITEMS: [&str; 17] = [
-    "collision_record",
+const STEP_ITEMS: [&str; 16] = [
     "is_body_enabled",
     "take_disabled_slots",
     "set_max_linear_velocity",
@@ -114,6 +113,11 @@ fn assert_lives_in(items: &[&str], home: &str) {
 #[test]
 fn step_items_live_in_world_step() {
     assert_lives_in(&STEP_ITEMS, "world/step.rs");
+}
+
+#[test]
+fn the_record_lives_in_world_hit() {
+    assert_lives_in(&["collision_record"], "world/hit.rs");
 }
 
 #[test]

@@ -1,5 +1,5 @@
 /**
- * Packed collision rows. Stride 16 and 20 are narrower layouts. Stride 28 is the live 2D one.
+ * Packed collision rows. Stride 16, 20 and 28 are narrower layouts. Stride 44 is the live 2D one.
  */
 
 import { describe, expect, it } from "vitest";
@@ -326,5 +326,49 @@ describe("readCollisionEvents", () => {
         return absent.map((field) => [field, true, undefined]);
       }),
     );
+  });
+
+  it("an ended contact of stride 44 has a hit of zeros", () => {
+    const layout: CollisionEventLayout = { stride: 44, idWidth: 4 };
+    const view = buffer(44);
+    /** Flags at +16, side at +17, then the normal, the point and the velocity from +20. */
+    const row = (flags: number, side: number, values: readonly number[]) => {
+      view.setUint8(16, flags);
+      view.setUint8(17, side);
+      values.forEach((value, k) => view.setFloat32(20 + 4 * k, value, true));
+    };
+    const pool = [blank()];
+    const read = (as: CollisionEventLayout = layout) => {
+      api.readCollisionEvents(view, 1, pool, as);
+      const event = pool[0];
+      return { hit: event?.hit && { ...event.hit }, normal: event?.normal && { ...event.normal } };
+    };
+    const zero = { x: 0, y: 0, z: 0 };
+    const flat = { normalZ: 0, pointZ: 0, velocityZ: 0 };
+    const started = { side: 4, otherSide: 3, normalX: 1, normalY: 0, pointX: 2, pointY: 3 };
+    const full = { ...started, ...flat, velocityX: 5, velocityY: -6 };
+    row(1, 4, [1, 0, 2, 3, 5, -6]);
+    expect(read()).toEqual({ hit: full, normal: { x: 1, y: 0, z: 0 } });
+    const object = pool[0]?.hit;
+    // A sensor pair keeps the public normal at zero: its own is in the hit.
+    row(9, 4, [1, 0, 2, 3, 5, -6]);
+    expect(read()).toEqual({ hit: full, normal: zero });
+    for (const [side, other] of [
+      [1, 2],
+      [2, 1],
+      [3, 4],
+    ] as const) {
+      row(1, side, [1, 0, 2, 3, 5, -6]);
+      expect([read().hit?.side, read().hit?.otherSide]).toEqual([side, other]);
+    }
+    // The entry that held a started hit reads the zeros of the end, in the same object.
+    row(0, 0, [0, 0, 0, 0, 0, 0]);
+    const none = { side: 0, otherSide: 0, normalX: 0, normalY: 0, pointX: 0, pointY: 0 };
+    expect(read()).toEqual({
+      hit: { ...none, ...flat, velocityX: 0, velocityY: 0 },
+      normal: zero,
+    });
+    expect(pool[0]?.hit).toBe(object);
+    expect(read({ stride: 28, idWidth: 4 }).hit).toBeUndefined();
   });
 });

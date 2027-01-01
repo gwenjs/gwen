@@ -2218,8 +2218,9 @@ fn polyline_reads_as_one_line() -> Outcome {
                 seen.push((id, started, [way * nx, way * ny]));
             }
         }
-        let up = if sensor { [0.0, 0.0] } else { [0.0, 1.0] };
-        let want = [(1, true, up), (1, false, [0.0, 0.0])];
+        // A sensor reads the boxes: the ball comes from the left of the line.
+        let from = if sensor { [-1.0, 0.0] } else { [0.0, 1.0] };
+        let want = [(1, true, from), (1, false, [0.0, 0.0])];
         assert_eq!(seen, want, "flags {flags}");
         let [x, ..] = rig.state(ball)?.ok_or("no ball")?;
         assert_eq!(x > 25.0, true, "flags {flags}: ball at {x}");
