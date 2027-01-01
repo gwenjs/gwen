@@ -41,14 +41,17 @@ function bindingOf(node: Node, parents: Parents): string | undefined {
   const [value, parent] = above(node, parents);
   const outer = parent && parents.get(parent);
   if (node.type === "FunctionDeclaration") {
-    const top = parent?.type === "Program" || outer?.type === "Program";
-    return top ? (node.id?.name ?? "default") : undefined;
+    const exported =
+      parent?.type === "ExportNamedDeclaration" || parent?.type === "ExportDefaultDeclaration";
+    const top = exported ? outer : parent;
+    return top?.type === "Program" ? (node.id?.name ?? "default") : undefined;
   }
   if (parent?.type === "ExportDefaultDeclaration") return "default";
   if (parent?.type !== "VariableDeclarator" || parent.init !== value) return undefined;
   const statement = outer && parents.get(outer);
-  const top = statement?.type === "Program" || statement?.type === "ExportNamedDeclaration";
-  return top && parent.id.type === "Identifier" ? parent.id.name : undefined;
+  // An export of a TypeScript namespace is not one of the module.
+  const top = statement?.type === "ExportNamedDeclaration" ? parents.get(statement) : statement;
+  return top?.type === "Program" && parent.id.type === "Identifier" ? parent.id.name : undefined;
 }
 
 /** True when `node` is written: assigned, declared again, deleted or the target of a pattern. */
