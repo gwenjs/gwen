@@ -85,9 +85,9 @@ export async function keep(): Promise<void> {
 const first = new Map<string, string[]>();
 
 /** What the last painter draws: its map and its sky, straight and turned. */
-export function look(): Looks {
+export function look(): Looks | undefined {
   const kept = painters.at(-1);
-  if (kept === undefined) throw new Error("no painter");
+  if (kept === undefined) return undefined;
   const seen = (name: string, angle: number, one: Backdrop) => {
     const pixel = screen(kept.painter)({ ...VIEW, angle }, one);
     const pixels: string[] = [];
