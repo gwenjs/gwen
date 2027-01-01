@@ -36,7 +36,7 @@
     ]
   },
   "./internal": {
-    "values": ["generateEntryModule", "generateScenesModule"],
+    "values": ["NOT_COMPILED_WORDS", "generateEntryModule", "generateScenesModule", "notCompiled"],
     "types": ["EntryResolvedConfig"]
   },
   "./virtual": {

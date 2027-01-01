@@ -97,7 +97,7 @@ function tagEdit(edit: TransformEdit, unit: string): TransformEdit & { unit: str
   return { kind: "remove", start: edit.start, end: edit.end, unit };
 }
 
-function createContext(
+export function createContext(
   id: string,
   code: string,
   comments: TransformContext["comments"],
