@@ -257,7 +257,7 @@ const SAID_STILL = [
     "## Slopes, steps, platforms, pushing in 3D",
     [
       "A door does not push a hero who stands still through a static wall, even a thin one: a push never takes the centre of their collider through a static solid, except to leave one that holds it.",
-      "A triangle mesh holds it only with its faces turned outward: with faces turned inward, a still hero who starts in a mesh wall stays there.",
+      "A triangle mesh holds it only where it closes around it with every face turned outward: a room made that way holds a hero who is in it, so its walls do not stop the push. In a mesh wall that misses a face, has faces turned inward or has another face of its mesh inside it, a still hero who starts there stays.",
       "Of 3,240 runs, none ended behind the wall, for a capsule as for a box, with a vertical speed of 0 on the ground as with gravity added at each frame, on a static floor as on a still kinematic one (wall 0.1 or 0.2 m thick, 0 to 0.3 m behind the hero, doors at 0.25 to 8 m/s, 30, 60 and 120 Hz).",
       "Nor did any of 5,760 runs between two doors that come at once in a corner of thin walls.",
       "Where the push would go through a static solid, the hero stays, inside the door and the wall, until the door opens: with a vertical speed of 0, 6 of the 3,240 runs of a capsule on a static floor, up to 0.21 m in the wall, and 2,873 of the 5,760 runs of a capsule in the corner, up to 0.3 m.",
@@ -271,7 +271,7 @@ const SAID_STILL = [
     "## Pentes, marches, plateformes, poussée en 3D",
     [
       "Une porte ne pousse pas un héros immobile à travers un mur statique, même mince : une poussée ne fait jamais traverser un solide statique au centre de son collider, sauf pour sortir de celui qui le contient.",
-      "Un maillage de triangles ne le contient qu'avec ses faces tournées vers l'extérieur : avec des faces tournées vers l'intérieur, un héros immobile qui part dans un mur en maillage y reste.",
+      "Un maillage de triangles ne le contient que s'il se ferme autour de lui avec toutes ses faces tournées vers l'extérieur : une pièce faite ainsi contient le héros qui s'y trouve, ses murs n'arrêtent donc pas la poussée. Dans un mur en maillage à qui il manque une face, aux faces tournées vers l'intérieur ou traversé par une autre face du même maillage, un héros immobile qui y part y reste.",
       "Sur 3240 essais, aucun ne finit derrière le mur, pour une capsule comme pour une boîte, avec une vitesse verticale nulle au sol comme avec la gravité ajoutée à chaque frame, sur un sol statique comme sur un sol cinématique immobile (mur de 0.1 ou 0.2 m d'épaisseur, de 0 à 0.3 m derrière le héros, portes de 0.25 à 8 m/s, à 30, 60 et 120 Hz).",
       "Aucun non plus sur 5760 essais entre deux portes qui viennent en même temps dans un coin de murs fins.",
       "Quand la poussée traverserait un solide statique, le héros reste sur place, dans la porte et le mur, jusqu'à ce que la porte s'ouvre : avec une vitesse verticale nulle, 6 essais sur 3240 d'une capsule sur un sol statique, jusqu'à 0.21 m dans le mur, et 2873 essais sur 5760 d'une capsule dans le coin, jusqu'à 0.3 m.",
