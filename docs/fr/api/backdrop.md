@@ -8,6 +8,7 @@ description: Les types et les règles pour dessiner une carte de tuiles et un d�
 L'entrée fonctionne dès qu'un renderer de votre projet l'implémente. Aucun renderer ne le fait encore. Ses types sont dans `@gwenjs/schema`.
 
 ```ts check
+import { defineScene, onEnter, onExit } from "@gwenjs/core/scene";
 import { usePhysics2D } from "@gwenjs/physics2d";
 import { createTilemapChunkOrchestrator } from "@gwenjs/physics2d/helpers/orchestration";
 import { buildTilemapPhysicsChunks } from "@gwenjs/physics2d/tilemap";
@@ -23,17 +24,20 @@ const level = { tiles: [0, 0, 0, 2, 1, 1, 1, 1], mapWidthTiles: 4, mapHeightTile
 const x = 0; // le coin haut gauche du niveau, en unités du monde
 const y = 0;
 
-export function buildLevel(): void {
+export const LevelScene = defineScene("level", () => {
   const chunks = buildTilemapPhysicsChunks(level);
-  createTilemapChunkOrchestrator(usePhysics2D(), {
+  const walls = createTilemapChunkOrchestrator(usePhysics2D(), {
     source: level,
     initial: chunks,
     origin: { x, y },
-  }).syncVisibleChunks(chunks.chunks);
+  });
+  onEnter(() => walls.syncVisibleChunks(chunks.chunks));
+  // Le dessin part avec sa scène. Pas les murs : la scène les libère.
+  onExit(() => walls.dispose());
   useTiles({ grid: level, image: sheet, at: [x, y] });
   // La caméra démarre en (640, 360) : `at = -c * (1 - parallax)` aligne la couche sur le niveau.
   useScenery({ image: hills, repeat: "x", parallax: [0.5, 0.5], at: [-320, -180] });
-}
+});
 ```
 
 ## Règles
