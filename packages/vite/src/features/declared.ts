@@ -64,12 +64,20 @@ export function ruleMayMatch(code: string, rule: DeclaredRule["rule"]): boolean 
   return code.includes(exportOf(rule)) || code.includes(rule.from);
 }
 
-/** True when the text holds a `]` then `(`, past `)`, `?.` and spaces: maybe `x[name](…)`. */
+/**
+ * True when the text holds a `]` then `(`, past `)`, `?.` and white space: maybe `x[name](…)`.
+ * A `/` there can open a comment before the `(`: the parse decides.
+ */
 function mayCallComputed(code: string): boolean {
   for (let at = code.indexOf("]"); at !== -1; at = code.indexOf("]", at + 1)) {
     let next = at + 1;
-    while (next < code.length && " \t\r\n)?.".includes(code.charAt(next))) next += 1;
-    if (code.charAt(next) === "(") return true;
+    while (next < code.length) {
+      const char = code.charAt(next);
+      if (char !== ")" && char !== "?" && char !== "." && char.trim() !== "") break;
+      next += 1;
+    }
+    const after = code.charAt(next);
+    if (after === "(" || after === "/") return true;
   }
   return false;
 }
