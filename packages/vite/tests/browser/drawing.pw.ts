@@ -1,6 +1,6 @@
 /** `checkDrawing` on a real build: a small renderer passes, and each fault planted in it fails. */
 import { setTimeout as delay } from "node:timers/promises";
-import { expect, test, type Browser } from "@playwright/test";
+import { expect, firefox, test, type Browser } from "@playwright/test";
 import { check, closeDrawingApp, failed, type Run, type Under } from "./drawing-support";
 
 const CASES = [
@@ -51,7 +51,12 @@ const CASES = [
   "picture-late-tint",
   "box-late-size",
   "box-late-color",
+  "picture-svg-stretch",
+  "picture-svg-bands",
 ];
+
+/** The cases that stretch an SVG that says its size. */
+const STRETCHED = ["picture-svg-stretch", "picture-svg-bands"];
 
 /** The cases that draw a picture. */
 const PICTURES = CASES.filter((name) => /^(picture|tint|size)-/.test(name));
@@ -210,13 +215,38 @@ test("the pictures pass", async ({ browser }) => {
   expect(await check(browser, { errors })).toEqual([]);
   expect(await check(browser, { density: 2, errors })).toEqual([]);
   expect(errors).toEqual([]);
-  expect(PICTURES).toHaveLength(24);
+  expect(PICTURES).toHaveLength(26);
   await fails(browser, "no-picture", ...PICTURES);
 });
 
 test("an SVG loaded by a plain Image", async ({ browser }) => {
   // The browser sizes it 300 by 150: its texels are not where the sheet has them.
   await fails(browser, "svg-plain", "picture-svg");
+});
+
+test("a file drawn at the size of its box, in Firefox", async ({ browser }) => {
+  test.slow();
+  /** The stretch cases that fail: another case may differ there for another reason. */
+  const stretched = async (on: Browser, run: Run): Promise<string[]> => {
+    const seen = failed(await check(on, run));
+    // A page that is not compared names no case.
+    expect(seen.filter((name) => !CASES.includes(name))).toEqual([]);
+    return seen.filter((name) => STRETCHED.includes(name));
+  };
+  const fault = "picture-at-box";
+  const fox = await firefox.launch();
+  try {
+    expect(await stretched(fox, { fault })).toEqual(STRETCHED);
+    expect(await stretched(fox, {})).toEqual([]);
+    // Chromium stretches such a draw: the kept ratio fails the cases, not the fault.
+    expect(await stretched(browser, { fault })).toEqual([]);
+  } finally {
+    await fox.close();
+  }
+});
+
+test("a sized SVG written with no ratio", async ({ browser }) => {
+  await fails(browser, "picture-no-ratio", "picture-svg-bands");
 });
 
 test("planted picture faults", async ({ browser }) => {
@@ -231,6 +261,7 @@ test("planted picture faults", async ({ browser }) => {
       "picture-svg",
       "picture-frame-repeat",
       "picture-late-frame",
+      ...STRETCHED,
     ],
     "picture-opacity": ["picture-opacity", "picture-late-opacity"],
     "picture-rotation": ["picture-rotation", "tint-turned"],
