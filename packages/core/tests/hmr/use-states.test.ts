@@ -1,7 +1,10 @@
 /** Dev only: a hot swap leaves the state of the old body and enters the first one of the new. */
 import { describe, expect, it } from "vitest";
+import { getCurrentScope } from "@gwenjs/kit";
+import type { IGwenScope } from "@gwenjs/schema";
 
 import type * as StatesModule from "../../src/actor/index.js";
+import { onStart } from "../../src/actor/index.js";
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActorPool } from "../../src/actor/runtime/pool/define-actor-pool";
@@ -89,6 +92,48 @@ describe.runIf(__GWEN_DEV__)("useStates and a hot swap", () => {
       log.splice(0);
       pool.acquire();
       expect([quiet, log]).toEqual([[], ["v2 enter idle"]]);
+    } finally {
+      await engine.stop();
+    }
+  });
+
+  it("a hot swap enters a dormant state", async () => {
+    const useStates = await loadUseStates();
+    const engine = await createEngine();
+    try {
+      await engine.startExternal();
+      const actors: IGwenScope[] = [];
+      const lines: string[] = [];
+      const body = (version: string) =>
+        defineActor("HotStatesPaused", prefab, () => {
+          const actor = getCurrentScope();
+          if (actor !== null) actors.push(actor);
+          onStart(() => void lines.push(`${version} start`));
+          const enter = (): void => {
+            const scope = getCurrentScope();
+            lines.push(`${version} enter ${scope?.state}`);
+            scope?.onStateChange((state) => void lines.push(`${version} ${state}`));
+          };
+          useStates("idle", {
+            idle: { enter, update: () => void lines.push(`${version} update`) },
+          });
+        });
+      const Paused = body("v1");
+      await engine.use(Paused._plugin);
+      engine.run(() => Paused._plugin.spawn());
+      actors.at(-1)?.pause();
+      lines.splice(0);
+      await hotReplaceActor(Paused, body("v2"));
+      const swapped = lines.splice(0);
+      await engine.advance(STEP);
+      const paused = lines.splice(0);
+      actors.at(-1)?.resume();
+      await engine.advance(STEP);
+      expect([swapped, paused, lines]).toEqual([
+        ["v2 start", "v2 enter dormant"],
+        [],
+        ["v2 active", "v2 update"],
+      ]);
     } finally {
       await engine.stop();
     }

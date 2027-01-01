@@ -3,10 +3,11 @@
  * is not. Real plugin, real `defineActor`, real pool, real WASM.
  */
 import { afterEach, expect, it } from "vitest";
+import { getCurrentScope } from "@gwenjs/kit";
 
 import { useActor, useEntityId, useStates } from "#gwen/actor";
 import * as physics2d from "@gwenjs/physics2d";
-import { GwenError, type EntityId } from "@gwenjs/schema";
+import { GwenError, type EntityId, type IGwenScope } from "@gwenjs/schema";
 import type { UseJointHandle, UseJointOpts } from "../../src/types/joints";
 import { disposeWorlds } from "../support/build-world";
 import { codeOf, openJoints, useBall, WELD, type Joints } from "../support/joint";
@@ -293,4 +294,45 @@ it("a state drives factory handles", async () => {
     await w.advance(1);
   }
   expect(w.logged).toEqual([]);
+});
+
+it("state queries stop in a pause", async () => {
+  const w = await openJoints();
+  const calls = { ray: 0, sweep: 0, overlap: 0 };
+  const at = (query: keyof typeof calls) => () => {
+    calls[query] += 1;
+    return { x: 0, y: 0 };
+  };
+  const take = () => {
+    const taken = { ...calls };
+    calls.ray = calls.sweep = calls.overlap = 0;
+    return taken;
+  };
+  const shape: physics2d.QueryShape = { type: "sphere", radius: 1 };
+  const direction = { x: 1, y: 0 };
+  const actors: IGwenScope[] = [];
+  await w.spawn(() => {
+    const scope = getCurrentScope();
+    if (scope !== null) actors.push(scope);
+    useStates("a", {
+      a: {
+        enter: () => {
+          physics2d.useRaycast({ direction, origin: at("ray") });
+          physics2d.useShapeCast({ shape, direction, origin: at("sweep") });
+          physics2d.useOverlap({ shape, origin: at("overlap") });
+        },
+      },
+    });
+  });
+  await w.advance(2);
+  take();
+  actors[0]?.pause();
+  await w.advance(6);
+  const paused = take();
+  actors[0]?.resume();
+  await w.advance(3);
+  expect([paused, take()]).toEqual([
+    { ray: 0, sweep: 0, overlap: 0 },
+    { ray: 3, sweep: 3, overlap: 3 },
+  ]);
 });

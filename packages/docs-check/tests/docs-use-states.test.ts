@@ -156,6 +156,32 @@ it("pages say what a state may not make", () => {
   expect(missing).toEqual([]);
 });
 
+const PAUSE = [
+  {
+    root: "docs",
+    limit: "does not see a `pause()` of the actor",
+    rule: "What the `enter` of a `useStates()` state makes hears the pause as what the factory makes does.",
+  },
+  {
+    root: "docs/fr",
+    limit: "elle ne voit pas un `pause()` de l'acteur",
+    rule: "Ce que crée l'`enter` d'un état de `useStates()` entend la pause comme ce que crée la factory.",
+  },
+] as const;
+
+it("pages say a state hears the pause", () => {
+  const prose = (file: string): string => read(file).replace(/\s+/g, " ");
+  const seen = PAUSE.map(({ root, limit, rule }) => ({
+    root,
+    limit: prose(`${root}/api/renderer-core.md`).includes(limit),
+    rule: prose(`${root}/essentials/actors.md`).includes(rule),
+  }));
+  expect(seen).toEqual([
+    { root: "docs", limit: false, rule: true },
+    { root: "docs/fr", limit: false, rule: true },
+  ]);
+});
+
 /** The composables that make a body or a collider: each one is refused in a state. */
 const MAKERS = {
   physics2d: [

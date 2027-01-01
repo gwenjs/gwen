@@ -6,6 +6,7 @@ import type {
   GwenErrorPayload,
   GwenKit,
   GwenLogEntry,
+  GwenScopeState,
   IGwenScope,
 } from "@gwenjs/schema";
 
@@ -174,6 +175,43 @@ async function level(engine: GwenEngine, spawn: () => () => void) {
   const House = defineScene("House", () => {});
   await startScenes(engine, manifestOf(Level, Pause, House), "Level");
   return navigatorOf(engine);
+}
+
+/** The scope of the code now running: of an actor in its factory, of a state in its `enter`. */
+function current(): IGwenScope {
+  const scope = getCurrentScope();
+  if (scope === null) throw new Error("no scope");
+  return scope;
+}
+
+/** What the watched scopes heard, in one list, and the scope of each actor kept. */
+function pauses() {
+  const heard: string[] = [];
+  const actors: IGwenScope[] = [];
+  return {
+    heard,
+    actors,
+    keep: (): IGwenScope => {
+      const scope = current();
+      actors.push(scope);
+      return scope;
+    },
+    /** Log each change of the current scope, with what it reads then, and run `then`. */
+    watch: (who: string, then: (state: GwenScopeState) => void = () => {}): IGwenScope => {
+      const scope = current();
+      scope.onStateChange((state) => {
+        heard.push(`${who} ${state} ${scope.state} ${scope.paused}`);
+        then(state);
+      });
+      return scope;
+    },
+    /** Log what the current scope reads at its birth. */
+    born: (who: string): void => {
+      const scope = current();
+      heard.push(`${who} born ${scope.state} ${scope.paused}`);
+    },
+    take: (): string[] => heard.splice(0),
+  };
 }
 
 describe("useStates", () => {
@@ -887,6 +925,269 @@ describe("useStates", () => {
           "cleanup of the actor",
         ],
       });
+    });
+  });
+
+  it("a state hears its actor", async () => {
+    await withEngine(async ({ engine, useStates }) => {
+      const seen = pauses();
+      const { spawn } = await actorOf(engine, "hears", () => {
+        const at = seen.actors.length;
+        seen.keep();
+        seen.watch(`actor ${at}`);
+        useStates("a", { a: { enter: () => void seen.watch(`first ${at}`) } });
+        useStates("a", { a: { enter: () => void seen.watch(`second ${at}`) } });
+      });
+      spawn();
+      spawn();
+      seen.actors[0]?.pause();
+      seen.actors[0]?.pause();
+      seen.actors[0]?.resume();
+      expect(seen.heard).toEqual([
+        "actor 0 dormant dormant true",
+        "first 0 dormant dormant true",
+        "second 0 dormant dormant true",
+        "actor 0 active active false",
+        "first 0 active active false",
+        "second 0 active active false",
+      ]);
+    });
+  });
+
+  it("a state born in a pause", async () => {
+    await withEngine(async ({ engine, useStates }) => {
+      const seen = pauses();
+      const machines: Array<{ go(state: "b"): void }> = [];
+      const { spawn } = await actorOf(engine, "born-paused", () => {
+        seen.keep();
+        const enter = (): void => {
+          seen.born("b");
+          seen.watch("b");
+        };
+        machines.push(useStates("a", { a: {}, b: { enter } }));
+      });
+      spawn();
+      seen.actors[0]?.pause();
+      machines[0]?.go("b");
+      seen.actors[0]?.resume();
+      expect(seen.heard).toEqual(["b born dormant true", "b active active false"]);
+    });
+  });
+
+  it("a scene wakes no paused state", async () => {
+    await withEngine(async ({ engine, frames, useStates }) => {
+      const seen = pauses();
+      const { Actor } = await actorOf(engine, "paused-scene", () => {
+        seen.keep();
+        useStates("a", { a: { enter: () => void seen.watch("state") } });
+      });
+      const navigator = await level(engine, () => {
+        const actors = useActor(Actor);
+        return () => void actors.spawn();
+      });
+      await frames();
+      seen.actors[0]?.pause();
+      await navigator.push("Pause");
+      await navigator.back();
+      await navigator.push("House");
+      await navigator.back();
+      seen.actors[0]?.resume();
+      const paused = seen.take();
+      seen.actors[0]?.pause();
+      await navigator.push("Pause");
+      seen.actors[0]?.resume();
+      const covered = seen.take();
+      await navigator.back();
+      expect([paused, covered, seen.take()]).toEqual([
+        [
+          "state dormant dormant true",
+          "state covered covered true",
+          "state dormant dormant true",
+          "state asleep asleep true",
+          "state dormant dormant true",
+          "state active active false",
+        ],
+        ["state dormant dormant true", "state covered covered true"],
+        ["state active active false"],
+      ]);
+    });
+  });
+
+  it("a game pause stays its own", async () => {
+    await withEngine(async ({ engine, useStates }) => {
+      const seen = pauses();
+      const states: IGwenScope[] = [];
+      let pings = 0;
+      const { spawn } = await actorOf(engine, "own-pause", () => {
+        seen.keep();
+        const enter = (): void => {
+          useHook("states:ping", () => void (pings += 1));
+          current().pause();
+          states.push(seen.watch("state"));
+        };
+        useStates("a", { a: { enter } });
+      });
+      spawn();
+      const look = async (): Promise<unknown[]> => {
+        await engine.hooks.callHook("states:ping");
+        return [states[0]?.state, pings, seen.take()];
+      };
+      seen.actors[0]?.pause();
+      seen.actors[0]?.resume();
+      const after = await look();
+      seen.actors[0]?.pause();
+      states[0]?.resume();
+      const during = await look();
+      seen.actors[0]?.resume();
+      expect([after, during, await look()]).toEqual([
+        ["dormant", 0, []],
+        ["dormant", 0, []],
+        ["active", 1, ["state active active false"]],
+      ]);
+    });
+  });
+
+  it("an actor listener goes or ends", async () => {
+    const results: unknown[] = [];
+    for (const end of ["go", "despawn", "release"] as const) {
+      await withEngine(async ({ engine, frames, useStates }) => {
+        const seen = pauses();
+        let act = (): void => {};
+        const machines: Array<{ go(state: "b"): void }> = [];
+        const state = (name: string): State => ({
+          enter: () => {
+            seen.born(name);
+            seen.watch(name);
+          },
+          exit: () => void seen.heard.push(`exit ${name}`),
+        });
+        const factory = (): void => {
+          seen.keep();
+          seen.watch("actor", (to) => {
+            if (to === "dormant") act();
+          });
+          machines.push(useStates("a", { a: state("a"), b: state("b") }));
+        };
+        if (end === "release") {
+          const { pool } = await poolOf(engine, "actor-listener", factory);
+          const id = pool.acquire();
+          act = () => pool.release(id);
+        } else {
+          const { Actor, spawn } = await actorOf(engine, "actor-listener", factory);
+          const id = spawn();
+          act =
+            end === "go"
+              ? () => machines[0]?.go("b")
+              : () => engine.run(() => Actor._plugin.despawn(id));
+        }
+        seen.take();
+        seen.actors[0]?.pause();
+        const paused = seen.take();
+        await frames();
+        seen.actors[0]?.resume();
+        results.push([end, paused, seen.take()]);
+      });
+    }
+    const dormant = "actor dormant dormant true";
+    const active = "actor active active false";
+    expect(results).toEqual([
+      ["go", [dormant, "exit a", "b born dormant true"], [active, "b active active false"]],
+      ["despawn", [dormant, "exit a"], []],
+      ["release", [dormant, "a dormant dormant true"], ["exit a", active]],
+    ]);
+  });
+
+  it("a state listener goes or ends", async () => {
+    const results: unknown[] = [];
+    for (const change of ["dormant", "active"] as const) {
+      for (const end of ["go", "despawn", "release"] as const) {
+        await withEngine(async ({ engine, frames, useStates }) => {
+          const seen = pauses();
+          let act = (): void => {};
+          const machines: Array<{ go(state: "b"): void }> = [];
+          const factory = (): void => {
+            seen.keep();
+            const a: State = {
+              enter: () => {
+                seen.watch("first", (to) => {
+                  if (to === change) act();
+                });
+                seen.watch("second");
+              },
+              exit: () => void seen.heard.push("exit a"),
+            };
+            machines.push(useStates("a", { a, b: { enter: () => seen.born("b") } }));
+          };
+          if (end === "release") {
+            const { pool } = await poolOf(engine, "state-listener", factory);
+            const id = pool.acquire();
+            act = () => pool.release(id);
+          } else {
+            const { Actor, spawn } = await actorOf(engine, "state-listener", factory);
+            const id = spawn();
+            act =
+              end === "go"
+                ? () => machines[0]?.go("b")
+                : () => engine.run(() => Actor._plugin.despawn(id));
+          }
+          seen.actors[0]?.pause();
+          if (change === "active") {
+            seen.take();
+            seen.actors[0]?.resume();
+          }
+          const told = seen.take();
+          await frames();
+          results.push([change, end, told, seen.take()]);
+        });
+      }
+    }
+    const dormant = "first dormant dormant true";
+    const active = "first active active false";
+    expect(results).toEqual([
+      ["dormant", "go", [dormant, "exit a", "b born dormant true"], []],
+      ["dormant", "despawn", [dormant, "exit a"], []],
+      ["dormant", "release", [dormant, "second dormant dormant true"], ["exit a"]],
+      ["active", "go", [active, "exit a", "b born active false"], []],
+      ["active", "despawn", [active, "exit a"], []],
+      ["active", "release", [active, "second active active false"], ["exit a"]],
+    ]);
+  });
+
+  it("a pooled life hears its own pause", async () => {
+    await withEngine(async ({ engine, frames, useStates }) => {
+      const seen = pauses();
+      let pauseInReset = false;
+      const { pool } = await poolOf(engine, "pooled-pause", () => {
+        const actor = seen.keep();
+        onReset(() => {
+          if (pauseInReset) actor.pause();
+        });
+        const enter = (): void => {
+          seen.born("state");
+          seen.watch("state");
+        };
+        useStates("a", { a: { enter } });
+      });
+      const id = pool.acquire();
+      pool.release(id);
+      await frames();
+      seen.actors[0]?.resume();
+      const ended = seen.take();
+      pool.acquire();
+      seen.actors[0]?.pause();
+      seen.actors[0]?.resume();
+      const next = seen.take();
+      pool.release(id);
+      await frames();
+      seen.take();
+      pauseInReset = true;
+      pool.acquire();
+      seen.actors[0]?.resume();
+      expect([ended, next, seen.take()]).toEqual([
+        ["state born active false"],
+        ["state born active false", "state dormant dormant true", "state active active false"],
+        ["state born dormant true", "state active active false"],
+      ]);
     });
   });
 });
