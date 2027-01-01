@@ -6,7 +6,7 @@
 import type { CallExpression, Node } from "oxc-parser";
 import { isMethodRule, type DeclaredRule } from "./names.js";
 import type { ModuleFacts } from "./scan.js";
-import { calledName, keyName } from "./scene-options.js";
+import { calledName, keyName, WRAPPERS } from "./scene-options.js";
 
 export interface MethodSite {
   readonly node: Node;
@@ -33,10 +33,16 @@ export function methodSites(facts: ModuleFacts, rules: readonly DeclaredRule[]):
     // `x[0]` names its member, `this.#m` is no public method.
     const unread = method === null && node.computed && node.property.type !== "Literal";
     if (!unread && (method === null || !methods.has(method))) continue;
-    const parent = facts.parents.get(node);
-    if (parent?.type === "CallExpression" && parent.callee === node) {
+    // `(x.m)(…)` is a call of `x.m`.
+    let value: Node = node;
+    let parent = facts.parents.get(value);
+    while (parent !== undefined && WRAPPERS.has(parent.type)) {
+      value = parent;
+      parent = facts.parents.get(value);
+    }
+    if (parent?.type === "CallExpression" && parent.callee === value) {
       sites.push({ node, method, call: parent });
-    } else if (!unread && !isWritten(node, parent)) sites.push({ node, method });
+    } else if (!unread && !isWritten(value, parent)) sites.push({ node, method });
   }
   for (const pattern of facts.patterns) {
     if (pattern.type !== "ObjectPattern") continue;
