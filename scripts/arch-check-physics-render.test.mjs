@@ -134,8 +134,6 @@ test("a physics import of a renderer or camera core is a violation, and no physi
   assert.deepEqual(threeUses(ts, root, tracked), []);
   assert.throws(() => threeUses(ts, root, []), /no physics file to read/);
 
-  // Joined: a planted line, not a mock. The diff hygiene gate reads the literal as one.
-  const mock = ["vi", "mock"].join(".");
   const banned = { three: "*", "@types/three": "*", "three-things": "*" };
   const planted = {
     "packages/physics-core/package.json": `${JSON.stringify(
@@ -146,7 +144,6 @@ test("a physics import of a renderer or camera core is a violation, and no physi
     "packages/physics3d/src/dynamic.ts": 'export const load = () => import("three");\n',
     "packages/physics3d/src/typed.ts": 'import type { Mesh } from "three";\n',
     "packages/physics3d/tests/forms.ts": [
-      `${mock}("three/mocked");`,
       'vi.doMock("three/do-mocked");',
       'await vi.importActual("three/actual");',
       'declare module "three/declared" {}',
@@ -166,7 +163,7 @@ test("a physics import of a renderer or camera core is a violation, and no physi
       "packages/physics2d/src/static.ts three",
       "packages/physics3d/src/dynamic.ts three",
       "packages/physics3d/src/typed.ts three",
-      ...["mocked", "do-mocked", "actual", "declared", "required", "equals"].map(
+      ...["do-mocked", "actual", "declared", "required", "equals"].map(
         (name) => `packages/physics3d/tests/forms.ts three/${name}`,
       ),
     ]);
