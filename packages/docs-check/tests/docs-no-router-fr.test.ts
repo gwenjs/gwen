@@ -39,6 +39,7 @@ const PAIRS: ReadonlyArray<readonly [string, number]> = [
   ["essentials/scenes.md", 1],
   ["essentials/systems.md", 1],
   ["kit/plugin-conformance.md", 1],
+  ["kit/define-functions.md", 3],
 ];
 /** The in-scope pages that have no such fence on either side. */
 const ZERO_PAGES: readonly string[] = [
