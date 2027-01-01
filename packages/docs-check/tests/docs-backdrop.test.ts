@@ -140,6 +140,17 @@ describe("docs #gwen/backdrop", () => {
     expect(unwritten([["`RENDERER:TILES_INVALID`", "`RENDERER:TILES_INVALID`"]])).toEqual([]);
   });
 
+  it("the wrong map table has the card limit", () => {
+    expect(
+      unwritten([
+        [
+          "| A map has too many tiles for the graphics card (three.js) | one error on `engine.errors`, nothing is drawn | one error on `engine.errors`, nothing is drawn |",
+          "| Une carte a trop de tuiles pour la carte graphique (three.js) | une erreur sur `engine.errors`, rien n'est dessiné | une erreur sur `engine.errors`, rien n'est dessiné |",
+        ],
+      ]),
+    ).toEqual([]);
+  });
+
   it("the wrong map code has its pages", () => {
     expect(
       absent([

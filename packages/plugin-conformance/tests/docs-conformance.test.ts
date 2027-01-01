@@ -1225,6 +1225,17 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("backdrop gap and turn recipe", () => {
+    const named = ["`gap-1.5`", "`gap-3.7`", "`gap-0.9`", "`turn-1`", "`turn-1.5`"];
+    for (const page of PAGES) {
+      const body = section(page, "backdrop").join("\n");
+      expect(
+        [...named, "\n- `gap`", "\n- `turn`"].filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+  });
+
   it("both pages say what picture-svg proves", () => {
     const sentences: Record<string, string> = {
       [EN]: "`picture-svg` draws an SVG that has a `viewBox` and no size. Each browser sizes such a file its own way: if this case fails, load the pictures with `pictureOf` of `@gwenjs/renderer-core`.",

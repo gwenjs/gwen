@@ -38,6 +38,41 @@ test("a backdrop picture that is late or never there", async ({ browser }) => {
   expect(await said(browser, { fault: "never" })).toMatch(/^case "map": .*no map[^\n]*$/);
 });
 
+const pixel = String.raw`at step "(gap|turn)-[\d.]+", the pixel \(\d+, \d+\) is rgb\([\d,]+\)`;
+const found = (kind: string, what: string): RegExp =>
+  new RegExp(`case "${kind}": ${pixel}, ${what}`);
+
+test("planted gap faults", async ({ browser }) => {
+  test.setTimeout(180_000);
+  // Chromium snaps the lines of its canvas: the seams show in WebKit.
+  await inWebkit(async (webKit) => {
+    expect(await said(webKit, { fault: "unrounded" })).toMatch(
+      found("gap", "the background inside of the map"),
+    );
+  });
+  expect(await said(browser, { fault: "neighbour" })).toMatch(
+    found("gap", "a tile that does not touch this place"),
+  );
+});
+
+test("planted turn faults", async ({ browser }) => {
+  test.setTimeout(180_000);
+  await inWebkit(async (webKit) => {
+    expect(await said(webKit, { fault: "tiled-turn" })).toMatch(
+      found("turn", "the background inside of the map"),
+    );
+  });
+  // Only the turned steps see a way of the turn that is wrong.
+  const way = ["turn-1", "turn-1.5"].map((step) =>
+    expect.stringMatching(
+      new RegExp(`^case "turn": at step "${step}", .*, the map does not turn with the camera$`),
+    ),
+  );
+  for (const fault of ["upright", "counter-turn"]) {
+    expect((await said(browser, { fault })).split("\n"), fault).toEqual(way);
+  }
+});
+
 test("planted map faults", async ({ browser }) => {
   test.setTimeout(120_000);
   for (const fault of ["overlap", "neighbour", "off-by-one", "flipped"]) {
