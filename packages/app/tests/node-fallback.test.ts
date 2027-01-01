@@ -8,6 +8,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,6 +21,7 @@ const REGISTER = new URL("../../vite/tests/fixtures/one-loader/register.mjs", im
 const CHILD = fileURLToPath(new URL("fixtures/node-fallback/child.mjs", import.meta.url));
 const HELD = fileURLToPath(new URL("fixtures/node-fallback/held.mjs", import.meta.url));
 const HOOKS = fileURLToPath(new URL("fixtures/node-fallback/hooks.mjs", import.meta.url));
+const WALK = fileURLToPath(new URL("fixtures/node-fallback/walk.mjs", import.meta.url));
 
 const bases: string[] = [];
 
@@ -394,4 +396,63 @@ it.runIf(__GWEN_DEV__)("build hook errors", { timeout: TIMEOUT }, () => {
 it.runIf(__GWEN_DEV__)("another error of resolve", { timeout: TIMEOUT }, () => {
   const root = folder({ "a.ts": 'export * from "./x.js";\n', "x.ts": "export const x = 1;\n" });
   expect(child({ run: "refused", root }).error?.message).toBe("another hook");
+});
+
+it.runIf(__GWEN_DEV__)("walk skips the framework", { timeout: TIMEOUT }, () => {
+  // Node holds `held.ts` and `below.ts`: their text alone says what they import. The two `late.ts`
+  // are imported after the read only: the text that names each one is all that says so.
+  const lazy = 'async () => (await import("./late.ts")).v';
+  const files = {
+    "gwen.config.ts":
+      'import { defineConfig } from "@gwenjs/app";\nimport { lazy, name } from "kit";\n' +
+      `import { load, v } from "./held.ts";\nawait load();\n${HARD}` +
+      "export default defineConfig({});\nexport const all = [v, name, H.h];\n" +
+      `export const late = [${lazy}, lazy];\n`,
+    "held.ts": 'export { v } from "./below.ts";\nexport const load = () => import("./later.ts");\n',
+    "below.ts": "export const v = 5;\n",
+    "later.ts": 'export { sep } from "node:path";\n',
+    "late.ts": "export const v = 5;\n",
+    "kit/package.json": '{ "name": "kit", "type": "module", "exports": "./index.ts" }',
+    "kit/index.ts": `export { name } from "./part.ts";\nexport const lazy = ${lazy};\n`,
+    "kit/part.ts": 'import "node:path";\nexport const name = "kit";\n',
+    "kit/late.ts": "export const v = 5;\n",
+  };
+  const walked = [
+    "below.ts",
+    "gwen.config.ts",
+    "held.ts",
+    "kit/index.ts",
+    "kit/late.ts",
+    "kit/part.ts",
+    "late.ts",
+    "later.ts",
+  ];
+  // One folder for each save: one watched save sends the read to jiti, which reads every file.
+  const saves = {
+    "below.ts": [
+      [6, "kit", 1],
+      [5, 5],
+    ],
+    "late.ts": [
+      [5, "kit", 1],
+      [6, 5],
+    ],
+    "kit/late.ts": [
+      [5, "kit", 1],
+      [5, 6],
+    ],
+  };
+  for (const [save, then] of Object.entries(saves)) {
+    const root = folder(files);
+    mkdirSync(join(root, "node_modules"));
+    symlinkSync(join(root, "kit"), join(root, "node_modules/kit"));
+    const read = [
+      [
+        [5, "kit", 1],
+        [5, 5],
+      ],
+      then,
+    ];
+    expect(child({ root, save }, WALK), save).toEqual({ framework: 0, walked, read });
+  }
 });
