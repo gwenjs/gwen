@@ -386,11 +386,17 @@ A renderer repository that runs this suite also installs the package of pictures
 
 ## Backdrop suite {#backdrop}
 
-A renderer of `#gwen/backdrop` runs this suite. Today it has its page only: you can look at the steps. The check comes later.
+A renderer of `#gwen/backdrop` runs this suite. `checkBackdrop` compares its screenshots with what the data of each step says.
 
 Make a test app like that of the drawing suite, in its own folder, with no `under.ts` and no `cover.ts`. Its config brings the module that implements `backdrop`. In `src/scenes/main.ts`, the content of the main scene is `backdropPage(backdrop)`: `backdrop` is `import * as backdrop from "#gwen/backdrop"`, and `backdropPage` comes from `@gwenjs/plugin-conformance/backdrop-page`.
 
 In the page, `globalThis.__gwenBackdrop(name)` shows one step: `map-0.75`, `map-1`, `map-1.5` or `map-2`, named after its zoom. Each draws the same map of tiles with `useTiles`, hard pixels, and writes a camera at a whole place at each step of the game. It answers `true` once the camera has been through two steps and a frame is drawn, and `false` for another name. It also answers `false` when the scene leaves before those two steps. It does not wait for the picture of the map.
+
+The test expects `[]` from `checkBackdrop(page, { density })`, of `@gwenjs/plugin-conformance/backdrop`, at density 1 and 2. The viewport is `DRAWING_VIEWPORT`, of the same entry, and `deviceScaleFactor` is the density. Give the page a black background, and give this test a longer limit: `test.setTimeout(90_000);`. Run it in Chromium and in WebKit.
+
+The check takes a screenshot of a step again until the map shows, 5 s at most. Each finding has the code `CONFORMANCE:DRAWING`. It names a case and a step, and gives the first wrong pixel. A finding with no case says why the page was not read. A channel of a pixel may differ by 24 of 255.
+
+- `map`: each pixel off a line has the colour of its quarter of a tile, and a hole shows no tile. The edges of the quarters are lines too, and out of the map is as a hole.
 
 ## Errors {#errors}
 
@@ -417,7 +423,7 @@ Every finding has a code with the prefix `CONFORMANCE`. Each code has a cause an
 | `free-names` | [`CONFORMANCE:FREE_NAME`](/api/errors#conformance-free-name) |
 | `manifest`, `RD1` | [`CONFORMANCE:MANIFEST`](/api/errors#conformance-manifest), [`CONFORMANCE:EXTENSION_OFFICIAL`](/api/errors#conformance-extension-official), [`CONFORMANCE:BASE_NOT_EXTENSIBLE`](/api/errors#conformance-base-not-extensible) |
 | `lockfile` | [`CONFORMANCE:LOCKFILE_DRIFT`](/api/errors#conformance-lockfile-drift) |
-| `checkDrawing`, `checkHud`, `checkClock` | [`CONFORMANCE:DRAWING`](/api/errors#conformance-drawing) |
+| `checkDrawing`, `checkHud`, `checkClock`, `checkBackdrop` | [`CONFORMANCE:DRAWING`](/api/errors#conformance-drawing) |
 | `lockfile` (no lockfile, a `lockfileVersion` other than 9.0, a ref that does not resolve), a bad `profile` from a JS caller, a bad runtime spec | [`CONFORMANCE:INVALID_SPEC`](/api/errors#conformance-invalid-spec) |
 | `R1` | [`CONFORMANCE:RUNTIME_SHAPE`](/api/errors#conformance-runtime-shape) |
 | `R2`, `R10`, `RX6` | [`CONFORMANCE:RUNTIME_REQUIRES`](/api/errors#conformance-runtime-requires) |

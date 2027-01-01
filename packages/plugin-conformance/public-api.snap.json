@@ -54,6 +54,10 @@
     "values": ["clockPage"],
     "types": ["ClockSheet"]
   },
+  "./backdrop": {
+    "values": ["DRAWING_VIEWPORT", "checkBackdrop"],
+    "types": ["BackdropTarget", "CheckBackdropOptions"]
+  },
   "./backdrop-page": {
     "values": ["backdropPage"],
     "types": []
