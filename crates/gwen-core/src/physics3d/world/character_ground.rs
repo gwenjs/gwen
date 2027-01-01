@@ -118,11 +118,11 @@ pub(super) fn ground_under(
     ground
 }
 
-/// How far a round `shape` that ends a move at `pose` is to go up, out of a static ground that is no
-/// box, no mesh and no heightfield: those are cast exactly. Parry casts the others, and its rays are
-/// surer. Over a ground that `cc` can walk, the
-/// centre of the round bottom of a part is no nearer than its radius and skin, measured along the
-/// face; under `least`, nothing. Nor does that centre go through a ground along `moved`, its way.
+/// How far a round `shape` that ends a move at `pose` is to go up, out of a static ground that is
+/// cast by parry: a convex or a compound, not a box, a mesh or a heightfield, which are cast
+/// exactly. Over a ground that `cc` can walk, the centre of the round bottom of a part is no nearer
+/// than its radius and skin, measured along the face; under `least`, nothing. Nor does that centre
+/// go through a ground along `moved`, its way.
 pub(super) fn sunk(
     queries: &QueryPipeline,
     shape: &dyn Shape,
