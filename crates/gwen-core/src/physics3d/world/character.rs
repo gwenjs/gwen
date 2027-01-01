@@ -491,7 +491,7 @@ impl PhysicsWorld3D {
         if round && vy <= 0.0 {
             let mut at = position;
             at.translation += translation;
-            translation.y += sunk(&all, hull, &at, (length(cc.offset), SETTLES));
+            translation.y += sunk(&all, hull, &at, translation, (&cc, SETTLES));
         }
 
         // A platform that fell leaves one frame of its fall under the hero: the snap closes it, if
