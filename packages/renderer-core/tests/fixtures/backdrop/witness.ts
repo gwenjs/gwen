@@ -12,19 +12,7 @@ export interface Asked {
   readonly height: number;
 }
 
-export interface FakeBrowser {
-  readonly asked: Asked[];
-  /** The witnesses: a WebGL context, or a 2D canvas of one pixel. */
-  witnesses(): Asked[];
-  /** The canvases whose `fillRect` was called, once for each call. */
-  readonly filled: HTMLCanvasElement[];
-  /** The canvases whose WebGL context was given back with `loseContext`. */
-  readonly givenBack: HTMLCanvasElement[];
-  /** Calls of `getImageData`, and of a timer or a frame request. */
-  readonly work: string[];
-  /** From now on, no context of these types for a canvas that has none yet. */
-  readonly refused: Set<string>;
-}
+export type FakeBrowser = ReturnType<typeof fakeBrowser>;
 
 export interface FakeOptions {
   /** `isContextLost` is there on a 2D context. */
@@ -41,7 +29,7 @@ export function closeBrowser(): void {
   if (real) Object.defineProperty(HTMLCanvasElement.prototype, "getContext", real);
 }
 
-export function fakeBrowser({ lossEvents, bare = false }: FakeOptions): FakeBrowser {
+export function fakeBrowser({ lossEvents, bare = false }: FakeOptions) {
   const asked: Asked[] = [];
   const filled: HTMLCanvasElement[] = [];
   const givenBack: HTMLCanvasElement[] = [];
