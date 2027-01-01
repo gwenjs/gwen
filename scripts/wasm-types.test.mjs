@@ -117,6 +117,13 @@ function written(root) {
   return snapshot(root);
 }
 
+/** Typechecks one generated file of `root`, with `tsc` run from `root`. */
+function compileAlone(root, rel) {
+  const flags =
+    "--noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler";
+  return spawnSync(tscBin, [...flags.split(" "), join(root, rel)], { cwd: root, encoding: "utf8" });
+}
+
 describe("wasm-types", () => {
   test("new physics3d export lands in its file only", () => {
     const root = makeRoot();
@@ -274,12 +281,17 @@ describe("wasm-types", () => {
     assert.match(base, /readonly generation: number;/);
     assert.match(base, /free\(\): void;/);
     for (const rel of Object.values(OUTPUTS)) {
-      const flags =
-        "--noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler";
-      const compiled = spawnSync(tscBin, [...flags.split(" "), join(root, rel)], {
-        cwd: root,
-        encoding: "utf8",
-      });
+      const compiled = compileAlone(root, rel);
+      assert.equal(compiled.status, 0, `${rel}: ${compiled.stdout}${compiled.stderr}`);
+    }
+  });
+
+  test("each generated file compiles alone beside a tsconfig.json", () => {
+    const root = makeRoot();
+    written(root);
+    writeFileSync(join(root, "tsconfig.json"), "{}\n");
+    for (const rel of Object.values(OUTPUTS)) {
+      const compiled = compileAlone(root, rel);
       assert.equal(compiled.status, 0, `${rel}: ${compiled.stdout}${compiled.stderr}`);
     }
   });
