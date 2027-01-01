@@ -19,10 +19,11 @@ const COMPOSABLE_PAGES = [
   "docs/physics/physics2d-composables.md",
   "docs/fr/physics/physics2d-composables.md",
 ];
-const THREE_CODES = [
+const FOUR_CODES = [
   "PHYSICS2D:SUSPECT_COLLIDER_SIZE",
   "PHYSICS2D:SUSPECT_GRAVITY",
   "PHYSICS2D:TRANSFORM_OWNED_BY_BODY",
+  "PHYSICS2D:TILEMAP_KEY_SHARED",
 ];
 
 function read(file: string): string {
@@ -84,16 +85,17 @@ function errorsPage(file: string): string {
 
 describe("physics2d pose, ownership and teleport docs", () => {
   it.each(API_PAGES)(
-    "api page %s says suspectWarnings controls three warnings and names the ownership warning",
+    "api page %s says suspectWarnings controls four warnings and names the ownership warning",
     (rel) => {
       const page = read(rel);
       const french = isFrench(rel);
       expect(page).not.toMatch(/\btwo warnings\b|\bdeux avertissements\b/i);
-      expect(page).toMatch(french ? /trois avertissements/ : /three warnings/);
+      expect(page).toMatch(french ? /quatre avertissements/ : /four warnings/);
+      expect(page).not.toMatch(french ? /trois avertissements/ : /three warnings/);
       const units = section(page, french ? "### Unités du monde" : "### World units");
       expect(units).not.toBe("");
-      for (const code of THREE_CODES) expect(units, code).toContain(code);
-      expect(units).toMatch(french ? /coupe les trois/ : /turns all three off/);
+      for (const code of FOUR_CODES) expect(units, code).toContain(code);
+      expect(units).toMatch(french ? /coupe les quatre/ : /turns all four off/);
       expect(units).not.toMatch(french ? /coupe les deux/ : /turns both off/);
       expect(units).toMatch(
         french
@@ -104,13 +106,13 @@ describe("physics2d pose, ownership and teleport docs", () => {
   );
 
   it.each(COMPOSABLE_PAGES)(
-    "composables page %s names the three dev warnings in the suspectWarnings row",
+    "composables page %s names the four dev warnings in the suspectWarnings row",
     (rel) => {
       const row = read(rel)
         .split("\n")
         .find((line) => line.startsWith("| `suspectWarnings`"));
       expect(row, `${rel} has no suspectWarnings row`).toBeDefined();
-      for (const code of THREE_CODES) expect(row, code).toContain(code);
+      for (const code of FOUR_CODES) expect(row, code).toContain(code);
     },
   );
 
