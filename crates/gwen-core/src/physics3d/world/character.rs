@@ -27,8 +27,9 @@ pub(super) struct Character {
     controller: KinematicCharacterController,
     /// Its moves push the dynamic bodies they hit.
     pushes: bool,
-    /// The climb grace left, in seconds.
-    grace: f32,
+    /// The climb grace left of a box, in seconds, and whether a round character climbs a step:
+    /// from its first rise, then while it rests on the edge of that step.
+    grace: (f32, bool),
     /// Its moves list what they meet.
     listening: bool,
     /// The turn asked for and not made yet.
@@ -46,7 +47,7 @@ impl PhysicsWorld3D {
         sweep: (&dyn Shape, f32),
         start: &Ground,
         from: &Pose,
-        (level, fall): (Vector, f32),
+        (level, fall, climbing): (Vector, f32, bool),
     ) -> Climb {
         let (shape, bodies) = (sweep.0, &self.rigid_body_set);
         let skin = length(cc.offset);
@@ -66,7 +67,12 @@ impl PhysicsWorld3D {
         let ground = under.as_ref().unwrap_or(start);
         // On a flat box, a fall only takes the character from the floor to a low ceiling.
         let flat = ground.normal.y > 1.0 - 1.0e-6 && ground.on_box;
-        let found = climber.climb(from, (ground.height(), flat), level, -fall);
+        // A character climbs from what carries it: a ground it can walk, or the edge of a step it
+        // climbs already. The side of a ledge that they fall along carries nothing.
+        let carries = |ground: &Ground| climbing || ground.walkable(cc);
+        let held = if carries(ground) { ground } else { start };
+        let support = (held.height(), flat, carries(held));
+        let found = climber.climb(from, support, level, -fall);
         let Climb::Level(level, mut met) = found else {
             return found;
         };
@@ -86,8 +92,7 @@ impl PhysicsWorld3D {
         }
         if falls {
             let near = ground_under(all, shape, &at, skin + SETTLES, 0.0);
-            let walkable = cc.max_slope_climb_angle.cos();
-            let on = near.filter(|ground| ground.normal.y >= walkable);
+            let on = near.filter(|ground| ground.walkable(cc));
             // Straight to what can be walked: a slide on what is beside could go back. Up a slope,
             // against it: straight down would lose the skin nudge of each cast.
             let rose = at.translation.y > from.translation.y + NUDGED;
@@ -176,7 +181,7 @@ impl PhysicsWorld3D {
         let character = Character {
             controller: cc,
             pushes: apply_impulses_to_dynamic,
-            grace: 0.0,
+            grace: (0.0, false),
             listening: false,
             facing: None,
         };
@@ -315,7 +320,7 @@ impl PhysicsWorld3D {
         let Some(&Character {
             controller: cc,
             pushes: apply_impulses,
-            grace,
+            grace: (grace, climbing),
             listening,
             ..
         }) = self.cc_controllers.get(&entity_index)
@@ -464,7 +469,7 @@ impl PhysicsWorld3D {
         // The one climb of a round character, that stands and does not go up.
         let walks = round && vy <= 0.0 && level != Vector::ZERO && !crushed;
         let rule = start.as_ref().filter(|_| walks).map(|ground| {
-            let (seen, legs) = ((&all, &queries), (level, desired.y));
+            let (seen, legs) = ((&all, &queries), (level, desired.y, climbing));
             self.round_walk(seen, [&cc, &bare], sweep, ground, &from, legs)
         });
         let climbed = matches!(rule, Some(Climb::Climbed(..)));
@@ -572,7 +577,8 @@ impl PhysicsWorld3D {
         next.translation += translation;
         body_mut.set_next_kinematic_position(next);
         if let Some(character) = self.cc_controllers.get_mut(&entity_index) {
-            character.grace = left;
+            let mid = |g: &Ground| climbed || climbing && !g.walkable(&cc);
+            character.grace = (left, ground.as_ref().is_some_and(mid));
         }
 
         match ground {

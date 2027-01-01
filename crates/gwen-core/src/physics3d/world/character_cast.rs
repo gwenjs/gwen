@@ -20,6 +20,7 @@ use rapier3d::parry::query::{
 };
 use rapier3d::parry::shape::{Cuboid, Shape};
 use rapier3d::prelude::Collider;
+use std::cmp::Ordering;
 
 /// In metres of half size. A box with a half size above this is cut. What the cast loses grows with
 /// the size: under this, a box is cast whole, and its time of impact stays the same to the bit.
@@ -52,6 +53,32 @@ pub(super) fn radius(shape: &dyn Shape) -> Real {
         .as_compound()
         .and_then(|compound| compound.shapes().first());
     Round::of(first.map_or(shape, |(_, part)| part.as_ref())).map_or(0.0, |round| round.radius)
+}
+
+/// The centre of the round bottom of each capsule and ball of a round `shape` at `pose`, and its
+/// radius: the lower end of its segment, or the middle of a level one.
+pub(super) fn bottoms<'a>(
+    shape: &'a dyn Shape,
+    pose: &'a Pose,
+) -> impl Iterator<Item = (Vector, Real)> + 'a {
+    let compound = shape.as_compound();
+    let alone = compound.is_none().then_some((Pose::default(), shape));
+    let parts = compound.into_iter().flat_map(|c| c.shapes());
+    let parts = parts.map(|(at, part)| (*at, part.as_ref()));
+    parts.chain(alone).filter_map(move |(at, part)| {
+        let whole = *pose * at;
+        let (a, b, radius) = match part.as_capsule() {
+            Some(c) => (c.segment.a, c.segment.b, c.radius),
+            None => (Vector::ZERO, Vector::ZERO, part.as_ball()?.radius),
+        };
+        let (a, b) = (whole * a, whole * b);
+        let centre = match a.y.total_cmp(&b.y) {
+            Ordering::Less => a,
+            Ordering::Greater => b,
+            Ordering::Equal => (a + b) * 0.5,
+        };
+        Some((centre, radius))
+    })
 }
 
 /// The answer of `each` with the least `key`, over the capsules and balls of a round `shape` at
