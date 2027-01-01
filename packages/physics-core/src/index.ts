@@ -74,3 +74,11 @@ export type {
   ColliderMaterial,
   ColliderSurface,
 } from "./actor-body.js";
+
+export type {
+  ColliderPart,
+  ColliderParts,
+  ColliderSheet,
+  ReservedPartName,
+} from "./parts/collider-sheet.js";
+export type { ActorTarget, Hit, Side, TouchEvents } from "./parts/touch-types.js";
