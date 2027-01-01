@@ -3,7 +3,7 @@
  * only a new process reads them.
  */
 import * as path from "node:path";
-import type { ViteDevServer } from "vite";
+import type { ConfigEnv, ViteDevServer } from "vite";
 import { changedSinceRead } from "@gwenjs/app/resolve";
 import { gameFolder } from "./game-root.js";
 import { bindServerDisposal } from "./hmr/server.js";
@@ -42,15 +42,19 @@ export function sayRestartLine(folder: string, server: ViteDevServer): ViteDevSe
   return server;
 }
 
+/** The `config` hook of `gwen()`. */
+type Config<Resolved> = (userConfig: { root?: string }, env?: ConfigEnv) => Promise<Resolved>;
+
 /**
- * The `catch` of a load. A refused reload keeps the server that runs: its log says the line, as an
- * old file can be why.
+ * `config` that says the line when it fails, in its load or after it, in the extender of a kit. A
+ * refused reload keeps the server that runs: its log says it, as an old file can be why.
  */
-export function reloadFailed(folder: string): (error: unknown) => never {
-  return (error) => {
-    const root = gameFolder(folder);
-    const running = games.get(root);
-    if (running) say(root, running, true);
-    throw error;
-  };
+export function sayOnRefusal<Resolved>(config: Config<Resolved>): Config<Resolved> {
+  return (userConfig, env) =>
+    config(userConfig, env).catch((error: unknown) => {
+      const root = gameFolder(path.resolve(userConfig.root ?? process.cwd()));
+      const running = games.get(root);
+      if (running) say(root, running, true);
+      throw error;
+    });
 }

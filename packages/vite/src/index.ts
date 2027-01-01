@@ -47,7 +47,7 @@ import {
   type EntryProfile,
 } from "./entry-gen.js";
 import { resolveMainScene, scanScenes, type SceneInfo } from "./scanners/index.js";
-import { reloadFailed, sayRestartLine } from "./restart-line.js";
+import { sayOnRefusal, sayRestartLine } from "./restart-line.js";
 import { optimizerSetup } from "./pipeline/registry.js";
 import { createTransformPipeline } from "./pipeline/transform-pipeline.js";
 import { entryIds } from "./plugins/engine-entry.js";
@@ -206,7 +206,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   }
 
   function _loadModules(root: string): Promise<void> {
-    return (_loadPromise ??= loadResolved(root).catch(reloadFailed(loading)));
+    return (_loadPromise ??= loadResolved(root));
   }
 
   /** The scenes of the game, each with its address for the root of Vite. */
@@ -277,7 +277,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     // Internal: `gameRoot()` reads it.
     api: { gameRoot: () => loading } satisfies GameRootApi,
 
-    async config(userConfig: { root?: string }, env?: ConfigEnv) {
+    config: sayOnRefusal(async (userConfig: { root?: string }, env?: ConfigEnv) => {
       const root = path.resolve(userConfig.root ?? process.cwd());
       loading = gameFolder((written = root));
       // The list of plugins has just been loaded from this folder: it is the same load, so that
@@ -324,7 +324,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
         },
       };
       return project.take(root, _next?.app.resolveViteConfig(base, deepMergeVite) ?? base);
-    },
+    }),
 
     configResolved(config) {
       const next = _next;
