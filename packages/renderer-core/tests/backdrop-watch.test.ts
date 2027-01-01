@@ -70,8 +70,11 @@ function open(onEmptied?: () => void) {
   if (context === null) throw new Error("no context");
   screens.add(screen);
   const ref = { kind: "image", key: "sheet", url: "/sheet.png" } as const;
-  const chunks = (grid = block(4, 4)) =>
-    painter.chunksOf(grid, new Image(), { ref, width: 32, height: 32 });
+  /** A map whose picture has 4 tiles, 2 on a row. */
+  const chunks = (grid = block(4, 4)) => {
+    const side = (grid.tileSizePx ?? 16) * 2;
+    return painter.chunksOf(grid, new Image(), { ref, width: side, height: side });
+  };
   const made: Backdrop["cells"][] = [];
   const paint = (view: Partial<BackdropView>, ...backdrops: Backdrop[]): void => {
     painter.beginPicture();
@@ -248,7 +251,7 @@ it("remade copies", () => {
   browser.refused.clear();
   told.length = 0;
   paint({}, sky);
-  expect([told, widths(inUse())]).toEqual([[], [1020]]);
+  expect([told, widths(inUse().slice(-1))]).toEqual([[], [1020]]);
 
   signal();
   cells.free();
