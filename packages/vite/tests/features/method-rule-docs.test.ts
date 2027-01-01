@@ -45,4 +45,17 @@ describe("docs — the method rule", () => {
       "Pour `x[name](…)`, elle n'avertit pas : `engine.debug: true` le liste.",
     );
   });
+
+  it("docs say which tested reads still count", () => {
+    const english =
+      "A `for` test, a `switch` value and a read beside `&&`, `||` or `??` still count.";
+    expect(read("api/kit.md")).toContain(english);
+    expect(read("fr/api/kit.md")).toContain(
+      "Le test d'un `for`, la valeur d'un `switch` et une lecture à côté de `&&`, `||` ou `??` comptent encore.",
+    );
+    // The JSDoc of `GwenFeatureRule`, its line breaks folded
+    const source = new URL("../../../schema/src/features.ts", import.meta.url);
+    const jsdoc = readFileSync(source, "utf8").replaceAll(/\n \*\s*/g, " ");
+    expect(jsdoc).toContain(`(\`if (x.shake)\`, \`x.shake * 2\`) does not. ${english}`);
+  });
 });
