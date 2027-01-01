@@ -1437,4 +1437,125 @@ describe("plugin conformance docs", () => {
       expect(body, page).toContain(sentences[page]);
     }
   });
+
+  const ENTRY_SCRIPT = "scripts/stack/registry-entry.mjs";
+
+  /** The workflow section of `page` before the line `heading`, and from that line on. */
+  const around = (page: string, heading: string): readonly [string, string] => {
+    const lines = section(page, "workflow");
+    const at = lines.indexOf(heading);
+    return at < 0 ? ["", ""] : [lines.slice(0, at).join("\n"), lines.slice(at).join("\n")];
+  };
+
+  it("both pages say what the registry entry check compares", () => {
+    const script = text(ENTRY_SCRIPT);
+    const constant = (name: string): string =>
+      new RegExp(`^const ${name} = "([^"]+)";$`, "m").exec(script)?.[1] ?? "";
+    const branch = constant("BRANCH");
+    const repository = constant("MODULES").replace("https://github.com/", "");
+    const list = /for \(const file of \[([^\]]*)\]\)/.exec(script)?.[1] ?? "";
+    const files = [...list.matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? "");
+    const places = [
+      {
+        page: EN,
+        heading: "### What the job does",
+        after: "after the tests",
+        words: [
+          "a package with no entry passes",
+          "nothing was compared and the job does not fail for it",
+          "with no token",
+          "from a fork",
+        ],
+        none: "there is no comparison",
+      },
+      {
+        page: FR,
+        heading: "### Ce que fait le job",
+        after: "après les tests",
+        words: [
+          "un paquet sans entrée passe",
+          "rien n'a été comparé et le job n'échoue pas pour cela",
+          "sans jeton",
+          "depuis un fork",
+        ],
+        none: "il n'y a aucune comparaison",
+      },
+    ];
+    for (const { page, heading, after, words, none } of places) {
+      const [, body] = around(page, heading);
+      const needles = [
+        "`gwen`",
+        "`provides`",
+        "`requires`",
+        "`hookNamespace`",
+        repository,
+        `\`${branch}\``,
+        ...files.map((file) => `\`${file}\``),
+        "`not compared`",
+        ...words,
+      ];
+      expect(
+        needles.filter((needle) => !body.includes(needle)),
+        page,
+      ).toEqual([]);
+      const paragraph = body.split("\n\n").find((block) => block.includes("`registry.json`")) ?? "";
+      expect(
+        ["`stack: true`", "`repository`", after].filter((needle) => !paragraph.includes(needle)),
+        page,
+      ).toEqual([]);
+      const sentence = body.split(/(?<=\.)\s+/).find((each) => each.includes(none)) ?? "";
+      expect(sentence, page).toContain("`stack: false`");
+    }
+    expect(branch).not.toBe("");
+    expect(repository).toMatch(/^[\w-]+\/[\w-]+$/);
+    expect(files).toHaveLength(2);
+    expect(script).toContain("not compared");
+    const step =
+      text(WORKFLOW)
+        .split(/^ {6}- /m)
+        .find((each) => each.includes(ENTRY_SCRIPT)) ?? "";
+    expect(step).toContain("inputs.stack && inputs.repository == ''");
+    expect(step).toContain("!cancelled()");
+    expect(step).not.toMatch(/token|secrets\./i);
+  });
+
+  it("both pages say when the registry entry check fails", () => {
+    const places = [
+      {
+        page: EN,
+        job: "### What the job does",
+        inputs: "### Inputs and secret",
+        words: [
+          "fails only in the pull request that changes the field",
+          "gets a warning",
+          "first open a pull request on gwenjs/modules, branch `integration/hooks`, that writes the new value in the entry",
+          "once it is merged, run the job again, and merge your plugin after it",
+          "between the two merges",
+        ],
+        pin: "only once its pin moves to a commit that holds it",
+      },
+      {
+        page: FR,
+        job: "### Ce que fait le job",
+        inputs: "### Entrées et secret",
+        words: [
+          "n'échoue que dans la pull request qui change le champ",
+          "reçoit un avertissement",
+          "ouvrez d'abord une pull request sur gwenjs/modules, branche `integration/hooks`, qui écrit la nouvelle valeur dans l'entrée",
+          "une fois fusionnée, relancez le job, et fusionnez votre plugin après elle",
+          "entre les deux fusions",
+        ],
+        pin: "qu'une fois son SHA déplacé vers un commit qui la contient",
+      },
+    ];
+    for (const { page, job, inputs, words, pin } of places) {
+      const [, body] = around(page, job);
+      expect(
+        words.filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+      const [pinned] = around(page, inputs);
+      expect(pinned, page).toContain(pin);
+    }
+  });
 });
