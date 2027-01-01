@@ -1153,6 +1153,52 @@ describe("useStates", () => {
     ]);
   });
 
+  it("a listener that ends its state at the sleep ends the round", async () => {
+    const results: unknown[] = [];
+    for (const [scene, change] of [
+      ["House", "asleep"],
+      ["Pause", "covered"],
+    ] as const) {
+      for (const end of ["go", "despawn"] as const) {
+        await withEngine(async ({ engine, frames, useStates }) => {
+          const seen = pauses();
+          const machines: Array<{ go(state: "b"): void }> = [];
+          const ids: EntityId[] = [];
+          let act = (): void => {};
+          const { Actor } = await actorOf(engine, "halt-listener", () => {
+            const a: State = {
+              enter: () => {
+                seen.watch("first", (to) => {
+                  if (to === change) act();
+                });
+                seen.watch("second");
+              },
+              exit: () => void seen.heard.push("exit a"),
+            };
+            machines.push(useStates("a", { a, b: { enter: () => seen.born("b") } }));
+          });
+          act =
+            end === "go"
+              ? () => machines[0]?.go("b")
+              : () => engine.run(() => ids.forEach((id) => Actor._plugin.despawn(id)));
+          const navigator = await level(engine, () => {
+            const actors = useActor(Actor);
+            return () => void ids.push(actors.spawn());
+          });
+          await frames();
+          await navigator.push(scene);
+          results.push([change, end, seen.take()]);
+        });
+      }
+    }
+    expect(results).toEqual([
+      ["asleep", "go", ["first asleep asleep true", "exit a", "b born asleep true"]],
+      ["asleep", "despawn", ["first asleep asleep true", "exit a"]],
+      ["covered", "go", ["first covered covered true", "exit a", "b born covered true"]],
+      ["covered", "despawn", ["first covered covered true", "exit a"]],
+    ]);
+  });
+
   it("a pooled life hears its own pause", async () => {
     await withEngine(async ({ engine, frames, useStates }) => {
       const seen = pauses();
