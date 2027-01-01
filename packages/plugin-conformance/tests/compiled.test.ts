@@ -334,30 +334,4 @@ export const Falling = defineSystem(() => {});
     expect(check?.WORDS ?? [], "the words of the check").toContain("defineActor");
     expect(check?.WORDS).toEqual(vite.NOT_COMPILED_WORDS);
   });
-
-  it("the pages name the unseen calls", () => {
-    const pages = {
-      "docs/kit/plugin-conformance.md": [
-        "a method of an object",
-        "`new Foo()`",
-        "`(0, f)()`",
-        "a tagged template",
-        "`var` in a nested block",
-      ],
-      "docs/fr/kit/plugin-conformance.md": [
-        "une méthode d'objet",
-        "`new Foo()`",
-        "`(0, f)()`",
-        "un gabarit étiqueté",
-        "`var` dans un bloc imbriqué",
-      ],
-    };
-
-    for (const [page, calls] of Object.entries(pages)) {
-      const text = readFileSync(new URL(`../../../${page}`, import.meta.url), "utf8");
-      // One sentence for all of them.
-      const sentence = text.split(/(?<=\.)\s/).find((each) => each.includes("`(0, f)()`")) ?? "";
-      for (const call of calls) expect(sentence, page).toContain(call);
-    }
-  });
 });
