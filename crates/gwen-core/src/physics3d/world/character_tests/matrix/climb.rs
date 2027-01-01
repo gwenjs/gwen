@@ -31,7 +31,7 @@ fn runs(scene: Scene, vy: f32) -> Checked<Vec<(Cross, Seen)>> {
 fn crosses(scene: Scene) -> Checked {
     let bad = runs(scene, -3.0)?;
     let bad: Vec<_> = bad.iter().filter(|(_, seen)| seen.failed != 0).collect();
-    assert!(bad.is_empty(), "{scene:?}: {bad:?}");
+    holds(bad.is_empty(), (scene, bad));
     Ok(())
 }
 
@@ -73,12 +73,12 @@ fn a_climb_needs_room_for_the_hero_on_the_step() -> Checked {
 fn a_low_dynamic_crate_is_no_step() -> Checked {
     // Far under `stepHeight`: neither on the crate, nor past it over its top.
     for (crossing, seen) in runs(Scene::Crate(0.1), -3.0)? {
-        assert!(seen.failed & VERDICT == 0, "{crossing:?} {seen:?}");
-        assert!(seen.at[1] < 0.02, "{crossing:?} {seen:?}");
+        holds(seen.failed & VERDICT == 0, (crossing, seen));
+        holds(seen.at[1] < 0.02, (crossing, seen));
     }
     for (crossing, seen) in runs(Scene::Crate(0.3), -3.0)? {
-        assert!(seen.failed == 0, "{crossing:?} {seen:?}");
-        assert!(seen.at[1] < 0.02, "{crossing:?} {seen:?}");
+        holds(seen.failed == 0, (crossing, seen));
+        holds(seen.at[1] < 0.02, (crossing, seen));
     }
     // With no fall, the skin nudges of 4,800 frames do not add up on its edge.
     let row = Row {
@@ -87,7 +87,7 @@ fn a_low_dynamic_crate_is_no_step() -> Checked {
         limit: 0.35,
     };
     let seen = run(&row, cross(Hero::Capsule, 0.1, 480.0, 0.0, (1.0, 0)))?;
-    assert!(seen.at[1] < 0.02, "{seen:?}");
+    holds(seen.at[1] < 0.02, seen);
     Ok(())
 }
 
@@ -100,8 +100,8 @@ fn a_climb_rises_over_several_frames_along_the_edge() -> Checked {
     for (crossing, seen) in runs(Scene::Step(HEIGHT), -3.0)? {
         let before = reach - crossing.speed / crossing.hz;
         let most = HEIGHT - R + (R * R - before * before).sqrt();
-        assert!(seen.failed == 0, "{crossing:?} {seen:?}");
-        assert!(seen.rise < most + 0.002, "{most}: {crossing:?} {seen:?}");
+        holds(seen.failed == 0, (crossing, seen));
+        holds(seen.rise < most + 0.002, (most, crossing, seen));
     }
     Ok(())
 }
@@ -111,7 +111,7 @@ fn the_fall_speed_changes_no_climb() -> Checked {
     let slow = runs(Scene::Step(0.3), -0.5)?;
     for ((crossing, fast), (_, slow)) in runs(Scene::Step(0.3), -9.0)?.iter().zip(&slow) {
         let apart = (fast.along - slow.along).abs();
-        assert!(apart < 0.001, "{crossing:?}: {apart}");
+        holds(apart < 0.001, (crossing, apart));
     }
     Ok(())
 }
@@ -139,10 +139,10 @@ fn a_step_of_a_triangle_mesh_is_climbed_without_a_fall_back() -> Checked {
             world.character_controller_move(0, 0.1, vy, 0.0, 1.0 / hz)?;
             world.step(1.0 / hz)?;
             let y = pos(&world, 0).y;
-            assert!(y > last - 0.01, "{hz} Hz: from {last} to {y}");
+            holds(y > last - 0.01, (hz, last, y));
             last = y;
         }
-        assert!(last > REST + 0.44, "{hz} Hz: {last}");
+        holds(last > REST + 0.44, (hz, last));
     }
     Ok(())
 }
@@ -170,7 +170,7 @@ fn a_hero_held_by_a_stopped_door_is_not_pushed_into_a_wall() -> Checked {
     (room.door, room.other) = (Vector::ZERO, Vector::ZERO);
     for _ in 0..30 {
         let at = room.frame((0.0, 2.0))?;
-        assert!(at.x > -0.001 && at.z > -0.001, "{at}");
+        holds(at.x > -0.001 && at.z > -0.001, at);
     }
     Ok(())
 }
