@@ -81,20 +81,21 @@ function blank({ data }: Picture): boolean {
 }
 
 /**
- * The screenshot of the step once its picture shows, taken again for 5 s at most: nothing when it
- * still has one colour.
+ * The screenshot of the step once its picture shows, taken again for `wait` ms at most: nothing
+ * when it still has one colour.
  */
 async function shoot(
   target: BackdropTarget,
   step: Step,
   density: number,
+  wait: number,
 ): Promise<Picture | ConformanceFinding | undefined> {
   const wrong = unfit(await target.evaluate(script(step)), step, density);
   if (wrong) return wrong;
   const hint = "Give a screenshot of the viewport, in device pixels, as a PNG.";
   const { width, height } = DRAWING_VIEWPORT;
   let late = false;
-  const timer = setTimeout(() => (late = true), 5000);
+  const timer = setTimeout(() => (late = true), wait);
   try {
     do {
       const shot = readPng(await target.screenshot());
@@ -341,8 +342,9 @@ export async function checkBackdrop(
   const sheet = readPng(Buffer.from(SHEET.url?.split(",")[1] ?? "", "base64"));
   if (!sheet) return [finding("the sheet of the suite cannot be read", "Install it again.")];
   const findings: ConformanceFinding[] = [];
+  let wait = 5000;
   for (const [index, step] of Object.keys(STEPS).filter(isStep).entries()) {
-    const shot = await shoot(target, step, density);
+    const shot = await shoot(target, step, density, wait);
     if (!shot) {
       // A page that shows nothing at all is not asked for its other steps.
       if (index === 0) {
@@ -351,7 +353,9 @@ export async function checkBackdrop(
       }
       const hint = "Draw a backdrop at its place wherever the camera is.";
       const [kind] = step.split("-");
-      findings.push(finding(`case "${kind}": at step "${step}", no picture shows after 5 s`, hint));
+      findings.push(finding(`case "${kind}": at step "${step}", no picture shows`, hint));
+      // A picture that never shows costs the full wait once.
+      wait = 1000;
       continue;
     }
     if ("code" in shot) return [shot];

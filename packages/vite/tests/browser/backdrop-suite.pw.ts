@@ -109,7 +109,6 @@ const FAR_STEPS = ["x", "y", "both"].flatMap((axis) => [
 ]);
 
 test("planted parallax faults", async ({ browser }) => {
-  test.setTimeout(180_000);
   const found = async (fault: string): Promise<string[]> =>
     (await said(browser, { fault })).split("\n");
   const of = (ends: readonly string[]): unknown[] =>
@@ -120,14 +119,14 @@ test("planted parallax faults", async ({ browser }) => {
 });
 
 test("a repeat with an end is seen", async ({ browser }) => {
-  test.setTimeout(180_000);
+  // Six steps never show: 5 s for the first one, 1 s for each of the others.
+  test.setTimeout(60_000);
   expect((await said(browser, { fault: "repeat-ends" })).split("\n")).toEqual(
     FAR_STEPS.map((step) => noPicture("scenery", step)),
   );
 });
 
 test("an extra repeat is seen", async ({ browser }) => {
-  test.setTimeout(180_000);
   expect((await said(browser, { fault: "repeat-always" })).split("\n")).toEqual(
     // `both` repeats on the two axes already.
     ["scenery-one", ...FAR_STEPS.slice(0, 4)].map((step) => pixelOf("scenery", step)),
@@ -135,7 +134,6 @@ test("an extra repeat is seen", async ({ browser }) => {
 });
 
 test("a cut big map is seen", async ({ browser }) => {
-  test.setTimeout(180_000);
   expect(await said(browser, { fault: "cut" })).toBe(noPicture("big", "big-last"));
 });
 
