@@ -10,6 +10,7 @@
 import { GwenError } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../errors.generated.js";
 import { devHint } from "../pipeline/dev-hint.js";
+import type { DefinerFiles } from "./definer.js";
 import { fileAlone, type PlaceOf } from "./flags.js";
 import type { LinkedModule } from "./asks.js";
 import { liveUses, type ModuleText } from "./live.js";
@@ -63,6 +64,8 @@ export const realClock: ScanClock = {
 export class FeatureGraph {
   /** Feature name to its value, once the scan is over. Empty before, and after a failed build. */
   values: ReadonlyMap<string, boolean> = new Map();
+  /** The file of each definer's `from`, as the modules of the build resolve it. */
+  readonly definers: DefinerFiles = new Map();
   /** The imports of the module texts parsed in this build. */
   readonly imports = new ImportsCache();
   private readonly uses = new Map<string, readonly FeatureUse[]>();
@@ -102,6 +105,7 @@ export class FeatureGraph {
   /** A new build. `keep` (watch mode) keeps the uses of the last one: a cached module is not read again. */
   start(keep: boolean): void {
     if (!keep) for (const kept of [this.uses, this.links, this.edges, this.whole]) kept.clear();
+    if (!keep) this.definers.clear();
     this.reached = new Map();
     this.linking.clear();
     this.imports.clear();
@@ -217,7 +221,7 @@ export class FeatureGraph {
    * `place` writes where that use is, once it is refused.
    */
   refuse(fixed: ReadonlyMap<string, unknown>, place: PlaceOf = fileAlone): void {
-    this.reached = liveUses(this.uses, this.links, this.edges, this.whole);
+    this.reached = liveUses(this.uses, this.links, this.edges, this.whole, this.definers);
     for (const use of this.reached.keys()) {
       const counts = !use.doubt || (this.read.has(use) && !fixed.has(use.feature));
       if (counts && this.values.get(use.feature) === false) throw this.leftOut(use, place);
@@ -248,7 +252,7 @@ export class FeatureGraph {
   finish(resolve: Resolve): void {
     this.disarm();
     if (this.settled) return;
-    this.reached = liveUses(this.uses, this.links, this.edges, this.whole);
+    this.reached = liveUses(this.uses, this.links, this.edges, this.whole, this.definers);
     this.read = new Set([...this.uses.values()].flat());
     try {
       this.values = resolve([...this.reached.keys()]);

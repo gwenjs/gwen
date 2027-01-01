@@ -4,10 +4,12 @@
  */
 import type { Rolldown } from "vite";
 import { asksOf, type LinkedModule } from "./asks.js";
+import type { DefinerFiles } from "./definer.js";
 import type { ModuleImports } from "./module-imports.js";
 import type { FeatureUse } from "./names.js";
 import { reaches, type Asked, type ModuleReach } from "./reach.js";
 import type { Take, Takes } from "./takes.js";
+import { tieOf, type Exports } from "./tie.js";
 
 /** Vite adds this import to a module that holds an `import()`, with no source in its text. */
 const PRELOAD_HELPER = "\0vite/preload-helper.js";
@@ -27,13 +29,14 @@ export interface ModuleText {
   readonly imports: ModuleImports;
   /** A package module of a tree-shaken build: with no `reach`, every target of it is asked. */
   readonly cut: boolean;
+  readonly exports?: Exports | undefined;
 }
 
 /** The links of one module, and the internal modules its static sources and `import()` load. */
 export async function linkOf(
   context: Rolldown.PluginContext,
   id: string,
-  { reach, takes, imports: { sources, required }, cut }: ModuleText,
+  { reach, takes, imports: { sources, required }, cut, exports }: ModuleText,
 ): Promise<{ readonly module: LinkedModule; readonly loads: readonly Rolldown.ResolvedId[] }> {
   const all = new Set([...sources, ...required, ...takes.takes.map((take) => take.source)]);
   const targets = new Map<string, string>();
@@ -51,7 +54,7 @@ export async function linkOf(
   );
   const asked =
     cut && reach === undefined ? { takes: [...targets.keys()].map(every), stars: [] } : takes;
-  return { module: { reach, takes: asked, targets }, loads };
+  return { module: { reach, takes: asked, targets, exports }, loads };
 }
 
 /**
@@ -63,11 +66,12 @@ export function liveUses(
   links: ReadonlyMap<string, LinkedModule>,
   edges: ReadonlyMap<string, readonly string[]>,
   whole: ReadonlySet<string>,
+  files: DefinerFiles,
 ): Map<FeatureUse, Asked | undefined> {
   const modules = new Map<string, LinkedModule>();
   const kept = new Set(whole);
   for (const id of new Set([...links.keys(), ...edges.keys()])) {
-    const { reach, takes, targets } = links.get(id) ?? NOTHING;
+    const { reach, takes, targets, exports } = links.get(id) ?? NOTHING;
     const matched = new Set(targets.values());
     const lost = (edges.get(id) ?? []).filter(
       (edge) => !matched.has(edge) && edge !== PRELOAD_HELPER,
@@ -77,13 +81,15 @@ export function liveUses(
       reach,
       takes: { takes: [...takes.takes, ...lost.map(every)], stars: takes.stars },
       targets: new Map([...targets, ...lost.map((edge): [string, string] => [edge, edge])]),
+      exports,
     });
   }
   const asked = asksOf(modules, kept);
+  const counts = tieOf(modules, whole, files);
   const live = new Map<FeatureUse, Asked | undefined>();
   for (const [id, list] of uses) {
     const one = asked.get(id);
-    for (const use of list) if (reaches(use.reach, one)) live.set(use, one);
+    for (const use of list) if (counts(id, use) && reaches(use.reach, one)) live.set(use, one);
   }
   return live;
 }
