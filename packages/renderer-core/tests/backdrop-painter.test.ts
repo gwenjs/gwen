@@ -133,7 +133,8 @@ it("public painter, private order", () => {
 it("chunks meet on one whole pixel", () => {
   const { painter, paint } = open();
   const map = backdrop(cellsOf(painter, block(64, 64)), { style: { at: [-307.3, -388.3] } });
-  for (const zoom of [0.75, 1, 1.25, 1.5, 3.7]) {
+  // At 1.1 and 3.7, a chunk is not a whole number of pixels high nor wide.
+  for (const zoom of [0.75, 1, 1.1, 1.25, 1.5, 3.7]) {
     for (const x of [0, 0.1, 1 / 3, 0.5]) {
       const view = { zoom, x, y: x, density: 1.5, width: 2400, height: 1800 };
       const places = paint(view, map).map(({ at }) => at);
@@ -155,8 +156,9 @@ it("a chunk holds its tiles", () => {
   // 17 columns: the last one is a chunk of its own, and it is empty.
   const tiles = [4, 0, 2, ...Array<number>(14).fill(0)];
   const map = backdrop(cellsOf(painter, { tiles, mapWidthTiles: 17, mapHeightTiles: 1 }));
-  const onScreen = paint({}, map);
-  expect(onScreen.map(({ at }) => at)).toEqual([[200, 150, 256, 16]]);
+  // A view wide enough to see the two chunks.
+  const onScreen = paint({ width: 600 }, map);
+  expect(onScreen.map(({ at }) => at)).toEqual([[300, 150, 256, 16]]);
   const inChunk = drawn.filter(({ on }) => on === onScreen[0]?.source);
   expect(inChunk.map(({ at }) => at)).toEqual([
     [16, 16, 16, 16, 0, 0, 16, 16],
