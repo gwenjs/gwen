@@ -1169,4 +1169,17 @@ describe("plugin conformance docs", () => {
       );
     }
   });
+
+  it("both pages say what picture-svg proves", () => {
+    const sentences: Record<string, string> = {
+      [EN]: "`picture-svg` draws an SVG that has a `viewBox` and no size. Each browser sizes such a file its own way: if this case fails, load the pictures with `pictureOf` of `@gwenjs/renderer-core`.",
+      [FR]: "`picture-svg` dessine un SVG qui a un `viewBox` et aucune taille. Chaque navigateur dimensionne un tel fichier à sa façon : si ce cas échoue, chargez les images avec `pictureOf` de `@gwenjs/renderer-core`.",
+    };
+    for (const page of PAGES) {
+      const body = section(page, "drawing").join("\n");
+      // In the list, at the place it has in `CASES`.
+      expect(body, page).toContain("`size-set`, `picture-svg`, `pool-no-transform`");
+      expect(body, page).toContain(sentences[page]);
+    }
+  });
 });
