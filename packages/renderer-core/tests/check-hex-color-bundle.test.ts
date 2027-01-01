@@ -72,6 +72,9 @@ describe("pictures bundle", () => {
       expect(none).not.toContain(words);
       expect(forget).not.toContain(words);
     }
+    // The repair of a refused SVG is a hint of development.
+    expect(used).not.toContain("img-src");
+    expect(await bundleOf("picture.ts", true)).toContain("img-src");
     // Measured: a chunk of its own costs more than it saves.
     expect(used).not.toContain("import(");
   });
