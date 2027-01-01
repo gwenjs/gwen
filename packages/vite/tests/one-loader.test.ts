@@ -246,7 +246,7 @@ it.runIf(__GWEN_DEV__)("matrix", { timeout: TIMEOUT }, async () => {
   const rows = [["b"], ["a"], ["a", "b"]].flatMap((listed) =>
     [false, true].flatMap((bHard) => [false, true].map((hard) => ({ listed, bHard, hard }))),
   );
-  // A config Node cannot read, with a plain `b` listed and brought: see `double runs`.
+  // A config Node cannot read, with a plain `b` listed and brought: see `hard config once`.
   const once = rows.filter((row) => !(row.listed.length === 2 && row.hard && !row.bHard));
   const seen = await pooled(once, async ({ listed, bHard, hard }) => {
     const kits = { a: { js: true, brings: "b" }, b: bHard ? { hard: "enum" as const } : {} };
