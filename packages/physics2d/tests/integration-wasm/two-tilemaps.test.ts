@@ -91,6 +91,23 @@ function record(physics: Physics2DAPI): { service: Physics2DAPI; keys: string[] 
   return { service, keys };
 }
 
+/** In dev, 400 kept chunks of 128 debug shapes are over 3 MB of heap. */
+const SHAPES = Array.from({ length: 128 }, () => ({ shape: "box" as const, hw: 1, hh: 1 }));
+const KEPT = 1_500_000;
+
+/** The bytes the JS heap keeps after 400 more rounds. */
+function heapGrowth(round: (n: number) => void): number {
+  const used = (from: number, to: number): number => {
+    for (let n = from; n < to; n++) round(n);
+    if (typeof collect !== "function") throw new Error("gc is not available");
+    collect();
+    collect();
+    return process.memoryUsage().heapUsed;
+  };
+  const before = used(0, 50);
+  return used(50, 450) - before;
+}
+
 it("two named maps hold apart", async () => {
   const { physics, drop, heights } = await openWorld();
   const maps = [floor(HIGH, "a"), floor(HIGH, "b"), floor(HIGH, "c"), floor(LOW, "d")];
@@ -228,6 +245,15 @@ it("an unnamed map keeps its calls", async () => {
     [12, -4, "fell"],
     ["fell", -4, "fell"],
   ]);
+  // Dev: a chunk that is replaced or unloaded keeps no debug shape.
+  const heavy = { ...floor(HIGH), colliders: SHAPES };
+  const onReplace = heapGrowth((n) => load({ ...heavy, checksum: String(n % 2) }, 0));
+  const onUnload = heapGrowth(() => {
+    load(heavy, 0);
+    physics.unloadTilemapPhysicsChunk("0:0");
+  });
+  expect(onReplace).toBeLessThan(KEPT);
+  expect(onUnload).toBeLessThan(KEPT);
 });
 
 it("a hand map named 1 stays apart", async () => {
@@ -239,39 +265,6 @@ it("a hand map named 1 stays apart", async () => {
   drop(116);
 
   expect(await heights()).toEqual([-4, -4]);
-});
-
-/** The bytes the JS heap keeps after 400 more rounds. */
-function heapGrowth(round: (n: number) => void): number {
-  const used = (from: number, to: number): number => {
-    for (let n = from; n < to; n++) round(n);
-    if (typeof collect !== "function") throw new Error("gc is not available");
-    collect();
-    collect();
-    return process.memoryUsage().heapUsed;
-  };
-  const before = used(0, 50);
-  return used(50, 450) - before;
-}
-
-it("a chunk that leaves keeps no debug shape", async () => {
-  const { physics } = await openWorld();
-  const colliders = Array.from({ length: 128 }, () => ({ shape: "box" as const, hw: 1, hh: 1 }));
-  const chunk = { ...floor(HIGH), colliders };
-  const load = (checksum: string) => physics.loadTilemapPhysicsChunk({ ...chunk, checksum }, 0, 0);
-  const replaced = heapGrowth((n) => load(String(n % 2)));
-  const unloaded = heapGrowth(() => {
-    load("a");
-    physics.unloadTilemapPhysicsChunk(chunk.key);
-  });
-
-  const refused = { ...chunk, colliders: [...colliders, { shape: "box" as const, hw: 1 }] };
-  const failed = heapGrowth(() => codeOf(() => physics.loadTilemapPhysicsChunk(refused, 0, 0)));
-
-  // 400 kept chunks of 128 shapes are over 3 MB.
-  expect(replaced).toBeLessThan(1_500_000);
-  expect(unloaded).toBeLessThan(1_500_000);
-  expect(failed).toBeLessThan(1_500_000);
 });
 
 const INVALID = "PHYSICS2D:INVALID_COLLIDER";
@@ -310,6 +303,10 @@ it("a chunk that fails leaves no body", async () => {
   load(floor(HIGH))(); // Same key and checksum, repaired.
   drop(16);
   expect([chunkBodies(handle), await heights()]).toEqual([[4], ["fell", -4]]);
+  // Dev: a chunk that fails keeps no debug shape.
+  const colliders = [...SHAPES, { shape: "box" as const, hw: 1 }];
+  const refused = { ...floor(HIGH), key: "1:0", colliders };
+  expect(heapGrowth(() => codeOf(load(refused)))).toBeLessThan(KEPT);
 });
 
 it("a patch that fails leaves nothing", async () => {
