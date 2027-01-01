@@ -26,6 +26,7 @@
       "GwenAppConfigError",
       "GwenConfigLoadError",
       "GwenPackageError",
+      "changedSinceRead",
       "gameFolders",
       "importUserFile",
       "inferModuleName",
