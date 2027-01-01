@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -31,11 +42,11 @@ const scrubbedEnv = Object.fromEntries(
 let counter = 0;
 const unique = () => `__gate_${process.pid}_${counter++}__`;
 
-/** Runs oxlint from the repo root. Returns the exit status and stdout, also on a lint failure. */
-function runOxlint(args) {
+/** Runs oxlint from `cwd`. Returns the exit status and stdout, also on a lint failure. */
+function runOxlint(args, cwd = root) {
   try {
     const stdout = execFileSync(oxlint, args, {
-      cwd: root,
+      cwd,
       env: scrubbedEnv,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
@@ -46,25 +57,54 @@ function runOxlint(args) {
   }
 }
 
-/** Lints `relPath` (a repo file that already exists) with the repo `oxlint.json`. */
+/**
+ * Lints `relPath`, a repo file that already exists, with the repo `oxlint.json`. Not from a
+ * mirror: oxlint exits 0 on a path that does not exist.
+ */
 function lintFile(relPath) {
   return runOxlint(["--config", "oxlint.json", relPath]);
 }
 
+/** Writes `content` to `relPath` under `mirror` and returns the absolute path written. */
+function writeInMirror(mirror, relPath, content) {
+  const file = join(mirror, relPath);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, content);
+  return file;
+}
+
+/** Copies the repo file `relPath` to the same path under `mirror`. */
+function copyInMirror(mirror, relPath) {
+  writeInMirror(mirror, relPath, readFileSync(join(root, relPath), "utf8"));
+}
+
 /**
- * Writes `content` to `relPath` (under the repo root), lints that file with the repo
- * `oxlint.json`, removes the file (and the directory when `ownDir` is set), and
+ * Calls `fn` with a temporary mirror of the repository, so that no sample and no config is written
+ * in the repository. The mirror holds the real `oxlint.json`, the real exemption list and a link
+ * to `node_modules`. It is removed when `fn` returns or throws.
+ */
+function inMirror(fn) {
+  const mirror = realpathSync(mkdtempSync(join(tmpdir(), "type-gates-")));
+  try {
+    const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
+    copyInMirror(mirror, "oxlint.json");
+    copyInMirror(mirror, exemptionPath(config));
+    symlinkSync(join(root, "node_modules"), join(mirror, "node_modules"));
+    return fn(mirror);
+  } finally {
+    rmSync(mirror, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Writes `content` to `relPath` in a mirror, lints that file with the mirrored `oxlint.json`, and
  * returns the exit status and stdout of oxlint, and `file`, the absolute path written.
  */
-function lintTemp(relPath, content, ownDir) {
-  const file = join(root, relPath);
-  try {
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, content);
-    return { ...lintFile(relPath), file };
-  } finally {
-    rmSync(ownDir ?? file, { recursive: true, force: true });
-  }
+function lintTemp(relPath, content) {
+  return inMirror((mirror) => {
+    const file = writeInMirror(mirror, relPath, content);
+    return { ...runOxlint(["--config", "oxlint.json", relPath], mirror), file };
+  });
 }
 
 // The sources are assembled from parts so that the diff hygiene scanner does not read this file's
@@ -76,7 +116,7 @@ const DIRECTIVE = (name) => `// @${name}`;
 
 test("oxlint rejects a cast, a non-null assertion and any in packages src", live, () => {
   const dir = `packages/core/src/${unique()}`;
-  const mixed = lintTemp(`${dir}/x.ts`, `${CAST}${NON_NULL}${ANY}`, join(root, dir));
+  const mixed = lintTemp(`${dir}/x.ts`, `${CAST}${NON_NULL}${ANY}`);
   assert.notEqual(mixed.status, 0, mixed.stdout);
   assert.ok(mixed.stdout.includes(RULE_NON_NULL), `non-null rule id in:\n${mixed.stdout}`);
   assert.ok(mixed.stdout.includes(RULE_ANY), `any rule id in:\n${mixed.stdout}`);
@@ -86,7 +126,6 @@ test("oxlint rejects a cast, a non-null assertion and any in packages src", live
   const ignored = lintTemp(
     `${ignoreDir}/x.ts`,
     `${DIRECTIVE("ts-ignore")}\nexport const d: number = "s";\n`,
-    join(root, ignoreDir),
   );
   assert.notEqual(ignored.status, 0, ignored.stdout);
   assert.ok(ignored.stdout.includes(RULE_TS_COMMENT), `ban-ts-comment id in:\n${ignored.stdout}`);
@@ -109,7 +148,6 @@ test("oxlint accepts as const and a described ts-expect-error", live, () => {
       'export const e: number = "s";',
       "",
     ].join("\n"),
-    join(root, dir),
   );
   assert.equal(accepted.status, 0, accepted.stdout);
   assert.ok(!accepted.stdout.includes("typescript-eslint("), accepted.stdout);
@@ -118,7 +156,6 @@ test("oxlint accepts as const and a described ts-expect-error", live, () => {
   const bare = lintTemp(
     `${bareDir}/x.ts`,
     `${DIRECTIVE("ts-expect-error")}\nexport const e: number = "s";\n`,
-    join(root, bareDir),
   );
   assert.notEqual(bare.status, 0, bare.stdout);
   assert.ok(bare.stdout.includes(RULE_TS_COMMENT), `ban-ts-comment id in:\n${bare.stdout}`);
@@ -148,16 +185,13 @@ function exemptionPath(config) {
   return extended[0];
 }
 
+/** Calls `fn` with the path of a config that is `oxlint.json` without its exemption list. */
 function withoutCastExemption(fn) {
   const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
   delete config.extends;
-  const configName = `.oxlint-${unique()}.json`;
-  try {
-    writeFileSync(join(root, configName), JSON.stringify(config));
-    return fn(configName);
-  } finally {
-    rmSync(join(root, configName), { force: true });
-  }
+  return inMirror((mirror) =>
+    fn(writeInMirror(mirror, `.oxlint-${unique()}.json`, JSON.stringify(config))),
+  );
 }
 
 function withListedCast(listedRel, listedSource, fn) {
@@ -166,31 +200,21 @@ function withListedCast(listedRel, listedSource, fn) {
   const list = JSON.parse(readFileSync(join(root, listPath), "utf8"));
   const boundary = boundaryOverride(list);
   const unlistedRel = `packages/core/src/${unique()}.ts`;
-  const tempList = `.oxlint-list-${unique()}.json`;
-  const tempRoot = `.oxlint-${unique()}.json`;
-  const listedFile = join(root, listedRel);
-  const unlistedFile = join(root, unlistedRel);
-  try {
-    writeFileSync(listedFile, listedSource);
-    writeFileSync(unlistedFile, CAST);
-    const withPath = {
-      ...list,
-      overrides: list.overrides.map((entry) =>
-        entry === boundary ? { ...entry, files: [...entry.files, listedRel] } : entry,
-      ),
-    };
-    writeFileSync(join(root, tempList), JSON.stringify(withPath));
-    writeFileSync(join(root, tempRoot), JSON.stringify({ ...config, extends: [tempList] }));
+  const withPath = {
+    ...list,
+    overrides: list.overrides.map((entry) =>
+      entry === boundary ? { ...entry, files: [...entry.files, listedRel] } : entry,
+    ),
+  };
+  inMirror((mirror) => {
+    writeInMirror(mirror, listedRel, listedSource);
+    writeInMirror(mirror, unlistedRel, CAST);
+    writeInMirror(mirror, listPath, JSON.stringify(withPath));
     fn({
-      listed: runOxlint(["--config", tempRoot, listedRel]),
-      unlisted: runOxlint(["--config", tempRoot, unlistedRel]),
+      listed: runOxlint(["--config", "oxlint.json", listedRel], mirror),
+      unlisted: runOxlint(["--config", "oxlint.json", unlistedRel], mirror),
     });
-  } finally {
-    rmSync(listedFile, { force: true });
-    rmSync(unlistedFile, { force: true });
-    rmSync(join(root, tempList), { force: true });
-    rmSync(join(root, tempRoot), { force: true });
-  }
+  });
 }
 
 test("a cast fails lint in an unlisted file and passes in a listed one", live, () => {
@@ -215,12 +239,12 @@ test("a cast-exempt file keeps the non-null and any gates", live, () => {
 test("oxlint leaves tests, benches and vitest configs out of the gate", live, () => {
   const source = `${CAST}${NON_NULL}${ANY}${DIRECTIVE("ts-ignore")}\nexport const f: number = "s";\n`;
   const testsDir = `packages/core/tests/${unique()}`;
-  const inTests = lintTemp(`${testsDir}/x.ts`, source, join(root, testsDir));
+  const inTests = lintTemp(`${testsDir}/x.ts`, source);
   assert.equal(inTests.status, 0, inTests.stdout);
   assert.ok(!inTests.stdout.includes("typescript-eslint("), inTests.stdout);
 
   const benchDir = `packages/core/bench/${unique()}`;
-  const inBench = lintTemp(`${benchDir}/x.ts`, source, join(root, benchDir));
+  const inBench = lintTemp(`${benchDir}/x.ts`, source);
   assert.equal(inBench.status, 0, inBench.stdout);
   assert.ok(!inBench.stdout.includes("typescript-eslint("), inBench.stdout);
 
@@ -235,7 +259,7 @@ test("oxlint leaves tests, benches and vitest configs out of the gate", live, ()
   // The same source under packages/*/src is inside the gate: the four rules report it. Without
   // this half, the test above would also pass in a repo that configures no rule at all.
   const srcDir = `packages/core/src/${unique()}`;
-  const inSrc = lintTemp(`${srcDir}/x.ts`, source, join(root, srcDir));
+  const inSrc = lintTemp(`${srcDir}/x.ts`, source);
   assert.notEqual(inSrc.status, 0, inSrc.stdout);
   for (const rule of [RULE_CAST, RULE_NON_NULL, RULE_ANY, RULE_TS_COMMENT]) {
     assert.ok(inSrc.stdout.includes(rule), `${rule} in:\n${inSrc.stdout}`);
@@ -243,7 +267,9 @@ test("oxlint leaves tests, benches and vitest configs out of the gate", live, ()
 });
 
 test("the hooks index keeps its two any under an override limited to that file", live, () => {
-  const index = lintFile("packages/core/src/hooks/index.ts");
+  const hooksIndex = "packages/core/src/hooks/index.ts";
+  assert.ok(existsSync(join(root, hooksIndex)), `${hooksIndex} exists`);
+  const index = lintFile(hooksIndex);
   assert.equal(index.status, 0, index.stdout);
   assert.ok(!index.stdout.includes(RULE_ANY), index.stdout);
 
@@ -306,6 +332,7 @@ test("every cast in a cast-exempt file carries a boundary comment", live, () => 
       (diagnostic) => diagnostic.code === RULE_CAST && listed.includes(diagnostic.filename),
     );
   });
+  assert.ok(casts.length > 0, "oxlint reads the listed files and reports their casts");
 
   const unmarked = casts
     .map((cast) => ({
@@ -354,25 +381,16 @@ test("the cast exemption check rejects an empty list, a pattern and a missing fi
 test("the cast exemption check rejects a path without a cast", live, () => {
   const plain = `packages/core/src/${unique()}.ts`;
   const onlyConst = `packages/core/src/${unique()}.ts`;
-  const file = join(root, plain);
-  const constFile = join(root, onlyConst);
-  try {
-    writeFileSync(file, "export const n = 1;\n");
-    writeFileSync(constFile, `export const k = ["a"] as ${"const"};\n`);
-    assert.deepEqual(
-      checkCastExemptions(
-        listWith([plain, onlyConst, "packages/core/src/internal/unchecked.ts"]),
-        root,
-      ),
-      [
-        `cast exemptions: "${plain}" holds no cast`,
-        `cast exemptions: "${onlyConst}" holds no cast`,
-      ],
-    );
-  } finally {
-    rmSync(file, { force: true });
-    rmSync(constFile, { force: true });
-  }
+  const held = "packages/core/src/internal/unchecked.ts";
+  inMirror((mirror) => {
+    writeInMirror(mirror, plain, "export const n = 1;\n");
+    writeInMirror(mirror, onlyConst, `export const k = ["a"] as ${"const"};\n`);
+    copyInMirror(mirror, held);
+    assert.deepEqual(checkCastExemptions(listWith([plain, onlyConst, held]), mirror), [
+      `cast exemptions: "${plain}" holds no cast`,
+      `cast exemptions: "${onlyConst}" holds no cast`,
+    ]);
+  });
 });
 
 test(

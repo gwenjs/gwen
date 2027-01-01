@@ -117,10 +117,13 @@ function written(root) {
   return snapshot(root);
 }
 
-/** Typechecks one generated file of `root`, with `tsc` run from `root`. */
+/**
+ * Typechecks one generated file of `root`, with `tsc` run from `root`. `--ignoreConfig`: a
+ * `tsconfig.json` in `root` or in a parent folder, such as the temporary one, is not read.
+ */
 function compileAlone(root, rel) {
   const flags =
-    "--noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler";
+    "--ignoreConfig --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler";
   return spawnSync(tscBin, [...flags.split(" "), join(root, rel)], { cwd: root, encoding: "utf8" });
 }
 
