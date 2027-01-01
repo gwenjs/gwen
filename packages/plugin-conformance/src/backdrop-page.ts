@@ -4,16 +4,16 @@ import { onEnter, onExit } from "#gwen/scene";
 import { onAfterUpdate } from "#gwen/system";
 import { getCurrentScope, tryUseEngine } from "@gwenjs/kit";
 import type { BackdropEntry, CameraState } from "@gwenjs/schema";
-import { AT, GRID, SHEET, STEPS, isStep, type Step } from "./backdrop/steps.js";
+import { AT, FULL, GRID, SHEET, STEPS, isStep, type Step } from "./backdrop/steps.js";
 
 /** Two display frames: what the engine and the renderer defer is done. */
 const frames = (): Promise<void> =>
   new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 
 const cameraOf = (step: Step): CameraState => {
-  const { x, y, zoom } = STEPS[step];
+  const { x, y, zoom, turn } = STEPS[step];
   return {
-    worldTransform: { position: { x, y, z: 0 }, rotation: { x: 0, y: 0, z: 0 } },
+    worldTransform: { position: { x, y, z: 0 }, rotation: { x: 0, y: 0, z: turn } },
     projection: { type: "orthographic", zoom, near: -1, far: 1 },
     viewportId: "main",
     active: true,
@@ -37,7 +37,8 @@ export function backdropPage({ useTiles }: BackdropEntry): () => void {
   const Shown = defineActor("backdrop-step", ({ step, done }: Run) => {
     const cameras = tryUseEngine()?.inject("cameraManager");
     const camera = cameraOf(step);
-    useTiles({ grid: GRID, image: SHEET, at: AT, pixelated: true });
+    const grid = step.startsWith("map-") ? GRID : FULL;
+    useTiles({ grid, image: SHEET, at: AT, pixelated: true });
     let updates = 0;
     onAfterUpdate(() => {
       cameras?.set("main", camera);
