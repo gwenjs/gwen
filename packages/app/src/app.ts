@@ -29,8 +29,7 @@ import { defaultCoreBuild, type CoreBuildResolution } from "./core-build";
 import { GwenAppConfigError } from "./config-error";
 import { checkPluginDeclaration, storedPluginDeclaration } from "./plugin-declaration";
 import { BOOTSTRAP_PLUGIN_NAMES } from "./default-modules";
-import { setupError } from "./module-load";
-import { limited } from "./node-fallback";
+import { limited, setupError } from "./module-load";
 import { FRAMEWORK_PROVIDERS, type FrameworkProviderTable } from "./framework-providers";
 import {
   engineServiceKeys,
