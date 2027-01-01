@@ -8,9 +8,9 @@ const HEAD = `import { defineScene } from "@gwenjs/core/scene";\n`;
 const FORMS = { whole: "level", spread: "{ ...level }", key: "{ overlay: level.overlay }" };
 
 /** The uses of the four option features of one module. */
-function usesOf(code: string, marks = true): FeatureUse[] {
+function usesOf(code: string, marks = true, id = "a.js"): FeatureUse[] {
   const no = undefined;
-  const uses = featureUsesIn(HEAD + code, "a.js", no, no, no, no, no, no, marks);
+  const uses = featureUsesIn(HEAD + code, id, no, no, no, no, no, no, marks);
   return uses.filter((use) => FOUR.includes(use.feature));
 }
 
@@ -123,10 +123,15 @@ describe("gwen:features — marks of passed-on options", () => {
       nested: `export function outer() { const make = ${make}; return make; }\n`,
       wrapped: `export const made = globalThis.wrap(${make});\n`,
       declared: `export function outer() { ${fn({}).replace("export ", "")} return defineLevel; }\n`,
+      // Local to its block: the top-level binding of that name is another one.
+      block: `{\n  ${fn({}).replace("export ", "")}  defineLevel("x", { overlay: "modal" });\n}\nexport const defineLevel = 1;\n`,
+      namespaceConst: `export namespace K { export const defineLevel = ${make}; }\n`,
+      namespaceFunction: `export namespace K { ${fn({})} }\n`,
     };
     for (const [name, code] of Object.entries(cases)) {
-      const plain = usesOf(code, false);
-      expect({ name, uses: usesOf(code) }).toEqual({ name, uses: plain });
+      // TypeScript, for the namespaces.
+      const plain = usesOf(code, false, "a.ts");
+      expect({ name, uses: usesOf(code, true, "a.ts") }).toEqual({ name, uses: plain });
       expect({ name, used: plain.length > 0 }).toEqual({ name, used: true });
     }
     expect(isMarked(fn({}))).toBe(true);
