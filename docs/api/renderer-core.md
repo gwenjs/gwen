@@ -654,7 +654,7 @@ export function useBadge(parent: HTMLElement): void {
 Known limits:
 
 - In dev, an actor that the game resumes while it waits in its pool is shown by a hot reload, until its next release, when no modal scene is open or the actor has no component.
-- In dev, after a hot reload in the pool, the next acquire calls `show(true)` before `onReset` if the actor has no component, or if its scene slept at the reload with `sleepHides: false`.
+- In dev, after a hot reload in the pool, the next acquire can call `show(true)` before `onReset`, if the actor has no component or if its scene slept at the reload.
 - With `sleepHides: false`, a system of a scene still gets `false` then `true` at the wake: its scene pauses it while it enters.
 
 ### `HUD_TEXT_STYLE`
