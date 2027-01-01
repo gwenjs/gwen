@@ -8,6 +8,21 @@ const SVG = /^data:image\/svg\+xml|^(?!data:)[^?#]*\.svg(?=[?#]|$)/i;
 /** A number and its unit: not `%`, not `auto`. */
 const LENGTH = /^\s*\+?(\d*\.)?\d+(e[+-]?\d+)?[a-z]*\s*$/i;
 
+/**
+ * `bytes` as text: UTF-8 when they are, else as the prolog names them, else as `type` does. Browsers
+ * do not agree on which of the two wins. A prolog that says UTF-8 is then false.
+ */
+function decode(bytes: ArrayBuffer | Uint8Array, type: string): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    const head = new TextDecoder("latin1").decode(bytes.slice(0, 200));
+    const prolog = /^<\?xml[^>]*\sencoding\s*=\s*["'](?!utf-8)([\w-]+)/i.exec(head);
+    const charset = /;\s*charset\s*=\s*"?([\w-]+)/i.exec(type);
+    return new TextDecoder(prolog?.[1] ?? charset?.[1]).decode(bytes);
+  }
+}
+
 /** The text of the SVG at `target`; undefined for another kind. Rejects when it cannot be read. */
 async function read(target: URL): Promise<string | undefined> {
   if (target.protocol === "data:") {
@@ -15,14 +30,24 @@ async function read(target: URL): Promise<string | undefined> {
     // Read here: `fetch` would need `data:` in `connect-src`.
     const [file = ""] = target.href.split("#", 1);
     const comma = file.indexOf(",");
-    // A `%` that starts no escape stays, as the browser keeps it.
-    const body = decodeURIComponent(file.slice(comma + 1).replace(/%(?![\da-f]{2})/gi, "%25"));
-    if (!/;\s*base64$/i.test(file.slice(0, comma))) return body;
-    return new TextDecoder().decode(Uint8Array.from(atob(body), (byte) => byte.charCodeAt(0)));
+    const type = file.slice(0, comma);
+    // The url holds ASCII only. A `%` that starts no escape stays, as the browser keeps it.
+    const body = file
+      .slice(comma + 1)
+      .replace(/%([\da-f]{2})/gi, (_, hex: string) =>
+        String.fromCharCode(Number.parseInt(hex, 16)),
+      );
+    const binary = /;\s*base64$/i.test(type) ? atob(body) : body;
+    return decode(
+      Uint8Array.from(binary, (byte) => byte.charCodeAt(0)),
+      type,
+    );
   }
   const answer = await fetch(target.href, { cache: "force-cache" });
-  const svg = /^\s*image\/svg\+xml/i.test(answer.headers.get("content-type") ?? "");
-  if (answer.ok && svg) return answer.text();
+  const type = answer.headers.get("content-type") ?? "";
+  if (answer.ok && /^\s*image\/svg\+xml/i.test(type)) {
+    return decode(await answer.arrayBuffer(), type);
+  }
   await answer.body?.cancel();
   if (answer.ok) return undefined;
   throw new GwenError(RendererErrorCodes.IMAGE_LOAD_FAILED, `HTTP ${answer.status}`);
@@ -49,7 +74,8 @@ function sized(text: string): string | undefined {
   root.setAttribute("preserveAspectRatio", "none");
   root.style.removeProperty("width");
   root.style.removeProperty("height");
-  return new XMLSerializer().serializeToString(file);
+  // The root alone: the prolog of the file may name an encoding the `data:` url does not have.
+  return new XMLSerializer().serializeToString(root);
 }
 
 /** Writes a size in the SVG `image` shows, when its root says none. */
