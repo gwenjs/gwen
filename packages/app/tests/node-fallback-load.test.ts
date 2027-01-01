@@ -115,10 +115,10 @@ it.runIf(__GWEN_DEV__)("refused at once", { timeout: TIMEOUT }, () => {
 });
 
 it.runIf(__GWEN_DEV__)("require refused", { timeout: TIMEOUT }, () => {
-  // A refused file two imports below a `require`: Node reads that graph with no turn between.
+  // Refused files two imports below a `require`: Node reads that graph with no turn between.
   const more = {
-    "outer.ts": 'export { v } from "./middle.ts";\n',
-    "middle.ts": 'export { v } from "./h3.ts";\n',
+    "outer.ts": 'export { v, w } from "./middle.ts";\n',
+    "middle.ts": 'export { v } from "./h3.ts";\nexport { v as w } from "./h4.ts";\n',
   };
   expect(child({ run: "required" }, more)).toEqual(
     right({
@@ -128,7 +128,7 @@ it.runIf(__GWEN_DEV__)("require refused", { timeout: TIMEOUT }, () => {
       imported: 2,
       afterImport: 2,
       afterDelete: 1,
-      below: 3,
+      below: [3, 4],
     }),
   );
 });

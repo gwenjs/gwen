@@ -95,7 +95,8 @@ const jobs = {
     const afterImport = require("./h2.ts").v;
     delete require.cache[require.resolve("./h1.ts")];
     const afterDelete = require("./h1.ts").v;
-    const below = require("./outer.ts").v;
+    const { v, w } = require("./outer.ts");
+    const below = [v, w];
     return { first, again, ran, imported, afterImport, afterDelete, below };
   },
   async throws() {
