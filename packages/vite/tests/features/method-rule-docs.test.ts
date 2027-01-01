@@ -30,4 +30,19 @@ describe("docs — the method rule", () => {
     expect(read("advanced/build-flags.md")).toContain("a `method` rule of a module");
     expect(read("fr/advanced/build-flags.md")).toContain("une règle `method` d'un module");
   });
+
+  it("docs say an unread name prints no warning under false", () => {
+    expect(read("advanced/build-flags.md")).toContain(
+      "For `x[name](…)` of a `method` rule it does not warn: `engine.debug: true` lists it.",
+    );
+    expect(read("fr/advanced/build-flags.md")).toContain(
+      "Pour `x[name](…)` d'une règle `method`, il n'y a pas d'avertissement : `engine.debug: true` le liste.",
+    );
+    expect(read("api/kit.md")).toContain(
+      "For `x[name](…)` it does not warn: `engine.debug: true` lists it.",
+    );
+    expect(read("fr/api/kit.md")).toContain(
+      "Pour `x[name](…)`, elle n'avertit pas : `engine.debug: true` le liste.",
+    );
+  });
 });

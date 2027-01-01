@@ -155,6 +155,8 @@ describe("gwen:features — an unread method name under false", { timeout: TIMEO
 
   it("a written method still warns", async () => {
     expect(await warned(inside(WRITTEN))).toBe(`main.js:2: ${SHAKE_CALL}`);
+    // The unread name alone is quiet
+    expect((await buildOf(inside(UNREAD), { features: OFF })).warnings).toEqual([]);
   });
 
   it("no use of the same line is hidden", async () => {
