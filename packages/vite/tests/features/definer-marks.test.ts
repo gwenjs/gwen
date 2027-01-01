@@ -195,6 +195,10 @@ describe("gwen:features — marks of passed-on options", () => {
     const shadows: Record<string, Shape> = {
       caught: { statements: "try { globalThis.f(); } catch (level) { level.a = 1; }" },
       classed: { statements: "{ class level {} level.a = 1; }" },
+      classExpression: {
+        statements: "globalThis.f(class level { static made = (level.a = 1); });",
+      },
+      functionExpression: { statements: "globalThis.f(function level() { level.a = 1; });" },
     };
     /** The parameter is written outside the shadow. */
     const written: Record<string, Shape> = {
@@ -217,7 +221,13 @@ describe("gwen:features — marks of passed-on options", () => {
         return isMarked(code) ? [`${name} ${form}`] : [];
       }),
     );
-    expect(marked).toEqual([]);
+    // The value of a class expression: the call is in its static field.
+    const inClass = Object.entries(FORMS).flatMap(([form, options]) => {
+      const made = `(class level { static made = defineScene(name, () => 1, ${options}); }).made`;
+      const code = `export function defineLevel(name, level) {\n  return ${made};\n}\n`;
+      return isMarked(code) ? [`classExpression ${form}`] : [];
+    });
+    expect([...marked, ...inClass]).toEqual([]);
   });
 
   it("this takes no index", () => {
