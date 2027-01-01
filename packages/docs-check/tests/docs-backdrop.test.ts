@@ -209,6 +209,36 @@ describe("docs #gwen/backdrop", () => {
     ).toEqual([]);
   });
 
+  it("pages show the painter", () => {
+    const pages = [
+      [
+        "docs/api/renderer-core.md",
+        "### Rules of a backdrop",
+        "### A renderer that uses the painter",
+        "It does not turn a map yet: `view.angle` is ignored, and a turned view is drawn straight.",
+      ],
+      [
+        "docs/fr/api/renderer-core.md",
+        "### Règles d'un décor",
+        "### Un renderer qui utilise le peintre",
+        "Il ne tourne pas encore une carte : `view.angle` est ignoré, et une vue tournée est dessinée droite.",
+      ],
+    ] as const;
+    const names = ["createBackdropPainter", "chunksOf", "sort", "draw", "beginPicture", "free"];
+    for (const [file, rules, example, ignored] of pages) {
+      const page = read(file);
+      const section = flat(page.split(rules)[1]?.split(/^### /m)[0] ?? "");
+      expect(
+        names.filter((name) => !section.includes(`${name}(`)),
+        file,
+      ).toEqual([]);
+      expect(section, file).toContain(ignored);
+      const fence = extractFences(page.split(example)[1] ?? "", file)[0];
+      expect(fence?.tag, file).toBe("check");
+      expect(fence?.code, file).toContain("createBackdropPainter()");
+    }
+  });
+
   it("the example compiles and places both alike", () => {
     const fences = [EN, FR].flatMap((file) =>
       extractFences(read(file), file).filter((fence) => fence.tag === "check"),

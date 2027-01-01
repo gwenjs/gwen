@@ -54,4 +54,12 @@ describe("backdrop bundle", () => {
     expect(tile).not.toContain("is not a tile number");
     expect(tile).not.toContain("0x0fffffff");
   }, 120_000);
+
+  it("painter only if imported", async () => {
+    const words = "The browser gives no canvas for";
+    expect(await bundleOf("painter.ts", false)).toContain(words);
+    for (const other of ["none.ts", "tile.ts"]) {
+      expect(await bundleOf(other, false)).not.toContain(words);
+    }
+  }, 120_000);
 });
