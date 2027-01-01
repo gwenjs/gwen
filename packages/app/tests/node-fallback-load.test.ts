@@ -196,4 +196,17 @@ it.runIf(__GWEN_DEV__)("changed then read", { timeout: TIMEOUT }, () => {
   expect(child({ run: "dependency made" }, { "late.ts": late })).toEqual(
     right({ first: "ERR_MODULE_NOT_FOUND", second: expect.toBeOneOf([4, "ERR_MODULE_NOT_FOUND"]) }),
   );
+  // After a `require` that failed at its link: the dependency made, the file saved, a file below
+  // the one named, and an address that a hook above ours changed.
+  const required = {
+    "late.ts": late,
+    "saved.ts": late.replace("./dep.ts", "./none.ts"),
+    "below.ts": 'export { v } from "./asked.ts?q";\n',
+    "asked.ts": late,
+    "outer.ts": 'export { v } from "./under.ts";\n',
+    "under.ts": late,
+  };
+  expect(child({ run: "required then imported" }, required)).toEqual(
+    right({ failed: Array(4).fill("ERR_MODULE_NOT_FOUND"), read: [4, 5, 4, 4] }),
+  );
 });

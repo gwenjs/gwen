@@ -144,6 +144,23 @@ const jobs = {
     const second = await settle(async () => (await import(at("late.ts"))).v);
     return { first, second: second.code ?? second };
   },
+  /** A `require` that fails at its link keeps nothing: the `import()` after it reads the file. */
+  async "required then imported"() {
+    // A hook above ours that takes the query away: the `load` gets another address.
+    later((found) => ({ ...found, url: found.url.replace(/\?q$/, "") }));
+    const fails = async (file) => (await settle(async () => require(file))).code;
+    const failed = [];
+    for (const file of ["late", "saved", "below", "outer"])
+      failed.push(await fails(`./${file}.ts`));
+    await write("dep.ts", "export const x: number = 4;\n");
+    await write("saved.ts", "enum E { x = 5 }\nexport const v: number = E.x;\n");
+    const read = [];
+    for (const file of ["late.ts", "saved.ts", "asked.ts", "under.ts"]) {
+      const told = await settle(async () => (await import(at(file))).v);
+      read.push(told.code ?? told);
+    }
+    return { failed, read };
+  },
   async changed() {
     const fails = (file) => settle(async () => require(file)).then((told) => told.message !== "");
     const failed = [await fails("./syntax.ts"), await fails("./jiti.ts")];
