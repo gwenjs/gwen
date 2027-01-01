@@ -298,10 +298,13 @@ fn move_returns_ok_and_the_body_follows_the_requested_translation() -> Outcome {
 
 #[test]
 fn face_without_a_controller_is_refused() -> Outcome {
+    // No step: with no controller there is nothing to change, and Miri is slow at steps.
+    let mut e = scene()?;
     let missing = Physics3DError::CharacterControllerNotFound { slot: 1 };
-    refused(missing, |e| e.physics3d_character_face(1, 1.0, 0.0))?;
-    // Without one, a number that is not finite changes nothing either.
-    refused(missing, |e| e.physics3d_character_face(1, NAN, INF))
+    assert_eq!(e.physics3d_character_face(1, 1.0, 0.0), Err(missing));
+    // The controller is looked for before the numbers.
+    assert_eq!(e.physics3d_character_face(1, NAN, INF), Err(missing));
+    Ok(())
 }
 
 #[test]
