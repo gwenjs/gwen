@@ -173,6 +173,24 @@ describe("gwen:features — an unread method name under false", { timeout: TIMEO
     expect(built.failure).toContain("VITE:FEATURE_OFF");
   });
 
+  it("a written and an unread method of one line both show", async () => {
+    const written = "camera.shake(1, o);";
+    for (const line of [`${written} ${UNREAD}`, `${UNREAD} ${written}`]) {
+      const listed = await buildOf(inside(line), { features: OFF, debug: true });
+      expect([line, listed.failure, listed.on]).toEqual([line, "", false]);
+      expect([line, listed.warnings.length, listed.notes.length]).toEqual([line, 1, 1]);
+      expect(listed.warnings[0]).toContain(
+        `At main.js:2: ${SHAKE_CALL}: options the scan cannot read. The code`,
+      );
+      expect(listed.notes[0]).toContain(
+        `main.js:2 may have ${SHAKE_CALL}: a call of a name the scan cannot read`,
+      );
+      // With no `engine.debug`: the same warning, and no note
+      const plain = await buildOf(inside(line), { features: OFF });
+      expect([plain.failure, plain.warnings, plain.notes]).toEqual(["", listed.warnings, []]);
+    }
+  });
+
   it("no use of a later module is hidden", async () => {
     write("src/later.js", `export const g = (camera, o) => ${WRITTEN}\n`);
     const body = `export { g } from "./src/later.js";\n${inside(UNREAD)}`;
