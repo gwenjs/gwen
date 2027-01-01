@@ -386,11 +386,17 @@ Un dépôt de renderer qui lance cette suite installe aussi le paquet d'images e
 
 ## Suite de décor {#backdrop}
 
-Un renderer de `#gwen/backdrop` lance cette suite. Elle n'a aujourd'hui que sa page : vous pouvez regarder les étapes. La vérification viendra plus tard.
+Un renderer de `#gwen/backdrop` lance cette suite. `checkBackdrop` compare ses captures à ce que disent les données de chaque étape.
 
 Faites une application de test comme celle de la suite de dessin, dans son propre dossier, sans `under.ts` ni `cover.ts`. Sa config apporte le module qui implémente `backdrop`. Dans `src/scenes/main.ts`, le contenu de la scène principale est `backdropPage(backdrop)` : `backdrop` est `import * as backdrop from "#gwen/backdrop"`, et `backdropPage` vient de `@gwenjs/plugin-conformance/backdrop-page`.
 
 Dans la page, `globalThis.__gwenBackdrop(name)` montre une étape : `map-0.75`, `map-1`, `map-1.5` ou `map-2`, nommée d'après son zoom. Chacune dessine la même carte de tuiles avec `useTiles`, à pixels nets, et écrit une caméra à une place entière à chaque pas du jeu. La réponse est `true` quand la caméra a passé deux pas et qu'une image est dessinée, et `false` pour un autre nom. La réponse est aussi `false` quand la scène est quittée avant ces deux pas. La page n'attend pas l'image de la carte.
+
+Le test attend `[]` de `checkBackdrop(page, { density })`, de `@gwenjs/plugin-conformance/backdrop`, à la densité 1 et 2. La fenêtre est `DRAWING_VIEWPORT`, de la même entrée, et `deviceScaleFactor` est la densité. Donnez à la page un fond noir, et à ce test une limite plus longue : `test.setTimeout(90_000);`. Lancez-le dans Chromium et dans WebKit.
+
+La vérification reprend la capture d'une étape jusqu'à ce que la carte apparaisse, 5 s au plus. Chaque constat a le code `CONFORMANCE:DRAWING`. Il nomme un cas et une étape, et donne le premier pixel faux. Un constat sans cas dit pourquoi la page n'a pas été lue. Un canal d'un pixel peut différer de 24 sur 255.
+
+- `map` : chaque pixel hors d'une ligne a la couleur de son quart de tuile, et un trou ne montre aucune tuile. Les bords des quarts sont aussi des lignes, et hors de la carte est comme un trou.
 
 ## Erreurs {#errors}
 
@@ -417,7 +423,7 @@ Chaque constat a un code avec le préfixe `CONFORMANCE`. Chaque code a une cause
 | `free-names` | [`CONFORMANCE:FREE_NAME`](/fr/api/errors#conformance-free-name) |
 | `manifest`, `RD1` | [`CONFORMANCE:MANIFEST`](/fr/api/errors#conformance-manifest), [`CONFORMANCE:EXTENSION_OFFICIAL`](/fr/api/errors#conformance-extension-official), [`CONFORMANCE:BASE_NOT_EXTENSIBLE`](/fr/api/errors#conformance-base-not-extensible) |
 | `lockfile` | [`CONFORMANCE:LOCKFILE_DRIFT`](/fr/api/errors#conformance-lockfile-drift) |
-| `checkDrawing`, `checkHud`, `checkClock` | [`CONFORMANCE:DRAWING`](/fr/api/errors#conformance-drawing) |
+| `checkDrawing`, `checkHud`, `checkClock`, `checkBackdrop` | [`CONFORMANCE:DRAWING`](/fr/api/errors#conformance-drawing) |
 | `lockfile` (pas de lockfile, un `lockfileVersion` autre que 9.0, une ref qui ne se résout pas), un `profile` invalide venant d'un appelant JS, une spec runtime invalide | [`CONFORMANCE:INVALID_SPEC`](/fr/api/errors#conformance-invalid-spec) |
 | `R1` | [`CONFORMANCE:RUNTIME_SHAPE`](/fr/api/errors#conformance-runtime-shape) |
 | `R2`, `R10`, `RX6` | [`CONFORMANCE:RUNTIME_REQUIRES`](/fr/api/errors#conformance-runtime-requires) |
