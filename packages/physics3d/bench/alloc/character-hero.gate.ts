@@ -4,6 +4,7 @@
  * `groundNormal`: it is built when read. The velocity components are fractional, as in
  * `physics3d-character.gate.ts`, so a boxed number shows. The same hero on the floor is measured
  * again with an `onMeet` callback and nothing new to meet: a second one there costs 16 B alone.
+ * A second test measures a `face` and a `move` together, the direction new at each call.
  */
 import { existsSync } from "node:fs";
 import { afterAll, expect, test } from "vitest";
@@ -62,7 +63,8 @@ async function measureMoves(hero: Hero, grounded: boolean, ground: EntityId | nu
   return { bytes, misses };
 }
 
-test("composable move", async () => {
+/** A world with a tilted floor, and a spawn of heroes over it. */
+async function openFloor() {
   expect(existsSync(SOURCE), "the useCharacterController composable").toBe(true);
   const character: Character = await import(SOURCE.pathname);
   const world = await openActorWorld(0);
@@ -87,6 +89,11 @@ test("composable move", async () => {
     if (hero === undefined) throw new Error("no hero");
     return hero;
   };
+  return { floor, spawn };
+}
+
+test("composable move", async () => {
+  const { floor, spawn } = await openFloor();
 
   // The bottom of the capsule is just over the tilted top face of the floor.
   const grounded = await spawn(0.83);
@@ -105,4 +112,27 @@ test("composable move", async () => {
   expect([onFloor.misses, inAir.misses]).toEqual([0, 0]);
   expect(Math.max(onFloor.bytes, MAX_BYTES_PER_MOVE)).toBe(MAX_BYTES_PER_MOVE);
   expect(Math.max(inAir.bytes, MAX_BYTES_PER_MOVE)).toBe(MAX_BYTES_PER_MOVE);
+});
+
+test("composable face and move", async () => {
+  const { spawn } = await openFloor();
+  const hero = await spawn(0.83);
+  expect(typeof hero.face, "face").toBe("function");
+  const drive = (velocity: Vec3): void => {
+    // Fractional, and not that of the call before.
+    hero.face(velocity.x, velocity.z);
+    hero.move(velocity, DT);
+  };
+  const samples: number[] = [];
+  for (let repeat = 0; repeat < REPEATS; repeat++) {
+    const report = await measureAllocations(() => VELOCITIES.forEach(drive), {
+      warmup: WARMUP_LOOPS,
+      ops: CALLS,
+    });
+    if (report.gcCount === 0) samples.push(report.bytesPerOp);
+  }
+  expect(samples.length).toBeGreaterThanOrEqual(3);
+  const bytes = samples.sort((a, b) => a - b)[samples.length >> 1] ?? Number.NaN;
+  console.log(`hero face and move ${bytes.toFixed(2)} B`);
+  expect(Math.max(bytes, MAX_BYTES_PER_MOVE)).toBe(MAX_BYTES_PER_MOVE);
 });

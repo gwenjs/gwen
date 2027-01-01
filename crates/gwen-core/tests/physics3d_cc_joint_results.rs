@@ -297,6 +297,14 @@ fn move_returns_ok_and_the_body_follows_the_requested_translation() -> Outcome {
 }
 
 #[test]
+fn face_without_a_controller_is_refused() -> Outcome {
+    let missing = Physics3DError::CharacterControllerNotFound { slot: 1 };
+    refused(missing, |e| e.physics3d_character_face(1, 1.0, 0.0))?;
+    // Without one, a number that is not finite changes nothing either.
+    refused(missing, |e| e.physics3d_character_face(1, NAN, INF))
+}
+
+#[test]
 fn remove_returns_ok_once_then_not_found_and_frees_the_slot() -> Outcome {
     let mut world = world_with_bodies(3);
     assert_eq!(world_add_cc(&mut world, 0), Ok(0));
