@@ -18,6 +18,7 @@ interface Seen {
   readonly frame?: string;
   readonly refused?: string;
   readonly message?: string;
+  readonly hint?: string;
 }
 
 declare global {
@@ -159,7 +160,8 @@ async function prepare(name: string, browser: Browser): Promise<void> {
         await picture?.ready;
       } catch (error) {
         if (!(error instanceof Error) || !("code" in error)) return { refused: String(error) };
-        return { refused: `${error.name} ${String(error.code)}`, message: error.message };
+        const hint = "hint" in error && typeof error.hint === "string" ? error.hint : undefined;
+        return { refused: `${error.name} ${String(error.code)}`, message: error.message, hint };
       }
       const image = picture?.source;
       if (image === undefined) return {};
@@ -492,13 +494,18 @@ test("data url", async () => {
 
 test("CSP", async () => {
   const noSize = asSvg(bare(40, 20));
-  const refusedAll = async (page: Page, name: string, urls: readonly string[]) => {
+  /** The file and the reason are always said. The repair is a hint of development. */
+  const refusedAll = async (page: Page, name: string, urls: readonly string[], inDev = false) => {
     for (const url of urls) {
       const seen = await load(page, url);
       expect(seen.refused, `${name} ${url}`).toBe(REFUSED);
-      expect(seen.message, name).toContain(`"${url}"`);
-      // The repair of the file comes first, the CSP second.
-      expect(seen.message, name).toMatch(/[Ww]rite `width` and `height`.*connect-src.*img-src/);
+      expect(seen.message, name).toContain(`"${url}" cannot be loaded: it is an SVG`);
+      if (inDev) {
+        // The repair of the file comes first, the CSP second.
+        expect(seen.hint, name).toMatch(/^Write `width` and `height`.*connect-src.*img-src/);
+      } else {
+        expect(`${seen.hint} ${seen.message}`, name).not.toMatch(/Write|connect-src|img-src/);
+      }
     }
   };
   const untouched = async (page: Page, name: string, urls: readonly string[]) => {
@@ -547,6 +554,13 @@ test("CSP", async () => {
     },
     "img-src 'self'",
   );
+
+  // In development, for a read that fails and for a `data:` url that is refused.
+  await inEach(dev, async ({ name, page }) => {
+    await refusedAll(page, name, [serve(`/pictures/${name}-hint.svg`, noSize, DOWN)], true);
+  });
+  const refused = serve("/pictures/hint-data.svg", noSize);
+  await inEach(dev, ({ name, page }) => refusedAll(page, name, [refused], true), "img-src 'self'");
 });
 
 test("another origin", async () => {
