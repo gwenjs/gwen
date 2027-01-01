@@ -26,16 +26,18 @@ function originOf(of: BackdropView, style: Style = {}): [number, number] {
   return [out.x, out.y];
 }
 
-/** `[firstColumn, firstRow, endColumn, endRow]`: -7 is what the rule did not write. */
+/** `[firstColumn, firstRow, endColumn, endRow]`: -7 is what the rule did not write. One `cell`
+ * is a square one, or `[width, height]`. */
 function cellsOf(
   of: BackdropView,
-  cell: number,
+  cell: number | readonly [width: number, height: number],
   columns: number,
   rows: number,
   style: Style = {},
 ): number[] {
   const out = { firstColumn: -7, firstRow: -7, endColumn: -7, endRow: -7 };
-  renderer.writeBackdropCells?.(of, style, cell, cell, columns, rows, out);
+  const [cellW, cellH] = typeof cell === "number" ? [cell, cell] : cell;
+  renderer.writeBackdropCells?.(of, style, cellW, cellH, columns, rows, out);
   return [out.firstColumn, out.firstRow, out.endColumn, out.endRow];
 }
 
@@ -82,6 +84,8 @@ describe("backdrop rules", () => {
     const small = { width: 320, height: 240 };
     const middle = view({ x: 808, y: 605, ...small });
     expect(cellsOf(middle, 16, 100, 100)).toEqual([40, 30, 61, 46]);
+    // A cell that is not square: each axis has its own size.
+    expect(cellsOf(middle, [16, 32], 100, 100)).toEqual([40, 15, 61, 23]);
     // The same piece of the world, on more pixels.
     const dense = view({ x: 808, y: 605, width: 960, height: 720, zoom: 2, density: 1.5 });
     expect(cellsOf(dense, 16, 100, 100)).toEqual([40, 30, 61, 46]);
@@ -165,7 +169,9 @@ describe("backdrop rules", () => {
       ["no height", cellsOf({ ...small, height: 0, angle: 1 }, 16, 100, 100)],
       ["zoom 0", cellsOf({ ...small, zoom: 0 }, 16, 100, 100)],
       ["density 0", cellsOf({ ...small, density: 0 }, 16, 100, 100)],
-      ["cell 0", cellsOf(small, 0, 100, 100)],
+      // At the corner of the map, where a division by 0 would give the whole axis.
+      ["cell width 0", cellsOf(view({ width: 320, height: 240 }), [0, 16], 100, 100)],
+      ["cell height 0", cellsOf(view({ width: 320, height: 240 }), [16, 0], 100, 100)],
       ["zoom 0, no end", cellsOf({ ...small, zoom: 0 }, 16, no, no)],
       ["cell 0, no end", cellsOf(small, 0, no, no)],
     ];
