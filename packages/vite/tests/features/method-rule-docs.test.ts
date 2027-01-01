@@ -9,13 +9,21 @@ describe("docs — the method rule", () => {
   it("docs name the rule", () => {
     const kit = read("api/kit.md");
     expect(kit).toContain("- `{ method, option }`");
-    expect(kit).toContain("even in a condition, or destructured");
+    expect(kit).toContain("read for its value, or destructured");
+    expect(kit).toContain("only tests or computes (`if (x.shake)`, `x.shake * 2`) does not count");
+    expect(kit).toContain("For `x[name](…)` it does not warn: `engine.debug: true` lists it.");
     expect(kit).toContain("under `false` it warns.");
     expect(kit).toContain("every object with that method counts, so give this rule");
     expect(kit).toContain("`Reflect.apply`) is not seen: `features.<name>: true` keeps");
     const french = read("fr/api/kit.md");
     expect(french).toContain("- `{ method, option }`");
-    expect(french).toContain("même dans une condition, ou déstructurée");
+    expect(french).toContain("lue pour sa valeur, ou déstructurée");
+    expect(french).toContain(
+      "ne fait que tester ou calculer (`if (x.shake)`, `x.shake * 2`) ne compte pas",
+    );
+    expect(french).toContain(
+      "Pour `x[name](…)`, elle n'avertit pas : `engine.debug: true` le liste.",
+    );
     expect(french).toContain("sous `false` elle avertit.");
     expect(french).toContain("tout objet qui a cette méthode compte : donnez cette règle");
     expect(french).toContain("`Reflect.apply`) n'est pas vu : `features.<name>: true` garde");
