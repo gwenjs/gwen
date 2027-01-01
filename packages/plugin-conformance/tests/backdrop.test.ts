@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
@@ -155,4 +156,24 @@ it("backdrop page changes step", () =>
     expect(await Promise.all(both)).toEqual([true, true]);
     expect(game.live()).toEqual([game.asked.at(-1)]);
     expect(game.camera()).toMatchObject({ zoom: 2 });
+  }));
+
+it("backdrop page leaves its scene", () =>
+  onBackdropPage(async (game) => {
+    const answers: unknown[] = [];
+    const ask = (step: string) => void game.show(step).then((known) => answers.push([step, known]));
+    ask("map-1");
+    // Asked behind it: it does not wait for ever either.
+    ask("map-2");
+    await setImmediate();
+    await game.leave();
+    await game.draw();
+    expect(answers).toEqual([
+      ["map-1", false],
+      ["map-2", false],
+    ]);
+    ask("map-1.5");
+    await game.draw();
+    expect(answers.at(-1)).toEqual(["map-1.5", false]);
+    expect(game.live()).toEqual([]);
   }));
