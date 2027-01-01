@@ -29,7 +29,7 @@ import type { DeclaredRule, FeatureUse, Held, Tie } from "./names.js";
 import { heldBy, passedOn } from "./pass-on.js";
 import { mayPlace, placeUses } from "./place-3d.js";
 import type { ReachAt } from "./reach.js";
-import { literalKey, sceneOptionUses, type Found } from "./scene-options.js";
+import { literalKey, sceneOptionUses, WRAPPERS, type Found } from "./scene-options.js";
 
 /** What the scan marks in a module: see `scanProgram`. */
 export type Marks = boolean | "held";
@@ -98,16 +98,8 @@ const TS_VALUE_NODES = new Set([
   "TSParameterProperty",
 ]);
 
-/** Wrappers that give their inner value to their parent unchanged. */
-const TRANSPARENT = new Set([
-  "ParenthesizedExpression",
-  "TSAsExpression",
-  "TSNonNullExpression",
-  "TSSatisfiesExpression",
-  "TSTypeAssertion",
-  "ChainExpression",
-  "AwaitExpression",
-]);
+/** What the receiver of a value is read past. */
+const TRANSPARENT: ReadonlySet<string> = new Set([...WRAPPERS, "AwaitExpression"]);
 
 /** Parents that read a value and keep nothing of it. */
 const INERT = new Set([

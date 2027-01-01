@@ -91,8 +91,9 @@ export type GwenFeaturesConfig = Partial<Record<GwenFeatureName, boolean>>;
  *   `value`, `argument` and `topLevel` are the ones of a `call` rule. The method taken from its
  *   object (a read, even in a condition, or a destructuring) and `x[name](…)` with a name the build
  *   cannot read count too. The receiver is not proven, so it is always a doubt: every object with
- *   that method counts. Give this rule to a method with a rare name. A call built from data
- *   (`Reflect.apply`) is not seen.
+ *   that method counts. Give this rule to a method with a rare name. Not seen: a method taken
+ *   without a call under a name the build cannot read (`const f = camera[name]`), and a call built
+ *   from data (`Reflect.apply`).
  *
  * What the build cannot read (a spread, a computed key, options in a variable, the function
  * used as a value) turns the feature on, to stay safe.

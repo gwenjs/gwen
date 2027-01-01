@@ -49,6 +49,16 @@ export function calledName(node: Node): string | null {
   return literalKey(node.property);
 }
 
+/** Wrappers that give their inner value to their parent unchanged. */
+export const WRAPPERS: ReadonlySet<string> = new Set([
+  "ParenthesizedExpression",
+  "TSAsExpression",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion",
+  "ChainExpression",
+]);
+
 /** The expression under the wrappers that change no value. */
 export function unwrapped(node: Node): Node {
   let inner = node;
