@@ -239,6 +239,19 @@ describe("gwen:features — options a package passes on", { timeout: 60_000 }, (
       copyRest: body("", copy, "name, ...level"),
       copyArguments: body(`arguments[1].overlay = "modal";`, copy),
       copyEvaluated: body("eval(globalThis.text);", copy),
+      // Beside a shadow of `level`, and in it: only `level` is another thing there.
+      copyArgumentsInCatch: body(
+        `try { globalThis.f(); } catch (level) { arguments[1].overlay = "modal"; }`,
+        copy,
+      ),
+      copyArgumentsByClass: body(`{ class level {} arguments[1].overlay = "modal"; }`, copy),
+      copyEvaluatedInCatch: body(
+        "try { globalThis.f(); } catch (level) { eval(globalThis.text); }",
+        copy,
+      ),
+      copyItselfInCatch: {
+        kit: `${CORE}export const defineLevel = function own(name, level) {\n  try { globalThis.f(); } catch (level) { own(name, level); }\n  return defineScene(name, () => 1, ${copy});\n};\n`,
+      },
     });
   });
 
@@ -266,6 +279,9 @@ describe("gwen:features — options a package passes on", { timeout: 60_000 }, (
       gameDynamic: deep(`export const later = import("my-kit/level.js");\n`),
       gameNamespaceExport: deep(`export * as kit from "my-kit/level.js";\n`),
       gameExport: deep(`export { defineLevel } from "my-kit/level.js";\n`),
+      // The outside can import an entry: a file of the package too.
+      packageEntry: { entries: ["node_modules/my-kit/index.js"] },
+      packageDeepEntry: { ...deep(call()), entries: ["node_modules/my-kit/level.js"] },
       gameStar: deep(`export * from "my-kit/level.js";\n`),
       throughStar: {
         ...deep(
