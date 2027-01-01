@@ -23,7 +23,7 @@ import type {} from "./augment";
  *
  * When installed via `gwen add @gwenjs/physics2d`, this module:
  * 1. Registers the physics2d runtime plugin.
- * 2. Adds `usePhysics2D`, `useRigidBody`, `useCollider` as auto-imports.
+ * 2. Adds `usePhysics2D` and the other composables as auto-imports.
  * 3. Adds the physics2d Vite plugin.
  */
 
@@ -37,8 +37,6 @@ export default definePhysicsModule<Physics2DConfig>({
   vitePlugin: () => ({ ...physics2dVitePlugin() }),
   autoImports: [
     { name: "usePhysics2D", from: "@gwenjs/physics2d" },
-    { name: "useRigidBody", from: "@gwenjs/physics2d" },
-    { name: "useCollider", from: "@gwenjs/physics2d" },
     // RFC-04 additions:
     { name: "useStaticBody", from: "@gwenjs/physics2d" },
     { name: "useDynamicBody", from: "@gwenjs/physics2d" },

@@ -243,7 +243,7 @@ export interface GwenKit {
    * @example
    * gwen.addAutoImports([
    *   { name: 'usePhysics2D', from: '@gwenjs/physics2d' },
-   *   { name: 'useRigidBody', from: '@gwenjs/physics2d', as: 'useBody' },
+   *   { name: 'useBoxCollider', from: '@gwenjs/physics2d', as: 'useBox' },
    * ])
    */
   addAutoImports(imports: AutoImport[]): void;
