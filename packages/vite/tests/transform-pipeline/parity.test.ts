@@ -6,7 +6,7 @@
 
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Plugin, PluginOption, ViteDevServer } from "vite";
+import type { BuildOptions, Plugin, PluginOption, ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import { ViteErrorCodes } from "../../src/errors.generated.js";
 import { gwen } from "../../src/index.js";
@@ -18,6 +18,17 @@ import { build, createServer } from "../isolated-server.js";
 import { testInsert } from "./helpers.js";
 
 const fixtureRoot = fileURLToPath(new URL("../fixtures/pipeline-app/", import.meta.url));
+
+// Only `score.ts` is read from these builds: starting from `index.html` would also bundle the game
+// and the engine, and a test would run close to its time limit (#2466).
+const scoreOnlyBuild: BuildOptions = {
+  write: false,
+  minify: false,
+  rolldownOptions: {
+    input: join(fixtureRoot, "src/systems/score.ts"),
+    external: /^@gwenjs\//,
+  },
+};
 
 function countPipeline(option: PluginOption): number {
   if (option === null || option === undefined || option === false) return 0;
@@ -138,16 +149,7 @@ describe("gwen:transform-pipeline parity", () => {
         configFile: false,
         root: fixtureRoot,
         plugins: stack(buildCapture),
-        build: {
-          write: false,
-          minify: false,
-          // Only this module is compared: starting from `index.html` would also bundle the game and
-          // the engine, and the test would run close to its time limit (#2466).
-          rolldownOptions: {
-            input: join(fixtureRoot, "src/systems/score.ts"),
-            external: /^@gwenjs\//,
-          },
-        },
+        build: scoreOnlyBuild,
         logLevel: "silent",
       });
     } finally {
@@ -255,7 +257,7 @@ describe("gwen:transform-pipeline parity", () => {
         configFile: false,
         root: fixtureRoot,
         plugins: normalStack(buildCapture),
-        build: { write: false, minify: false },
+        build: scoreOnlyBuild,
         logLevel: "silent",
       });
       await expect(built).resolves.toBeDefined();
