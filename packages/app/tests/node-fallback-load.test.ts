@@ -91,14 +91,19 @@ it.runIf(__GWEN_DEV__)("cjs beside refused", { timeout: TIMEOUT }, () => {
     "inside.ts": `${CJS}enum L { x = 1 }\n${PRODUCT}`,
     "node_modules/kit/data.json": '{ "n": 5 }',
     "node_modules/kit/index.cjs": 'exports.n = require("./data.json").n;\n',
+    // `lab.ts` is imported twice: Node asks its `load` once, and resolves it again before it runs.
+    "twice.ts": `${LAB}import { v as e } from "./after.ts";\nexport const v: number = e * L.x;\n`,
+    "kit-after.ts": `${LAB}import r from "./node_modules/kit/index.cjs";\n${PRODUCT}`,
+    "kit-twice.ts": `${LAB}import { v as e } from "./kit-after.ts";\nexport const v: number = e * L.x;\n`,
   };
-  const entries = ["before.ts", "after.ts", "beside.ts", "inside.ts"];
+  const entries = ["before.ts", "after.ts", "beside.ts", "inside.ts", "twice.ts"];
   const kit = "node_modules/kit/index.cjs";
   expect([
     ...entries.map((file) => child({ run: "entry", file }, files)),
     child({ run: "kit beside", files: [kit, "h1.ts"] }, files),
     child({ run: "kit beside", files: ["h1.ts", kit] }, files),
-  ]).toEqual([...entries.map(() => right(7)), right([5, 1]), right([1, 5])]);
+    child({ run: "kit beside", files: ["kit-twice.ts"] }, files),
+  ]).toEqual([...entries.map(() => right(7)), right([5, 1]), right([1, 5]), right([5])]);
 });
 
 it.runIf(__GWEN_DEV__)("refused at once", { timeout: TIMEOUT }, () => {
