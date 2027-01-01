@@ -155,29 +155,24 @@ const SHAPES: Readonly<Record<string, readonly [string, unknown]>> = {
     },
   ],
   "unicode.ts": ["export const café = 1;\nexport const π = 3;\n", { café: 1, π: 3 }],
-  "in.ts": [
-    'import * as ns from "./m.ts";\nexport const has = ["x" in ns, "__esModule" in ns, "no" in ns];\n' +
-      'export const callHas = async () => "default" in (await import("./m.ts"));\n',
-    { callHas: true, has: [true, true, false] },
-  ],
-  "quotes.ts": [
-    "const path = require('node:path');\nexport const s = path.posix.sep;\n",
-    { s: "/" },
-  ],
 };
+
+/** Each file gives `wanted`, read by Node with the hook and by `jiti.import()`. */
+function same(root: string, wanted: Readonly<Record<string, unknown>>): void {
+  const told = child({ run: "shapes", root, files: Object.keys(wanted) });
+  expect(told.node).toEqual(wanted);
+  expect(told.byJiti).toEqual(wanted);
+}
 
 it.runIf(__GWEN_DEV__)("transformed shapes", { timeout: TIMEOUT }, () => {
   const hard = Object.entries(SHAPES).map(([file, [text]]) => [file, text + HARD]);
   const round =
     'import { one } from "./cycle.ts";\nexport const callBack = () => one + 1;\n' + HARD;
   const root = folder({ ...SOURCES, ...Object.fromEntries(hard), "round.ts": round });
-  const told = child({ run: "shapes", root, files: Object.keys(SHAPES) });
-  const wanted = Object.fromEntries(
-    Object.entries(SHAPES).map(([file, [, values]]) => [file, values]),
+  same(
+    root,
+    Object.fromEntries(Object.entries(SHAPES).map(([file, [, values]]) => [file, values])),
   );
-  expect(told.node).toEqual(wanted);
-  // What `jiti.import()` of the same files gives: the same names and values.
-  expect(told.byJiti).toEqual(wanted);
 });
 
 it.runIf(__GWEN_DEV__)("error lines", { timeout: TIMEOUT }, () => {
@@ -211,6 +206,11 @@ it.runIf(__GWEN_DEV__)("unknown jiti text", { timeout: TIMEOUT }, () => {
   const { message, file } = unknown();
   expect(message).toContain(file);
   expect(message).toContain("jiti 2.6.1");
+  // jiti does not throw on a syntax it cannot transform: its text holds the reason.
+  const root = folder({ "a.ts": `${HARD}class A {\n  accessor x = 1;\n}\n` });
+  const told = child({ run: "errors", root, files: ["a.ts"] }).errors?.["a.ts"]?.error?.message;
+  expect(told).toContain(`${join(root, "a.ts")}: line 3: `);
+  expect(told).toContain("decoratorAutoAccessors");
 });
 
 it.runIf(__GWEN_DEV__)("pinned jiti", { timeout: TIMEOUT }, () => {
@@ -229,12 +229,13 @@ it.runIf(__GWEN_DEV__)("two copies", { timeout: TIMEOUT }, () => {
   expect(told).toEqual({ imported: 0, registered: 1, read: { v: 1 } });
 });
 
-it.runIf(__GWEN_DEV__)("unknown require", { timeout: TIMEOUT }, () => {
-  const root = folder({ "r.ts": `const n = "node:path";\nexport const p = require(n);\n${HARD}` });
-  const { errors } = child({ run: "errors", root, files: ["r.ts"] });
-  const message = errors?.["r.ts"]?.error?.message ?? "";
-  expect(message).toContain(join(root, "r.ts"));
-  expect(message).toContain("Write `import`");
+it.runIf(__GWEN_DEV__)("in on a namespace", { timeout: TIMEOUT }, () => {
+  const text =
+    'import * as ns from "./m.ts";\nexport const has = ["x" in ns, "__esModule" in ns, "no" in ns];\n' +
+    'export const callHas = async () => "x" in (await import("./m.ts"));\n';
+  same(folder({ ...SOURCES, "in.ts": text + HARD }), {
+    "in.ts": { callHas: true, has: [true, true, false] },
+  });
 });
 
 it.runIf(__GWEN_DEV__)("angle-bracket cast", { timeout: TIMEOUT }, () => {
@@ -244,12 +245,52 @@ it.runIf(__GWEN_DEV__)("angle-bracket cast", { timeout: TIMEOUT }, () => {
     "default.ts": "export default <number>6;\n",
     "list.ts": "export function f(a: unknown) {\n  return <string[]>a;\n}\n",
   };
-  const { errors } = child({ run: "errors", root: folder(casts), files: Object.keys(casts) });
-  expect(Object.values(errors ?? {}).map((each) => each.read ?? each.error?.message)).toEqual([
-    { v: 5 },
-    { default: 6 },
-    { f: "function" },
-  ]);
+  same(folder(casts), {
+    "number.ts": { v: 5 },
+    "default.ts": { default: 6 },
+    "list.ts": { f: "function" },
+  });
+});
+
+it.runIf(__GWEN_DEV__)("declared require", { timeout: TIMEOUT }, () => {
+  const text =
+    'import { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);\n' +
+    'let missing = false;\ntry {\n  require("not-installed");\n} catch {\n  missing = true;\n}\n' +
+    "class Quest {\n  require(n: number) {\n    return n + 1;\n  }\n}\n" +
+    'export const v = [require("./d.json").k, missing, new Quest().require(1)];\n';
+  same(folder({ ...SOURCES, "own.ts": text + HARD }), { "own.ts": { v: [3, true, 2] } });
+});
+
+/** Each file, with an enum, is refused with its path and what to write. */
+function refused(texts: Readonly<Record<string, string>>): void {
+  const hard = Object.entries(texts).map(([file, text]) => [file, text + HARD]);
+  const root = folder({ ...SOURCES, ...Object.fromEntries(hard) });
+  const { errors } = child({ run: "errors", root, files: Object.keys(texts) });
+  for (const file of Object.keys(texts)) {
+    const message = errors?.[file]?.error?.message ?? "";
+    expect(message, file).toContain(join(root, file));
+    expect(message, file).toContain("Write `import`");
+  }
+}
+
+it.runIf(__GWEN_DEV__)("undeclared require", { timeout: TIMEOUT }, () => {
+  refused({
+    "single.ts": "export const s = require('node:path').sep;\n",
+    "double.ts": 'const path = require("node:path");\nexport const s = path.sep;\n',
+    "json.ts": 'export const k = require("./d.json").k;\n',
+    "variable.ts": 'const n = "node:path";\nexport const s = require(n).sep;\n',
+    // The module is linked for the `import`: another name of `require` gets none of it.
+    "other.ts":
+      'import { x } from "./m.ts";\nconst r = require;\nexport const v = [x, r("./m.ts")];\n',
+  });
+});
+
+it.runIf(__GWEN_DEV__)("undeclared require in a try", { timeout: TIMEOUT }, () => {
+  // Refused when the file is read: a throw at run time would be caught here.
+  refused({
+    "first.ts": 'try {\n  require("not-installed");\n} catch {}\n',
+    "later.ts": 'try {\n  void 0;\n  require("not-installed");\n} catch {}\n',
+  });
 });
 
 it.runIf(__GWEN_DEV__)("preloaded file saved", { timeout: TIMEOUT }, () => {
