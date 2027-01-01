@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
-import { expect, it } from "vitest";
+import { deflateSync } from "node:zlib";
+import { expect, it, vi } from "vitest";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
 import {
   editManifest,
@@ -66,6 +67,55 @@ it("backdrop scenery error text", () => {
     // What it says of `checkBackdrop`, the last function it names.
     const said = text.split(`\`checkBackdrop\` ${at === 0 ? "of" : "de"} \`${ENTRY}\``)[1];
     expect(said).toContain(at === 0 ? "scenery" : "image de décor");
+  }
+});
+
+/** A black screenshot of the viewport, with one white pixel when a picture shows. */
+function screen(picture: boolean): Buffer {
+  const raw = Buffer.alloc(1120 * (1 + 800 * 3));
+  if (picture) raw.fill(255, 1, 4);
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(800);
+  header.writeUInt32BE(1120, 4);
+  header.set([8, 2], 8);
+  // The check reads no CRC: four bytes of 0 are in its place.
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    return Buffer.concat([length, Buffer.from(type), data, Buffer.alloc(4)]);
+  };
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  return Buffer.concat([signature, chunk("IHDR", header), chunk("IDAT", deflateSync(raw))]);
+}
+
+it("backdrop check waits less after a blank step", async () => {
+  const { checkBackdrop } = await import("../src/backdrop.js");
+  const [empty, drawn] = [screen(false), screen(true)];
+  vi.useFakeTimers();
+  try {
+    /** The time of the fake clock at which each step is asked. */
+    const asked: number[] = [];
+    const target = {
+      evaluate: async () => {
+        asked.push(Date.now());
+        return "shown 800x1120 1";
+      },
+      // The second and the third step show nothing.
+      screenshot: async () => (asked.length === 2 || asked.length === 3 ? empty : drawn),
+    };
+    const check = checkBackdrop(target, { density: 1 });
+    await vi.runAllTimersAsync();
+    const blanks = (await check)
+      .map(({ message }) => message)
+      .filter((message) => message.includes("no picture"));
+    const took = asked.slice(1, 4).map((at, step) => at - (asked[step] ?? 0));
+    expect(took).toEqual([0, 5000, 1000]);
+    expect(blanks).toEqual([
+      'case "map": at step "map-1", no picture shows',
+      'case "map": at step "map-1.5", no picture shows',
+    ]);
+  } finally {
+    vi.useRealTimers();
   }
 });
 

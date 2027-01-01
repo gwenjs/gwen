@@ -101,7 +101,7 @@ const pixelOf = (kind: string, step: string): unknown =>
   );
 
 const noPicture = (kind: string, step: string): string =>
-  `case "${kind}": at step "${step}", no picture shows after 5 s`;
+  `case "${kind}": at step "${step}", no picture shows`;
 
 const FAR_STEPS = ["x", "y", "both"].flatMap((axis) => [
   `scenery-${axis}-before`,
