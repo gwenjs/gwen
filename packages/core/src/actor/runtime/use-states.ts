@@ -173,9 +173,10 @@ export function useStates<S extends string>(
     try {
       run(actorScope, () => scope.dispose());
     } finally {
-      // A listener of this scope may be what ends it: a change of `state` ends its round.
+      // A listener of this scope may be what ends it: its round stops at a `state` it has not
+      // seen. Under a sleeping scene that is `covered`, else `asleep`.
       const stop = scope._stop;
-      scope._stop = 2;
+      scope._stop = stop === 2 ? 1 : 2;
       scope._hookable._onPause?.();
       scope._stop = stop;
     }
