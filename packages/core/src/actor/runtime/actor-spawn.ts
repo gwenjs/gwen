@@ -177,7 +177,10 @@ export function createActorSpawn<Props, PublicAPI>(
       instance._scope,
     );
     _actorScopes.set(instance, actorScope);
-    if (pool) _poolOf.set(instance, pool);
+    if (pool) {
+      _poolOf.set(instance, pool);
+      instance._asleep = false;
+    }
 
     // 5. Inside an open chunk loop the entity exists only once the loop ends.
     //    Register now so despawn and count() see the actor, run the factory later.

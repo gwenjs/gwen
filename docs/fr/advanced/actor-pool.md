@@ -321,7 +321,7 @@ Le contrôle d'allocation mesure un acteur sans callback, avec des champs numér
 
 `useSelf()` donne à un acteur son propre handle. `self.release()` rend l'acteur à son pool, par exemple quand il sort de l'écran : il n'a pas besoin du pool dans ses props.
 
-La libération compte à la fin de la frame, demandée depuis la factory, `onStart`, `onReset`, `onEnable`, `onUpdate` ou une boucle de chunks. D'ici là l'acteur reste actif. Sans pool, `release()` termine l'acteur tout de suite, comme `destroyEntity(self.id)` : ses enfants partent et `onDestroy` s'exécute une fois.
+La libération compte à la fin de la frame, demandée depuis la factory, `onStart`, `onReset`, `onEnable`, `onUpdate` ou une boucle de chunks. D'ici là l'acteur reste actif. Sans pool, `release()` termine l'acteur tout de suite, comme `destroyEntity(self.id)` : ses enfants partent et `onDestroy` s'exécute une fois. Un acteur en pause peut aussi se relâcher lui-même, et sa vie suivante n'est pas en pause.
 
 ```ts check
 import { defineComponent, Types } from '@gwenjs/core'

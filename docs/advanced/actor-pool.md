@@ -316,7 +316,7 @@ The alloc gate measures an actor with no callbacks, numeric fields and a reused 
 
 `useSelf()` gives an actor its own handle. `self.release()` gives the actor back to its pool, for example when it moves off screen: it needs no pool in its props.
 
-The release counts at the end of the frame, asked from the factory, `onStart`, `onReset`, `onEnable`, `onUpdate` or a chunk loop. Until then the actor stays active. With no pool, `release()` ends the actor now, as `destroyEntity(self.id)`: its children go and `onDestroy` runs once.
+The release counts at the end of the frame, asked from the factory, `onStart`, `onReset`, `onEnable`, `onUpdate` or a chunk loop. Until then the actor stays active. With no pool, `release()` ends the actor now, as `destroyEntity(self.id)`: its children go and `onDestroy` runs once. A paused actor can release itself too, and its next life is not paused.
 
 ```ts check
 import { defineComponent, Types } from '@gwenjs/core'

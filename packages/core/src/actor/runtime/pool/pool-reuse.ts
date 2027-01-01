@@ -143,9 +143,22 @@ export function createPoolReuse<Props, PublicAPI>(
   return { init, write, spawned: parents.spawned, cancel: parents.cancel };
 }
 
+/** The slot goes to sleep: marked first, so a listener of the pause reads it, then paused. */
+export function sleepSlot<PublicAPI>(inst: ActorInstance<PublicAPI>): void {
+  inst._scope.forgetIsolation();
+  inst._asleep = true;
+  inst._scope.pause();
+}
+
+/** `acquire()` takes the slot again: no mark, no pause. */
+export function wakeSlot<PublicAPI>(inst: ActorInstance<PublicAPI>): void {
+  inst._asleep = false;
+  inst._scope.resume();
+}
+
 /**
- * Undo a reuse whose `onReset` or `onEnable` threw: `onDisable`, then `onRelease`, then the scope
- * pauses. No actor:disable and no pool:release, since neither enable nor acquire fired.
+ * Undo a reuse whose `onReset` or `onEnable` threw: `onDisable`, then `onRelease`, then the slot
+ * goes back to sleep. No actor:disable and no pool:release, since neither enable nor acquire fired.
  * An undo callback that throws is logged, so the caller still gets the original error. An actor that
  * has ended runs none, and one that ends here runs no next one.
  */
@@ -169,6 +182,5 @@ export function undoReuse<Engine, PublicAPI>(
       log(engine, id, "pool reuse rollback threw", error);
     }
   }
-  inst._scope.forgetIsolation();
-  inst._scope.pause();
+  sleepSlot(inst);
 }
