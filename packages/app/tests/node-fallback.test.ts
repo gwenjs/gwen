@@ -69,6 +69,7 @@ const SOURCES: Readonly<Record<string, string>> = {
   "d.json": '{ "k": 3 }',
   "node_modules/cj/package.json": '{ "name": "cj", "main": "./index.cjs" }',
   "node_modules/cj/index.cjs": "exports.named = 1;\nexports.other = 2;\n",
+  "node_modules/fn/index.js": "module.exports = () => 1;\n",
 };
 
 /** Each shape of a file: its text, then the names and values it gives. */
@@ -164,15 +165,18 @@ function same(root: string, wanted: Readonly<Record<string, unknown>>): void {
   expect(told.byJiti).toEqual(wanted);
 }
 
+/** Each file, with an enum, gives its values, read by Node and by `jiti.import()`. */
+function gives(shapes: typeof SHAPES, more: Readonly<Record<string, string>> = {}): void {
+  const entries = Object.entries(shapes);
+  const hard = entries.map(([file, [text]]) => [file, text + HARD]);
+  const root = folder({ ...SOURCES, ...Object.fromEntries(hard), ...more });
+  same(root, Object.fromEntries(entries.map(([file, [, values]]) => [file, values])));
+}
+
 it.runIf(__GWEN_DEV__)("transformed shapes", { timeout: TIMEOUT }, () => {
-  const hard = Object.entries(SHAPES).map(([file, [text]]) => [file, text + HARD]);
   const round =
     'import { one } from "./cycle.ts";\nexport const callBack = () => one + 1;\n' + HARD;
-  const root = folder({ ...SOURCES, ...Object.fromEntries(hard), "round.ts": round });
-  same(
-    root,
-    Object.fromEntries(Object.entries(SHAPES).map(([file, [, values]]) => [file, values])),
-  );
+  gives(SHAPES, { "round.ts": round });
 });
 
 it.runIf(__GWEN_DEV__)("error lines", { timeout: TIMEOUT }, () => {
@@ -234,9 +238,7 @@ it.runIf(__GWEN_DEV__)("in on a namespace", { timeout: TIMEOUT }, () => {
   const text =
     'import * as ns from "./m.ts";\nexport const has = ["x" in ns, "__esModule" in ns, "no" in ns];\n' +
     'export const callHas = async () => "x" in (await import("./m.ts"));\n';
-  same(folder({ ...SOURCES, "in.ts": text + HARD }), {
-    "in.ts": { callHas: true, has: [true, true, false] },
-  });
+  gives({ "in.ts": [text, { callHas: true, has: [true, true, false] }] });
 });
 
 it.runIf(__GWEN_DEV__)("angle-bracket cast", { timeout: TIMEOUT }, () => {
@@ -253,13 +255,25 @@ it.runIf(__GWEN_DEV__)("angle-bracket cast", { timeout: TIMEOUT }, () => {
   });
 });
 
+const OWN = 'import { createRequire } from "node:module";\n';
+const MADE = "const require = createRequire(import.meta.url);\n";
+
 it.runIf(__GWEN_DEV__)("declared require", { timeout: TIMEOUT }, () => {
-  const text =
-    'import { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);\n' +
+  const top =
     'let missing = false;\ntry {\n  require("not-installed");\n} catch {\n  missing = true;\n}\n' +
-    "class Quest {\n  require(n: number) {\n    return n + 1;\n  }\n}\n" +
-    'export const v = [require("./d.json").k, missing, new Quest().require(1)];\n';
-  same(folder({ ...SOURCES, "own.ts": text + HARD }), { "own.ts": { v: [3, true, 2] } });
+    'export const v = [require("./d.json").k, missing];\n';
+  const nested = `function load() {\n  ${MADE}  return require("./d.json").k;\n}\nexport const v = load();\n`;
+  gives({ "top.ts": [OWN + MADE + top, { v: [3, true] }], "nested.ts": [OWN + nested, { v: 3 }] });
+});
+
+it.runIf(__GWEN_DEV__)("method named require", { timeout: TIMEOUT }, () => {
+  const long =
+    "class Q {\n  require(\n    a: number,\n    b = String(1),\n  ) {\n    return a + b;\n  }\n}\n" +
+    "export const v = new Q().require(2);\n";
+  const hidden =
+    "class Q {\n  #require(n: number) {\n    return n + 1;\n  }\n  run() {\n    return this.#require(1);\n  }\n}\n" +
+    "export const v = new Q().run();\n";
+  gives({ "long.ts": [long, { v: "21" }], "hidden.ts": [hidden, { v: 2 }] });
 });
 
 /** Each file, with an enum, is refused with its path and what to write. */
@@ -280,6 +294,9 @@ it.runIf(__GWEN_DEV__)("undeclared require", { timeout: TIMEOUT }, () => {
     "double.ts": 'const path = require("node:path");\nexport const s = path.sep;\n',
     "json.ts": 'export const k = require("./d.json").k;\n',
     "variable.ts": 'const n = "node:path";\nexport const s = require(n).sep;\n',
+    "function.ts": 'export const f = require("fn")();\n',
+    "var.ts": 'var path = require("node:path");\nexport const s = path.sep;\n',
+    "equals.ts": 'import path = require("node:path");\nexport const s = path.sep;\n',
     // The module is linked for the `import`: another name of `require` gets none of it.
     "other.ts":
       'import { x } from "./m.ts";\nconst r = require;\nexport const v = [x, r("./m.ts")];\n',
@@ -287,11 +304,11 @@ it.runIf(__GWEN_DEV__)("undeclared require", { timeout: TIMEOUT }, () => {
 });
 
 it.runIf(__GWEN_DEV__)("undeclared require in a try", { timeout: TIMEOUT }, () => {
-  // Refused when the file is read: a throw at run time would be caught here.
-  refused({
-    "first.ts": 'try {\n  require("not-installed");\n} catch {}\n',
-    "later.ts": 'try {\n  void 0;\n  require("not-installed");\n} catch {}\n',
-  });
+  // It throws when it runs, as in a file that Node strips: the `catch` of the author gets it.
+  const text =
+    'let seen = 0;\ntry {\n  require("not-installed");\n} catch {\n  seen += 1;\n}\n' +
+    'try {\n  void 0;\n  require("not-installed");\n} catch {\n  seen += 2;\n}\nexport const v = seen;\n';
+  gives({ "try.ts": [text, { v: 3 }] });
 });
 
 it.runIf(__GWEN_DEV__)("another error of resolve", { timeout: TIMEOUT }, () => {
