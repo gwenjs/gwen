@@ -193,6 +193,15 @@ export const Rain = defineScene("drops:rain", () => {
         },
       },
       {
+        route: "a pattern whose second star a digit follows",
+        file: "dist/a/a3d.js",
+        built: {
+          sources: { "index.ts": "export const ready = true;\n", "a/a3d.ts": UNNAMED },
+          entries: ["a/a3d"],
+          exports: { "./*": "./dist/*/*3d.js" },
+        },
+      },
+      {
         route: "a # alias",
         file: "dist/hidden.js",
         built: {
@@ -245,19 +254,6 @@ export const Falling = defineSystem(() => {});
     expect(checked.ran, "the check compiled").toBe(true);
     // By path, the excluded file comes before the one `./*` still gives.
     expect(checked.findings.map((found) => found.file)).toEqual(["dist/levels/one.js"]);
-  });
-
-  it("reads a pattern target whose second star a digit follows", async () => {
-    const root = await builtPackage({
-      sources: { "index.ts": "export const ready = true;\n", "a/a3d.ts": UNNAMED },
-      entries: ["a/a3d"],
-      exports: { "./*": "./dist/*/*3d.js" },
-    });
-
-    const checked = await compiledOf(root);
-
-    expect(checked.ran, "the check compiled").toBe(true);
-    expect(checked.findings.map((found) => found.file)).toEqual(["dist/a/a3d.js"]);
   });
 
   it("word lists match", async () => {
