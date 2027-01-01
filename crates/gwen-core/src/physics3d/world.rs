@@ -50,7 +50,9 @@ mod bodies;
 mod build;
 mod character;
 mod character_cast;
+mod character_climb;
 mod character_comers;
+mod character_exact;
 mod character_face;
 mod character_ground;
 mod character_hull;
@@ -69,6 +71,7 @@ mod step;
 mod validate;
 
 use character::Character;
+use character_exact as exact;
 use character_meets::MeetList;
 use collider_setters::active_collision_types;
 use shapes::{bvh_builder, compound_part, convex_builder, heightfield_builder, trimesh_builder};

@@ -19,7 +19,7 @@ const ALONG: f64 = 1.0e-6;
 pub(super) struct Round {
     a: Vector,
     b: Vector,
-    radius: Real,
+    pub(super) radius: Real,
 }
 
 impl Round {

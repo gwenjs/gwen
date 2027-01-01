@@ -1,6 +1,9 @@
-use super::character_cast::NearCasts;
-use super::character_comers::{crushed_from_the_side, move_cast, none_comes};
-use super::character_ground::{ground_under, length, step_ahead};
+use super::character_cast::{is_round, NearCasts, RoundCasts};
+use super::character_climb::{Climb, Climber};
+use super::character_comers::{crushed_from_the_side, move_cast, none_comes, way_out, AT_REST};
+use super::character_ground::{
+    drop_to_ground, ground_under, is_loose, length, step_ahead, sunk, Ground,
+};
 use super::character_hull::Hull;
 use super::character_meets::Lookout;
 use super::*;
@@ -9,6 +12,15 @@ use rapier3d::parry::query::QueryDispatcher;
 
 /// Seconds for which the fall stays dropped after a climb rose.
 const CLIMB_GRACE: f32 = 0.1;
+
+/// In metres, over the skin. What is this near under a character carries them.
+const CARRIED: f32 = 1.0e-3;
+
+/// In metres, over the skin. From this near, a character settles on a ground without a slide.
+const SETTLES: f32 = 5.0e-3;
+
+/// In metres. What the skin nudge of a cast raises, at most.
+const NUDGED: f32 = 2.0e-4;
 
 /// A character controller, with what its moves keep.
 pub(super) struct Character {
@@ -24,6 +36,72 @@ pub(super) struct Character {
 }
 
 impl PhysicsWorld3D {
+    /// Takes a round character that `start` carries from `from` along `level`, then down by `fall`,
+    /// zero or less. The move of a [`Climb::Level`] is the whole one, with its fall. `queries` is what
+    /// its casts see of `all`, and `bare` is `cc` with no auto-step and no snap.
+    fn round_walk(
+        &self,
+        (all, queries): (&QueryPipeline, &QueryPipeline),
+        [cc, bare]: [&KinematicCharacterController; 2],
+        sweep: (&dyn Shape, f32),
+        start: &Ground,
+        from: &Pose,
+        (level, fall): (Vector, f32),
+    ) -> Climb {
+        let (shape, bodies) = (sweep.0, &self.rigid_body_set);
+        let skin = length(cc.offset);
+        let slide = |at: &Pose, way: Vector, hits: &mut Vec<CharacterCollision>| {
+            move_cast(bare, queries, bodies, sweep, (at, way), &mut |c| {
+                hits.push(c);
+            })
+        };
+        let climber = Climber {
+            all: *all,
+            cc: bare,
+            shape,
+            limit: cc.autostep.map_or(0.0, |a| length(a.max_height)),
+            slide: &slide,
+        };
+        let under = ground_under(all, shape, from, skin + CARRIED, 0.0);
+        let ground = under.as_ref().unwrap_or(start);
+        // On a flat box, a fall only takes the character from the floor to a low ceiling.
+        let flat = ground.normal.y > 1.0 - 1.0e-6 && ground.on_box;
+        let found = climber.climb(from, (ground.height(), flat), level, -fall);
+        let Climb::Level(level, mut met) = found else {
+            return found;
+        };
+        // Gravity acts on the way down only: not on a slope that goes up, nor against a wall.
+        let mut hit = |c| met.push(c);
+        let snaps = KinematicCharacterController {
+            autostep: None,
+            ..*cc
+        };
+        let falls = fall < -AT_REST;
+        // The snap comes last. A leg of zero is no move: Rapier would push the character out of what
+        // holds it, a door that has stopped for one.
+        let first = if falls { bare } else { &snaps };
+        let mut at = *from;
+        if level.length() > AT_REST {
+            at.translation += move_cast(first, queries, bodies, sweep, (from, level), &mut hit);
+        }
+        if falls {
+            let near = ground_under(all, shape, &at, skin + SETTLES, 0.0);
+            let walkable = cc.max_slope_climb_angle.cos();
+            let on = near.filter(|ground| ground.normal.y >= walkable);
+            // Straight to what can be walked: a slide on what is beside could go back. Up a slope,
+            // against it: straight down would lose the skin nudge of each cast.
+            let rose = at.translation.y > from.translation.y + NUDGED;
+            let up = on.as_ref().filter(|_| rose);
+            let way = up.map_or(Vector::Y, |ground| ground.normal) * fall;
+            let snaps = KinematicCharacterController {
+                slide: cc.slide && on.is_none(),
+                ..snaps
+            };
+            at.translation += move_cast(&snaps, queries, bodies, sweep, (&at, way), &mut hit);
+        }
+        Climb::Level(at.translation - from.translation, met)
+    }
+
     // ── RFC-09D: Character Controller ─────────────────────────────────────────
 
     /// Registers a [`KinematicCharacterController`] for the body at `entity_index`.
@@ -168,6 +246,24 @@ impl PhysicsWorld3D {
         self.cc_state[base + 4] = f32::from_bits(ground_bits);
     }
 
+    /// Pushes the dynamic bodies of `hits`, which a move of `dt` seconds met.
+    fn push_dynamics(
+        &mut self,
+        cc: &KinematicCharacterController,
+        (shape, dt): (&dyn Shape, f32),
+        filter: QueryFilter,
+        hits: &[CharacterCollision],
+    ) {
+        let mut queries = self.broad_phase.as_query_pipeline_mut(
+            self.narrow_phase.query_dispatcher(),
+            &mut self.rigid_body_set,
+            &mut self.collider_set,
+            filter,
+        );
+        // character_mass: use 1.0 as a sensible default (mass not stored per-CC).
+        cc.solve_character_collision_impulses(dt, &mut queries, shape, 1.0, hits);
+    }
+
     /// Moves the character controller for `entity_index` by `(vx, vy, vz) * dt`,
     /// resolving collisions against the scene.
     ///
@@ -263,7 +359,7 @@ impl PhysicsWorld3D {
         let reach = length(cc.offset) + 0.05;
 
         // The casts of the character, and of no one else: the step keeps its own dispatcher.
-        let casts = NearCasts.chain(DefaultQueryDispatcher);
+        let casts = RoundCasts.chain(NearCasts.chain(DefaultQueryDispatcher));
         let all = self.broad_phase.as_query_pipeline(
             &casts,
             &self.rigid_body_set,
@@ -276,12 +372,8 @@ impl PhysicsWorld3D {
         let follow = if vy > 0.0 { 0.0 } else { dt };
         let start = ground_under(&all, hull, &position, reach, follow);
         // A kinematic ground carries the character by its motion at the last step.
-        let carrier = start.as_ref().and_then(|ground| {
-            let platform = ground.body?;
-            let body = self.rigid_body_set.get(platform)?;
-            body.is_kinematic()
-                .then(|| (platform, body.velocity_at_point(ground.point) * dt))
-        });
+        let bodies = &self.rigid_body_set;
+        let carrier = start.as_ref().and_then(|ground| ground.carrier(bodies, dt));
         // For the casts that only move the character: no auto-step, and no snap to cancel a jump.
         let bare = KinematicCharacterController {
             autostep: None,
@@ -308,9 +400,14 @@ impl PhysicsWorld3D {
             // The whole motion of the ground is added after the own move. A platform that sped up
             // ends the step inside the character: Rapier pushes a move of zero out, so that one
             // goes first.
-            let zero = (&position, Vector::ZERO);
-            let bodies = &self.rigid_body_set;
-            from.translation += move_cast(&bare, &queries, bodies, sweep, zero, &mut |_| {});
+            from.translation += way_out(&bare, &queries, bodies, sweep, &position);
+        }
+        // In flight, neither a ground nor a climb takes a round character out of a static solid.
+        let round = is_round(hull);
+        if round && vy > 0.0 {
+            let mut fixed = queries;
+            fixed.filter.flags |= QueryFilterFlags::ONLY_FIXED;
+            from.translation += way_out(&bare, &fixed, bodies, sweep, &from);
         }
 
         // A kinematic ground takes the character along with what is inside them.
@@ -323,23 +420,19 @@ impl PhysicsWorld3D {
         // Collect collisions for optional impulse application.
         let own_move = |legs: [Option<Vector>; 2]| {
             let mut collisions: Vec<CharacterCollision> = Vec::new();
+            // A round character climbs by its own rule: Rapier's auto-step never runs for it.
             let mut cc = cc;
+            cc.autostep = cc.autostep.filter(|_| !round);
             loop {
                 let mut moved = from.translation - position.translation;
                 for leg in legs.into_iter().flatten() {
                     let mut at = position;
                     at.translation += moved;
                     let hit = &mut |c| collisions.push(c);
-                    let bodies = &self.rigid_body_set;
                     moved += move_cast(&cc, &queries, bodies, sweep, (&at, leg), hit);
                 }
                 // Without bodies, the auto-step cannot tell a dynamic one: do not step then.
-                let dynamic = |c: &CharacterCollision| {
-                    let parent = self.collider_set.get(c.handle).and_then(Collider::parent);
-                    parent
-                        .and_then(|h| self.rigid_body_set.get(h))
-                        .is_some_and(RigidBody::is_dynamic)
-                };
+                let dynamic = |c: &CharacterCollision| is_loose(&all, c.handle);
                 if !hidden || cc.autostep.is_none() || !collisions.iter().any(dynamic) {
                     return (moved, collisions);
                 }
@@ -358,7 +451,7 @@ impl PhysicsWorld3D {
         // The level move is kept only if it raised the character, or did a moment ago:
         // Rapier climbs a rounded edge in bursts. A character that only pushes falls.
         let footed = start.is_some() || grace > 0.0;
-        let climb = (footed && vy < 0.0 && step_ahead(&all, &cc, hull, &position, level))
+        let climb = (!round && footed && vy < 0.0 && step_ahead(&all, &cc, hull, &position, level))
             .then(|| own_move([Some(level), None]))
             .map(|(moved, hits)| {
                 let spent = grace - dt;
@@ -368,10 +461,33 @@ impl PhysicsWorld3D {
                 (moved, hits, left)
             })
             .filter(|(_, _, left)| *left > 0.0);
-        let (mut translation, mut collisions, left) = climb.unwrap_or_else(|| {
-            let (moved, hits) = own_move(whole);
-            (moved, hits, 0.0)
+        // The one climb of a round character, that stands and does not go up.
+        let walks = round && vy <= 0.0 && level != Vector::ZERO && !crushed;
+        let rule = start.as_ref().filter(|_| walks).map(|ground| {
+            let (seen, legs) = ((&all, &queries), (level, desired.y));
+            self.round_walk(seen, [&cc, &bare], sweep, ground, &from, legs)
         });
+        let climbed = matches!(rule, Some(Climb::Climbed(..)));
+        let pushed = matches!(rule, Some(Climb::Pushed));
+        let (mut translation, mut collisions, left) = match rule {
+            Some(Climb::Climbed(moved, hits) | Climb::Level(moved, hits)) => {
+                (from.translation - position.translation + moved, hits, 0.0)
+            }
+            _ => climb.unwrap_or_else(|| {
+                let (moved, hits) = own_move(whole);
+                (moved, hits, 0.0)
+            }),
+        };
+
+        // On the edge of a body it pushes, the skin nudges of the casts add up: no fall undoes them.
+        if pushed && translation.y <= NUDGED {
+            translation.y = translation.y.min(0.0);
+        }
+        if round && vy <= 0.0 {
+            let mut at = position;
+            at.translation += translation;
+            translation.y += sunk(&all, hull, &at, (length(cc.offset), SETTLES));
+        }
 
         // A platform that fell leaves one frame of its fall under the hero: the snap closes it, if
         // it reaches that far. It comes after the own move, and leaves a move up alone. It leaves a
@@ -379,18 +495,11 @@ impl PhysicsWorld3D {
         let fell = carrier.is_some_and(|(_, carry)| carry.y < 0.0);
         let own_rise = translation.y - (from.translation.y - position.translation.y);
         let rises = own_rise > 2.0 * cc.normal_nudge_factor;
-        let at_step = || step_ahead(&all, &cc, hull, &position, level);
+        let at_step = || climbed || !round && step_ahead(&all, &cc, hull, &position, level);
         if let Some(snap) = cc.snap_to_ground.filter(|_| fell && !rises && !at_step()) {
-            let options = ShapeCastOptions {
-                target_distance: length(cc.offset),
-                stop_at_penetration: false,
-                max_time_of_impact: length(snap),
-                compute_impact_geometry_on_penetration: true,
-            };
             let mut at = position;
             at.translation += translation;
-            let under = queries.cast_shape(&at, -Vector::Y, hull, options);
-            translation.y -= under.map_or(0.0, |(_, hit)| hit.time_of_impact);
+            translation.y -= drop_to_ground(&queries, hull, &at, (length(cc.offset), length(snap)));
         }
 
         // The carry is a second cast that ignores the platform: a wall still stops it.
@@ -405,7 +514,6 @@ impl PhysicsWorld3D {
             };
             let mut from = position;
             from.translation += translation;
-            let bodies = &self.rigid_body_set;
             translation += move_cast(&bare, &carried, bodies, sweep, (&from, carry), &mut |c| {
                 if listening {
                     collisions.push(c);
@@ -452,20 +560,7 @@ impl PhysicsWorld3D {
 
         // Apply impulses to dynamic bodies if requested.
         if apply_impulses && !collisions.is_empty() {
-            // character_mass: use 1.0 as a sensible default (mass not stored per-CC).
-            let mut queries = self.broad_phase.as_query_pipeline_mut(
-                self.narrow_phase.query_dispatcher(),
-                &mut self.rigid_body_set,
-                &mut self.collider_set,
-                filter,
-            );
-            cc.solve_character_collision_impulses(
-                dt,
-                &mut queries,
-                shape.as_ref(),
-                1.0,
-                &collisions,
-            );
+            self.push_dynamics(&cc, (shape.as_ref(), dt), filter, &collisions);
         }
 
         // Write the resolved position back as a kinematic interpolation target.
