@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { STEPS } from "../src/backdrop/steps.js";
 import { CONFORMANCE_CHECK_IDS } from "../src/check-ids.js";
 import { ConformanceErrorCodes } from "../src/errors.generated.js";
 import {
@@ -1252,6 +1253,15 @@ describe("plugin conformance docs", () => {
         page,
       ).toEqual([]);
     }
+  });
+
+  it("the README names every backdrop step", () => {
+    const readme = text("packages/plugin-conformance/README.md");
+    const body = readme.split("\n## Backdrop page\n")[1]?.split("\n## ")[0] ?? "";
+    const named = [...Object.keys(STEPS).map((step) => `\`${step}\``), "`useScenery`"];
+    expect(named.filter((phrase) => !body.includes(phrase))).toEqual([]);
+    // Not all of them: `scenery-*` and `big-*` are not.
+    expect(body).not.toContain("named after its zoom");
   });
 
   it("both pages say what picture-svg proves", () => {
