@@ -62,6 +62,8 @@ export const LevelScene = defineScene("level", () => {
 
 ## A wrong map
 
+Every fault has one code, `RENDERER:TILES_INVALID`: the message names the first fault and its place.
+
 | Fault | Development | Production |
 |---|---|---|
 | A side of the map or `tileSizePx` is not a whole number above 0 | throws at the call | nothing is drawn |

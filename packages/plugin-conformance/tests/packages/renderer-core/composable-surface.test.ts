@@ -22,6 +22,8 @@ const ALLOW: Readonly<Record<string, string>> = {
   readCameraPose: "takes the engine as its first argument, not a composable",
   screenToRay: "a query of a point of the game, called in callbacks, not a composable",
   screenToWorld: "a query of a point of the game, called in callbacks, not a composable",
+  writeBackdropCells: "writes in an object of the caller, a rule of a renderer, not a composable",
+  writeBackdropOrigin: "writes in an object of the caller, a rule of a renderer, not a composable",
   writeCameraViews: "takes the engine as its first argument, not a composable",
   writeViewportRect: "takes the engine as its first argument, not a composable",
 };

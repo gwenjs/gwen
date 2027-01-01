@@ -834,6 +834,10 @@ Cause. `pictureOf` n'a pas pu charger une image : une mauvaise url, un fichier q
 
 Cause. `checkHexColor` a reçu un texte qui n'est pas une couleur hexadécimale. Levé en développement seulement. Fix. Écrivez `#rgb` ou `#rrggbb`.
 
+### RENDERER:TILES_INVALID {#renderer-tiles-invalid}
+
+Cause. `getTileGridFault` a trouvé une faute dans une carte de tuiles, ou dans la taille de son image. En développement seulement. Fix. Corrigez la carte ou l'image : le message nomme la première faute et sa place, le hint donne la correction.
+
 ### RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE {#renderer-screen-resize-observer-not-available}
 
 Cause. `ResizeObserver` est absent et aucun `sizeProvider` n'est défini. Fix. Fournissez `screenSizeProvider` depuis un plugin runtime.

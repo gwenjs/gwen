@@ -546,6 +546,18 @@ renderer n'arrondit rien. Avec une densité et une taille de page entières, `wi
 vient des pixels du viewport. Un viewport inconnu, un service absent ou une page sans taille donne
 des zéros. Il n'alloue rien.
 
+### Règles d'un décor
+
+Les trois renderers de `#gwen/backdrop` partagent ces fonctions, pour dessiner pareil. Un renderer les appelle : un jeu, non. `scale` vaut `zoom * density`, et les longueurs de l'écran sont en pixels de l'appareil.
+
+- `writeBackdropOrigin(view, style, out)` écrit où un décor commence dans une vue : `view / 2 + (at - camera * parallax) * scale`.
+- `getBackdropEdge(origin, i, size, scale)` est la ligne `i` d'une grille, un pixel entier. Les deux morceaux d'une ligne l'utilisent.
+- `writeBackdropCells(view, style, cellW, cellH, columns, rows, out)` écrit les cases vues, la fin non comprise : la boîte autour d'une vue tournée, et un demi-pixel de plus. Avec `Infinity` colonnes ou lignes, il n'y a ni première ni dernière case. Rien de vu donne 0 partout.
+- `getTileGridFault(grid, picture?)` rend la première faute d'une carte, en `RENDERER:TILES_INVALID`, en développement seulement. Un renderer la dit une fois par carte.
+- `getBackdropTile(grid, column, row, picture)` est la tuile à dessiner, ou 0 : ce que fait la production d'une carte fausse.
+
+`writeBackdropOrigin`, `getBackdropEdge`, `writeBackdropCells` et `getBackdropTile` n'allouent rien.
+
 ### `createCanvasBox()`
 
 ```ts check
@@ -1090,6 +1102,7 @@ const RendererErrorCodes = {
   CONFORMANCE_FAILED:         'RENDERER:CONFORMANCE_FAILED',
   IMAGE_LOAD_FAILED:          'RENDERER:IMAGE_LOAD_FAILED',
   COLOR_INVALID:              'RENDERER:COLOR_INVALID',
+  TILES_INVALID:              'RENDERER:TILES_INVALID',
 } as const
 
 const shown: typeof Real = RendererErrorCodes

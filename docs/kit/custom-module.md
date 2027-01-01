@@ -534,7 +534,7 @@ Two modules that disagree, neither above the other, fail the build: the message 
 
 ## Contract Entries
 
-A package that draws does not have to name a renderer. It imports a contract entry, `#gwen/<entry>`, and the build links the entry to the module of the project that implements it. The entries are the keys of `GwenContractEntries` (`visual`, `hud`).
+A package that draws does not have to name a renderer. It imports a contract entry, `#gwen/<entry>`, and the build links the entry to the module of the project that implements it. The entries are the keys of `GwenContractEntries` (`visual`, `hud`, `backdrop`).
 
 A module says what it implements with `implements`: entry name to the file that exports it.
 

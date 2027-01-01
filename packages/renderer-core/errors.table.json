@@ -160,6 +160,18 @@
       }
     },
     {
+      "name": "TILES_INVALID",
+      "kind": "error",
+      "en": {
+        "cause": "`getTileGridFault` found a fault in a map of tiles, or in the size of its picture. In development only.",
+        "fix": "Correct the map or the picture: the message names the first fault and its place, the hint gives the fix."
+      },
+      "fr": {
+        "cause": "`getTileGridFault` a trouvé une faute dans une carte de tuiles, ou dans la taille de son image. En développement seulement.",
+        "fix": "Corrigez la carte ou l'image : le message nomme la première faute et sa place, le hint donne la correction."
+      }
+    },
+    {
       "name": "SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE",
       "kind": "error",
       "const": "ScreenErrorCodes",

@@ -834,6 +834,10 @@ Cause. `pictureOf` could not load a picture: a wrong url, a file that is not a p
 
 Cause. `checkHexColor` was given a text that is not a hex colour. Thrown in development only. Fix. Write `#rgb` or `#rrggbb`.
 
+### RENDERER:TILES_INVALID {#renderer-tiles-invalid}
+
+Cause. `getTileGridFault` found a fault in a map of tiles, or in the size of its picture. In development only. Fix. Correct the map or the picture: the message names the first fault and its place, the hint gives the fix.
+
 ### RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE {#renderer-screen-resize-observer-not-available}
 
 Cause. `ResizeObserver` is missing and no `sizeProvider` was set. Fix. Provide `screenSizeProvider` from a runtime plugin.

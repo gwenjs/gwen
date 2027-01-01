@@ -231,6 +231,18 @@ rounds nothing. With a whole density and page size, `width` is `pixels.width * d
 of the viewport. An unknown viewport, a missing service or a page with no size gives zeros. It
 allocates nothing.
 
+### Rules of a backdrop
+
+The three renderers of `#gwen/backdrop` share these functions, so that they draw alike. A renderer calls them: a game does not. `scale` is `zoom * density`, and lengths of the screen are pixels of the device.
+
+- `writeBackdropOrigin(view, style, out)` writes where a backdrop starts in a view: `view / 2 + (at - camera * parallax) * scale`.
+- `getBackdropEdge(origin, i, size, scale)` is the line `i` of a grid, a whole pixel. Both pieces at a line use it.
+- `writeBackdropCells(view, style, cellW, cellH, columns, rows, out)` writes the cells seen, the end not in: the box around a turned view, and half a pixel more. `Infinity` columns or rows have no first and no last cell. Nothing seen gives all 0.
+- `getTileGridFault(grid, picture?)` returns the first fault of a map as a `RENDERER:TILES_INVALID`, in development only. A renderer tells it once for a map.
+- `getBackdropTile(grid, column, row, picture)` is the tile to draw, or 0: what production does with a wrong map.
+
+`writeBackdropOrigin`, `getBackdropEdge`, `writeBackdropCells` and `getBackdropTile` allocate nothing.
+
 ### `createCanvasBox()`
 
 ```ts check
@@ -1131,6 +1143,7 @@ const RendererErrorCodes = {
   CONFORMANCE_FAILED:       'RENDERER:CONFORMANCE_FAILED',
   IMAGE_LOAD_FAILED:        'RENDERER:IMAGE_LOAD_FAILED',
   COLOR_INVALID:            'RENDERER:COLOR_INVALID',
+  TILES_INVALID:            'RENDERER:TILES_INVALID',
 } as const
 
 const shown: typeof Real = RendererErrorCodes

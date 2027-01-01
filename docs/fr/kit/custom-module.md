@@ -548,7 +548,7 @@ Deux modules en désaccord, aucun au-dessus de l'autre, font échouer le build :
 
 ## Entrées de contrat {#contract-entries}
 
-Un paquet qui dessine n'a pas à nommer un renderer. Il importe une entrée de contrat, `#gwen/<entry>`, et le build lie cette entrée au module du projet qui l'implémente. Les entrées sont les clés de `GwenContractEntries` (`visual`, `hud`).
+Un paquet qui dessine n'a pas à nommer un renderer. Il importe une entrée de contrat, `#gwen/<entry>`, et le build lie cette entrée au module du projet qui l'implémente. Les entrées sont les clés de `GwenContractEntries` (`visual`, `hud`, `backdrop`).
 
 Un module dit ce qu'il implémente avec `implements` : nom de l'entrée vers le fichier qui l'exporte.
 
