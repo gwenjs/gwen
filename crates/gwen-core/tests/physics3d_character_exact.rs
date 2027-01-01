@@ -315,7 +315,7 @@ fn cast_ends_at_time_limit() -> Checked {
 struct Scene {
     corner: DVec3,
     axes: DVec3,
-    /// The middle of the hero, from the feature: multiples of 1/8.
+    /// The middle of the hero, from the feature: a few bits, held whole at each size.
     middle: Vector,
     tilt: Rotation,
     velocity: Vector,
@@ -329,10 +329,12 @@ impl Scene {
         let turn = self.tilt.as_dquat();
         let end = self.middle.as_dvec3() + turn * lower + self.velocity.as_dvec3() * time;
         let out = end * self.axes;
-        let normal = out.normalize();
+        // Under the face, the way out is still up.
+        let side = if out.element_sum() < 0.0 { -1.0 } else { 1.0 };
+        let normal = out.normalize() * side;
         let radius = f64::from(RADIUS);
         let on_round = lower - turn.conjugate() * normal * radius;
-        (out.length() - radius, normal, end - out, on_round)
+        (out.length() * side - radius, normal, end - out, on_round)
     }
 
     /// The first time the hero is at the skin or nearer.
@@ -354,7 +356,7 @@ impl Scene {
     }
 }
 
-fn scenes() -> [Scene; 4] {
+fn scenes() -> [Scene; 5] {
     let edge = DVec3::new(1.0, 1.0, 0.0);
     [
         Scene {
@@ -385,6 +387,14 @@ fn scenes() -> [Scene; 4] {
             middle: Vector::new(0.125, 0.625, 0.125),
             tilt: Rotation::IDENTITY,
             velocity: -Vector::Y,
+        },
+        // The end of the segment 1/32 m in the box: `inside` answers.
+        Scene {
+            corner: DVec3::Y,
+            axes: DVec3::Y,
+            middle: Vector::new(0.0, RISE - 0.03125, 0.0),
+            tilt: Rotation::IDENTITY,
+            velocity: Vector::new(0.125, -1.0, 0.0625),
         },
     ]
 }
