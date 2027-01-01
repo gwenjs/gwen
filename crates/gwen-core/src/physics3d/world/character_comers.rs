@@ -3,6 +3,8 @@
 use super::character_ground::length;
 use super::*;
 use rapier3d::control::CharacterCollision;
+use rapier3d::parry::query::{Ray, RayCast, RayCullingMode};
+use rapier3d::parry::shape::FeatureId;
 
 /// In metres. A leg no longer than this is a move of zero to Rapier, which then pushes the
 /// character out of what they are in: `check_and_fix_penetrations`, called by `move_shape`
@@ -37,8 +39,24 @@ pub(super) fn move_cast(
 /// Says whether the centre of a character meets a solid of `queries` on the way `moved`. One that
 /// starts inside a solid has met it.
 fn meets_on_the_way(queries: &QueryPipeline, centre: Vector, moved: Vector) -> bool {
-    let path = rapier3d::parry::query::Ray::new(centre, moved);
+    let path = Ray::new(centre, moved);
     queries.cast_ray(&path, 1.0, true).is_some()
+}
+
+/// Says whether `solid` holds the start of `way` and `way` enters it no more: it does not count.
+fn only_leaves(solid: &Collider, way: &Ray) -> bool {
+    let at = solid.position();
+    let Some(mesh) = solid.shape().as_trimesh() else {
+        return solid.shape().contains_point(at, way.origin);
+    };
+    // Without the `ORIENTED` flag a mesh holds no point for parry. Its faces say it, turned
+    // outward: the start is inside when the first one behind it shows its back.
+    let behind = Ray::new(way.origin, -way.dir);
+    let seen = mesh.cast_ray_and_get_normal(at, &behind, f32::MAX, true);
+    seen.is_some_and(|hit| hit.feature == FeatureId::Face(1))
+        && mesh
+            .cast_ray_with_culling(at, way, 1.0, RayCullingMode::IgnoreBackfaces)
+            .is_none()
 }
 
 /// Says whether `moved` takes `centre` through a static solid of `queries`. The way out of one
@@ -49,9 +67,10 @@ fn goes_through_a_static(
     centre: Vector,
     moved: Vector,
 ) -> bool {
+    let way = Ray::new(centre, moved);
     let fixed = |_, c: &Collider| {
         let body = c.parent().and_then(|h| bodies.get(h));
-        body.is_none_or(RigidBody::is_fixed) && !c.shape().contains_point(c.position(), centre)
+        body.is_none_or(RigidBody::is_fixed) && !only_leaves(c, &way)
     };
     let solids = QueryPipeline {
         filter: queries.filter.predicate(&fixed),
