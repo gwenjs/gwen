@@ -30,7 +30,6 @@ function isInstalled(id: string): boolean {
  */
 async function check(app: GwenApp, root: string, resolve: DefinerDeps["resolve"]): Promise<void> {
   const places = app.definerPlaces;
-  if (places.length === 0) return;
   const configFile = path.join(root, "gwen.config.ts");
   const unresolved = new Set<string>();
   const wrong = await findWrongDefiners(
