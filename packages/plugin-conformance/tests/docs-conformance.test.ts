@@ -1085,4 +1085,62 @@ describe("plugin conformance docs", () => {
       for (const call of calls) expect(sentence, page).toContain(call);
     }
   });
+
+  /** The first line of `rel` that starts with `start`. */
+  const lineOf = (rel: string, start: string): string =>
+    text(rel)
+      .split("\n")
+      .find((line) => line.startsWith(start)) ?? "";
+  const README = "packages/plugin-conformance/README.md";
+
+  it("the pages and the README document free-names", () => {
+    const places: ReadonlyArray<readonly [string, string, readonly string[]]> = [
+      [EN, "| `free-names` | A", ["`useInput`", "`@gwenjs/input`", "is not seen"]],
+      [FR, "| `free-names` | Un", ["`useInput`", "`@gwenjs/input`", "n'est pas vu"]],
+      [README, "- `free-names`", ["`FREE_NAME`", "`useInput`", "is not seen"]],
+    ];
+    for (const [page, start, expected] of places) {
+      const line = lineOf(page, start);
+      expect(
+        expected.filter((phrase) => !line.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+    for (const page of PAGES) {
+      expect(lineOf(page, "| `free-names` | [`CONFORMANCE:FREE_NAME`]("), page).not.toBe("");
+    }
+  });
+
+  it("the pages and the README say when the vite rule loads", () => {
+    const EN_LOAD =
+      "loaded when a built file contains one of the words the rule reads, even in a comment";
+    const places: ReadonlyArray<readonly [string, string, string]> = [
+      [EN, "| `compiled` | Every", EN_LOAD],
+      [
+        FR,
+        "| `compiled` | Chaque",
+        "chargée quand un fichier compilé contient un des mots que la règle lit, même dans un commentaire",
+      ],
+      [README, "- `compiled`", EN_LOAD],
+    ];
+    for (const [page, start, phrase] of places) {
+      expect(lineOf(page, start), page).toContain(phrase);
+    }
+  });
+
+  it("both pages say that an uncompiled package passed before", () => {
+    const places: ReadonlyArray<readonly [string, string]> = [
+      [
+        EN,
+        "A plugin or a kit not built by `gwenLibrary()` passed before, and now gets `CONFORMANCE:NOT_COMPILED`.",
+      ],
+      [
+        FR,
+        "Un plugin ou un kit non compilé par `gwenLibrary()` passait avant, et reçoit maintenant `CONFORMANCE:NOT_COMPILED`.",
+      ],
+    ];
+    for (const [page, sentence] of places) {
+      expect(section(page, "static-checks").join("\n"), page).toContain(sentence);
+    }
+  });
 });
