@@ -16,7 +16,7 @@ import { targetFromScopeMeta } from "../../context/error-isolation.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { runFactoryEnd, runInActor } from "./run-in-actor";
 import { addGainedComponents } from "./prefab-init";
-import { _actorScopes } from "./actor-context";
+import { _actorScopes, _poolOf } from "./actor-context";
 import type { SpawnCore } from "./actor-spawn";
 import type { ActorBuckets, ActorTeardown } from "./actor-teardown";
 
@@ -111,8 +111,9 @@ export function installHotActor<Props, PublicAPI>(
           });
           // A dormant instance too: a later reuse runs no factory.
           runFactoryEnd(instance);
-          // A dormant instance was started when it was spawned.
-          if (!dormant) {
+          // A dormant pooled instance was started when it was spawned. One paused by the game was
+          // not released: its new body starts.
+          if (!dormant || !_poolOf.has(instance)) {
             owned(() => {
               for (let i = 0; i < instance._start.length; i++) uncheckedAt(instance._start, i)();
             });

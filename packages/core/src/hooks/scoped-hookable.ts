@@ -108,7 +108,7 @@ export interface HookParent {
  * scope.dispose(); // unregisters both from engine.hooks
  * ```
  */
-export class ScopedHookable {
+export class ScopedHookable<Parent extends HookParent = HookParent> {
   /** When `true`, all registered handlers are skipped on dispatch. */
   private _paused = false;
 
@@ -169,7 +169,7 @@ export class ScopedHookable {
    *   a hook name re-uses the n-th slot of that name instead of appending to the bus.
    */
   constructor(
-    private readonly _parent: HookParent,
+    protected readonly _parent: Parent,
     adopt?: HookSlots,
   ) {
     this._adopt = adopt ?? null;

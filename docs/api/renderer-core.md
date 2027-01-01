@@ -622,7 +622,6 @@ Known limits:
 - With `sleepHides: false`, a `pause()` or a `resume()` made while the scene sleeps is seen at the wake. So an actor that another scene takes from the pool then, and that pauses in its `onReset`, is shown until the wake.
 - With `sleepHides: false`, a system of a scene still gets `false` then `true` at the wake: its scene pauses it while it enters.
 - In dev, an actor paused before the modal scene opened, then hot reloaded under it, is shown until the modal closes and the pause is read again.
-- Called in the `enter` of a `useStates()` state, it does not see a `pause()` of the actor: the look stays shown.
 
 ### `HUD_TEXT_STYLE`
 

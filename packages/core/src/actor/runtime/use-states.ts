@@ -37,6 +37,17 @@ export interface States<S extends string> {
   go(state: S): void;
 }
 
+/** The hookable of a state: paused on its own, or with its actor. Each keeps its own flag. */
+class StateHookable extends ScopedHookable<ScopedHookable> {
+  override get paused(): boolean {
+    return super.paused || this._parent.pausedOnItsOwn;
+  }
+
+  override get pausedOnItsOwn(): boolean {
+    return super.pausedOnItsOwn || this._parent.pausedOnItsOwn;
+  }
+}
+
 /** A state scope shares the id of its actor: dropping it must not lift the isolation of the actor. */
 function keepIsolation(): void {}
 
@@ -159,7 +170,15 @@ export function useStates<S extends string>(
   /** End what an `enter` made. A dispatch in progress still holds its handlers: the stop mutes them. */
   function drop(scope: GwenScope): void {
     scope._hookable._setStop(2);
-    run(actorScope, () => scope.dispose());
+    try {
+      run(actorScope, () => scope.dispose());
+    } finally {
+      // A listener of this scope may be what ends it: a change of `state` ends its round.
+      const stop = scope._stop;
+      scope._stop = 2;
+      scope._hookable._onPause?.();
+      scope._stop = stop;
+    }
   }
 
   /** `exit` of the entered state, then drop what its `enter` made. */
@@ -197,7 +216,7 @@ export function useStates<S extends string>(
 
   /** Enter `current`, in a scope of its own under the scope of the actor. */
   function enter(): void {
-    const hookable = new ScopedHookable(instance._scope);
+    const hookable = new StateHookable(instance._scope);
     // Born under the actor, so that its scene owns it too.
     const scope = actorScope.run(() => new GwenScope(engine, actorScope.meta, null, hookable));
     // Told, not registered: among the children of the actor, a state would change its `childCount`
@@ -273,6 +292,13 @@ export function useStates<S extends string>(
     }
     states[current].update?.(dt);
   });
+
+  // The actor is told first: its listeners may change or end the state, so it is read after them.
+  const told = instance._scope._onPause;
+  instance._scope._onPause = () => {
+    told?.();
+    entered?._hookable._onPause?.();
+  };
 
   instance._start.push(enter);
   instance._enable.push(enter);
