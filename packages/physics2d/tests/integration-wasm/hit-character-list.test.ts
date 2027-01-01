@@ -30,11 +30,11 @@ function pair(memory: WebAssembly.Memory, at: number) {
   };
 }
 
-/** The move of `slot` by `dx` in `dt`: its 10 first words and its pairs. */
-function move(world: World, slot: number, dx: number, dt: number, bits: number) {
+/** The move of `slot` by `(dx, dy)` in `dt`: its 10 first words and its pairs. */
+function move(world: World, slot: number, dx: number, dt: number, bits: number, dy = 0) {
   const { wasm, memory } = world;
   const buffer = wasm.physics_get_query_buffer_ptr() >>> 0;
-  new Float32Array(memory.buffer, buffer, 7).set([dx, 0, dt, 0.8, 0, 0, bits]);
+  new Float32Array(memory.buffer, buffer, 7).set([dx, dy, dt, 0.8, 0, 0, bits]);
   const at = wasm.physics_move_character(slot) >>> 0;
   const words = [...new Uint32Array(memory.buffer, at, 10)];
   const [count = 0, list = 0] = words.slice(8);
@@ -135,6 +135,25 @@ describe("the pair list of a 2D character move", () => {
     await flat.advance(1);
     const turned = move(flat, entityIndex(above), 0, DT, PAIRS).pairs;
     expect(turned.map((p) => [p.collider, p.side])).toEqual([[3, TOP]]);
+
+    // A walk into a tile, then a fall on an entity: the hits are one group, by slot, tiles last,
+    // whatever the order of the casts.
+    const air = await openWorld(-9.81);
+    const fall = air.engine.inject("physics2d");
+    const [shelf, walker] = [air.engine.createEntity(), air.engine.createEntity()];
+    fall.addRigidBody(shelf, "fixed", 0, 0.2);
+    fall.addBoxCollider(shelf, 5, 0.5, { colliderId: 3 });
+    const tiles = air.wasm.physics_load_tilemap_chunk_body(1, CHUNK, 1.2, 1.7);
+    const every = 0xffff_ffff;
+    air.wasm.physics_add_box_collider(tiles, 0.5, 1, 0, 0.5, 0, undefined, every, every, 1);
+    fall.addRigidBody(walker, "kinematic", 0, 1.5);
+    fall.addBoxCollider(walker, 0.5, 0.5, { colliderId: 2 });
+    await air.advance(1);
+    const hits = move(air, entityIndex(walker), 0.4, DT, PAIRS, -0.5).pairs;
+    expect(hits.map((p) => [p.slot, p.side, p.touched])).toEqual([
+      [entityIndex(shelf), BOTTOM, 1],
+      [CHUNK, RIGHT, 1],
+    ]);
   });
 
   it("two engines keep their own pair lists", async () => {
