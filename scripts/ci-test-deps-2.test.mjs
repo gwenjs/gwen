@@ -88,7 +88,7 @@ const BASE_ALLOW = {
 };
 const BASE_CORE_FIXTURES = ["packages/plugin-conformance/tests/fixtures"];
 
-/** sha256 of the JSON of every other rule of the committed map, the core fixtures list emptied. The base map differs only in the core layers rule: its `entries` layer lists six more files (A1 of core-layers-2, and `zone-entry.ts`), then `store-entry.ts`. */
+/** sha256 of the JSON of every other rule of the committed map, the core fixtures list emptied. The base map differs in the core layers rule: its `entries` layer lists six more files (A1 of core-layers-2, and `zone-entry.ts`), then `store-entry.ts`. It also differs in the edge rules of physics2d and physics3d: no renderer core, no camera core (#2179). */
 const BASE_OTHER_RULES_DIGEST = "72c84f73eacab066517929b42f889fd023df211b567592940adcd6831ce9ed92";
 
 /** The files each fixture directory held in vite, relative to packages/vite/tests/fixtures/<name>. */
@@ -412,8 +412,8 @@ test("map adds the allow pairs", () => {
     assert.deepEqual([...allow(after, id)].sort(), want, id);
   }
   // Every other rule is untouched, except that the fixtures of integration may name core. The digest
-  // is the one of the committed map: the only rule that differs from the base is the core layers rule,
-  // whose `entries` layer lists five more files (A1 of core-layers-2: dev-install and the four entries).
+  // is the one of the committed map. The core layers rule differs from the base: its
+  // `entries` layer lists five more files (A1 of core-layers-2: dev-install and the four entries).
   // Its `kernel` layer also loses `types.ts` and `engine/engine-errors.ts` (old-path-shims).
   // The same rule also loses its `router` layer (del-1g, `defineSceneRouter` is deleted).
   // The edge rules of physics2d and physics3d also differ: no renderer core, no camera core (#2179).

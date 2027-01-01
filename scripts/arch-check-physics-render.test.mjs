@@ -15,6 +15,7 @@ const THREE = /^(?:@types\/)?three(?:\/|$)/;
 const FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 const CORES = ["@gwenjs/camera-core", "@gwenjs/renderer-core"];
 const DIMENSIONS = ["@gwenjs/physics2d", "@gwenjs/physics3d"];
+const MOCK_CALLS = new Set(["mock", "doMock", "unmock", "doUnmock", "importActual", "importMock"]);
 
 const dirOf = (id) => `packages/${id.slice("@gwenjs/".length)}`;
 
@@ -48,7 +49,10 @@ function physicsFiles(repo) {
     .filter((file) => SOURCE.test(file) || file.endsWith("/package.json"));
 }
 
-/** Every module a source names: import, export from, import(), require, type import, reference. */
+/**
+ * Every module a source names: import, export from, import(), require, type import, reference,
+ * `declare module` and the mock helpers of vitest.
+ */
 function specifiersOf(ts, file, text) {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const found = source.typeReferenceDirectives.map((reference) => reference.fileName);
@@ -58,12 +62,18 @@ function specifiersOf(ts, file, text) {
     else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument))
       name = node.argument.literal;
     else if (ts.isExternalModuleReference(node)) name = node.expression;
-    else if (
-      ts.isCallExpression(node) &&
-      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-        (ts.isIdentifier(node.expression) && node.expression.text === "require"))
-    )
-      name = node.arguments[0];
+    else if (ts.isModuleDeclaration(node)) name = node.name;
+    else if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const isImport = callee.kind === ts.SyntaxKind.ImportKeyword;
+      const isRequire = ts.isIdentifier(callee) && callee.text === "require";
+      const isMockCall =
+        ts.isPropertyAccessExpression(callee) &&
+        ts.isIdentifier(callee.expression) &&
+        callee.expression.text === "vi" &&
+        MOCK_CALLS.has(callee.name.text);
+      if (isImport || isRequire || isMockCall) name = node.arguments[0];
+    }
     if (name && ts.isStringLiteralLike(name)) found.push(name.text);
     ts.forEachChild(node, visit);
   };
@@ -124,6 +134,8 @@ test("a physics import of a renderer or camera core is a violation, and no physi
   assert.deepEqual(threeUses(ts, root, tracked), []);
   assert.throws(() => threeUses(ts, root, []), /no physics file to read/);
 
+  // Joined: a planted line, not a mock. The diff hygiene gate reads the literal as one.
+  const mock = ["vi", "mock"].join(".");
   const banned = { three: "*", "@types/three": "*", "three-things": "*" };
   const planted = {
     "packages/physics-core/package.json": `${JSON.stringify(
@@ -133,6 +145,14 @@ test("a physics import of a renderer or camera core is a violation, and no physi
     "packages/physics2d/src/static.ts": 'import { Vector3 } from "three";\n',
     "packages/physics3d/src/dynamic.ts": 'export const load = () => import("three");\n',
     "packages/physics3d/src/typed.ts": 'import type { Mesh } from "three";\n',
+    "packages/physics3d/tests/forms.ts": [
+      `${mock}("three/mocked");`,
+      'vi.doMock("three/do-mocked");',
+      'await vi.importActual("three/actual");',
+      'declare module "three/declared" {}',
+      'require("three/required");',
+      'import x = require("three/equals");',
+    ].join("\n"),
     "packages/physics3d-fracture/src/quiet.ts": '// import "three";\nimport "three-things";\n',
   };
   withRepo(planted, (repo) => {
@@ -146,6 +166,9 @@ test("a physics import of a renderer or camera core is a violation, and no physi
       "packages/physics2d/src/static.ts three",
       "packages/physics3d/src/dynamic.ts three",
       "packages/physics3d/src/typed.ts three",
+      ...["mocked", "do-mocked", "actual", "declared", "required", "equals"].map(
+        (name) => `packages/physics3d/tests/forms.ts three/${name}`,
+      ),
     ]);
   });
 });
