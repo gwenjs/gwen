@@ -146,11 +146,17 @@ it("calls in a signal", () => {
   send(witness, "contextrestored");
   expect(said).toEqual(["first", "thrower", "last", "later"]);
   expect(browser.witnesses()).toHaveLength(1);
-  // No `reportError`: the console gets the error, and the others are told still.
+  // No `reportError`: the error is thrown later, and the others are told still.
+  const queued: VoidFunction[] = [];
   vi.stubGlobal("reportError", undefined);
-  vi.stubGlobal("console", { error: (error: unknown) => reported.push(error) });
+  vi.stubGlobal("queueMicrotask", (task: VoidFunction) => queued.push(task));
   said.length = 0;
   expect(() => send(witness, "contextrestored")).not.toThrow();
+  expect([said.length, queued.length]).toEqual([4, 1]);
+  expect(() => queued[0]?.()).toThrow(failure);
+  // A report that cannot be made leaves no signal open: the witness is still given back.
+  vi.stubGlobal("queueMicrotask", undefined);
+  expect(() => send(witness, "contextrestored")).toThrow(TypeError);
   for (const one of watches) one.stop();
-  expect([said.length, reported.length, witness?.width]).toEqual([4, 3, 0]);
+  expect(witness?.width).toBe(0);
 });
