@@ -1,5 +1,5 @@
 /**
- * @file The hook of Node that speaks only after Node failed. Node.js only.
+ * @file The hook of Node that speaks only after Node failed, and what stays said of a kit. Node.js only.
  *
  * The first copy of `@gwenjs/app` that reads a file installs the hook, and the others share it.
  * The hook stays for the life of the process.
@@ -8,6 +8,8 @@
 import { readFileSync, statSync } from "node:fs";
 import nodeModule from "node:module";
 import { fileURLToPath } from "node:url";
+import { GwenError } from "@gwenjs/schema";
+import { AppErrorCodes, causeText } from "./error-codes";
 import { transformed } from "./node-fallback-transform";
 
 interface Loaded {
@@ -122,4 +124,44 @@ export function nodeFallback(): Set<Read> {
   const reads = new Set<Read>();
   register(reads);
   return (shared[KEY] = reads);
+}
+
+/** The words of a limit of a kit that the game does not list: listed, jiti reads it. */
+function limitOf(error: unknown): string | undefined {
+  if (!(error instanceof Error)) return undefined;
+  if ("gwenLimit" in error && typeof error.gwenLimit === "string") return error.gwenLimit;
+  const required =
+    error instanceof ReferenceError && error.message.startsWith("require is not defined");
+  const type =
+    error instanceof SyntaxError
+      ? /does not provide an export named '(.+)'/.exec(error.message)?.[1]
+      : undefined;
+  if (!required && type === undefined) return undefined;
+  // Node names there the file it read: for a missing export, the one that imports.
+  const url = /file:\/\/[^\n]*?(?=:\d)/.exec(error.stack ?? "")?.[0];
+  if (url === undefined || !/\.m?ts$/.test(url)) return undefined;
+  const file = fileURLToPath(url);
+  return required
+    ? `${file}: \`require\` is not defined in an ES module. Write \`import\` in its place.`
+    : `${file}: ${error.message}. If \`${type}\` is a type, write \`import type\`.`;
+}
+
+export const kitCause = (error: unknown): string => limitOf(error) ?? causeText(error);
+
+/**
+ * The build hook of a kit: a limit is said with the kit, another error stays as it is. What is no
+ * function stays for hookable, which ignores it.
+ */
+export function limited(owner: string, event: string, hook: unknown): unknown {
+  if (typeof hook !== "function") return hook;
+  return async (...args: unknown[]): Promise<void> => {
+    try {
+      await hook(...args);
+    } catch (cause) {
+      const limit = limitOf(cause);
+      if (limit === undefined) throw cause;
+      const message = `Module "${owner}" hook "${event}" threw: ${limit}`;
+      throw new GwenError(AppErrorCodes.MODULE_LOAD_FAILED, message, { cause });
+    }
+  };
 }
