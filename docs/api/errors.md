@@ -384,7 +384,7 @@ Cause. Thrown from these sites. `register()` and `registerKit()` were called aft
 
 ### VITE:TRANSFORM_UNIT_FAILED {#vite-transform-unit-failed}
 
-Cause. A pipeline unit threw a value that was not raised with `ctx.raise`. The message is `Transform "<name>" failed on <id>.` (`packages/vite/src/pipeline/kit-transform.ts`). `cause` is the thrown value. The wrap covers built-in units and kit transforms. Fix. Raise a `GwenError` from the unit, or fix the throw.
+Cause. A pipeline unit threw a value that was not raised with `ctx.raise`. The message is `Transform "<name>" failed on <id>.` (`packages/vite/src/pipeline/kit-transform.ts`). `cause` is the thrown value. The wrap covers built-in units and kit transforms. A `check` of `constantCalls` that returns a promise gives this code too, with its own message: ``<rule>: `check` returned a promise, it must be synchronous.`` Fix. Raise a `GwenError` from the unit, or fix the throw.
 
 ### VITE:WASM_MODULE_DUPLICATE {#vite-wasm-module-duplicate}
 

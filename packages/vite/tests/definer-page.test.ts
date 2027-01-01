@@ -65,7 +65,6 @@ async function buildExample(page: string) {
   const exports = { ".": "./index.ts", "./module": "./module.ts" };
   const manifest = { name: "acme-kit", type: "module", exports };
   write(root, `${LINKED}/package.json`, JSON.stringify(manifest));
-  // `openGame` links a kit that has files: a page with no block has none.
   const { message } = await built({
     root,
     plugins: [gwen({ root })],
