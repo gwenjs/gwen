@@ -8,8 +8,7 @@
 import { readFileSync, statSync } from "node:fs";
 import nodeModule from "node:module";
 import { fileURLToPath } from "node:url";
-import { GwenError } from "@gwenjs/schema";
-import { AppErrorCodes, causeText } from "./error-codes";
+import { causeText } from "./error-codes";
 import { transformed } from "./node-fallback-transform";
 
 interface Loaded {
@@ -127,7 +126,7 @@ export function nodeFallback(): Set<Read> {
 }
 
 /** The words of a limit of a kit that the game does not list: listed, jiti reads it. */
-function limitOf(error: unknown): string | undefined {
+export function limitOf(error: unknown): string | undefined {
   if (!(error instanceof Error)) return undefined;
   if ("gwenLimit" in error && typeof error.gwenLimit === "string") return error.gwenLimit;
   const required =
@@ -147,21 +146,3 @@ function limitOf(error: unknown): string | undefined {
 }
 
 export const kitCause = (error: unknown): string => limitOf(error) ?? causeText(error);
-
-/**
- * The build hook of a kit: a limit is said with the kit, another error stays as it is. What is no
- * function stays for hookable, which ignores it.
- */
-export function limited(owner: string, event: string, hook: unknown): unknown {
-  if (typeof hook !== "function") return hook;
-  return async (...args: unknown[]): Promise<void> => {
-    try {
-      await hook(...args);
-    } catch (cause) {
-      const limit = limitOf(cause);
-      if (limit === undefined) throw cause;
-      const message = `Module "${owner}" hook "${event}" threw: ${limit}`;
-      throw new GwenError(AppErrorCodes.MODULE_LOAD_FAILED, message, { cause });
-    }
-  };
-}

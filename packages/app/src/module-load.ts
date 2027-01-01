@@ -7,7 +7,7 @@ import { validateGwenModule, type AnyGwenModule } from "@gwenjs/kit/module";
 import { DEFAULT_MODULES } from "./default-modules";
 import { AppErrorCodes, causeText } from "./error-codes";
 import type { FrameworkProviderTable } from "./framework-providers";
-import { kitCause } from "./node-fallback";
+import { kitCause, limitOf } from "./node-fallback";
 import type { LoadedModule } from "./module-prepare";
 
 /**
@@ -59,6 +59,24 @@ export function setupError(label: string, cause: unknown): GwenError {
     `${label} setup() threw: ${kitCause(cause)}`,
     { cause },
   );
+}
+
+/**
+ * The build hook of a kit: a limit is said with the kit, another error stays as it is. What is no
+ * function stays for hookable, which ignores it.
+ */
+export function limited(owner: string, event: string, hook: unknown): unknown {
+  if (typeof hook !== "function") return hook;
+  return async (...args: unknown[]): Promise<void> => {
+    try {
+      await hook(...args);
+    } catch (cause) {
+      const limit = limitOf(cause);
+      if (limit === undefined) throw cause;
+      const message = `Module "${owner}" hook "${event}" threw: ${limit}`;
+      throw new GwenError(AppErrorCodes.MODULE_LOAD_FAILED, message, { cause });
+    }
+  };
 }
 
 /** Each default module, in the order of `DEFAULT_MODULES`. */
