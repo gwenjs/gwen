@@ -169,8 +169,7 @@ it("one witness, while kept", () => {
 
   // The last watch stops in a signal: the witness is given back after all of them are told.
   const inSignal: (number | undefined)[] = [];
-  let last: CanvasWatch | undefined;
-  last = renderer.createCanvasWatch?.(() => {
+  const last: CanvasWatch | undefined = renderer.createCanvasWatch?.(() => {
     last?.stop();
     inSignal.push(browser.witnesses().at(-1)?.canvas.width);
   });

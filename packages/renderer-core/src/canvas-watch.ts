@@ -37,7 +37,7 @@ function returned(witness: Witness): void {
   witness.lost = remade = false;
   telling = true;
   // Those of now: one who is made in a signal hears the next one.
-  for (const watch of [...watches]) {
+  for (const watch of Array.from(watches)) {
     if (!watches.has(watch)) continue;
     try {
       watch.onEmptied();

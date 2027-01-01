@@ -125,14 +125,13 @@ it("calls in a signal", () => {
   const said: string[] = [];
   const failure = new Error("one handler fails");
   let later: CanvasWatch | undefined;
-  let stopped: CanvasWatch | undefined;
   watch(() => {
     said.push("first");
     stopped?.stop();
     stopped?.stop();
     later ??= watch(() => void said.push("later"));
   });
-  stopped = watch(() => void said.push("stopped"));
+  const stopped = watch(() => void said.push("stopped"));
   watch(() => {
     said.push("thrower");
     throw failure;
