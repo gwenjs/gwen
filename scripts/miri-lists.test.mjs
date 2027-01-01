@@ -503,7 +503,7 @@ const RESULTS = [
   {
     file: "physics3d_cc_joint_results",
     legs: 2,
-    tests: 28,
+    tests: 29,
     seconds: 1070,
     long: {
       add_character_controller_on_a_missing_body_returns_body_not_found: 276,
