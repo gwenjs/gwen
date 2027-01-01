@@ -11,12 +11,13 @@ use rustc_hash::FxHashMap;
 /// Maximum number of collision events stored per world per step.
 pub const MAX_COLLISION_EVENTS: usize = 1024;
 
-/// 2D collision event. `u32` ids, 28 bytes.
+/// 2D collision event. `u32` ids, 44 bytes.
 pub type PhysicsCollisionEvent = CollisionEvent<u32>;
 
 /// Collision events for one physics world.
 pub struct CollisionEventBuffer {
-    events: [PhysicsCollisionEvent; MAX_COLLISION_EVENTS],
+    /// [`MAX_COLLISION_EVENTS`] places, on the heap: they are most of a stack frame.
+    events: Box<[PhysicsCollisionEvent]>,
     count: usize,
     /// Events a full buffer refused since [`Self::take_dropped`]. `clear` keeps it.
     dropped: u32,
@@ -24,6 +25,8 @@ pub struct CollisionEventBuffer {
     pub(crate) merge: EventMerge<PhysicsCollisionEvent>,
     /// User data of the colliders removed since the last step, for their `Stopped` events.
     pub(crate) removed: FxHashMap<ColliderHandle, u128>,
+    /// The y of the top side of a contact, for the step that is read.
+    pub(crate) top: f32,
 }
 
 impl Default for CollisionEventBuffer {
@@ -35,11 +38,12 @@ impl Default for CollisionEventBuffer {
 impl CollisionEventBuffer {
     pub fn new() -> Self {
         Self {
-            events: [PhysicsCollisionEvent::default(); MAX_COLLISION_EVENTS],
+            events: vec![PhysicsCollisionEvent::default(); MAX_COLLISION_EVENTS].into_boxed_slice(),
             count: 0,
             dropped: 0,
             merge: EventMerge::default(),
             removed: FxHashMap::default(),
+            top: -1.0,
         }
     }
 
@@ -67,19 +71,24 @@ impl CollisionEventBuffer {
         if !self.merge.is_on() {
             return self.push(event);
         }
-        self.merge.push(
-            [a.into_raw_parts(), b.into_raw_parts()],
-            event.flags & 1 == 1,
-            event,
-            &mut self.events,
-            &mut self.count,
-            &mut self.dropped,
-        );
+        // Always there: the slice has that many places.
+        if let Some(events) = self.events.first_chunk_mut() {
+            self.merge.push(
+                [a.into_raw_parts(), b.into_raw_parts()],
+                event.flags & 1 == 1,
+                event,
+                events,
+                &mut self.count,
+                &mut self.dropped,
+            );
+        }
     }
 
     /// Closes the places a merge freed. The events are read only after it.
     pub(crate) fn close_merged(&mut self) {
-        self.merge.close(&mut self.events, self.count);
+        if let Some(events) = self.events.first_chunk_mut() {
+            self.merge.close(events, self.count);
+        }
     }
 
     /// The number of refused events, then back to zero.

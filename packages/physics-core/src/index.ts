@@ -34,7 +34,7 @@ export type { PhysicsGroup } from "./collision-groups.js";
 export { PhysicsErrorCodes } from "./errors.generated.js";
 
 export { readCollisionEvents } from "./events.js";
-export type { CollisionEventLayout, InternalCollisionEvent } from "./events.js";
+export type { CollisionEventLayout, InternalCollisionEvent, PackedHit } from "./events.js";
 
 export { resolveMaterial, SHARED_MATERIAL_PRESETS } from "./materials.js";
 export type { MaterialTable, MaterialValues, SharedMaterialPreset } from "./materials.js";

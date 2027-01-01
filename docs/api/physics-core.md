@@ -70,7 +70,9 @@ In every layout, bit 3 (value 8) of `flags` says the pair is a sensor pair, on a
 
 Stride 16: flags `u32` at +8, collider ids `u16` at +12 and +14. An id of `0xffff` is absent.
 
-Stride 28 is the live 2D layout: collider ids `u32` at +8 and +12, flags `u8` at +16, then the normal as two `f32` at +20 and +24. An id of `0xffffffff` is absent. The event's `normal` is `{ x, y, z }` with `z` 0, in world space, from A to B. It is all zero for a sensor pair and an ended contact. The reader makes the object once per pool entry and writes it again on the next read.
+Stride 44 is the live 2D layout: collider ids `u32` at +8 and +12, flags `u8` at +16, then the normal as two `f32` at +20 and +24, the side `u8` at +17, the point as two `f32` at +28 and the velocity as two `f32` at +36. An id of `0xffffffff` is absent. The event's `normal` is `{ x, y, z }` with `z` 0, in world space, from A to B. It is all zero for a sensor pair and an ended contact. The reader makes the object once per pool entry and writes it again on the next read. Stride 28 is the start of the same record, without side, point and velocity, and stays readable.
+
+With stride 44 the event also has `hit`, a `PackedHit` seen from A: `side`, the side of A that B is on (1 top, 2 bottom, 3 left, 4 right), `otherSide`, the side of B that A is on, the normal from A to B (for a sensor pair too, read from the boxes), the point in world units and the velocity of B minus that of A at it, in world units per second. Top is +Y with a negative `gravity.y`, else -Y. `normalZ`, `pointZ` and `velocityZ` are 0 in 2D. All of `hit` is zero for an ended contact. The reader makes it once per pool entry too. A layout without it gives `hit: undefined`.
 
 Stride 20 is the same record without the normal. A layout with no normal gives `normal: undefined`.
 

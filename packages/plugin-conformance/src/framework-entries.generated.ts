@@ -703,6 +703,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "MaterialTable",
     "MaterialValues",
     "OwnerLookup",
+    "PackedHit",
     "PhysicsAdapter",
     "PhysicsConfigBase",
     "PhysicsErrorCodes",

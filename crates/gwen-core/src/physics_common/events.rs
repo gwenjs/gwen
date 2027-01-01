@@ -1,9 +1,10 @@
 //! Collision record shared by width.
 //!
-//! `CollisionEvent<u32>` matches the 2D wire: 28 bytes, collider ids at
-//! offsets 8 and 12, `flags: u8` at offset 16, `normal` at offsets 20 and 24.
-//! `CollisionEvent<u16>` is 24 bytes, with collider ids at offsets 8 and 10,
-//! `flags: u8` at offset 12 and `normal` at offsets 16 and 20.
+//! `CollisionEvent<u32>` matches the 2D wire: 44 bytes, collider ids at offsets 8 and 12,
+//! `flags: u8` at offset 16, `side: u8` at offset 17, then `normal` at offsets 20 and 24,
+//! `point` at 28 and 32, `velocity` at 36 and 40.
+//! `CollisionEvent<u16>` is 40 bytes, with collider ids at offsets 8 and 10, `flags` at 12,
+//! `side` at 13, `normal` at 16, `point` at 24 and `velocity` at 32.
 //! That layout is not the 3D wire. 3D keeps `PhysicsCollisionEvent3D`
 //! (`crates/gwen-core/src/physics3d/events.rs`): `flags: u32` at offset 8, `u32`
 //! collider ids at offsets 12 and 16, and `normal` at offsets 20, 24 and 28.
@@ -30,7 +31,15 @@ pub struct CollisionEvent<Id> {
     /// collider of side A was removed before the step, bit 2 the one of side B. Bit 3 says
     /// one of the two colliders is a sensor.
     pub flags: u8,
-    /// World normal `[x, y]`, unit length, from A to B. Zero for a sensor pair and for an
-    /// ended contact.
+    /// The side of A that B is on: 1 top, 2 bottom, 3 left, 4 right. 0 for an end. With a
+    /// negative `gravity.y` top is +Y, else -Y.
+    pub side: u8,
+    /// World normal `[x, y]`, unit length, from A to B. Read from the boxes for a sensor pair.
+    /// Zero for an ended contact.
     pub normal: [f32; 2],
+    /// Where they touch, in world units: on the shared face of a solid pair, between the boxes
+    /// of a sensor pair. Zero for an ended contact.
+    pub point: [f32; 2],
+    /// Velocity of B minus that of A at `point`, world units per second. Zero for an end.
+    pub velocity: [f32; 2],
 }
