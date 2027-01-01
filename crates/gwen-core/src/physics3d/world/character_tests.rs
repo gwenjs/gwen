@@ -2004,12 +2004,14 @@ fn scripted(hz: f32, gravity: bool) -> Checked<u64> {
 
 #[test]
 fn static_and_dynamic_answer_to_the_bit() -> Checked {
-    // Recorded on the base, at each rate in each loop.
+    // Recorded at each rate in each loop. New on 2027-01-01, gwen#2274: the casts of a capsule
+    // against a box are exact, and it climbs by its own rule. These are the same bits on a floor of
+    // 20, 30, 49, 50, 51 and 100 m of half size, where the ones before changed with the floor.
     const BASE: [u64; 4] = [
-        6_510_353_806_467_444_093,
-        15_114_064_614_212_543_758,
-        17_712_249_303_069_668_308,
-        873_518_095_622_065_025,
+        14_135_400_312_372_165_153,
+        2_462_608_764_840_636_653,
+        12_750_600_660_088_535_878,
+        9_550_212_120_058_934_166,
     ];
     let mut seen = [0; 4];
     let cases = RATES
