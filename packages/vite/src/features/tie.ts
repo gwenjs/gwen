@@ -269,8 +269,8 @@ export function tieOf(
   const functions = definedBy(files, links);
   /** By tied binding, the place of the parameter its definers read. */
   const tied = new Map<string, number>();
-  /** The definers of the tied functions: their takes are accounted for. */
-  const accounted = new Set<GwenDefiner>();
+  /** By definer of a tied function, the way to it: its takes are accounted for. */
+  const accounted = new Map<GwenDefiner, readonly Named[]>();
   const refused = new Map<string, string>();
   for (const [at, one] of functions) {
     const { first, named, way, end } = one;
@@ -278,12 +278,13 @@ export function tieOf(
     if (ending !== undefined) refused.set(at, ending);
     else {
       tied.set(at, first.optionsAt);
-      for (const definer of named) accounted.add(definer);
+      for (const definer of named) accounted.set(definer, way);
     }
   }
   return (id, use) => {
     const { tie, held, via, what } = use;
-    if (via !== undefined) return !accounted.has(via);
+    // A take that passes the function on is accounted for on the way only.
+    if (via) return !accounted.get(via.definer)?.some(([on]) => !via.passes || on === id);
     if (tie && (tied.get(key(id, tie.binding)) === tie.index) !== tie.tied) return false;
     if (held === undefined) return true;
     const at = key(id, held.binding);

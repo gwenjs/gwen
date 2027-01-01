@@ -86,10 +86,11 @@ export function definerUses(
 ): Found[] {
   const found: Found[] = [];
   const held = new Map<string, Held[]>();
-  /** `taken`: a take of the function, which the tie of the definer can account for. */
-  const doubt = (start: number, definer: SceneDefiner, taken?: true): void => {
+  /** `passes`: given for a take of the function, which a tie can account for. See `via`. */
+  const doubt = (start: number, definer: SceneDefiner, passes?: boolean): void => {
     const all = doubts({ start }, `\`${definer.call}\` used in a way the scan cannot read`);
-    found.push(...(taken ? all.map((one) => ({ ...one, via: definer })) : all));
+    const via = passes === undefined ? undefined : { definer, passes };
+    found.push(...(via ? all.map((one) => ({ ...one, via })) : all));
   };
 
   for (const { source, name, local, at } of takes.takes) {
@@ -97,7 +98,7 @@ export function definerUses(
       if (name !== null && name !== definer.call) continue;
       if (read && local !== undefined) {
         held.set(local, [...(held.get(local) ?? []), { definer, namespace: name === null }]);
-      } else doubt(at, definer, true);
+      } else doubt(at, definer, local === undefined);
     }
   }
 
