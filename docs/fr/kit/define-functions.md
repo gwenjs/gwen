@@ -114,7 +114,7 @@ Le jeu y gagne ceci :
 
 ## Les options d’une scène
 
-Avec `optionsAt`, écrivez `defineScene<GwenSceneName, SceneOptions>(name, buildLevel(level), { ...level })`, comme `defineLevel`. GWEN lit les options d’une scène plus tard, la copie laisse donc le paquet utiliser `level` comme il veut. Chaque option garde sa clé et son sens. Un paquet qui renomme ou calcule une option ne met pas `optionsAt` : les fonctionnalités de scène restent dans le build et cela marche.
+Avec `optionsAt`, écrivez `defineScene<GwenSceneName, SceneOptions>(name, buildLevel(level), { ...level })`, comme `defineLevel`. GWEN lit les options d’une scène plus tard, la copie laisse donc le paquet utiliser `level` comme il veut. Chaque option garde sa clé et son sens. Un paquet qui renomme ou calcule une option ne met pas `optionsAt` : les fonctionnalités de scène restent dans le build et cela marche. Dans `panel.ts` ci-dessous, le paquet déclare `definePanel` avec `optionsAt: 1`.
 
 **node_modules/@my-scope/kit/panel.ts**
 ```ts check
@@ -128,7 +128,7 @@ export function definePanel(name: GwenSceneName, level: Level) {
 }
 ```
 
-Le build lit les options à l’appel du jeu. Il peut laisser hors du build la fonctionnalité d’une option ajoutée en route, et le jeu s’arrête alors avec `CORE:FEATURE_DISABLED`.
+Le build lit les options à l’appel du jeu. Il peut laisser hors du build la fonctionnalité d’une option ajoutée en route, et le jeu s’arrête alors avec `CORE:FEATURE_DISABLED`. Pour réparer, n’écrivez rien sur `level` avant la copie, ou donnez `level` lui-même à `defineScene` ; un paquet qui doit ajouter une option à lui ne met pas `optionsAt`.
 
 ## Les erreurs
 
