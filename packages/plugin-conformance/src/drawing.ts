@@ -64,12 +64,14 @@ function script(shapes: readonly Shape[]): string {
     const shapes = ${JSON.stringify(shapes)};
     const images = new Map();
     for (const { picture } of shapes) {
-      if (!picture || images.has(picture.sheet.url)) continue;
+      if (!picture) continue;
+      const { url } = picture.sheet.reference ?? picture.sheet;
+      if (images.has(url)) continue;
       const image = new Image();
-      image.src = picture.sheet.url;
+      image.src = url;
       const decoded = await image.decode().then(() => true, () => false);
       if (!decoded) return done({ ...state, reference: "" });
-      images.set(picture.sheet.url, image);
+      images.set(url, image);
     }
     const canvas = document.createElement("canvas");
     canvas.width = ${width} * density;
@@ -86,7 +88,7 @@ function script(shapes: readonly Shape[]): string {
         const tile = document.createElement("canvas");
         [tile.width, tile.height] = [w, h];
         const ink = tile.getContext("2d");
-        ink.drawImage(images.get(sheet.url), x, y, w, h, 0, 0, w, h);
+        ink.drawImage(images.get((sheet.reference ?? sheet).url), x, y, w, h, 0, 0, w, h);
         if (tint) {
           const pixels = ink.getImageData(0, 0, w, h);
           pixels.data.forEach((c, i) => {
