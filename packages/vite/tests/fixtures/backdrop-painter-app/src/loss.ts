@@ -14,6 +14,7 @@ interface Asked {
   readonly pixel: boolean;
 }
 
+const VIEW = { ...SIZE, zoom: 1 };
 const asked: Asked[] = [];
 const descriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext");
 const real: (this: HTMLCanvasElement, type: string, options?: unknown) => RenderingContext | null =
@@ -76,8 +77,8 @@ export async function keep(): Promise<void> {
   const sky = backdrop(painter.copiesOf(await skyPicture(), "both"), [-7.3, 11.7]);
   painters.push({ painter, map, sky });
   const one = screen(painter);
-  one({ ...SIZE }, map);
-  one({ ...SIZE }, sky);
+  one(VIEW, map);
+  one(VIEW, sky);
 }
 
 /** The pixels of the first look, by picture. */
@@ -88,7 +89,7 @@ export function look(): Looks {
   const kept = painters.at(-1);
   if (kept === undefined) throw new Error("no painter");
   const seen = (name: string, angle: number, one: Backdrop) => {
-    const pixel = screen(kept.painter)({ ...SIZE, angle }, one);
+    const pixel = screen(kept.painter)({ ...VIEW, angle }, one);
     const pixels: string[] = [];
     for (let y = 0; y < SIZE.height; y += 1) {
       for (let x = 0; x < SIZE.width; x += 1) pixels.push(pixel(x, y));
