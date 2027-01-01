@@ -15,6 +15,7 @@ Genre kits live in their own repositories.
 `@gwenjs/kit` is not a genre kit: its role is tooling.
 vite may import app and the layers under app, except physics2d and physics3d.
 physics2d and physics3d may import vite.
+physics2d, physics3d and the other physics packages import no renderer, no camera and no rendering library.
 app does not import physics2d or physics3d, so the allow sets stay acyclic.
 camera-core sits with renderer-core and may import it.
 physics3d-fracture imports no unit.
