@@ -634,7 +634,7 @@ export function push(entityId: EntityId): void {
 | `queryRect` | `(x, y, hw, hh, opts?) => EntityId[]` | Renvoie toutes les entités dont un collider coupe un rectangle aligné sur les axes |
 | `pointQuery` | `(x, y, opts?) => EntityId[]` | Renvoie toutes les entités dont un collider contient un point |
 | `findPath` | `(from: { x: number; y: number }, to: { x: number; y: number }, opts?: FindPathOptions) => Array<{ x: number; y: number }>` | Trouve un chemin à 4 voisins sur une grille, en unités monde. Voir [findPath](#find-path) |
-| `loadTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Charge un chunk de tilemap pré-calculé au décalage `x`, `y`. `opts.group` est le groupe de chaque collider qui n'en a pas. Un chunk de même `key` et même `checksum` est gardé. La même `key` avec un autre `checksum` le remplace |
+| `loadTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Charge un chunk de tilemap pré-calculé au décalage `x`, `y`. `opts.group` est le groupe de chaque collider qui n'en a pas. Un chunk n'est connu que par sa `key` : avec la même `key` et le même `checksum` il est gardé, avec un autre `checksum` il est remplacé. Deux maps sans `name` partagent leurs clés et prennent la place l'une de l'autre : donnez un `name` à chacune |
 | `unloadTilemapPhysicsChunk` | `(key: string) => void` | Décharge le chunk chargé sous `key`. Une clé inconnue ne fait rien |
 | `patchTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Décharge le chunk de même `key`, puis charge `chunk` avec `opts`, son `group` compris. À ne pas confondre avec la fonction `patchTilemapPhysicsChunk(opts)` de la section Support Tilemap, qui ne fait que pré-calculer un chunk |
 
@@ -1009,7 +1009,9 @@ declare function buildTilemapPhysicsChunks(
 ): TilemapPhysicsChunkMap;
 ```
 
-**Description.** Cuit une grille de tuiles en chunks physiques. Champs : `tiles`, `mapWidthTiles`, `mapHeightTiles`, et en option `chunkSizeTiles`, `tileSizePx` et `isSolidTile`. Il ne prend ni `tilemap`, ni `tileSize`, ni `solidTiles`.
+**Description.** Cuit une grille de tuiles en chunks physiques. Champs : `tiles`, `mapWidthTiles`, `mapHeightTiles`, et en option `chunkSizeTiles`, `tileSizePx`, `isSolidTile` et `name`. Il ne prend ni `tilemap`, ni `tileSize`, ni `solidTiles`.
+
+La `key` d'un chunk est `"<chunkX>:<chunkY>"`, par exemple `"0:0"`. Avec un `name`, c'est `"<name>/0:0"`, et la map porte le `name`. Un `name` vide ne compte pas. Deux maps sans `name`, chargées à la main, prennent la place l'une de l'autre : donnez un `name` à chacune.
 
 **Retourne :** `TilemapPhysicsChunkMap`
 
@@ -1027,7 +1029,7 @@ declare function patchTilemapPhysicsChunk(
 ): TilemapPhysicsChunkMap;
 ```
 
-**Description.** Reconstruit un chunk. Champs : `source` (`BuildTilemapPhysicsChunksInput`), `chunkX`, `chunkY` et `previous` (`TilemapPhysicsChunkMap`).
+**Description.** Reconstruit un chunk. Champs : `source` (`BuildTilemapPhysicsChunksInput`), `chunkX`, `chunkY` et `previous` (`TilemapPhysicsChunkMap`). Le chunk prend le `name` de `previous`, pas celui de `source` : sa `key` reste celle de ses voisins.
 
 **Retourne :** `TilemapPhysicsChunkMap`
 

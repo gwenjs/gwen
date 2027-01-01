@@ -326,7 +326,8 @@ export interface Physics2DAPI {
   findPath(from: Vec2, to: Vec2, opts?: FindPathOptions): Vec2[];
   /**
    * Load the colliders of a chunk at a world position. A chunk already loaded with the same
-   * checksum stays as it is: unload it first to change its `group`.
+   * checksum stays as it is: unload it first to change its `group`. A chunk is known by its
+   * `key` alone: give each map loaded by hand a `name`, or they replace each other.
    *
    * @param opts.group - The group of every collider of the chunk that has none of its own.
    */

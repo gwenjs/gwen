@@ -42,7 +42,7 @@ import {
 
 import { addPrefabCollider } from "../prefab";
 import { Physics2DErrorCodes } from "../errors";
-import { tilemapChunkIdFromKey, tilemapPseudoEntityFromChunkId } from "../utils";
+import { tilemapPseudoEntityFromChunkId } from "../utils";
 import { PHYSICS2D_SURFACE, type Physics2DSurface, type Physics2DWasmBridge } from "./wasm-surface";
 import type { AdapterContext, P2State } from "./plugin-context";
 import { debugShapes, declareDebugShapes, forgetShapes, takeDisabled } from "./debug-shapes";
@@ -142,6 +142,7 @@ function makeAdapter(
     group: ctx.group,
     pending: new Map(),
     loadedTilemapChunks: new Map(),
+    lastChunkId: 0,
     ownerBySlot: new Map(),
     ownerByHandle: new Map(),
     kindBySlot: new Map(),
@@ -320,7 +321,9 @@ function makeAdapter(
           );
           st.loadedTilemapChunks.delete(chunk.key);
         }
-        const chunkId = tilemapChunkIdFromKey(chunk.key);
+        // 1 to 0x7ffffffe: the slot, bit 31 set, is above 0x80000000 and never 0xffffffff.
+        st.lastChunkId = (st.lastChunkId % 0x7ffffffe) + 1;
+        const chunkId = st.lastChunkId;
         const pseudoEntityIndex = tilemapPseudoEntityFromChunkId(chunkId);
         const bodyHandle = callPhysicsExport(st, "physics_load_tilemap_chunk_body", () =>
           pb.physics_load_tilemap_chunk_body(chunkId, pseudoEntityIndex, x, y),
@@ -496,6 +499,7 @@ function makeAdapter(
         state.steppedOwners.clear();
         state.removedOwners.clear();
         state.loadedTilemapChunks.clear();
+        state.lastChunkId = 0;
         state.pending.clear();
         state.cachedCollisionBatch = null;
         if (__GWEN_DEV__) suspectColliderWarned.delete(state);
