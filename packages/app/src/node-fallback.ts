@@ -12,7 +12,8 @@
  *   required CommonJS file runs the `import()` of both at its top level. Move the import, list the
  *   kit, or update Node.
  * - Before those versions, it also fails beside a refused file that a failed `require()` read and
- *   that did not run. Restart the process.
+ *   that did not run. Restart the process. Up to 22.19.0 and 24.6.0, it also fails when imported
+ *   in the same turn after a second `import()` of a file whose read failed. Move the import.
  * - Before those versions, a `resolve` hook added after this one that answers and does not call the
  *   next one gives its refused file to Node alone. Add that hook before the first read, or list the
  *   kit.
@@ -276,7 +277,8 @@ function register(reads: Set<Read>): void {
         source = readFileSync(file, "utf8");
       }
       spoke();
-      const code = `${starts?.() ?? ""}${transformed(file, source)}`;
+      const body = transformed(file, source);
+      const code = `${starts?.() ?? ""}${body}`;
       return { format: "module", source: code, shortCircuit: true };
     },
   };
