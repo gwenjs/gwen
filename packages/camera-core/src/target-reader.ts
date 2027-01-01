@@ -10,7 +10,12 @@
  * it reads a pose.
  */
 
-import { asFullEngine, createEngineLocal, isEntityDormant } from "#gwen/core";
+import {
+  asFullEngine,
+  createEngineLocal,
+  isAliveAfterPendingOps,
+  isEntityDormant,
+} from "#gwen/core";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import {
   createEntityId,
@@ -27,7 +32,8 @@ import {
  * What a read found.
  *
  * - `Ok`: the pose was written into `out`.
- * - `Pending`: the target has a transform but its history is not committed yet; `out` is untouched.
+ * - `Pending`: the history of the target is not committed yet, or its create waits for the close
+ *   of a chunk loop; `out` is untouched.
  * - `NoTransform`: the target is alive and has no transform of the wanted kind.
  * - `Gone`: the target is destroyed, or its slot was recycled for another entity.
  * - `Dormant`: the target is a pooled actor that its pool released; `out` is untouched. It wins
@@ -66,6 +72,9 @@ interface TargetSlot {
   ref3D: TransformRef3D | undefined;
   /** Tick of the last read, for the sweep. */
   seen: number;
+  /** A read of that kind found a create that waits: the next tick asks for its history. */
+  waits2D: boolean;
+  waits3D: boolean;
   /** `generation` is destroyed. Reset when the slot moves to another generation. */
   dead: boolean;
   /**
@@ -83,6 +92,7 @@ class TargetReader implements CameraTargetReader {
   private readonly reader3D: TransformReader3D;
   private readonly unhookTick: () => void;
   private tick = 0;
+  private stopped = false;
 
   constructor(private readonly engine: GwenPluginEngine) {
     this.reader2D = engine.inject("transform:2d");
@@ -96,9 +106,9 @@ class TargetReader implements CameraTargetReader {
     if (isEntityDormant(asFullEngine(this.engine), slot.id)) return CameraTargetStatus.Dormant;
     const reader = this.reader2D;
     slot.ref2D ??= reader.has(slot.id) ? reader.track(slot.id) : undefined;
-    if (slot.ref2D === undefined) return this.lost(slot);
+    if (slot.ref2D === undefined) return this.lost(slot, false);
     if (reader.read(slot.ref2D, out)) return CameraTargetStatus.Ok;
-    return reader.has(slot.id) ? CameraTargetStatus.Pending : this.lost(slot);
+    return reader.has(slot.id) ? CameraTargetStatus.Pending : this.lost(slot, false);
   }
 
   read3D(index: number, generation: number, out: TransformSample3D): CameraTargetStatus {
@@ -107,24 +117,38 @@ class TargetReader implements CameraTargetReader {
     if (isEntityDormant(asFullEngine(this.engine), slot.id)) return CameraTargetStatus.Dormant;
     const reader = this.reader3D;
     slot.ref3D ??= reader.has(slot.id) ? reader.track(slot.id) : undefined;
-    if (slot.ref3D === undefined) return this.lost(slot);
+    if (slot.ref3D === undefined) return this.lost(slot, true);
     if (reader.read(slot.ref3D, out)) return CameraTargetStatus.Ok;
-    return reader.has(slot.id) ? CameraTargetStatus.Pending : this.lost(slot);
+    return reader.has(slot.id) ? CameraTargetStatus.Pending : this.lost(slot, true);
   }
 
   /** Gives back every ref and stops the clock. Called when the engine stops. */
   dispose(): void {
+    this.stopped = true;
     this.unhookTick();
     this.slots.forEach(this.releaseSlot);
     this.slots.clear();
   }
 
-  /** A target with no transform: `Gone` once it is destroyed, else `NoTransform`. */
-  private lost(slot: TargetSlot): CameraTargetStatus {
+  /** A target with no transform: `Gone` once it is destroyed, `Pending` while its create waits. */
+  private lost(slot: TargetSlot, is3D: boolean): CameraTargetStatus {
     if (this.engine.isAlive(slot.id)) return CameraTargetStatus.NoTransform;
+    if (this.waits(slot.id)) {
+      if (is3D) slot.waits3D = true;
+      else slot.waits2D = true;
+      return CameraTargetStatus.Pending;
+    }
     slot.dead = true;
     this.releaseRefs(slot);
     return CameraTargetStatus.Gone;
+  }
+
+  /**
+   * Whether `id`, which is not alive, is made in an open chunk loop. A disposed reader asks
+   * nothing: `isAliveAfterPendingOps` can throw while its engine stops.
+   */
+  private waits(id: EntityId): boolean {
+    return !this.stopped && isAliveAfterPendingOps(this.engine, id);
   }
 
   /** The slot of `index` for `generation`, marked as read. `undefined` for a recycled target. */
@@ -137,6 +161,8 @@ class TargetReader implements CameraTargetReader {
         ref2D: undefined,
         ref3D: undefined,
         seen: this.tick,
+        waits2D: false,
+        waits3D: false,
         dead: false,
         deadGeneration: NO_GENERATION,
       };
@@ -144,7 +170,7 @@ class TargetReader implements CameraTargetReader {
     } else if (slot.generation !== generation) {
       if (slot.deadGeneration === generation) return undefined;
       const id = createEntityId(index, generation);
-      if (!this.engine.isAlive(id)) {
+      if (!this.engine.isAlive(id) && !this.waits(id)) {
         slot.deadGeneration = generation;
         return undefined;
       }
@@ -174,8 +200,20 @@ class TargetReader implements CameraTargetReader {
     if (this.slots.size > 0) this.slots.forEach(this.sweepSlot);
   };
 
+  /** Tracks what was asked while the create waited, so the first pass after it reads `Ok`. */
+  private trackMade(slot: TargetSlot): void {
+    const { reader2D, reader3D } = this;
+    if (slot.waits2D && reader2D.has(slot.id)) slot.ref2D ??= reader2D.track(slot.id);
+    if (slot.waits3D && reader3D.has(slot.id)) slot.ref3D ??= reader3D.track(slot.id);
+    slot.waits2D = false;
+    slot.waits3D = false;
+  }
+
   private readonly sweepSlot = (slot: TargetSlot, index: number): void => {
-    if (this.tick - slot.seen < GRACE_TICKS) return;
+    if (this.tick - slot.seen < GRACE_TICKS) {
+      if (slot.waits2D || slot.waits3D) this.trackMade(slot);
+      return;
+    }
     this.releaseRefs(slot);
     this.slots.delete(index);
   };

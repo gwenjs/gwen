@@ -3,6 +3,7 @@
  * destroys (#2351). Real engine, real `CameraSystem`, real `advance`, targets made by `defineActor`.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createEngine } from "@gwenjs/core/node";
 import { unpackEntityId, type EntityId, type GwenEngine } from "#gwen/core";
 import { GwenError } from "@gwenjs/schema";
 import { addCameraAdjuster } from "../src/adjust.js";
@@ -305,5 +306,29 @@ describe("a follow target made or destroyed in an open chunk loop", () => {
         { cameraId: persp, targetId: made.b, reason: "destroyed" },
       ]),
     );
+  });
+
+  it("a held reader asks nothing new of an engine that is stopping", async () => {
+    const engine = await createEngine({ maxEntities: 10 });
+    try {
+      let readWhileStopping = (): void => {};
+      // Added before anything registers a component: it runs once the component registry is gone.
+      const dispose = (): void => readWhileStopping();
+      engine.disposables.add("probe", { disposed: false, dispose, [Symbol.dispose]: dispose });
+      const { index, generation } = unpackEntityId(engine.createEntity());
+      const reader = readerOf(engine);
+      reader.read2D(index, generation, sample2D());
+      const seen: number[] = [];
+      readWhileStopping = () => {
+        seen.push(reader.read2D(index, generation, sample2D()));
+        seen.push(reader.read2D(index, generation + 1, sample2D()));
+      };
+
+      await engine.stop();
+
+      expect(seen).toEqual([statuses().NoTransform, statuses().Gone]);
+    } finally {
+      await engine.stop();
+    }
   });
 });

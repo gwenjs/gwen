@@ -193,7 +193,9 @@ clearCameraShake(engine, camId);
 
 A path plays every field of its waypoints along `easing`, and calls `onWaypoint(index)` for each one reached. See [the API page](https://gwenjs.github.io/gwen/api/camera-core#camera-paths).
 
-While a chunk loop is open, the two shake verbs, `setCameraFollow`, `clearCameraFollow` and `setCameraClock` count what the engine holds back: `destroyEntity`, `removeComponent` and the `addComponent` of a component the entity does not have, or whose removal is waiting (an add of a component the entity already has applies at once). A camera made there is accepted and a camera removed there throws `CAMERA:NOT_A_CAMERA`. Make the follow target before the loop.
+While a chunk loop is open, the two shake verbs, `setCameraFollow`, `clearCameraFollow` and `setCameraClock` count what the engine holds back: `destroyEntity`, `removeComponent` and the `addComponent` of a component the entity does not have, or whose removal is waiting (an add of a component the entity already has applies at once). A camera made there is accepted and a camera removed there throws `CAMERA:NOT_A_CAMERA`.
+
+`setCameraFollow` counts them for its target too. A target made there is accepted, and the camera follows it from the first frame after the loop. A target destroyed there, also one made there, throws `CAMERA:FOLLOW_TARGET_DEAD`. A call made before the destroy is accepted, and `camera:follow-lost` then says `destroyed`. The transform of a target made there is not checked: its actor factory runs when the loop closes, so a target with none is accepted and `camera:follow-lost` then says `no-transform`. A pooled slot that `acquire()` takes back there still reads dormant until the loop closes, and throws `CAMERA:FOLLOW_TARGET_DORMANT`.
 
 ## Follow
 
@@ -218,7 +220,7 @@ if (reader.read2D(index, generation, pose) === CameraTargetStatus.Ok) {
 | Status                               | Meaning                                                                                                                                                      |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `CameraTargetStatus.Ok` (0)          | `out` holds the pose                                                                                                                                         |
-| `CameraTargetStatus.Pending` (1)     | The target has a transform but its history is not committed yet. `out` is untouched: read again next frame                                                   |
+| `CameraTargetStatus.Pending` (1)     | The history of the target is not committed yet, or its create waits for the close of a chunk loop. `out` is untouched: read again next frame                 |
 | `CameraTargetStatus.NoTransform` (2) | The target is alive and has no transform of that kind                                                                                                        |
 | `CameraTargetStatus.Gone` (3)        | The target is destroyed, or its slot was recycled for another entity                                                                                         |
 | `CameraTargetStatus.Dormant` (4)     | The target is a pooled actor that its pool released. `out` is untouched. It wins over `NoTransform`, and the slot reads `Ok` again once the pool acquires it |
