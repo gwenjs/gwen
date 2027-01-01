@@ -289,6 +289,7 @@ export function pictureRefused(why: string): string {
 - Une image de largeur ou de hauteur naturelle 0 est refusée aussi : `RENDERER:IMAGE_LOAD_FAILED`, sans `cause`.
 - Limite connue : un SVG en UTF-16 sans taille n'est pas réparé. Il reste à 300 sur 150, sans message. Enregistrez-le en UTF-8.
 - Limite connue : un `<?xml-stylesheet?>` avant la racine est perdu quand le fichier est réparé. Mettez le style dans la racine, ou écrivez une taille.
+- Limite connue : dans Firefox, `drawImage` garde le rapport d'un SVG qui dit sa taille : étiré, il ne remplit pas sa boîte. Dessinez-le à sa propre taille sur un canvas, puis étirez ce canvas.
 
 ## `getPictureName(ref)`
 
