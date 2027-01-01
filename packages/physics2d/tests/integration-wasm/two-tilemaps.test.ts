@@ -7,18 +7,20 @@ import { runInNewContext } from "node:vm";
 import { afterEach, expect, it } from "vitest";
 
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
-import type { EntityId } from "@gwenjs/schema";
+import { createEntityId, type EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { createTilemapChunkOrchestrator } from "../../src/helpers/orchestration";
 import { buildTilemapPhysicsChunks } from "../../src/helpers/tilemap";
 import { defineCollisions } from "../../src/index";
 import { Physics2DPlugin } from "../../src/plugin/index";
+import type { Physics2DWasmBridge } from "../../src/plugin/wasm-surface";
 import type {
   BuildTilemapPhysicsChunksInput,
   ColliderOptions,
   Physics2DAPI,
   TilemapPhysicsChunk,
 } from "../../src/types/index";
+import { codeOf } from "../support/joint";
 
 const HIGH = [1, 1, 0, 0];
 const LOW = [0, 0, 1, 1];
@@ -266,4 +268,53 @@ it("a chunk that leaves keeps no debug shape", async () => {
   // 400 kept chunks of 128 shapes are over 3 MB.
   expect(replaced).toBeLessThan(1_500_000);
   expect(unloaded).toBeLessThan(1_500_000);
+});
+
+const INVALID = "PHYSICS2D:INVALID_COLLIDER";
+
+/** The floor of `tiles`, then a box with no `hh`: refused once the body and the floor are in. */
+function broken(tiles: number[]): TilemapPhysicsChunk {
+  const chunk = floor(tiles);
+  return { ...chunk, colliders: [...chunk.colliders, { shape: "box", hw: 1 }] };
+}
+
+function isPhysics2d(engine: object): engine is Physics2DWasmBridge {
+  return "physics_step" in engine;
+}
+
+/** Which of the first four chunks of a world have a body in the core. */
+function chunkBodies(handle: RealEngineHandle): number[] {
+  const wasm = handle.bridge.engine();
+  if (!isPhysics2d(wasm)) throw new Error("no 2D");
+  return [1, 2, 3, 4].filter((n) => wasm.physics_read_position(0x80000000 + n));
+}
+
+it("a chunk that fails leaves no body", async () => {
+  const { handle, physics, drop, heights } = await openWorld();
+  const load = (chunk: TilemapPhysicsChunk) => () => physics.loadTilemapPhysicsChunk(chunk, 0, 0);
+  const codes = [1, 2, 3].map(() => codeOf(load(broken(HIGH))));
+  drop(16);
+
+  expect(codes).toEqual([INVALID, INVALID, INVALID]);
+  expect([chunkBodies(handle), await heights()]).toEqual([[], ["fell"]]);
+  // The slot of the first chunk takes no collider: its entry is gone.
+  const first = createEntityId(0x80000001, 0);
+  expect(codeOf(() => physics.addBoxCollider(first, 1, 1))).toBe("PHYSICS2D:STALE_ENTITY");
+  load(floor(HIGH))(); // Same key and checksum, repaired.
+  drop(16);
+  expect([chunkBodies(handle), await heights()]).toEqual([[4], ["fell", -4]]);
+});
+
+it("a patch that fails leaves nothing", async () => {
+  const { handle, physics, drop, heights } = await openWorld();
+  physics.loadTilemapPhysicsChunk(floor(HIGH), 0, 0);
+  drop(16);
+  const held = await heights();
+  const code = codeOf(() => physics.patchTilemapPhysicsChunk(broken(LOW), 0, 0));
+
+  expect([held, code]).toEqual([[-4], INVALID]);
+  expect([chunkBodies(handle), await heights()]).toEqual([[], ["fell"]]);
+  physics.loadTilemapPhysicsChunk(floor(LOW), 0, 0);
+  drop(16);
+  expect([chunkBodies(handle), await heights()]).toEqual([[3], ["fell", 12]]);
 });
