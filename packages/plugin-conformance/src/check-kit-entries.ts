@@ -8,7 +8,7 @@ import { ConformanceErrorCodes } from "./errors.generated.js";
 import { packageOf } from "./imported-packages.js";
 import { scanImports } from "./import-sources.js";
 import type { ImportSite } from "./import-sources.js";
-import { bySpecificity, matchesPattern } from "./installed-package.js";
+import { bySpecificity, hasEntry, matchesPattern } from "./installed-package.js";
 import { isRecord } from "./json.js";
 import type { PackageContext } from "./package-context.js";
 import { parseSource, readDirectory, readTextIfPresent } from "./source-files.js";
@@ -149,21 +149,37 @@ async function filesUnder(directory: string): Promise<readonly string[]> {
   return found.flat();
 }
 
-/** The built files that the patterns (`*`) of `exports` give, with the types beside each script. */
+/**
+ * The built files that the patterns (`*`) of `exports` give, with the types beside each script. A
+ * file that only a subpath excluded by a `null` pattern would name is none of them.
+ */
 async function patternFiles(root: string, exportsValue: unknown): Promise<readonly string[]> {
   if (!isRecord(exportsValue)) return [];
   const patterns = Object.entries(exportsValue)
     .filter(([subpath]) => subpath.includes("*"))
-    .flatMap(([, target]) => targetsOf(target))
-    .map((target) => {
-      const parts = target.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"));
-      return new RegExp(`^${parts.join(".*")}$`);
-    });
+    .flatMap(([key, value]) =>
+      targetsOf(value).map((target) => {
+        const [head = "", ...rest] = target
+          .split("*")
+          .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"));
+        // Every `*` of a target stands for the same text, the one of the subpath.
+        const tail = rest.length === 0 ? "" : `(.*)${rest.join("\\1")}`;
+        return { key, match: new RegExp(`^${head}${tail}$`) };
+      }),
+    );
   if (patterns.length === 0) return [];
+  const exported = (named: string): boolean =>
+    patterns.some(({ key, match }) => {
+      const found = match.exec(named);
+      if (found === null) return false;
+      // A target with no `*` names one file for the whole pattern.
+      const subpath = key.replace("*", () => found[1] ?? "*");
+      return hasEntry({ exports: exportsValue }, subpath.split("/").slice(1));
+    });
   const files = (await filesUnder(root)).filter((file) => {
     const named = `./${path.relative(root, file).split(path.sep).join("/")}`;
     const code = SCRIPT.test(file) || DECLARATION.test(file);
-    return code && patterns.some((pattern) => pattern.test(named));
+    return code && exported(named);
   });
   return [...files, ...files.filter((file) => SCRIPT.test(file)).map(besideTypes)];
 }
