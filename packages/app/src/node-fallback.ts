@@ -7,8 +7,9 @@
  * CommonJS file that requires an ES module, or a `.json` already required.
  *
  * Limits:
- * - Before those versions, `import.meta.resolve()` of a refused file, then in the same turn the
- *   `import()` of such a CommonJS file, still fails. Move the import, list the kit, or update Node.
+ * - Before those versions, such a CommonJS file still fails when it is imported in the same turn as
+ *   an `import.meta.resolve()` of a refused file, or when a required CommonJS file runs the
+ *   `import()` of both at its top level. Move the import, list the kit, or update Node.
  * - A `resolve` hook added after this one that answers and does not call the next one gives its
  *   refused file to Node alone. Add that hook before the first read, or list the kit.
  */
