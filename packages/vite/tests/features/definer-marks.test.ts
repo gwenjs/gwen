@@ -122,6 +122,7 @@ describe("gwen:features — marks of passed-on options", () => {
       method: `export default { make(name, level) { return defineScene(name, () => 1, level); } };\n`,
       nested: `export function outer() { const make = ${make}; return make; }\n`,
       wrapped: `export const made = globalThis.wrap(${make});\n`,
+      declared: `export function outer() { ${fn({}).replace("export ", "")} return defineLevel; }\n`,
     };
     for (const [name, code] of Object.entries(cases)) {
       const plain = usesOf(code, false);
