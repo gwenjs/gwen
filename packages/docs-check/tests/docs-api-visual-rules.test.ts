@@ -488,6 +488,24 @@ describe("docs #gwen/visual rules", () => {
     ).toEqual([]);
   });
 
+  it("the limit of a stretched svg in firefox", () => {
+    const en = flat(read("docs/api/renderer-core.md"));
+    const fr = flat(read("docs/fr/api/renderer-core.md"));
+    const inCode = docComments(readSource("packages/renderer-core/src/picture-of.ts"));
+    // Each row starts with the end of the stylesheet limit: the new one comes just after it.
+    const limit =
+      "Known limit: in Firefox, `drawImage` keeps the ratio of an SVG that says its size, so a stretched one does not fill its box. Draw it at its own size on a canvas, then stretch that canvas.";
+    const frLimit =
+      "Limite connue : dans Firefox, `drawImage` garde le rapport d'un SVG qui dit sa taille : étiré, il ne remplit pas sa boîte. Dessinez-le à sa propre taille sur un canvas, puis étirez ce canvas.";
+    expect(
+      absent([
+        { place: "EN page", text: en, words: `or write a size. - ${limit}` },
+        { place: "FR page", text: fr, words: `ou écrivez une taille. - ${frLimit}` },
+        { place: "picture-of.ts", text: inCode, words: `or write a size. ${limit}` },
+      ]),
+    ).toEqual([]);
+  });
+
   it("pictures and colours pages", () => {
     const enCore = flat(read("docs/api/renderer-core.md"));
     const frCore = flat(read("docs/fr/api/renderer-core.md"));
