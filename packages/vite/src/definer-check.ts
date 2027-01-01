@@ -27,18 +27,19 @@ function isInstalled(id: string): boolean {
  * Throws `APP:CONFIG_INVALID`, with every definer of `app` that is surely wrong. Each `from` is
  * read from `gwen.config.ts` of the game. An installed package is not read: only its author can
  * repair it, and reading it costs each start of the game. No definer: nothing is resolved.
+ * The error names the config file the load read, which can be a `.js`, `.mjs` or `.cjs` one.
  */
 async function check(app: GwenApp, root: string, resolve: DefinerDeps["resolve"]): Promise<void> {
   const places = app.definerPlaces;
-  const configFile = path.join(root, "gwen.config.ts");
+  const configImporter = path.join(root, "gwen.config.ts");
   const unresolved = new Set<string>();
   const wrong = await findWrongDefiners(
     places.map((place) => place.definer),
     {
-      importer: configFile,
+      importer: configImporter,
       async resolve(specifier, importer) {
         const found = await resolve(specifier, importer);
-        if (importer !== configFile) return found;
+        if (importer !== configImporter) return found;
         if (found === null) unresolved.add(specifier);
         else if (isInstalled(found.id)) return { id: found.id, external: true };
         return found;
@@ -67,7 +68,7 @@ async function check(app: GwenApp, root: string, resolve: DefinerDeps["resolve"]
       },
     ];
   });
-  if (issues.length > 0) throw new GwenAppConfigError(configFile, issues);
+  if (issues.length > 0) throw new GwenAppConfigError(app.configFile, issues);
 }
 
 /**

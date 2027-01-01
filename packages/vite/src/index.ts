@@ -87,6 +87,7 @@ export interface GwenPluginOptions extends GwenDebugOption, RootOption {
 }
 
 // ── Virtual module IDs ────────────────────────────────────────────────────────
+
 const VIRTUAL_MANIFEST_ID = "virtual:gwen-manifest";
 const RESOLVED_VIRTUAL_MANIFEST = "\0" + VIRTUAL_MANIFEST_ID;
 
