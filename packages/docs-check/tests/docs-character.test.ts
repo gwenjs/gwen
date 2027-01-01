@@ -394,6 +394,40 @@ const CONTROLLER_SECTIONS = [
   ],
 ] as const;
 
+/** What each guide says of `face`, and the sentence it made false. */
+const SAID_FACE = [
+  [
+    PAGES[0],
+    "## Turn the hero",
+    [
+      "`hero.face(x, z)` turns a 3D hero around Y, so that its front, +Z, looks along `(x, z)`.",
+      "a world direction of any length, under a parent too",
+      "Its node and its colliders are turned after the next physics step, and stay so.",
+      "`(0, 0)` keeps the last direction.",
+      "A turn that does not fit waits",
+      "A part apart from the body, with a gap between them, can land behind a thin wall",
+      "`PHYSICS3D:INVALID_QUERY`",
+    ],
+    "In 2D it does not turn the actor.",
+    "It does not turn the actor.",
+  ],
+  [
+    PAGES[1],
+    "## Tourner le héros",
+    [
+      "`hero.face(x, z)` tourne un héros 3D autour de Y, pour que son avant, +Z, regarde vers `(x, z)`.",
+      "une direction du monde de n'importe quelle longueur, avec un parent aussi",
+      "Son nœud et ses colliders sont tournés après le pas physique suivant, et le restent.",
+      "`(0, 0)` garde la dernière direction.",
+      "Une rotation qui ne passe pas attend",
+      "Une partie séparée du corps, avec un vide entre les deux, peut se retrouver derrière un mur mince",
+      "`PHYSICS3D:INVALID_QUERY`",
+    ],
+    "En 2D, il ne fait pas tourner l'acteur.",
+    "Il ne fait pas tourner l'acteur.",
+  ],
+] as const;
+
 const at = (file: string): URL => new URL(`../../../${file}`, import.meta.url);
 const textOf = (file: string): string => readFileSync(at(file), "utf8");
 
@@ -524,6 +558,22 @@ describe("character controller guide", () => {
     for (const [file, meet, said, hero, sentence] of SAID_3D_MEET) {
       for (const words of said) expect(sectionOf(file, meet), file).toContain(words);
       expect(sectionOf(file, hero), file).toContain(sentence);
+    }
+  });
+
+  it("tells how a 3D hero turns", () => {
+    for (const [file, heading, said, only2d, stale] of SAID_FACE) {
+      const section = sectionOf(file, heading);
+      for (const words of said) expect(section, file).toContain(words);
+      expect(textOf(file), file).toContain(only2d);
+      expect(textOf(file), file).not.toContain(stale);
+    }
+    for (const page of ["api/physics3d", "fr/api/physics3d"]) {
+      const [, entry = ""] = textOf(`docs/${page}.md`).split(
+        /^#+ useCharacterController\(options\?\).*$/m,
+      );
+      const [own = ""] = entry.split(/^##/m);
+      expect(own, page).toContain("`face(x, z)`");
     }
   });
 
