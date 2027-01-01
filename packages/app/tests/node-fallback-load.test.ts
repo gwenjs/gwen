@@ -252,8 +252,8 @@ it.runIf(__GWEN_DEV__)("changed then read", { timeout: TIMEOUT }, async () => {
   expect(await sides({ run: "changed" }, more)).toEqual(
     right({ failed: [true, true, true], read: [5, 5, 5, 5] }),
   );
-  // Before 22.20.0 and 24.8.0, Node keeps a failed `import()`: the file saved since is not read.
-  const keeps = satisfies(process.versions.node, "<22.20.0 || >=24.0.0 <24.8.0");
+  // Up to 22.19.0 and 24.6.0, Node keeps a failed `import()`: the file saved since is not read.
+  const keeps = satisfies(process.versions.node, "<22.20.0 || >=24.0.0 <24.7.0");
   const bad = "enum E { x = 1 }\nclass A {\n  accessor x = 1;\n}\n";
   const failing = {
     "bad.ts": bad,
