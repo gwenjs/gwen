@@ -45,4 +45,8 @@ test("planted map faults", async ({ browser }) => {
       /case "map": at step "map-[\d.]+", the pixel/,
     );
   }
+  // Nothing else is wrong there: each step reads its holes.
+  const holes = (await said(browser, { fault: "filled" })).split("\n");
+  expect(holes).toHaveLength(4);
+  for (const hole of holes) expect(hole).toMatch(/the colour of tile 1, in a hole$/);
 });

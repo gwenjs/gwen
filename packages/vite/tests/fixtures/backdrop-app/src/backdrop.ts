@@ -39,7 +39,8 @@ function paint(
     const top = Math.round(y + (at[1] + row * size) * scale);
     const bottom = Math.round(y + (at[1] + (row + 1) * size) * scale);
     for (let column = 0; column < columns; column += 1) {
-      const number = grid.tiles[read * columns + column] ?? 0;
+      // "filled": a tile in every hole.
+      const number = grid.tiles[read * columns + column] || (fault === "filled" ? 1 : 0);
       if (number === 0) continue;
       const tile = fault === "off-by-one" ? number % 8 : number - 1;
       const left = Math.round(x + (at[0] + column * size) * scale);
