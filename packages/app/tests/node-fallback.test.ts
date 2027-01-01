@@ -1,7 +1,15 @@
 /** `node-fallback.ts` on real files in a plain Node process: under Vitest an `import()` is Vite's. */
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +18,8 @@ import { afterEach, expect, it } from "vitest";
 const TIMEOUT = 60_000;
 const REGISTER = new URL("../../vite/tests/fixtures/one-loader/register.mjs", import.meta.url).href;
 const CHILD = fileURLToPath(new URL("fixtures/node-fallback/child.mjs", import.meta.url));
+const HELD = fileURLToPath(new URL("fixtures/node-fallback/held.mjs", import.meta.url));
+const HOOKS = fileURLToPath(new URL("fixtures/node-fallback/hooks.mjs", import.meta.url));
 
 const bases: string[] = [];
 
@@ -42,14 +52,14 @@ interface Told extends Thrown {
   readonly read?: unknown;
 }
 
-function child(job: { run: string; root: string; files?: readonly string[] }): Told {
+function child(job: Readonly<Record<string, unknown>>, script = CHILD): Told {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
       ([key]) => !key.startsWith("VITEST") && key !== "NODE_ENV" && key !== "NODE_OPTIONS",
     ),
   );
-  const done = spawnSync(process.execPath, ["--import", REGISTER, CHILD, JSON.stringify(job)], {
-    cwd: job.root,
+  const done = spawnSync(process.execPath, ["--import", REGISTER, script, JSON.stringify(job)], {
+    cwd: String(job["root"]),
     encoding: "utf8",
     env: { ...env, GWEN_DEV: String(__GWEN_DEV__) },
   });
@@ -309,6 +319,76 @@ it.runIf(__GWEN_DEV__)("undeclared require in a try", { timeout: TIMEOUT }, () =
     'let seen = 0;\ntry {\n  require("not-installed");\n} catch {\n  seen += 1;\n}\n' +
     'try {\n  void 0;\n  require("not-installed");\n} catch {\n  seen += 2;\n}\nexport const v = seen;\n';
   gives({ "try.ts": [text, { v: 3 }] });
+});
+
+/** What three reads of a hard config of `files` give, with `save` written after the first one */
+function held(
+  files: Readonly<Record<string, string>>,
+  preload: readonly string[],
+  save?: string,
+): unknown {
+  const root = folder(files);
+  if ("secret.ts" in files) chmodSync(join(root, "secret.ts"), 0o000);
+  const told = child({ root, preload, save }, HELD);
+  return told.error?.message ?? told.read;
+}
+
+it.runIf(__GWEN_DEV__)("preloaded file saved", { timeout: TIMEOUT }, () => {
+  // Node asks nothing again for a module it holds: `direct`, `named` and `deep` are held. The
+  // text of the config first names a file with no right to read and a folder
+  const game = {
+    "package.json": '{ "type": "module", "imports": { "#named": "./named.ts" } }',
+    "gwen.config.ts":
+      '// import "./secret.ts"; export * from "./lib";\n' +
+      'import { d } from "./direct.ts";\nimport { n } from "#named";\n' +
+      `import { s } from "./settings.ts";\n${HARD}export const all = [d, n, s];\n`,
+    "secret.ts": "export {};\n",
+    "lib/other.ts": "export {};\n",
+    "direct.ts": "export const d = 5;\n",
+    "named.ts": "export const n = 5;\n",
+    "settings.ts": 'export { s } from "./deep.ts";\n',
+    "deep.ts": "export const s = 5;\n",
+  };
+  const preload = ["direct.ts", "named.ts", "settings.ts"];
+  // No hook sees these in the text, or the file changes before the config is read to its end
+  const computed = [
+    'const name = "settings";\nconst { s } = await import(`./${name}.ts`);\n',
+    'const { s } = await import(new URL("./settings.ts", import.meta.url).href);\n',
+    'import { writeFileSync } from "node:fs";\nimport { s } from "./settings.ts";\n' +
+      'writeFileSync(new URL("./settings.ts", import.meta.url), "export const s = 6;\\n");\n',
+  ].map((text) => ({
+    "gwen.config.ts": `${text}${HARD}export const all = [s];\n`,
+    "settings.ts": "export const s = 5;\n",
+  }));
+  const seen = [
+    ...["direct.ts", "named.ts", "deep.ts"].map((save) => held(game, preload, save)),
+    ...computed.map((files, at) => held(files, [], at < 2 ? "settings.ts" : undefined)),
+  ];
+  const saved = (before: readonly number[], after: readonly number[]) => [before, after, after];
+  expect(seen).toEqual([
+    saved([5, 5, 5], [6, 5, 5]),
+    saved([5, 5, 5], [5, 6, 5]),
+    saved([5, 5, 5], [5, 5, 6]),
+    saved([5], [6]),
+    saved([5], [6]),
+    saved([5], [6]),
+  ]);
+});
+
+it.runIf(__GWEN_DEV__)("build hook errors", { timeout: TIMEOUT }, () => {
+  const root = folder({ "lim.ts": 'const p = require("node:path");\nexport default p;\n' });
+  const limit =
+    `${join(root, "lim.ts")}: \`require\` is not defined in an ES module. ` +
+    "Write `import` in its place.";
+  expect(child({ root }, HOOKS)).toEqual({
+    limit: {
+      code: "APP:MODULE_LOAD_FAILED",
+      message: expect.stringContaining(`Module "a" hook "build:done" threw: ${limit}`),
+      cause: expect.stringContaining("require is not defined"),
+    },
+    own: { same: true },
+    none: { built: true },
+  });
 });
 
 it.runIf(__GWEN_DEV__)("another error of resolve", { timeout: TIMEOUT }, () => {

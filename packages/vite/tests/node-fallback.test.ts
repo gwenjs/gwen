@@ -3,9 +3,10 @@
  * linked packages beside it, run by a plain Node process.
  */
 
+import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { clean, lines, project } from "./fixtures/node-fallback/game.js";
-import { run } from "./fixtures/one-loader/run.js";
+import { clean, lines, project, type Shape } from "./fixtures/node-fallback/game.js";
+import { run, type Result } from "./fixtures/one-loader/run.js";
 
 const TIMEOUT = 120_000;
 
@@ -248,6 +249,119 @@ it.runIf(__GWEN_DEV__)("silent hook", { timeout: TIMEOUT }, async () => {
     error: undefined,
     probed: [text.slice("export ".length)],
   });
+});
+
+const REQUIRE = 'const p = require("node:path");\nexport default p;\n';
+
+/** A file that stays refused when the kit is not listed, what is refused, and what is said of it */
+const LIMITS = [
+  {
+    file: "lim.mts",
+    files: { "lim.mts": REQUIRE },
+    reason: "is not defined",
+    said: "`require` is not defined in an ES module. Write `import` in its place.",
+  },
+  {
+    file: "lim.ts",
+    files: {
+      "lim.ts": 'import { Iface } from "./types.ts";\nexport const v: Iface = 1;\n',
+      "types.ts": "export type Iface = number;\n",
+    },
+    reason: "does not provide an export named 'Iface'",
+    said:
+      "The requested module './types.ts' does not provide an export named 'Iface'. " +
+      "If `Iface` is a type, write `import type`.",
+  },
+  {
+    file: "lim.ts",
+    files: { "lim.ts": "enum Q { x = 1 }\nclass A { accessor x = 1 }\n" },
+    reason: "decoratorAutoAccessors",
+    said:
+      "line 2: Support for the experimental syntax 'decoratorAutoAccessors' " +
+      "isn't currently enabled (2:20): Rewrite that line.",
+  },
+];
+
+/** Where a kit loads a file, and the code and the words of the error there */
+const AT = {
+  load: {
+    body: (file: string) =>
+      `modules: () => ({ b: optionalModule(async () => (await import("./${file}")).default(), { package: "b" }) }), setup() {}`,
+    code: "APP:MODULE_LOAD_FAILED",
+    told: 'brought by "a". Cause: ',
+  },
+  modules: {
+    body: (file: string) =>
+      `modules: async () => { await import("./${file}"); return {}; }, setup() {}`,
+    code: "APP:CONFIG_INVALID",
+    told: 'modules() of "a" threw: ',
+  },
+  setup: {
+    body: (file: string) => `async setup() { await import("./${file}"); }`,
+    code: "APP:MODULE_SETUP_FAILED",
+    told: 'Module "a" setup() threw: ',
+  },
+  hook: {
+    body: (file: string) =>
+      `setup(_o, kit) { kit.hook("build:done", async () => { await import("./${file}"); }); }`,
+    code: "APP:MODULE_LOAD_FAILED",
+    told: 'Module "a" hook "build:done" threw: ',
+  },
+};
+
+/** The error and its causes */
+function chain(error: Result["error"] | null): NonNullable<Result["error"]>[] {
+  return error ? [error, ...chain(error.cause)] : [];
+}
+
+const kitAt = (body: string, files: Readonly<Record<string, string>>): Shape => ({
+  game: config("a()", false),
+  kits: { a: { ...files, "module.js": kitA(body) }, b: leaf(false) },
+});
+
+it.runIf(__GWEN_DEV__)("kit limits", { timeout: TIMEOUT }, async () => {
+  const rows = Object.entries(AT).flatMap(([place, at]) =>
+    LIMITS.map((limit) => ({ place, ...at, ...limit })),
+  );
+  await pooled(rows, async ({ place, body, code, told, file, files, reason, said }) => {
+    const root = project(kitAt(body(file), files));
+    const { error } = await run(root, { run: "build" });
+    const own = chain(error).find((each) => each.message.includes(code));
+    const at = `${place}: ${reason}\n${error?.message}`;
+    expect(own, at).toBeDefined();
+    const message = own?.message ?? "";
+    expect(message, at).toContain(`${told}${join(root, "../pkg/a", file)}: ${said}`);
+    expect(message.split(reason), at).toHaveLength(2);
+    if (place === "modules") expect(own?.cause, at).toBeNull();
+    else expect(own?.cause?.message, at).toContain(reason);
+  });
+  // Another error of a hook goes out as it did
+  const body = 'setup(_o, kit) { kit.hook("build:done", () => { throw new Error("own"); }); }';
+  const { error } = await run(project(kitAt(body, {})), { run: "build" });
+  expect(chain(error).at(-1)?.message).toBe("own");
+  expect(chain(error).some((each) => each.message.includes("APP:"))).toBe(false);
+});
+
+it.runIf(__GWEN_DEV__)("validate loads or exits 1", { timeout: TIMEOUT }, async () => {
+  const files = { "hard.ts": "export enum Q { x = 1 }\n", "lim.ts": REQUIRE };
+  // Awaited in `setup`, the refusal of the same file is said with its words
+  const awaited = kitAt('async setup() { await import("./lim.ts"); }', files);
+  const { error } = await run(project(awaited), { run: "build" });
+  expect(error?.message).toContain("Write `import` in its place.");
+  for (const place of ["validate()", "features: () =>"]) {
+    const body = (file: string, then: string) =>
+      `${place} { import("./${file}")${then}; return []; }, setup() {}`;
+    const good = project(kitAt(body("hard.ts", '.then(() => say("PROBE LOADED"))'), files));
+    const built = await run(good, { run: "build", mayDie: true });
+    const seen = { died: built.died?.code, error: built.error?.message, probed: probed(good) };
+    expect(seen, place).toEqual({ died: undefined, error: undefined, probed: ["LOADED"] });
+    const bad = await run(project(kitAt(body("lim.ts", ""), files)), {
+      run: "build",
+      mayDie: true,
+    });
+    expect(bad.died?.code, place).toBe(1);
+    expect(bad.died?.stderr, place).toContain("require is not defined");
+  }
 });
 
 it.runIf(__GWEN_DEV__)("game bytes", { timeout: TIMEOUT }, async () => {
