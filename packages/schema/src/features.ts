@@ -91,7 +91,8 @@ export type GwenFeaturesConfig = Partial<Record<GwenFeatureName, boolean>>;
  *   `value`, `argument` and `topLevel` are the ones of a `call` rule. The method taken from its
  *   object (a read that keeps its value, or a destructuring) and `x[name](…)` with a name the build
  *   cannot read count too. A read that only tests or computes (`if (x.shake)`, `x.shake * 2`) does
- *   not. The receiver is not proven, so it is always a doubt: every object with that method counts.
+ *   not. A `for` test, a `switch` value and a read beside `&&`, `||` or `??` still count.
+ *   The receiver is not proven, so it is always a doubt: every object with that method counts.
  *   Give this rule to a method with a rare name. Under `false`, `x[name](…)` prints no warning:
  *   `engine.debug` lists it. Not seen: a method taken without a call under a name the build cannot
  *   read (`const f = camera[name]`), and a call built from data (`Reflect.apply`).

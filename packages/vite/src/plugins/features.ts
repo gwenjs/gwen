@@ -4,7 +4,8 @@
  *
  * - `features.<name>` in the option: `true` keeps the feature, `false` leaves it out. A use of a
  *   feature set to `false` fails with `VITE:FEATURE_OFF`, in the build and on the dev server.
- *   A use the scan cannot read does not fail: the build warns and leaves the code out.
+ *   A use the scan cannot read does not fail: the build warns and leaves the code out. Of
+ *   `x[name](…)` of a `method` rule it does not warn: `engine.debug` lists it.
  * - Dev server: only the values the option fixes are defined. An absent flag reads as on.
  *   A pre-bundled chunk is package code, never the game: no use is read there.
  * - A definer with `optionsAt` (`features/definer.ts`): its calls are read, in both.
@@ -49,7 +50,8 @@ export interface GwenFeaturesApi {
   /** Feature name to its value in the last build of the environment. Empty in dev. */
   flags(environment?: string): ReadonlyMap<string, boolean>;
   /**
-   * Features that are on only because the scan could not read a use: for each one, its first use.
+   * Features that are on only because the scan could not read a use: for each one, its first use,
+   * or its first one that is not silent (`x[name](…)` of a `method` rule) when it has one.
    * The file is relative to the project root. Empty in dev.
    */
   doubts(environment?: string): readonly FeatureUse[];
