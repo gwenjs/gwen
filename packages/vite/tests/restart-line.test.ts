@@ -54,7 +54,7 @@ const saved = (built: Game, ...files: readonly string[]): Step[] => [
 const B = "../pkg/b/module.ts";
 const C = "../pkg/c/module.ts";
 
-// Each test starts a Node process: `dev` only.
+// Each test starts a Node process, in the `dev` project only
 it.runIf(__GWEN_DEV__)("brought kit", { timeout: TIMEOUT }, async () => {
   const steps: Step[] = [];
   for (const restart of RESTARTS) {
