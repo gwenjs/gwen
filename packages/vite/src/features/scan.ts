@@ -24,6 +24,7 @@ import { isScriptModule, lineColumn, parseModule, pathWithoutQuery } from "../pi
 import { declaredUses, ruleMayMatch } from "./declared.js";
 import { definerUses, type ModuleDefiners } from "./definer.js";
 import { importReferences, type ImportReference } from "./import-references.js";
+import { methodSites } from "./method-rule.js";
 import type { DeclaredRule, FeatureUse, Held, Tie } from "./names.js";
 import { heldBy, passedOn } from "./pass-on.js";
 import { mayPlace, placeUses } from "./place-3d.js";
@@ -118,7 +119,7 @@ const INERT = new Set([
   "DoWhileStatement",
 ]);
 
-interface ModuleFacts {
+export interface ModuleFacts {
   readonly parents: Map<Node, Node>;
   /** Identifier nodes that read a value, by name. */
   readonly references: Map<string, Node[]>;
@@ -561,7 +562,7 @@ export function scanProgram(
   const found = [
     ...scan.found,
     ...(definers === undefined ? [] : definerUses(program, definers, facts, importAt)),
-    ...declaredUses(program, rules, importAt),
+    ...declaredUses(program, rules, importAt, methodSites(facts, rules)),
     ...(place === undefined ? [] : placeUses(program, facts, place.feature)),
   ];
   const uses = new Map<string, FeatureUse & { readonly guess: boolean }>();

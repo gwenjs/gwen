@@ -87,6 +87,12 @@ export type GwenFeaturesConfig = Partial<Record<GwenFeatureName, boolean>>;
  * - `service`: the code can reach that service. Its key is an array element, the first argument
  *   of `inject`, `tryInject`, `useService` or `watchService`, or the second argument of
  *   `optionalService`. In these calls a key the build cannot read counts too. It is always a doubt.
+ * - `method` + `option`: a call of a method of that name, on any object, sets the key `option`.
+ *   `value`, `argument` and `topLevel` are the ones of a `call` rule. The method taken from its
+ *   object (a read, even in a condition, or a destructuring) and `x[name](…)` with a name the build
+ *   cannot read count too. The receiver is not proven, so it is always a doubt: every object with
+ *   that method counts. Give this rule to a method with a rare name. A call built from data
+ *   (`Reflect.apply`) is not seen.
  *
  * What the build cannot read (a spread, a computed key, options in a variable, the function
  * used as a value) turns the feature on, to stay safe.
@@ -98,6 +104,7 @@ export type GwenFeatureRule =
       readonly doubt?: true;
       readonly what?: string;
       readonly topLevel?: never;
+      readonly method?: never;
     }
   | {
       readonly call: string;
@@ -108,6 +115,7 @@ export type GwenFeatureRule =
       readonly what?: string;
       /** The option is a key of the argument itself. Absent: it is searched at any depth. */
       readonly topLevel?: true;
+      readonly method?: never;
     }
   | {
       readonly call: string;
@@ -116,8 +124,27 @@ export type GwenFeatureRule =
       readonly value: string | number | boolean;
       readonly what?: string;
       readonly topLevel?: never;
+      readonly method?: never;
     }
-  | { readonly service: string; readonly what?: string; readonly topLevel?: never };
+  | {
+      readonly service: string;
+      readonly what?: string;
+      readonly topLevel?: never;
+      readonly method?: never;
+    }
+  | {
+      readonly method: string;
+      readonly option: string;
+      readonly argument?: number;
+      readonly value?: string | number | boolean;
+      readonly what?: string;
+      readonly topLevel?: true;
+      readonly from?: never;
+      readonly import?: never;
+      readonly call?: never;
+      readonly service?: never;
+      readonly doubt?: never;
+    };
 
 /**
  * One feature a module declares or extends.

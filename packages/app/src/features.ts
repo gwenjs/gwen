@@ -75,6 +75,7 @@ export function featureIssues(
 function isRule(value: unknown): value is GwenFeatureRule {
   if (!isPlainRecord(value)) return false;
   const text = (key: string) => typeof value[key] === "string" && value[key] !== "";
+  if ("method" in value) return namesMethod(value);
   if ("service" in value) return text("service");
   if (!text("from")) return false;
   if (text("import")) return true;
@@ -85,8 +86,25 @@ function isRule(value: unknown): value is GwenFeatureRule {
 
 /** A `call` rule with no `option`: the index of the argument and the value it is compared with. */
 function comparesArgument({ argument, value }: Record<string, unknown>): boolean {
-  if (typeof argument !== "number" || !Number.isInteger(argument) || argument < 0) return false;
+  return isIndex(argument) && isCompared(value);
+}
+
+function isIndex(argument: unknown): boolean {
+  return typeof argument === "number" && Number.isInteger(argument) && argument >= 0;
+}
+
+function isCompared(value: unknown): boolean {
   return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+}
+
+/** A `method` rule: a method, an option, and no key of another rule. */
+function namesMethod(rule: Record<string, unknown>): boolean {
+  if (["from", "import", "call", "service", "doubt"].some((key) => key in rule)) return false;
+  const { method, option, argument, value, topLevel } = rule;
+  if (!isText(method) || method === "" || !isText(option) || option === "") return false;
+  if (topLevel !== undefined && topLevel !== true) return false;
+  if (argument !== undefined && !isIndex(argument)) return false;
+  return value === undefined || isCompared(value);
 }
 
 function isText(value: unknown): value is string {
@@ -118,7 +136,7 @@ function declared(
   if (uses === undefined)
     bad(
       "uses: an array of { import, from }, { call, from, option }, " +
-        "{ call, from, argument, value } or { service }",
+        "{ call, from, argument, value }, { service } or { method, option }",
       declaration["uses"],
     );
   if (withNames === undefined) bad("with: an array of feature names", declaration["with"]);
