@@ -2,7 +2,9 @@
 import type { BoxLook, HexColor, ImageLook } from "@gwenjs/schema";
 import {
   SHEET,
+  SVG_BANDS,
   SVG_SHEET,
+  SVG_SIZED,
   TINY,
   isMix,
   pictureOf,
@@ -115,6 +117,21 @@ const bare = (name: string, y: number, state: "pool" | "modal-pool", anchorY: nu
   ],
   // prettier-ignore
   points: [[0, 0], [40, 0]],
+});
+
+/**
+ * `image` stretched, in a band of `size`: the whole file at a ratio of 4, then a square of it at a
+ * ratio of 2. A draw that keeps the ratio of the file fails both.
+ */
+const stretched = (name: string, y: number, image: Sheet): Case => ({
+  name,
+  band: ["size", y],
+  actors: [
+    actor([pic(image, { w: 80, h: 20 })], { at: [-35, 0] }),
+    actor([pic(image, { frame: [0, 0, 20, 20], w: 60, h: 30 })], { at: [45, 0] }),
+  ],
+  // prettier-ignore
+  points: [[-65, -5], [-20, 5], [30, -8], [50, 7]],
 });
 
 const [WIDE, TALL] = [
@@ -269,6 +286,8 @@ export const CASES: readonly Case[] = [
     { ...box(40, 20, RED), later: { w: 60, h: 30 } }),
   late("box-late-color", "visible", 60, [[0, 0], [25, 12]],
     { ...box(60, 30, RED), later: { color: GREEN } }),
+  stretched("picture-svg-stretch", -60, SVG_SIZED),
+  stretched("picture-svg-bands", 60, SVG_BANDS),
 ];
 
 /** The centre of the cell or of the band of case `index`, in CSS pixels of the screen. */

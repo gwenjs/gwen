@@ -200,15 +200,20 @@ function develop(look: ImageLook, first: ImageLook, drawn: Painted | undefined):
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
   if (!file || !context || fault === "no-picture") return [0, 0, ""];
-  [canvas.width, canvas.height] = [(w / cw) * fw, (h / ch) * fh];
+  // "picture-at-box": the file itself is drawn at the size of the box, not at its own.
+  const atBox = fault === "picture-at-box";
+  const [tw, th] = atBox ? [cw, ch] : [fw, fh];
+  [canvas.width, canvas.height] = [(w / cw) * tw, (h / ch) * th];
+  // Hard pixels stay hard when the draw enlarges them.
+  context.imageSmoothingEnabled = !(atBox && pixelated);
   const mirrored = fault === "mirror-smooth" && !pixelated;
   const across = fault !== "flip-x" && flipX !== mirrored;
   const down = fault !== "flip-y" && flipY;
   context.translate(across ? canvas.width : 0, down ? canvas.height : 0);
   context.scale(across ? -1 : 1, down ? -1 : 1);
-  for (let left = 0; left < canvas.width; left += fw) {
-    for (let top = 0; top < canvas.height; top += fh) {
-      context.drawImage(file, x, y, fw, fh, left, top, fw, fh);
+  for (let left = 0; left < canvas.width; left += tw) {
+    for (let top = 0; top < canvas.height; top += th) {
+      context.drawImage(file, x, y, fw, fh, left, top, tw, th);
     }
   }
   if (tint && fault !== "picture-tint") {
@@ -238,6 +243,15 @@ export function useImage(look: ImageLook) {
   });
 }
 
+/** "picture-no-ratio": an SVG that says its size is written with no ratio to keep. */
+function noRatio(url: string): string {
+  const [head = "", body = ""] = url.split(",");
+  if (!head.startsWith("data:image/svg")) return url;
+  const text = decodeURIComponent(body);
+  if (!/^<svg[^>]*\swidth=/.test(text)) return url;
+  return `${head},${encodeURIComponent(text.replace("<svg", '<svg preserveAspectRatio="none"'))}`;
+}
+
 export async function preloadImage(ref: AssetRef<"image">): Promise<void> {
   // Read first: after an `await`, there is no current engine.
   const engine = useEngine();
@@ -255,7 +269,12 @@ export async function preloadImage(ref: AssetRef<"image">): Promise<void> {
     return;
   }
   // Bytes that are no picture: `ready` rejects.
-  const asked = fault === "reject" ? { ...ref, url: "data:image/png;base64,AAAA" } : ref;
+  const asked =
+    fault === "reject"
+      ? { ...ref, url: "data:image/png;base64,AAAA" }
+      : fault === "picture-no-ratio"
+        ? { ...ref, url: noRatio(url) }
+        : ref;
   const picture = pictureOf(engine, asked);
   await picture.ready;
   if (picture.source) loaded.set(url, picture.source);
