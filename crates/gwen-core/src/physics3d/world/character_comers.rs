@@ -3,8 +3,8 @@
 use super::character_ground::length;
 use super::*;
 use rapier3d::control::CharacterCollision;
-use rapier3d::parry::query::{Ray, RayCast, RayCullingMode};
-use rapier3d::parry::shape::FeatureId;
+use rapier3d::parry::query::{Ray, RayCullingMode};
+use rapier3d::parry::shape::TriMesh;
 
 /// In metres. A leg no longer than this is a move of zero to Rapier, which then pushes the
 /// character out of what they are in: `check_and_fix_penetrations`, called by `move_shape`
@@ -43,20 +43,39 @@ fn meets_on_the_way(queries: &QueryPipeline, centre: Vector, moved: Vector) -> b
     queries.cast_ray(&path, 1.0, true).is_some()
 }
 
+/// In metres. A front face this close to a back face is not before it.
+const SAME_PLACE: f32 = 1.0e-4;
+
+/// Says whether `mesh` is a volume around `centre`: each way along an axis meets a back before any
+/// front. Without the `ORIENTED` flag a mesh holds no point for parry: its faces say it, turned
+/// outward. An open mesh is no volume, even where some of its faces show `centre` their backs.
+fn closes_around(mesh: &TriMesh, at: &Pose, centre: Vector) -> bool {
+    let mut ways = [Vector::X, Vector::Y, Vector::Z]
+        .into_iter()
+        .flat_map(|axis| [axis, -axis]);
+    ways.all(|way| {
+        let ray = Ray::new(centre, way);
+        let backs = RayCullingMode::IgnoreFrontfaces;
+        let back = mesh.cast_ray_with_culling(at, &ray, f32::MAX, backs);
+        back.is_some_and(|back| {
+            // A box that stands on the floor of its mesh has both at the same place.
+            let before = back.time_of_impact - SAME_PLACE;
+            let fronts = RayCullingMode::IgnoreBackfaces;
+            mesh.cast_ray_with_culling(at, &ray, before, fronts)
+                .is_none()
+        })
+    })
+}
+
 /// Says whether `solid` holds the start of `way` and `way` enters it no more: it does not count.
 fn only_leaves(solid: &Collider, way: &Ray) -> bool {
     let at = solid.position();
     let Some(mesh) = solid.shape().as_trimesh() else {
         return solid.shape().contains_point(at, way.origin);
     };
-    // Without the `ORIENTED` flag a mesh holds no point for parry. Its faces say it, turned
-    // outward: the start is inside when the first one behind it shows its back.
-    let behind = Ray::new(way.origin, -way.dir);
-    let seen = mesh.cast_ray_and_get_normal(at, &behind, f32::MAX, true);
-    seen.is_some_and(|hit| hit.feature == FeatureId::Face(1))
-        && mesh
-            .cast_ray_with_culling(at, way, 1.0, RayCullingMode::IgnoreBackfaces)
-            .is_none()
+    let fronts = RayCullingMode::IgnoreBackfaces;
+    closes_around(mesh, at, way.origin)
+        && mesh.cast_ray_with_culling(at, way, 1.0, fronts).is_none()
 }
 
 /// Says whether `moved` takes `centre` through a static solid of `queries`. The way out of one
