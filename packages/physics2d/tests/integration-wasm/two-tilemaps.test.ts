@@ -2,6 +2,8 @@
  * Two tilemaps in one 2D world keep their collisions. Real plugin, real WASM. A box of half-size 4
  * rests at y = -4 on a `HIGH` floor and at y = 12 on a `LOW` one.
  */
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { afterEach, expect, it } from "vitest";
 
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
@@ -23,6 +25,9 @@ const LOW = [0, 0, 1, 1];
 const VIEW = [{ chunkX: 0, chunkY: 0 }];
 
 const opened: RealEngineHandle[] = [];
+
+setFlagsFromString("--expose-gc");
+const collect: unknown = runInNewContext("gc");
 
 afterEach(async () => {
   for (const handle of opened.splice(0)) await handle.dispose();
@@ -232,4 +237,33 @@ it("a hand map named 1 stays apart", async () => {
   drop(116);
 
   expect(await heights()).toEqual([-4, -4]);
+});
+
+/** The bytes the JS heap keeps after 400 more rounds. */
+function heapGrowth(round: (n: number) => void): number {
+  const used = (from: number, to: number): number => {
+    for (let n = from; n < to; n++) round(n);
+    if (typeof collect !== "function") throw new Error("gc is not available");
+    collect();
+    collect();
+    return process.memoryUsage().heapUsed;
+  };
+  const before = used(0, 50);
+  return used(50, 450) - before;
+}
+
+it("a chunk that leaves keeps no debug shape", async () => {
+  const { physics } = await openWorld();
+  const colliders = Array.from({ length: 128 }, () => ({ shape: "box" as const, hw: 1, hh: 1 }));
+  const chunk = { ...floor(HIGH), colliders };
+  const load = (checksum: string) => physics.loadTilemapPhysicsChunk({ ...chunk, checksum }, 0, 0);
+  const replaced = heapGrowth((n) => load(String(n % 2)));
+  const unloaded = heapGrowth(() => {
+    load("a");
+    physics.unloadTilemapPhysicsChunk(chunk.key);
+  });
+
+  // 400 kept chunks of 128 shapes are over 3 MB.
+  expect(replaced).toBeLessThan(1_500_000);
+  expect(unloaded).toBeLessThan(1_500_000);
 });
