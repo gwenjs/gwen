@@ -199,14 +199,24 @@ it.runIf(__GWEN_DEV__)("refused throws", { timeout: TIMEOUT }, async () => {
 
 it.runIf(__GWEN_DEV__)("resolved not loaded", { timeout: TIMEOUT }, async () => {
   const more = { "up.ts": 'import "./h3.ts";\nimport "./missing.js";\n' };
-  /** `idle`: the `load` hooks there once what was resolved and not loaded is given up. */
-  const given = (idle: number) => ({ given: "ERR_MODULE_NOT_FOUND", idle, read: [1, 2, 3] });
+  /** `hooks`: the `load` hooks there a turn after a `resolve` alone, and after a given up import. */
+  const given = (hooks: number) => ({
+    resolved: hooks,
+    given: "ERR_MODULE_NOT_FOUND",
+    idle: hooks,
+    read: [1, 2, 3],
+  });
   expect(await sides({ run: "only resolved" }, more)).toEqual(right(given(0), given(1)));
 });
 
 it.runIf(__GWEN_DEV__)("no second hook", { timeout: TIMEOUT }, async () => {
   /** `required`: the `load` hooks that the `require` of a file already read adds. */
-  const read = (required: number) => ({ read: [1, 1, 1], imported: 0, required });
+  const read = (required: number) => ({
+    read: [1, 1, 1, 2],
+    imported: 0,
+    required,
+    afterRequire: 0,
+  });
   expect({
     twice: await sides({ run: "twice" }),
     // Only on a good Node: on an old one that file is read by Node alone.
