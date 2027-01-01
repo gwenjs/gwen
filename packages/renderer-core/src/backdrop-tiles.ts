@@ -66,8 +66,11 @@ export function getTileGridFault(grid: TileGrid, picture?: TilePicture): GwenErr
     if (above >= 0) {
       return refuse(
         `${placeOf(above)}: the tile ${tiles[above]} is above the ${count} tiles of "${name}".`,
-        "Tiled writes a turned or mirrored tile with its four highest bits set: export with no " +
-          "flip, or use `tile & 0x0fffffff`, which draws the tile upright.",
+        // Tiled sets the four highest bits of a turned or mirrored tile. Below, no flip did it.
+        Number(tiles[above]) > 0x0fffffff
+          ? "Tiled writes a turned or mirrored tile with its four highest bits set: export with no " +
+              "flip, or use `tile & 0x0fffffff`, which draws the tile upright."
+          : `Give the picture of this map, or the tileSizePx of its tiles: tileSizePx is ${size} here.`,
       );
     }
     if (picture.width % size !== 0 || picture.height % size !== 0) {
