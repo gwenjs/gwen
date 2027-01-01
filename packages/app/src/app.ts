@@ -50,6 +50,7 @@ import { generateGwenTsConfig } from "./gwen-dir";
 import type { ReplacedList } from "./module-conflicts";
 import { FeatureRegistry } from "./features";
 import type { GwenModuleEntry } from "./types";
+import type { DefinerPlace } from "./definers";
 
 // ─── GwenApp ──────────────────────────────────────────────────────────────────
 
@@ -90,7 +91,10 @@ export class GwenApp {
   private _optionalSlots: ProjectInspection["optionalSlots"] = [];
   private _replacedLists: readonly ReplacedList[] = [];
   private _constantCalls: readonly GwenConstantCall[] = [];
-  private _definers: readonly import("./definers").DefinerPlace[] = [];
+  /** @internal For `@gwenjs/vite`: {@link GwenApp.definers}, each with its module. */
+  definerPlaces: readonly DefinerPlace[] = [];
+  /** @internal For `@gwenjs/vite`: the config file of the last setup, `""` for a config of no file. */
+  configFile = "";
   private readonly _providers: FrameworkProviderTable;
   private readonly _packages = new PackageGate();
 
@@ -226,7 +230,7 @@ export class GwenApp {
    * {@link setupModules}. Each call returns a fresh array. The definers keep their identity.
    */
   get definers(): GwenDefiner[] {
-    return this._definers.map((each) => each.definer);
+    return this.definerPlaces.map((each) => each.definer);
   }
 
   /**
@@ -302,7 +306,8 @@ export class GwenApp {
     this._contractLinks = linked.links;
     this._contractClashes = linked.clashes;
     this._constantCalls = constants.rules;
-    this._definers = project.definers.places;
+    this.definerPlaces = project.definers.places;
+    this.configFile = readConfigFile(config);
     this._modules = installedModules(graph, runs);
     this._optionalSlots = graph.optional;
     this._replacedLists = graph.replaced;
@@ -455,11 +460,6 @@ export class GwenApp {
    * and empty before. The unknown names `kit.useFeature` got fail `APP:CONFIG_INVALID` at `build:done`.
    */
   readonly features = new FeatureRegistry(this.buildHooks);
-
-  /** @internal For `@gwenjs/vite`: {@link GwenApp.definers}, each with the module that declares it. */
-  get definerPlaces() {
-    return [...this._definers];
-  }
 
   // ── _createKit ───────────────────────────────────────────────────────────────
 
