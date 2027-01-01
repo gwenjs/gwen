@@ -200,6 +200,12 @@ test("map allow pairs are the decided ones, no scope", () => {
     ...base.allow["edge:@gwenjs/docs-check"],
     "@gwenjs/vite",
   ].sort();
+  // #2179: physics2d and physics3d import no renderer core and no camera core.
+  for (const id of ["edge:@gwenjs/physics2d", "edge:@gwenjs/physics3d"]) {
+    expected[id] = base.allow[id].filter(
+      (unit) => unit !== "@gwenjs/camera-core" && unit !== "@gwenjs/renderer-core",
+    );
+  }
   const head = allowOf(map.rules.filter((r) => r.id.startsWith("edge:")));
   head["edge:@gwenjs/integration"] = [...head["edge:@gwenjs/integration"]].sort();
   head["edge:@gwenjs/docs-check"] = [...head["edge:@gwenjs/docs-check"]].sort();
