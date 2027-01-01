@@ -305,7 +305,8 @@ impl PhysicsWorld3D {
             // ends the step inside the character: Rapier pushes a move of zero out, so that one
             // goes first.
             let zero = (&position, Vector::ZERO);
-            from.translation += move_cast(&bare, &queries, sweep, zero, &mut |_| {});
+            let bodies = &self.rigid_body_set;
+            from.translation += move_cast(&bare, &queries, bodies, sweep, zero, &mut |_| {});
         }
 
         // A kinematic ground takes the character along with what is inside them.
@@ -325,7 +326,8 @@ impl PhysicsWorld3D {
                     let mut at = position;
                     at.translation += moved;
                     let hit = &mut |c| collisions.push(c);
-                    moved += move_cast(&cc, &queries, sweep, (&at, leg), hit);
+                    let bodies = &self.rigid_body_set;
+                    moved += move_cast(&cc, &queries, bodies, sweep, (&at, leg), hit);
                 }
                 // Without bodies, the auto-step cannot tell a dynamic one: do not step then.
                 let dynamic = |c: &CharacterCollision| {
@@ -399,7 +401,8 @@ impl PhysicsWorld3D {
             };
             let mut from = position;
             from.translation += translation;
-            translation += move_cast(&bare, &carried, sweep, (&from, carry), &mut |c| {
+            let bodies = &self.rigid_body_set;
+            translation += move_cast(&bare, &carried, bodies, sweep, (&from, carry), &mut |c| {
                 if listening {
                     collisions.push(c);
                 }

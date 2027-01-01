@@ -4,16 +4,60 @@ use super::character_ground::length;
 use super::*;
 use rapier3d::control::CharacterCollision;
 
+/// In metres. A leg no longer than this is a move of zero to Rapier, which then pushes the
+/// character out of what they are in: `check_and_fix_penetrations`, called by `move_shape`
+/// (`rapier3d-0.36.1` `src/control/character_controller.rs:316`).
+const AT_REST: f32 = 1.0e-5;
+
 /// Moves `shape` from `pose` by `leg` and gives `hit` what stops it. It holds the one call of
 /// `move_shape`, which is generic over its closure: a second call is one more copy in the WASM.
+///
+/// Rapier pushes out of one solid after the other, in an order of its own. Where that push would
+/// go through a static solid, the character stays. `bodies` are all the bodies of the world:
+/// `scene` may see none.
 pub(super) fn move_cast(
     cc: &KinematicCharacterController,
     scene: &QueryPipeline,
+    bodies: &RigidBodySet,
     (shape, dt): (&dyn Shape, f32),
     (pose, leg): (&Pose, Vector),
     hit: &mut dyn FnMut(CharacterCollision),
 ) -> Vector {
-    cc.move_shape(dt, scene, shape, pose, leg, hit).translation
+    let moved = cc.move_shape(dt, scene, shape, pose, leg, hit).translation;
+    // A still character that nothing pushes asks nothing of the scene.
+    if leg.length() > AT_REST
+        || moved == Vector::ZERO
+        || !goes_through_a_static(scene, bodies, pose.translation, moved)
+    {
+        return moved;
+    }
+    Vector::ZERO
+}
+
+/// Says whether the centre of a character meets a solid of `queries` on the way `moved`. One that
+/// starts inside a solid has met it.
+fn meets_on_the_way(queries: &QueryPipeline, centre: Vector, moved: Vector) -> bool {
+    let path = rapier3d::parry::query::Ray::new(centre, moved);
+    queries.cast_ray(&path, 1.0, true).is_some()
+}
+
+/// Says whether `moved` takes `centre` through a static solid of `queries`. The way out of one
+/// that `centre` starts inside is free.
+fn goes_through_a_static(
+    queries: &QueryPipeline,
+    bodies: &RigidBodySet,
+    centre: Vector,
+    moved: Vector,
+) -> bool {
+    let fixed = |_, c: &Collider| {
+        let body = c.parent().and_then(|h| bodies.get(h));
+        body.is_none_or(RigidBody::is_fixed) && !c.shape().contains_point(c.position(), centre)
+    };
+    let solids = QueryPipeline {
+        filter: queries.filter.predicate(&fixed),
+        ..*queries
+    };
+    meets_on_the_way(&solids, centre, moved)
 }
 
 /// In m/s and rad/s. Under this, a kinematic body stands still: one that is set to the same place
@@ -147,11 +191,19 @@ impl PhysicsWorld3D {
                 ..*queries
             };
             let before = hits.len();
-            let moved = move_cast(cc, &rest, (shape, dt), (&at, way), &mut |c| hits.push(c));
+            let moved = move_cast(
+                cc,
+                &rest,
+                queries.bodies,
+                (shape, dt),
+                (&at, way),
+                &mut |c| {
+                    hits.push(c);
+                },
+            );
             // The normal of a body that touches the character can be noise, and the cast then
             // slides through a thin wall: a push never takes their centre through a solid.
-            let path = rapier3d::parry::query::Ray::new(at.translation, moved);
-            if rest.cast_ray(&path, 1.0, true).is_some() {
+            if meets_on_the_way(&rest, at.translation, moved) {
                 hits.truncate(before);
                 continue;
             }
