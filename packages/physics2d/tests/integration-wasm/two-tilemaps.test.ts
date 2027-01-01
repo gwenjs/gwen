@@ -265,9 +265,13 @@ it("a chunk that leaves keeps no debug shape", async () => {
     physics.unloadTilemapPhysicsChunk(chunk.key);
   });
 
+  const refused = { ...chunk, colliders: [...colliders, { shape: "box" as const, hw: 1 }] };
+  const failed = heapGrowth(() => codeOf(() => physics.loadTilemapPhysicsChunk(refused, 0, 0)));
+
   // 400 kept chunks of 128 shapes are over 3 MB.
   expect(replaced).toBeLessThan(1_500_000);
   expect(unloaded).toBeLessThan(1_500_000);
+  expect(failed).toBeLessThan(1_500_000);
 });
 
 const INVALID = "PHYSICS2D:INVALID_COLLIDER";
@@ -289,6 +293,11 @@ function chunkBodies(handle: RealEngineHandle): number[] {
   return [1, 2, 3, 4].filter((n) => wasm.physics_read_position(0x80000000 + n));
 }
 
+/** A slot with no entry refuses a collider as a stale entity. */
+function colliderOnChunk(physics: Physics2DAPI, n: number): unknown {
+  return codeOf(() => physics.addBoxCollider(createEntityId(0x80000000 + n, 0), 1, 1));
+}
+
 it("a chunk that fails leaves no body", async () => {
   const { handle, physics, drop, heights } = await openWorld();
   const load = (chunk: TilemapPhysicsChunk) => () => physics.loadTilemapPhysicsChunk(chunk, 0, 0);
@@ -297,9 +306,7 @@ it("a chunk that fails leaves no body", async () => {
 
   expect(codes).toEqual([INVALID, INVALID, INVALID]);
   expect([chunkBodies(handle), await heights()]).toEqual([[], ["fell"]]);
-  // The slot of the first chunk takes no collider: its entry is gone.
-  const first = createEntityId(0x80000001, 0);
-  expect(codeOf(() => physics.addBoxCollider(first, 1, 1))).toBe("PHYSICS2D:STALE_ENTITY");
+  expect(colliderOnChunk(physics, 1)).toBe("PHYSICS2D:STALE_ENTITY");
   load(floor(HIGH))(); // Same key and checksum, repaired.
   drop(16);
   expect([chunkBodies(handle), await heights()]).toEqual([[4], ["fell", -4]]);
@@ -314,6 +321,7 @@ it("a patch that fails leaves nothing", async () => {
 
   expect([held, code]).toEqual([[-4], INVALID]);
   expect([chunkBodies(handle), await heights()]).toEqual([[], ["fell"]]);
+  expect(colliderOnChunk(physics, 2)).toBe("PHYSICS2D:STALE_ENTITY");
   physics.loadTilemapPhysicsChunk(floor(LOW), 0, 0);
   drop(16);
   expect([chunkBodies(handle), await heights()]).toEqual([[3], ["fell", 12]]);
