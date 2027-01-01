@@ -9,15 +9,16 @@
  *
  * A reload reads again what jiti read outside `node_modules`, and what imports it. Node keeps what
  * it read for the life of the process: no reload reads that again.
+ * A new `gwen()` does not see a save of only a file that Node held before it read the config.
  *
  * Limit: a CommonJS file that somebody else first requires while jiti reads counts as read by
  * jiti, so a reload can run it again.
  */
 
-import { readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { createJiti } from "jiti";
 import { nodeFallback, type Read } from "./node-fallback";
 
@@ -34,7 +35,7 @@ const NODE_IMPORT = "data:text/javascript,export default (url) => import(url)";
 const cache = createRequire(process.execPath).cache;
 
 /** The files of each config that Node read with the hook, with the time each had. */
-const hooked = new Map<string, Map<string, number | undefined>>();
+const hooked = new Map<string, Read["files"]>();
 
 /** What our reads by jiti added to that cache, each with the time of its file at that read. */
 const ours = new Map<string, number | undefined>();
@@ -52,28 +53,6 @@ function timeOf(file: string): number | undefined {
 
 function outsideNodeModules(file: string): boolean {
   return !file.replaceAll("\\", "/").includes("/node_modules/");
-}
-
-/** A specifier in the text of a file. A false hit only adds a file to watch. */
-const SPECIFIER = /\b(?:from|import|require)\s*\(?\s*["']([^"'\n]+)["']/g;
-
-/**
- * `file` and what it imports outside `node_modules`, each with its time. Read in the text: for a
- * module that Node already holds, no hook is asked again.
- */
-function readWith(file: string): Map<string, number | undefined> {
-  const jiti = createJiti(file, { fsCache: false });
-  const files = new Map([[file, timeOf(file)]]);
-  for (const [each] of files) {
-    const parentURL = pathToFileURL(each).href;
-    for (const [, specifier = ""] of readFileSync(each, "utf8").matchAll(SPECIFIER)) {
-      const url = jiti.esmResolve(specifier, { try: true, parentURL });
-      const child = url?.startsWith("file:") ? fileURLToPath(url) : "";
-      const time = timeOf(child);
-      if (time !== undefined && outsideNodeModules(child)) files.set(child, time);
-    }
-  }
-  return files;
 }
 
 async function readByJiti(file: string, interopDefault: boolean): Promise<unknown> {
@@ -145,7 +124,7 @@ export async function importUserFile(
   // Once such a file changes, jiti reads the config for good: its time stays another than this one.
   const held = config && hooked.get(path);
   if (held && [...held].some(([each, time]) => timeOf(each) !== time)) return byJiti();
-  const read: Read = { spoke: false };
+  const read: Read = { files: new Map(), spoke: false };
   if (config) reads.add(read);
   try {
     return await readByNode(path);
@@ -153,6 +132,6 @@ export async function importUserFile(
     return await byJiti({ error });
   } finally {
     reads.delete(read);
-    if (read.spoke) hooked.set(path, readWith(path));
+    if (read.spoke) hooked.set(path, read.files);
   }
 }

@@ -293,30 +293,6 @@ it.runIf(__GWEN_DEV__)("undeclared require in a try", { timeout: TIMEOUT }, () =
   });
 });
 
-it.runIf(__GWEN_DEV__)("preloaded file saved", { timeout: TIMEOUT }, () => {
-  // Node asks nothing again for a module it holds: `named` and `deep` are read with the config.
-  const game = {
-    "package.json": '{ "type": "module", "imports": { "#named": "./named.ts" } }',
-    "gwen.config.ts": `import { n } from "#named";\nimport { s } from "./settings.ts";\n${HARD}export const all = [n, s];\n`,
-    "named.ts": "export const n = 5;\n",
-    "settings.ts": 'export { s } from "./deep.ts";\n',
-    "deep.ts": "export const s = 5;\n",
-  };
-  const seen = ["named.ts", "deep.ts"].map(
-    (saved) => child({ run: "preloaded", root: folder(game), files: [saved] }).read,
-  );
-  expect(seen).toEqual([
-    [
-      [5, 5],
-      [6, 5],
-    ],
-    [
-      [5, 5],
-      [5, 6],
-    ],
-  ]);
-});
-
 it.runIf(__GWEN_DEV__)("another error of resolve", { timeout: TIMEOUT }, () => {
   const root = folder({ "a.ts": 'export * from "./x.js";\n', "x.ts": "export const x = 1;\n" });
   expect(child({ run: "refused", root }).error?.message).toBe("another hook");
