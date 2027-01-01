@@ -229,14 +229,32 @@ it.runIf(__GWEN_DEV__)("failed reload", { timeout: TIMEOUT }, async () => {
     );
   }
 
+  // A new `gwen()` takes the config that Node holds, and `t` throws on what it finds.
+  const blown = game(
+    {
+      ...kits,
+      t: {
+        head: 'import { existsSync } from "node:fs";\n',
+        setup: 'if (existsSync(new URL("./blow", import.meta.url))) throw new Error("t blew");',
+      },
+    },
+    { listed: ["a", "t"] },
+  );
+  steps.push(
+    { open: blown.root, restart: "config-file" },
+    { write: { [blown.of("t", "blow")]: "" } },
+    ...saved(blown, blown.entry("c")),
+  );
+
   const seen = await run(steps);
 
   const both = line(C, "../pkg/t/module.ts");
-  expect(texts(seen)).toEqual([[], [line(C)], [], [both], [], [line(C)], [], [both]]);
-  expect(seen.map((load) => load.refused)).toEqual(Array(4).fill([false, true]).flat());
+  const threwThenRefused = [[], [line(C)], [], [both]];
+  expect(texts(seen)).toEqual([...threwThenRefused, ...threwThenRefused, [], [line(C)]]);
+  expect(seen.map((load) => load.refused)).toEqual(Array(5).fill([false, true]).flat());
   // The server that keeps running says it: a refused `config-file` restart makes a logger, the
   // fourth then the sixth, that no server keeps.
-  expect([1, 3, 5, 7].map((at) => seen[at]?.said[0]?.logger)).toEqual([1, 2, 3, 5]);
+  expect([1, 3, 5, 7, 9].map((at) => seen[at]?.said[0]?.logger)).toEqual([1, 2, 3, 5, 7]);
 });
 
 it.runIf(__GWEN_DEV__)("first load and build", { timeout: TIMEOUT }, async () => {
@@ -278,11 +296,19 @@ it.runIf(__GWEN_DEV__)("import in setup", { timeout: TIMEOUT }, async () => {
 });
 
 it.runIf(__GWEN_DEV__)("old node", { timeout: TIMEOUT }, async () => {
-  // `a` asks for `only.cjs` once and never loads it; it loads `used.cjs`.
+  // Once: `a` asks for `only.cjs` and never loads it, and its `require` of `thrown.cjs` fails.
+  // Node holds neither. It holds `used.cjs`, which it loads.
   const a = bringing(["c"], {
     head: 'import { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);\n',
-    setup: 'require("./used.cjs");\nglobalThis.only ??= require.resolve("./only.cjs");',
-    files: { "only.cjs": "exports.n = 1;\n", "used.cjs": "exports.n = 1;\n" },
+    setup: `require("./used.cjs");
+      if (globalThis.asked) return;
+      globalThis.asked = require.resolve("./only.cjs");
+      try { require("./thrown.cjs"); } catch {}`,
+    files: {
+      "only.cjs": "exports.n = 1;\n",
+      "thrown.cjs": 'throw new Error("thrown");\n',
+      "used.cjs": "exports.n = 1;\n",
+    },
   });
   const built = game({ a, c: {} }, { listed: ["a"] });
   const later = configSource({ listed: ["a"], head: 'import "./later.ts";\n' });
@@ -290,7 +316,11 @@ it.runIf(__GWEN_DEV__)("old node", { timeout: TIMEOUT }, async () => {
   const seen = await run(
     [
       { open: built.root, restart: "fresh" },
-      ...saved(built, built.entry("c"), built.of("a", "only.cjs"), built.of("a", "used.cjs")),
+      ...saved(
+        built,
+        built.entry("c"),
+        ...["only.cjs", "thrown.cjs", "used.cjs"].map((file) => built.of("a", file)),
+      ),
       // jiti reads `later.ts`, Node never does.
       { write: { [built.at("later.ts")]: "export default 1;\n", [built.config]: later } },
       { restart: true },
