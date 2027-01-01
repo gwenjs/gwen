@@ -2,9 +2,10 @@
  * A small renderer of `#gwen/backdrop` on a canvas: the maps of tiles and the scenery. It computes
  * its own places. `?fault=` plants one fault in it.
  */
-import { useEngine } from "@gwenjs/core";
+import { isEntityDormant, useEngine } from "@gwenjs/core";
+import { useEntityId, useTransform } from "@gwenjs/core/actor";
 import { getCurrentScope } from "@gwenjs/kit";
-import { readCameraPose } from "@gwenjs/renderer-core";
+import { readCameraPose, useOwnerVisibility } from "@gwenjs/renderer-core";
 import type { BackdropEntry, SceneryLook, TilesLook } from "@gwenjs/schema";
 
 const fault = new URLSearchParams(location.search).get("fault");
@@ -16,6 +17,10 @@ interface Layer {
   readonly look: TilesLook | SceneryLook;
   readonly image: HTMLImageElement;
   readonly since: number;
+  /** "follow": the transform of the actor that made it. */
+  readonly pose: ReturnType<typeof useTransform> | undefined;
+  /** Whether the life of its owner takes it off the screen. */
+  readonly hidden: () => boolean;
 }
 
 const layers = new Set<Layer>();
@@ -107,7 +112,7 @@ function paintScenery(
 /** What a camera that turns sees, drawn straight. */
 const straight = document.createElement("canvas");
 
-function draw(context: CanvasRenderingContext2D, { look, image }: Layer): void {
+function draw(context: CanvasRenderingContext2D, { look, image, pose }: Layer): void {
   const camera = engine?.tryInject("cameraManager")?.get("main");
   if (!engine || !camera) return;
   const [worldX, worldY, , , , turn, zoom] = readCameraPose(engine, camera);
@@ -119,7 +124,9 @@ function draw(context: CanvasRenderingContext2D, { look, image }: Layer): void {
     const added = place * (1 - parallax);
     return fault === "parallax-no-zoom" ? place - added / zoom : place * parallax;
   };
-  const [cameraX, cameraY] = [seenBy(worldX, parallaxX), seenBy(worldY, parallaxY)];
+  const moved = pose?.world ?? { x: 0, y: 0 };
+  const cameraX = seenBy(worldX, parallaxX) - moved.x;
+  const cameraY = seenBy(worldY, parallaxY) - moved.y;
   const { width, height } = screen;
   const scale = zoom * devicePixelRatio;
   /** The layer in a space of `across` by `down` pixels, the place (`x`, `y`) at its centre. */
@@ -175,7 +182,12 @@ function frame(): void {
       // "late": a picture that takes its time. "never": it does not come.
       const wait = fault === "late" ? 700 : 0;
       const there = layer.image.complete && layer.image.naturalWidth > 0;
-      if (there && fault !== "never" && performance.now() - layer.since >= wait) {
+      if (
+        there &&
+        !layer.hidden() &&
+        fault !== "never" &&
+        performance.now() - layer.since >= wait
+      ) {
         draw(context, layer);
       }
     }
@@ -188,9 +200,27 @@ function add(look: TilesLook | SceneryLook) {
   engine = useEngine();
   const image = new Image();
   image.src = look.image.url ?? "";
-  const layer = { look, image, since: performance.now() };
+  const scope = getCurrentScope();
+  const actor = scope?.meta.type === "actor";
+  const id = actor ? useEntityId() : undefined;
+  let visible = true;
+  useOwnerVisibility("useTiles", (shown) => (visible = shown));
+  // "lost-sleeper" and "lost-pooled": once hidden, it does not come back.
+  let lost = false;
+  const hidden = (): boolean => {
+    const pooled = id !== undefined && engine !== undefined && isEntityDormant(engine, id);
+    lost ||= !visible && fault === (pooled ? "lost-pooled" : "lost-sleeper");
+    // "awake-sleeper" and "shown-pooled": it stays on the screen.
+    return lost || (!visible && fault !== (pooled ? "shown-pooled" : "awake-sleeper"));
+  };
+  const pose = fault === "follow" && actor ? useTransform() : undefined;
+  const layer: Layer = { look, image, since: performance.now(), pose, hidden };
   layers.add(layer);
-  getCurrentScope()?.onCleanup(() => layers.delete(layer));
+  // "kept-actor" and "kept-scene": it stays when its owner leaves.
+  if (fault !== (actor ? "kept-actor" : "kept-scene")) {
+    // "all-leave": one that leaves takes every backdrop with it.
+    scope?.onCleanup(() => (fault === "all-leave" ? layers.clear() : layers.delete(layer)));
+  }
   return { set: () => {} };
 }
 

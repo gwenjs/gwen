@@ -605,7 +605,7 @@ Quand le processus graphique du navigateur s'arrête puis repart, chaque canvas 
 Limites :
 
 - Firefox : non prouvé. Il est surveillé comme Chromium, mais aucune perte de son processus graphique n'a pu être provoquée.
-- Une perte pendant que la page est cachée : non prouvé.
+- Une perte pendant que la page est cachée est signalée quand la page est vue de nouveau, mesuré dans Chromium ; non prouvé dans WebKit.
 - WebKit : le témoin est un contexte WebGL. Une page qui a trop de contextes peut le jeter : il est refait une fois, quand un canvas est de nouveau gardé. Jeté encore avant une perte, il ne dit plus rien. De même quand la page ne donne pas de WebGL.
 
 ### `createCanvasBox()`

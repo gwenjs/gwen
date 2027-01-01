@@ -66,6 +66,9 @@ export interface Shot {
   readonly repeat?: "x" | "y" | "both";
 }
 
+/** The camera of the `owner-*` steps: (0, 0) of the world at the centre of the view. */
+const STILL = { x: 0, y: 0, zoom: 1, turn: 0 } as const;
+
 /**
  * The camera of each step: a place, a zoom, and a turn in radians. The place is whole on `map-*`,
  * and off whole device pixels on `gap-*` and `turn-*`. On `turn-*` it is far from the origin of the
@@ -107,6 +110,12 @@ export const STEPS = {
   // The centre of the view on the top left corner of the big map, then on its bottom right one.
   "big-first": { x: -1600, y: -400, zoom: 1, turn: 0 },
   "big-last": { x: 1600, y: 400, zoom: 1, turn: 0 },
+  "owner-left": STILL,
+  "owner-asleep": STILL,
+  "owner-pooled": STILL,
+  "owner-moved": STILL,
+  // The last one: a backdrop of the scene that stays would be on the screen of the steps after it.
+  "owner-scene": STILL,
 } as const satisfies Record<string, Shot>;
 
 export type Step = keyof typeof STEPS;
@@ -126,3 +135,30 @@ export function layerOf(step: Step): {
   if (step.startsWith("map-")) return { grid: GRID, at: AT };
   return { grid: FULL, at: shotOf(step).at ?? AT };
 }
+
+/**
+ * A pixel, in CSS pixels from the centre of the view, and the tile of the sheet it shows: 0 for the
+ * background.
+ */
+export type Spot = readonly [x: number, y: number, tile: number];
+
+/** A map and a scenery of one owner, then the same pixels once they are gone. */
+const OWNED: readonly Spot[] = [
+  [-20, -20, 2],
+  [-20, 52, 1],
+];
+const GONE = OWNED.map(([x, y]): Spot => [x, y, 0]);
+
+/** A map of the page, which stays: a renderer that takes all its backdrops away is seen. */
+const STAYS: Spot = [-20, -188, 3];
+const SHOWN = [...OWNED, STAYS];
+const HIDDEN = [...GONE, STAYS];
+
+/** What each screenshot of an `owner-*` step shows. */
+export const PLAYS: Readonly<Partial<Record<Step, readonly (readonly Spot[])[]>>> = {
+  "owner-left": [SHOWN, HIDDEN],
+  "owner-asleep": [SHOWN, HIDDEN, SHOWN],
+  "owner-pooled": [SHOWN, HIDDEN, SHOWN],
+  "owner-moved": [OWNED, OWNED],
+  "owner-scene": [OWNED, GONE],
+};
