@@ -358,16 +358,17 @@ const SAID_ROUND_FLOOR = [
     [
       "A capsule, a ball and a compound of them do not sink into one either: none of 11,520 runs on flat floors of 5 to 1,500 m, and none of 3,600 runs of a capsule or a ball on floors of 10 to 200 m, flat or tilted by 5 to 44 degrees.",
       "On a floor that is a compound, a convex mesh or a heightfield, a box can sink or fall through, from 5 m of half size.",
-      "On a triangle floor, a hero can rest low: a few millimetres for a box, rarely 0.08 m (seen from 50 m), and up to 5 mm for a capsule or a ball on a flat one.",
-      "On a compound, a convex mesh, a heightfield or a triangle floor of 10 to 200 m, flat or tilted by up to 44 degrees, a capsule and a ball do not sink: none of 14,400 runs.",
-      "On a mesh of two triangles of 100 or 1,000 m, tilted by 5, 20 or 40 degrees, a capsule, a ball and a compound that walk up it sink 5 mm at most, and none that falls from 3 m goes through.",
-      "On triangles of 1,000 m, a walk can very rarely stop the engine, by a panic of the physics library (3 of 7,200 walks, none on triangles of 100 m): cut a large ground into smaller triangles.",
+      "On a triangle floor, a box can rest low: a few millimetres, rarely 0.08 m (seen from 50 m).",
+      "On a compound or a convex mesh floor of 10 to 200 m, flat or tilted by up to 44 degrees, a capsule and a ball do not sink either.",
       "Not tried: a box hero on a floor tilted by more than 5 degrees, and a convex hull hero on a floor other than a box.",
     ],
     [
       "A capsule can still sink into a flat box floor",
       "Not tried: a ball hero",
       "but they do when it is tilted by 30 or 44 degrees",
+      "by a panic of the physics library",
+      "up to 5 mm for a capsule or a ball",
+      "sink 5 mm at most",
     ],
   ],
   [
@@ -376,16 +377,17 @@ const SAID_ROUND_FLOOR = [
     [
       "Une capsule, une boule et un composé des deux ne s'y enfoncent pas non plus : aucun sur 11 520 essais sur des sols plats de 5 à 1500 m, et aucun sur 3600 essais d'une capsule ou d'une boule sur des sols de 10 à 200 m, plats ou inclinés de 5 à 44 degrés.",
       "Sur un sol composé, en maillage convexe ou en carte de hauteurs, une boîte peut s'enfoncer ou passer à travers, à partir de 5 m de demi-taille.",
-      "Sur un sol en triangles, un héros peut reposer trop bas : quelques millimètres pour une boîte, rarement 0.08 m (vu à partir de 50 m), et jusqu'à 5 mm pour une capsule ou une boule sur un sol plat.",
-      "Sur un sol composé, en maillage convexe, en carte de hauteurs ou en triangles de 10 à 200 m, plat ou incliné de 44 degrés au plus, une capsule et une boule ne s'enfoncent pas : aucun sur 14 400 essais.",
-      "Sur un maillage de deux triangles de 100 ou 1000 m, incliné de 5, 20 ou 40 degrés, une capsule, une boule et un composé qui le montent s'enfoncent de 5 mm au plus, et aucun qui tombe de 3 m ne passe à travers.",
-      "Sur des triangles de 1000 m, un déplacement peut très rarement arrêter le moteur, par une panique de la bibliothèque de physique (3 trajets sur 7200, aucun sur des triangles de 100 m) : découpez un grand sol en triangles plus petits.",
+      "Sur un sol en triangles, une boîte peut reposer trop bas : quelques millimètres, rarement 0.08 m (vu à partir de 50 m).",
+      "Sur un sol composé ou en maillage convexe de 10 à 200 m, plat ou incliné de 44 degrés au plus, une capsule et une boule ne s'enfoncent pas non plus.",
       "Non essayés : un héros en boîte sur un sol incliné de plus de 5 degrés, et un héros en enveloppe convexe sur un autre sol qu'une boîte.",
     ],
     [
       "Une capsule peut encore s'enfoncer dans un sol plat en boîte",
       "Non essayés : un héros en boule",
       "mais s'enfoncent quand il est incliné de 30 ou 44 degrés",
+      "par une panique de la bibliothèque de physique",
+      "jusqu'à 5 mm pour une capsule ou une boule",
+      "s'enfoncent de 5 mm au plus",
     ],
   ],
 ] as const;
@@ -428,7 +430,6 @@ const SAID_CLIMB = [
       "The hero rises over several frames",
       "Off a step, a hero can come down by up to 282 mm in one frame at 30 Hz (273 mm before this rule), with a vertical speed of -3 and `snapToGround: 0.2`.",
       "A platform that comes at the hero at 30 Hz can enter it by up to 12.6 mm.",
-      "On a step made of triangles, a very slow hero (0.02 or 0.1 m/s) can fall back for one frame by up to 0.24 m, then climb again.",
     ],
   ],
   [
@@ -445,7 +446,6 @@ const SAID_CLIMB = [
       "Le héros monte sur plusieurs frames",
       "En descendant d'une marche, un héros peut descendre jusqu'à 282 mm en une frame à 30 Hz (273 mm avant cette règle), avec une vitesse verticale de -3 et `snapToGround: 0.2`.",
       "Une plateforme qui vient sur le héros à 30 Hz peut entrer en lui jusqu'à 12.6 mm.",
-      "Sur une marche en triangles, un héros très lent (0.02 ou 0.1 m/s) peut retomber une frame, jusqu'à 0.24 m, puis remonter.",
     ],
   ],
 ] as const;
