@@ -1105,46 +1105,65 @@ const THIN: f32 = 0.1;
 /// Where a wall starts, so that a result does not hang on one place.
 const OFFSETS: [f32; 5] = [0.0, 0.007, 0.014, 0.021, 0.028];
 
-/// What the collider of a wall is: its box, the closed mesh of that box, or one sheet of mesh on
-/// its face toward +x, turned away from it.
+/// What the collider of a wall is: its box, or a mesh. A `Sheet` is the face of the box toward
+/// +x, turned away from it. The others add to it, in the same mesh, faces seen from their backs
+/// there: `Sheets` one more sheet 10 m along +x, `Shell` a room 10 m wide whose floor faces up.
+/// `Level` is the sheet again, with closed walls, a ceiling and a floor around the hero.
 #[derive(Clone, Copy)]
 enum Form {
     Box,
     Mesh,
     Sheet,
+    Sheets,
+    Shell,
+    Level,
 }
 
-/// A closed mesh of each box `(centre, half sizes)`, all in one collider, its faces turned
-/// outward. The two triangles of the face toward +x come first.
-fn mesh_of(boxes: &[(Vector, Vector)]) -> Checked<ColliderBuilder> {
-    // A corner is numbered by its side along x (1), y (2) and z (4).
-    const FACES: [[u32; 4]; 6] = [
-        [1, 3, 7, 5],
-        [0, 4, 6, 2],
-        [0, 1, 5, 4],
-        [2, 6, 7, 3],
-        [0, 2, 3, 1],
-        [4, 5, 7, 6],
-    ];
+/// The faces of a box toward +x, -x, -y, +y, -z and +z, each by its corners, outward. A corner is
+/// numbered by its side along x (1), y (2) and z (4).
+const FACES: [[u32; 4]; 6] = [
+    [1, 3, 7, 5],
+    [0, 4, 6, 2],
+    [0, 1, 5, 4],
+    [2, 6, 7, 3],
+    [0, 2, 3, 1],
+    [4, 5, 7, 6],
+];
+
+/// One face of the box `(centre, half sizes)`: its number in [`FACES`], and whether it is turned
+/// outward.
+type Face = (Vector, Vector, usize, bool);
+
+/// All these faces in one mesh.
+fn faces_of(faces: &[Face]) -> Checked<ColliderBuilder> {
     let (mut points, mut triangles) = (Vec::new(), Vec::new());
-    for (n, &(centre, half)) in (0..).zip(boxes) {
-        for corner in 0..8 {
+    for (first, &(centre, half, face, outward)) in (0..).step_by(4).zip(faces) {
+        for corner in FACES[face] {
             let side = |bit| if corner & bit == 0 { -1.0 } else { 1.0 };
             let at = centre + half * Vector::new(side(1), side(2), side(4));
             points.extend(at.to_array());
         }
-        for [a, b, c, d] in FACES {
-            triangles.extend([a, b, c, a, c, d].map(|i| 8 * n + i));
-        }
+        let turned = if outward {
+            [0, 1, 2, 0, 2, 3]
+        } else {
+            [0, 2, 1, 0, 3, 2]
+        };
+        triangles.extend(turned.map(|i| first + i));
     }
     trimesh_builder(&points, &triangles)
 }
 
-/// The face toward +x of a box of half sizes `half` centred on `centre`, turned to -x.
-fn sheet(centre: Vector, half: Vector) -> Checked<ColliderBuilder> {
-    let at = |y: f32, z: f32| (centre + half * Vector::new(1.0, y, z)).to_array();
-    let points = [at(-1.0, -1.0), at(1.0, -1.0), at(1.0, 1.0), at(-1.0, 1.0)].concat();
-    trimesh_builder(&points, &[0, 2, 1, 0, 3, 2])
+/// The faces of each box `(centre, half sizes)`, turned outward.
+fn closed(boxes: &[(Vector, Vector)]) -> Vec<Face> {
+    let faces = boxes
+        .iter()
+        .flat_map(|&(centre, half)| [0, 1, 2, 3, 4, 5].map(|face| (centre, half, face, true)));
+    faces.collect()
+}
+
+/// A closed mesh of each box, all in one collider.
+fn mesh_of(boxes: &[(Vector, Vector)]) -> Checked<ColliderBuilder> {
+    faces_of(&closed(boxes))
 }
 
 /// A wall 2 m high, on the body of `entity`.
@@ -1223,7 +1242,30 @@ impl Room {
             let shape = match wall.form {
                 Form::Box => ColliderBuilder::cuboid(half.x, half.y, half.z),
                 Form::Mesh => mesh_of(&[(Vector::ZERO, half)])?,
-                Form::Sheet => sheet(Vector::ZERO, half)?,
+                Form::Sheet => faces_of(&[(Vector::ZERO, half, 0, false)])?,
+                Form::Sheets => faces_of(&[
+                    (Vector::ZERO, half, 0, false),
+                    (Vector::X * 10.0, half, 0, true),
+                ])?,
+                Form::Shell => {
+                    let room = Vector::new(5.0, half.y, half.z);
+                    let centre = Vector::X * (half.x + room.x);
+                    let faces = [0, 1, 2, 3, 4, 5].map(|face| (centre, room, face, face != 2));
+                    faces_of(&faces)?
+                }
+                Form::Level => {
+                    let (far, side) = (Vector::X * 10.0, Vector::new(5.0, half.y, 0.1));
+                    let slab = |height: f32| Vector::new(5.0, height, half.z);
+                    let mut faces = closed(&[
+                        (far, half),
+                        (Vector::new(5.0, 0.0, half.z), side),
+                        (Vector::new(5.0, 0.0, -half.z), side),
+                        (Vector::new(5.0, 3.0, 0.0), slab(0.1)),
+                        (Vector::new(5.0, -1.5, 0.0), slab(0.5)),
+                    ]);
+                    faces.push((Vector::ZERO, half, 0, false));
+                    faces_of(&faces)?
+                }
             };
             attach(&mut world, wall.entity, shape.translation(offset));
         }
@@ -2518,7 +2560,7 @@ fn a_hero_pushed_out_of_a_mesh_wall_stops_at_the_next_one_of_that_mesh() -> Chec
     Ok(())
 }
 
-/// A closed mesh and a sheet hold a still hero as a box does.
+/// A closed mesh, a sheet and a level of one mesh hold a still hero as a box does.
 #[test]
 fn a_door_never_pushes_a_still_hero_through_a_thin_mesh_wall() -> Checked {
     let stand = Stand {
@@ -2527,9 +2569,49 @@ fn a_door_never_pushes_a_still_hero_through_a_thin_mesh_wall() -> Checked {
         walk: 0.0,
     };
     let mut seen = Vec::new();
-    for form in [Form::Mesh, Form::Sheet] {
+    for form in [Form::Mesh, Form::Sheet, Form::Level] {
+        seen.push(ends_behind(&capsule(), 0.0, (FIXED, form), stand)?);
+    }
+    assert_eq!(seen, [(0, 640); 3]);
+    Ok(())
+}
+
+/// No volume holds a hero between the faces of an open mesh, even if each shows them its back.
+#[test]
+fn a_door_never_pushes_a_still_hero_through_an_open_mesh_seen_from_behind() -> Checked {
+    let stand = Stand {
+        carried: false,
+        gravity: false,
+        walk: 0.0,
+    };
+    let mut seen = Vec::new();
+    for form in [Form::Sheets, Form::Shell] {
         seen.push(ends_behind(&capsule(), 0.0, (FIXED, form), stand)?);
     }
     assert_eq!(seen, [(0, 640); 2]);
+    Ok(())
+}
+
+/// The bottom of the wall lies on the floor, which faces up: a rounding may put the floor first.
+#[test]
+fn a_hero_in_a_mesh_wall_on_the_floor_of_its_mesh_is_pushed_out() -> Checked {
+    for dir in DIRS {
+        let mut world = floored();
+        let middle = -0.05 * dir;
+        let wall = (Vector::new(middle, 1.0, 0.0), Vector::new(0.1, 1.0, 5.0));
+        // Its top is 0.02 mm above the bottom of the wall.
+        let ground = (
+            Vector::new(0.0, -0.499_98, 0.0),
+            Vector::new(20.0, 0.5, 20.0),
+        );
+        let mut faces = closed(&[wall]);
+        // Its top alone.
+        faces.push((ground.0, ground.1, 3, true));
+        solid(&mut world, faces_of(&faces)?);
+        hero(&mut world, 0.0, REST)?;
+        run(&mut world, 0.0, 0.0, 21)?;
+        let seen = pos(&world, 0);
+        holds((seen.x - middle).abs() > 0.4, seen);
+    }
     Ok(())
 }
