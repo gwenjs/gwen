@@ -40,10 +40,11 @@ pub(super) fn write_back(
 impl Physics3DLink {
     /// Puts the body of `slot` at a world position, its rotation and velocities kept, then its
     /// node there too, with no interpolation for that node and its subtree. `false`, with
-    /// nothing written: the slot has no body.
+    /// nothing written: the slot has no body. `drop_face` drops the turn a hero waits for: the
+    /// game teleports it, while a build or a reuse only places it.
     pub(crate) fn teleport_body(
         &mut self,
-        slot: u32,
+        (slot, drop_face): (u32, bool),
         position: Vec3,
         nodes: &mut TransformSystem3D,
         entities: &EntityManager,
@@ -55,6 +56,9 @@ impl Physics3DLink {
         };
         let Vec3 { x, y, z } = position;
         world.set_body_state(slot, x, y, z, qx, qy, qz, qw, vx, vy, vz, ax, ay, az);
+        if drop_face {
+            world.forget_face(slot);
+        }
         let entity = EntityId::from_parts(slot, generation(entities, slot));
         let turn = Quat::new(qx, qy, qz, qw);
         if !nodes.follow_root(entity, position, turn) {

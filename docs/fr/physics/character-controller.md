@@ -90,6 +90,18 @@ Un nombre non fini, ou au-delà de ±1e7, lève `PHYSICS2D:INVALID_POSITION` ou 
 
 En 3D, le nœud de `useTransform3D()` et ses enfants y sont aussitôt. Sous un parent d'échelle 0, le nœud garde sa pose locale.
 
+## Tourner le héros
+
+En 3D seulement, `hero.face(x, z)` tourne un héros 3D autour de Y, pour que son avant, +Z, regarde vers `(x, z)`. C'est une direction du monde de n'importe quelle longueur, avec un parent aussi. Le tangage et le roulis passent à 0. La rotation n'est pas progressive.
+
+Son nœud et ses colliders sont tournés après le pas physique suivant, et le restent. `face` et `move` marchent dans n'importe quel ordre dans une frame. `(0, 0)` garde la dernière direction.
+
+Une rotation qui ne passe pas attend, à côté d'un mur par exemple : le héros garde son angle tant que son collider tourné chevauche un solide statique ou cinématique qu'il ne chevauche pas déjà. Les capteurs, les corps dynamiques et les groupes exclus ne retiennent aucune rotation. Une rotation ne déplace jamais le héros.
+
+Seul le collider que `move()` balaie est vérifié. Une partie séparée du corps, avec un vide entre les deux, peut se retrouver derrière un mur mince : rien ne se chevauche en chemin.
+
+Un `teleport`, un retour au pool et un acteur endormi abandonnent une rotation en attente. Un héros désactivé ou rendu au pool ne fait rien. Un nombre non fini lève `PHYSICS3D:INVALID_QUERY`, et rien ne change.
+
 ## Pentes, marches, plateformes, poussée en 3D
 
 - Une pente jusqu'à `slopeLimit` se monte et se descend. Une pente plus raide arrête le personnage, et `grounded` y vaut `false`. Une marche jusqu'à `stepHeight` est franchie.
@@ -259,4 +271,4 @@ La garde du pool, l'ordre et le héros immobile sont dans [Rencontrer d'autres c
 
 ## Ce qu'il ne fait pas
 
-Ni gravité, ni saut, ni entrées : la vitesse est la vôtre. Il ne fait pas tourner l'acteur. En 3D, il n'a pas de plateformes à sens unique.
+Ni gravité, ni saut, ni entrées : la vitesse est la vôtre. En 2D, il ne fait pas tourner l'acteur. En 3D, il n'a pas de plateformes à sens unique.

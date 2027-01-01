@@ -98,6 +98,7 @@ impl Engine {
     /// Put a 3D body at a world position, and the node of the entity there too, under a parent
     /// as well. Rotation and velocities are kept. The next history commit does not interpolate
     /// that node or its subtree. A parent with no finite inverse keeps the local pose.
+    /// `drop_face` drops the turn a hero waits for: a game teleport does, a placement does not.
     ///
     /// Returns `Ok(true)` once the body is moved.
     ///
@@ -110,10 +111,11 @@ impl Engine {
         x: f32,
         y: f32,
         z: f32,
+        drop_face: bool,
     ) -> Result<bool, Physics3DError> {
         let core = &mut self.core;
         let moved = self.physics3d.teleport_body(
-            entity_index,
+            (entity_index, drop_face),
             Vec3::new(x, y, z),
             &mut core.transform3d_system,
             &core.entity_manager,

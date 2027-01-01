@@ -126,7 +126,8 @@ impl PhysicsWorld3D {
     ///
     /// A freeze disables an enabled body and keeps its velocity. It drops the forces and
     /// torques no step has used yet. A body the step guard
-    /// disabled is not recorded, so the wake leaves it disabled. The wake enables only a
+    /// disabled is not recorded, so the wake leaves it disabled. A freeze drops the turn a hero
+    /// waits for. The wake enables only a
     /// body this call froze, then wakes it with its velocity.
     pub fn set_body_dormant(&mut self, entity_index: u32, dormant: bool) {
         let Some(&handle) = self.entity_handles.get(&entity_index) else {
@@ -142,6 +143,7 @@ impl PhysicsWorld3D {
                 body.set_enabled(false);
                 self.dormant_slots.insert(entity_index);
             }
+            self.forget_face(entity_index);
         } else if self.dormant_slots.remove(&entity_index) {
             body.set_enabled(true);
             body.wake_up(true);

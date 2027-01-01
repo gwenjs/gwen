@@ -90,6 +90,18 @@ A number that is not finite, or past ±1e7, throws `PHYSICS2D:INVALID_POSITION` 
 
 In 3D the node of `useTransform3D()` and its children are there at once. Under a parent with a scale of 0, the node keeps its local pose.
 
+## Turn the hero
+
+In 3D only, `hero.face(x, z)` turns a 3D hero around Y, so that its front, +Z, looks along `(x, z)`. It is a world direction of any length, under a parent too. Pitch and roll go to 0. The turn is not smooth.
+
+Its node and its colliders are turned after the next physics step, and stay so. `face` and `move` work in any order in a frame. `(0, 0)` keeps the last direction.
+
+A turn that does not fit waits, beside a wall for one: the hero keeps its angle until its turned collider overlaps no static or kinematic solid that it does not overlap already. Sensors, dynamic bodies and excluded groups hold no turn. A turn never moves the hero.
+
+Only the collider that `move()` sweeps is checked. A part apart from the body, with a gap between them, can land behind a thin wall: nothing overlaps on the way.
+
+A `teleport`, a pool release and a dormant actor drop a turn that waits. A disabled or released hero does nothing. A number that is not finite throws `PHYSICS3D:INVALID_QUERY`, and nothing changes.
+
 ## Slopes, steps, platforms, pushing in 3D
 
 - A slope up to `slopeLimit` is walked up and down. A steeper one stops the character, and `grounded` is `false` on it. A step up to `stepHeight` is climbed.
@@ -259,4 +271,4 @@ The pool guard, the order and a still hero are in [Meet other bodies](#meet-othe
 
 ## What it does not do
 
-No gravity, no jump and no input: the velocity is yours. It does not turn the actor. In 3D it has no one-way platforms.
+No gravity, no jump and no input: the velocity is yours. In 2D it does not turn the actor. In 3D it has no one-way platforms.
