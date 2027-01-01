@@ -74,8 +74,13 @@ async function repair(image: HTMLImageElement, target: URL, url: string): Promis
       : "its root cannot be read";
     throw new GwenError(
       RendererErrorCodes.IMAGE_LOAD_FAILED,
-      `The picture "${url}" cannot be loaded: it is an SVG and ${why}. Write \`width\` and \`height\` in its root, not 300 wide nor 150 tall, or allow the file in \`connect-src\` and \`data:\` in \`img-src\`.`,
-      { cause },
+      `The picture "${url}" cannot be loaded: it is an SVG and ${why}.`,
+      {
+        cause,
+        hint: __GWEN_DEV__
+          ? "Write `width` and `height` in the root of the SVG, not 300 wide nor 150 tall. Else allow the file in `connect-src` and `data:` in `img-src`."
+          : undefined,
+      },
     );
   }
 }
