@@ -99,6 +99,7 @@ export { indexedDbStorage } from "./indexed-db-storage.js";
 
 // ── What a renderer of pixels needs ──────────────────────────────────────────
 export { forgetPicture, pictureOf, type Picture } from "./picture-of.js";
+export { isSvgPicture } from "./svg-size.js";
 export { getPictureName } from "./picture-name.js";
 export { checkHexColor } from "./check-hex-color.js";
 export { createCanvasBox, type CanvasBox } from "./canvas-box.js";

@@ -17,6 +17,7 @@ const ALLOW: Readonly<Record<string, string>> = {
   forgetPicture: "takes the engine as its first argument, not a composable",
   getPictureName: "a short name of a picture url, for a message, not a composable",
   indexedDbStorage: "SaveStorage factory, named after the store it keeps texts in",
+  isSvgPicture: "a question on a loaded picture, not a composable",
   pictureOf: "takes the engine as its first argument, not a composable",
   StaticSizeProvider: "size provider factory, named after the provider",
   readCameraPose: "takes the engine as its first argument, not a composable",

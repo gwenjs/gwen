@@ -824,6 +824,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "getPictureName",
     "getTileGridFault",
     "indexedDbStorage",
+    "isSvgPicture",
     "pictureOf",
     "readCameraPose",
     "screenToRay",
