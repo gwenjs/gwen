@@ -206,6 +206,7 @@ describe("gwen:features — why a package keeps the doubt", { timeout: 60_000 },
     const oneFile = [LEVEL, { ...LEVEL, from: "my-kit/index.js" }];
     const index = `import { defineLevel as again } from "my-kit/index.js";\nexport const B = again("B", {});\n`;
     const tied: Record<string, Case> = {
+      onePath: {},
       byName: { kit: split(), definers: two },
       deepOnly: { kit: split(), main: callDeep(), definers: two },
       bothPaths: { kit: split(), main: both, definers: two },
@@ -245,7 +246,16 @@ describe("gwen:features — why a package keeps the doubt", { timeout: 60_000 },
       "level.js": fn(),
     };
     const oneFrom = `${CORE}const make = (name, level) => defineScene(name, () => 1, level);\nexport { make as defineLevel, make as defineBoss };\n`;
+    const helper = {
+      "index.js": `import { helper } from "./helper.js";\nexport const defineLevel = (name, level) => helper(name, level);\n`,
+      "helper.js": `${CORE}export const helper = (name, level) => defineScene(name, () => 1, level);\n`,
+    };
+    // A game file that gives the function again, from its path.
+    game.write("mid.js", `export { defineLevel } from "my-kit";\n`);
+    const throughGame = `import { defineLevel } from "./mid.js";\nexport const A = defineLevel("A", globalThis.o);\n`;
     const kept: Record<string, Case> = {
+      helperOfAnotherModule: { kit: helper },
+      givenAgainByTheGame: { main: throughGame },
       outerPathWithNoDefiner: {
         kit: through,
         definers: [{ ...LEVEL, from: "my-kit/mid.js" }, DEEP],
@@ -264,30 +274,12 @@ describe("gwen:features — why a package keeps the doubt", { timeout: 60_000 },
     expect(still).toEqual(Object.fromEntries(Object.keys(kept).map((name) => [name, ALL])));
   });
 
-  it("an escaped eval beside the function keeps the doubt", async () => {
-    // `\u0065val` is a direct `eval`: it can call the function with anything.
-    const main = `${call()}\\u0065val(globalThis.text);\n`;
-    expect(onOf(await built({}))).toEqual([]);
-    expect(onOf(await built({ main }))).toEqual(ALL);
-  });
-
-  it("a helper of another module keeps its doubt", async () => {
-    const kit = {
-      "index.js": `import { helper } from "./helper.js";\nexport const defineLevel = (name, level) => helper(name, level);\n`,
-      "helper.js": `${CORE}export const helper = (name, level) => defineScene(name, () => 1, level);\n`,
-    };
-    expect(onOf(await built({}))).toEqual([]);
-    expect(onOf(await built({ kit }))).toEqual(ALL);
-  });
-
-  it("a game file that gives the function again from its path keeps the doubt", async () => {
-    game.write("mid.js", `export { defineLevel } from "my-kit";\n`);
-    const main = `import { defineLevel } from "./mid.js";\nexport const A = defineLevel("A", globalThis.o);\n`;
-    expect(onOf(await built({}))).toEqual([]);
-    expect(onOf(await built({ main }))).toEqual(ALL);
-  });
-
   it("only the modules on the way are walked", async () => {
+    // `\u0065val` is a direct `eval`: it can call the function with anything.
+    expect(onOf(await built({}))).toEqual([]);
+    const main = `${call()}\\u0065val(globalThis.text);\n`;
+    expect(onOf(await built({ main }))).toEqual(ALL);
+
     game.write("main.js", `${call()}import { held } from "my-kit";\nglobalThis.held = held;\n`);
     game.pkg("my-kit", {
       "index.js": `import "./text.js";\nimport "./escape.js";\nimport "./plain.js";\nexport * from "./mid.js";\nexport { held } from "./held.js";\n`,
