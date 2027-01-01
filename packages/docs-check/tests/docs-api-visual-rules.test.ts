@@ -506,6 +506,75 @@ describe("docs #gwen/visual rules", () => {
     ).toEqual([]);
   });
 
+  it("isSvgPicture is on the renderer-core pages", () => {
+    const en = read("docs/api/renderer-core.md");
+    const fr = read("docs/fr/api/renderer-core.md");
+    const inCode = docComments(read("packages/renderer-core/src/svg-size.ts"));
+    /** The text under the heading of `isSvgPicture`, on one line. */
+    const own = (page: string): string => {
+      const [, after = ""] = page.split(/\n##+ `isSvgPicture\(image\)`\n/);
+      return flat(after.split(/\n##+ /)[0] ?? "");
+    };
+    const points: readonly Point[] = [
+      {
+        comment: true,
+        en: "`true`: an address that ends in `.svg`, in any case, before `?` or `#`, and a `data:image/svg+xml` url.",
+        fr: "`true` : une adresse qui finit par `.svg`, quelle que soit la casse, avant `?` ou `#`, et une url `data:image/svg+xml`.",
+      },
+      {
+        comment: true,
+        en: "`true` too for an address with no extension whose file the browser says is `image/svg+xml`, in its `performance` entries.",
+        fr: "`true` aussi pour une adresse sans extension dont le navigateur dit, dans ses entrées `performance`, que le fichier est `image/svg+xml`.",
+      },
+      {
+        comment: true,
+        en: "`false`: a bitmap address, another `data:` url, a `blob:` url even of an SVG, and a file whose kind the browser does not say or says to be another one.",
+        fr: "`false` : une adresse de bitmap, une autre url `data:`, une url `blob:` même d'un SVG, et un fichier dont le navigateur ne dit pas le type ou en dit un autre.",
+      },
+      {
+        comment: true,
+        en: "Safari never gives the `contentType` of a file: there, an address with no extension gives `false`.",
+        fr: "Safari ne donne jamais le `contentType` d'un fichier : là, une adresse sans extension donne `false`.",
+      },
+      {
+        comment: true,
+        en: "Ask it once the picture is loaded.",
+        fr: "Appelez-la une fois l'image chargée.",
+      },
+      {
+        comment: true,
+        en: "It keeps nothing: a caller that asks at each frame keeps the answer.",
+        fr: "Elle ne garde rien : qui l'appelle à chaque frame garde la réponse.",
+      },
+      {
+        comment: true,
+        en: "It reads the `src` of the image: after `pictureOf` has given an SVG a size, that is a `data:` url.",
+        fr: "Elle lit le `src` de l'image : après que `pictureOf` a donné une taille à un SVG, c'est une url `data:`.",
+      },
+      {
+        comment: true,
+        en: "After 250 files (the default of `performance`), the browser may no longer say the kind of a new one.",
+        fr: "Après 250 fichiers (le défaut de `performance`), le navigateur peut ne plus dire le type d'un nouveau.",
+      },
+    ];
+    expect(
+      absent([
+        {
+          place: "README",
+          text: read("packages/renderer-core/README.md"),
+          words: "| `isSvgPicture`",
+        },
+        { place: "EN page", text: own(en), words: "```ts check" },
+        { place: "FR page", text: own(fr), words: "```ts check" },
+        ...points.flatMap((point) => [
+          { place: "EN page", text: own(en), words: point.en },
+          { place: "FR page", text: own(fr), words: point.fr },
+          ...(point.comment ? [{ place: "svg-size.ts", text: inCode, words: point.en }] : []),
+        ]),
+      ]),
+    ).toEqual([]);
+  });
+
   it("pictures and colours pages", () => {
     const enCore = flat(read("docs/api/renderer-core.md"));
     const frCore = flat(read("docs/fr/api/renderer-core.md"));

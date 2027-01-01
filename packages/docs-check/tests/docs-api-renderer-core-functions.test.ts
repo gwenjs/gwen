@@ -7,7 +7,7 @@ import { checkFences } from "../src/snippets.js";
 const EN_FILE = "docs/api/renderer-core.md";
 const FR_FILE = "docs/fr/api/renderer-core.md";
 const FILES = [EN_FILE, FR_FILE];
-const FENCES_PER_PAGE = 42;
+const FENCES_PER_PAGE = 43;
 const PAGES = guardedPagesOnDisk().filter((page) => FILES.includes(page.file));
 /** The direction of the world y in each projection, as each page says it. */
 const Y_DIRECTION: Record<string, string> = {
@@ -126,7 +126,7 @@ describe("guarded renderer-core pages", () => {
     expect(collectGuarded(PAGES).problems).toEqual([]);
   });
 
-  it("the renderer-core pages hold 42 check fences with equal EN and FR sequences", () => {
+  it("the renderer-core pages hold 43 check fences with equal EN and FR sequences", () => {
     const tags = (file: string): (Fence["tag"] | undefined)[] =>
       fencesOf(PAGES, file).map((fence) => fence.tag);
     for (const file of FILES) {
@@ -143,7 +143,7 @@ describe("guarded renderer-core pages", () => {
     expect(collectGuarded(PAGES).problems).toEqual([]);
   });
 
-  it("the 42 guarded renderer-core fences compile", () => {
+  it("the 43 guarded renderer-core fences compile", () => {
     for (const file of FILES) {
       expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
       expect(failuresOf(PAGES, file)).toEqual([]);

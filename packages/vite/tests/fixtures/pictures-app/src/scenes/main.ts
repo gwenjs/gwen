@@ -30,6 +30,7 @@ export const Main = defineScene("main", () => {
       ask: (url, key = url) => renderer.pictureOf(engine, { kind: "image", key, url }),
       pictureOf: renderer.pictureOf,
       forgetPicture: renderer.forgetPicture,
+      isSvgPicture: renderer.isSvgPicture,
       askInSetup: async (url) => {
         let asked: renderer.Picture | undefined;
         await engine.use({
