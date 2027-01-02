@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, type Browser } from "@playwright/test";
+import { expect, webkit, type Browser } from "@playwright/test";
 import type { Finding } from "./drawing-support";
 import { openApp, type App } from "./support";
 
@@ -93,5 +93,18 @@ export async function check(browser: Browser, run: Run = {}): Promise<readonly F
     return await checkBackdrop(page, { density });
   } finally {
     await context.close();
+  }
+}
+
+/** The messages of the findings, one line each. */
+export const said = async (browser: Browser, run: Run): Promise<string> =>
+  (await check(browser, run)).map(({ message }) => message).join("\n");
+
+export async function inWebkit(body: (browser: Browser) => Promise<void>): Promise<void> {
+  const browser = await webkit.launch();
+  try {
+    await body(browser);
+  } finally {
+    await browser.close();
   }
 }
