@@ -88,7 +88,7 @@ Le serveur envoie cinq codes. La page lève les six autres. `gwen()` envoie les 
 | [`VITE:HMR_PLUGIN_SWAP_FAILED`](/fr/api/errors#vite-hmr-plugin-swap-failed) | Page. Un plugin qui requiert le plugin échangé n'a pas pu être installé de nouveau (`packages/core/src/hmr/hot-replace-plugin.ts:152`, `packages/vite/src/hmr/runtime.ts:156`). |
 | [`VITE:HMR_ENGINE_NOT_RUNNING`](/fr/api/errors#vite-hmr-engine-not-running) | Page. Le moteur ne tourne pas (`packages/vite/src/hmr/runtime.ts:318`). |
 
-Vite peut aussi recharger la page de lui-même, sans code, à la suppression d'un fichier que rien n'importe. Un fichier que la page a déjà lâché (renommé, ou supprimé après l'enregistrement de celui qui l'importait) ne la recharge pas quand il est supprimé. Un fichier que seul un fichier lâché importait le peut encore, tout comme deux fichiers lâchés qui s'importent l'un l'autre.
+Vite peut aussi recharger la page de lui-même, sans code, à la suppression d'un fichier que rien n'importe. Un fichier que la page a déjà lâché (renommé, ou supprimé après la sauvegarde de celui qui l'importait) ne la recharge pas quand il est supprimé. Un fichier que seul un fichier lâché importait le peut encore, tout comme deux fichiers lâchés qui s'importent l'un l'autre.
 
 En dev, GWEN pose `import.meta.hot.prune` dans un fichier qui appelle `defineActor`, sauf si son dossier a `hmr: false` : un callback `prune` que vous y posez est donc remplacé (Vite en garde un par module) ; `onDestroy` et `onCleanup` ne le remplacent pas, car ils s'exécutent quand une instance est détruite et non quand une sauvegarde abandonne le fichier.
 
