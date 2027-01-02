@@ -2,30 +2,15 @@
  * @file A file the dev server read, saved before its watcher holds it, is told once (#2309): a real
  * dev server, the public `gwen()`, real saves. Needs `pnpm build:ts`. A held `stat` makes the hole.
  */
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  symlinkSync,
-  utimesSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, renameSync, rmSync, utimesSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { gwen } from "@gwenjs/vite";
 import { createServer, type Plugin, type ServerOptions, type ViteDevServer } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { game, pause, roots, version, write } from "./early-save-game.js";
 
 /** The disk the watcher of vite reads: loaded before vite. */
 const disk = await vi.hoisted(() => import("./first-scan-disk.js"));
-
-/** The `@gwenjs` packages this suite depends on. */
-const LINKED = fileURLToPath(new URL("../node_modules/@gwenjs", import.meta.url));
 
 /** A watcher that reads the disk as on Linux, on every system: no fsevents, no polling. */
 const NODE_FS = { useFsEvents: false, usePolling: false };
@@ -33,7 +18,6 @@ const NODE_FS = { useFsEvents: false, usePolling: false };
 /** A file that no list of GWEN follows: the control of the tests that expect silence. */
 const CONTROL = "src/control.ts";
 
-const roots: string[] = [];
 const servers: ViteDevServer[] = [];
 const restores: Array<() => void> = [];
 afterEach(async () => {
@@ -42,30 +26,6 @@ afterEach(async () => {
   disk.release();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
-
-const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-function write(root: string, file: string, text: string): void {
-  mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-  writeFileSync(path.join(root, file), text);
-}
-
-const version = (name: string): string => `export const value = "${name}";\n`;
-
-/** A game folder with the `@gwenjs` packages and `files`, each with the text of `v1`. */
-function game(files: readonly string[], config = "modules: []"): string {
-  const root = path.join(realpathSync(mkdtempSync(path.join(tmpdir(), "gwen-early-"))), "game");
-  roots.push(path.dirname(root));
-  write(root, "package.json", JSON.stringify({ name: "early-game", type: "module" }));
-  write(root, "gwen.config.ts", `export default { ${config} };\n`);
-  for (const name of readdirSync(LINKED)) {
-    const at = path.join(root, "node_modules", "@gwenjs", name);
-    mkdirSync(path.dirname(at), { recursive: true });
-    symlinkSync(realpathSync(path.join(LINKED, name)), at, "dir");
-  }
-  for (const file of files) write(root, file, version("v1"));
-  return root;
-}
 
 /** The watcher gets no `stat` of `src` nor of what leads to it, until `disk.release`. */
 function holdSource(root: string): void {
