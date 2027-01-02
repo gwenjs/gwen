@@ -469,14 +469,15 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           adjusted[4] = cam.rotY[row] ?? 0;
           adjusted[5] = cam.rotZ[row] ?? 0;
           adjust(id, viewportId, adjusted, played);
-          // The place is for this pass: it is not written to `Camera`. The rotation is kept.
+          // The place is for this pass: it is not written to `Camera`. The rotation is kept, but by a
+          // read, which writes nothing.
           x = adjusted[0] ?? 0;
           y = adjusted[1] ?? 0;
           z = adjusted[2] ?? 0;
           cam = chunk.get(Camera); // an adjuster can `locate`, which detaches `cam`
-          cam.rotX[row] = adjusted[3] ?? 0;
-          cam.rotY[row] = adjusted[4] ?? 0;
-          cam.rotZ[row] = adjusted[5] ?? 0;
+          if (inStep === undefined) cam.rotX[row] = adjusted[3] ?? 0;
+          if (inStep === undefined) cam.rotY[row] = adjusted[4] ?? 0;
+          if (inStep === undefined) cam.rotZ[row] = adjusted[5] ?? 0;
         }
 
         // ── Step 3: shake offset ───────────────────────────────────────────────
@@ -511,9 +512,10 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
         cam = chunk.get(Camera);
         const orthographic = uncheckedAt(cam.projectionType, row) === 0;
-        let rotX = cam.rotX[row] ?? 0;
-        let rotY = cam.rotY[row] ?? 0;
-        let rotZ = cam.rotZ[row] ?? 0;
+        // With an adjuster, its angles as `Camera` keeps them (32-bit floats): a read wrote none.
+        let rotX = adjust === undefined ? (cam.rotX[row] ?? 0) : Math.fround(adjusted[3] ?? 0);
+        let rotY = adjust === undefined ? (cam.rotY[row] ?? 0) : Math.fround(adjusted[4] ?? 0);
+        let rotZ = adjust === undefined ? (cam.rotZ[row] ?? 0) : Math.fround(adjusted[5] ?? 0);
         if (orthographic) shaken.fill(0, 2, 4); // no pitch, no yaw
         const shakeX = shaken[0] ?? 0;
         const shakeY = shaken[1] ?? 0;
