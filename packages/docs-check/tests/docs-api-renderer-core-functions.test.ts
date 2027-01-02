@@ -26,16 +26,14 @@ const WORLD_LIMITS: Record<string, string[]> = {
   [EN_FILE]: [
     "On a camera turned about x or y, the point is on the plane of the camera and `z` is not " +
       "its `z`: use `screenToRay`.",
-    "In the first step of the game none is known, and the call throws. After `replace`, in the " +
-      "first step of a scene that brings its camera, it still reads the camera of the scene that " +
-      "left.",
+    "Outside a render, the camera of a scene answers from its first `onUpdate`. A camera made " +
+      "since the last step counts. One that is destroyed, asleep or inactive does not.",
   ],
   [FR_FILE]: [
     "Sur une caméra tournée autour de x ou y, le point est sur le plan de la caméra et `z` " +
       "n'est pas son `z` : utilisez `screenToRay`.",
-    "Au premier pas du jeu, aucune n'est connue et l'appel lève une erreur. Après `replace`, " +
-      "au premier pas d'une scène qui apporte sa caméra, il lit encore la caméra de la scène " +
-      "quittée.",
+    "Hors d'un rendu, la caméra d'une scène répond dès son premier `onUpdate`. Une caméra créée " +
+      "depuis le dernier pas compte. Une caméra détruite, endormie ou inactive ne compte pas.",
   ],
 };
 
