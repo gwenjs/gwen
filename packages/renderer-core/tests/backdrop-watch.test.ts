@@ -275,14 +275,8 @@ it("asked while drawing", () => {
   const asks = (): number => browser.witnesses().length;
   const { paint, painter } = open();
   const sky = backdrop(painter.copiesOf(skyPicture(10), "both"));
-  let more: Backdrop["cells"];
-  painters.push({
-    painter,
-    free: () => {
-      sky.cells?.free();
-      more?.free();
-    },
-  });
+  const held = [sky.cells];
+  painters.push({ painter, free: () => held.forEach((cells) => cells?.free()) });
   expect(asks()).toBe(1);
   // No new canvas: the picture alone asks.
   paint({}, sky);
@@ -301,7 +295,7 @@ it("asked while drawing", () => {
   expect(asks()).toBe(3);
   // A new canvas that is kept asks too.
   time.now += 2000;
-  more = painter.copiesOf(skyPicture(10), "x");
+  held.push(painter.copiesOf(skyPicture(10), "x"));
   expect(asks()).toBe(4);
 });
 
