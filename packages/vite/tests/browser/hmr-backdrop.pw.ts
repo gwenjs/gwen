@@ -83,6 +83,20 @@ test("renderer errors are findings", async ({ browser }) => {
   expect(await check(browser, { fault: "warns", only })).toEqual([]);
 });
 
+test("cleanup errors are findings", async ({ browser }) => {
+  const only = ["big"];
+  for (const [fault, error] of [
+    ["throw-cleanup", thrown("boom at cleanup.")],
+    ["tells-cleanup", "told at cleanup"],
+  ] as const) {
+    // The step that leaves has its error, also the last one played.
+    expect(await messages(browser, { fault, only }), fault).toEqual([
+      gives("big-first", error),
+      gives("big-last", error),
+    ]);
+  }
+});
+
 test("development page", async ({ browser }) => {
   test.setTimeout(180_000);
   const one = [

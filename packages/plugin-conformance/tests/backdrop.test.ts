@@ -409,13 +409,31 @@ it("backdrop page error with no message", () =>
       throw new Error();
     });
     await shown(game, "order-style").catch(() => false);
-    expect(game.error()).toBe("Error");
+    expect(game.error()).toEqual(["order-style Error"]);
     // The next step: what the renderer throws later, then an event that says nothing.
     await shown(game, "big-first");
     game.tell("", new TypeError());
-    expect(game.error()).toBe("TypeError");
     game.tell("");
-    expect(game.error()).toBe("an error with no message");
+    expect(game.error()).toEqual(["big-first TypeError", "big-first an error with no message"]);
+  }));
+
+it("backdrop page error of the step before", () =>
+  onBackdropPage(async (game) => {
+    await shown(game, "big-first");
+    game.error();
+    // After the read of the step, and before the next one is asked.
+    game.tell("late");
+    game.onLeave(() => {
+      throw new Error("cleanup");
+    });
+    // The step that leaves has the error, and the next one is still made.
+    expect(await shown(game, "big-last").catch(() => "rejected")).toBe(true);
+    game.tell("own");
+    expect(game.error()).toEqual(["big-first late", "big-first cleanup", "big-last own"]);
+    expect(game.live()).toHaveLength(1);
+    // After the last step, nobody asks for another one.
+    expect(game.error(true)).toEqual(["big-last cleanup"]);
+    expect(game.live()).toEqual([]);
   }));
 
 it("backdrop page wrong maps", () =>
