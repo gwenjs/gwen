@@ -65,6 +65,7 @@ const REAL_CLOCK =
  * production build keeps whole. Only the dev branches that log the warnings read them.
  */
 const CameraSystemErrorCodes = {
+  NO_ACTIVE_CAMERA: "CAMERA:NO_ACTIVE_CAMERA",
   BOUNDS_NO_VIEW_SIZE: "CAMERA:BOUNDS_NO_VIEW_SIZE",
 } as const;
 
@@ -144,6 +145,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
   // per-viewport tracking for semantic hook emission
   const activeEntityPerViewport = new Map<string, EntityId>(); // viewportId → entityId
+  // The viewports that already warned of a lost camera (dev only): once per viewport and engine.
+  const warnedNoCamera = new Set<string>();
   // The bounds that asked for a view of unknown size were reported (dev only): once per engine.
   let warnedNoViewSize = false;
 
@@ -588,12 +591,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     }
 
     cameras.clearFrame();
-    picture.startPass();
-    try {
-      pushCameras(false, dt, realDt, simSeed, realSeed);
-    } finally {
-      picture.endPass();
-    }
+    picture.step(pushCameras, dt, realDt, simSeed, realSeed);
     // No chunk loop is open: a call changes the world at once. Its error is thrown last.
     const failed = pathCalls.tell();
 
@@ -635,7 +633,19 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
       if (!currentActivePerViewport.has(viewportId)) {
         activeEntityPerViewport.delete(viewportId);
         emit("camera:deactivate", { viewportId });
-        if (__GWEN_DEV__) picture.warnLost(viewportId, viewports);
+        // Dev only: once per viewport, and only while the viewport still exists.
+        if (__GWEN_DEV__) {
+          if (viewports.get(viewportId) !== undefined && !warnedNoCamera.has(viewportId)) {
+            warnedNoCamera.add(viewportId);
+            engine.logger.warn(
+              `Viewport "${viewportId}" has no active camera any more: the scene that is shown made none. 2D layers fall back to world (0, 0) at the centre with zoom 1; a 3D surface draws nothing.`,
+              {
+                code: CameraSystemErrorCodes.NO_ACTIVE_CAMERA,
+                hint: "Call use2DCamera() or use3DCamera() in the scene, or ignore this for a scene with no world (a menu). Listen to camera:deactivate to react.",
+              },
+            );
+          }
+        }
       }
     }
 
