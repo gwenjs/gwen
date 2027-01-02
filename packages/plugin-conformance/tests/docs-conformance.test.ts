@@ -1236,8 +1236,8 @@ describe("plugin conformance docs", () => {
       '`"no-visual"`',
     ];
     const kinds: Record<string, string> = {
-      [EN]: "`big`, `order` or `owner`",
-      [FR]: "`big`, `order` ou `owner`",
+      [EN]: "`big`, `order`, `early`, `split` or `owner`",
+      [FR]: "`big`, `order`, `early`, `split` ou `owner`",
     };
     const missing: Record<string, string> = {
       [EN]: "a page with no `visual` gets a finding",

@@ -29,12 +29,21 @@ interface Backdrop {
   readonly pose: ReturnType<typeof useTransform> | undefined;
 }
 
+/** A viewport on the canvas, in device pixels, and the camera it is seen with. */
+interface View {
+  readonly camera: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 /** A backdrop or a look, on the canvas. */
 interface Layer {
   /** 0 behind the looks, 1 a look, 2 in front of them. */
   readonly side: 0 | 1 | 2;
   readonly style: { -readonly [K in keyof BackdropStyle]: BackdropStyle[K] };
-  readonly paint: (context: CanvasRenderingContext2D) => void;
+  readonly paint: (context: CanvasRenderingContext2D, view: View) => void;
   /** Whether the life of its owner takes it off the screen. */
   readonly hidden: () => boolean;
 }
@@ -143,8 +152,12 @@ function paintScenery(
 /** What a camera that turns sees, drawn straight. */
 const straight = document.createElement("canvas");
 
-function draw(context: CanvasRenderingContext2D, { look, image, pose }: Backdrop): void {
-  const camera = engine?.tryInject("cameraManager")?.get("main");
+function draw(
+  context: CanvasRenderingContext2D,
+  view: View,
+  { look, image, pose }: Backdrop,
+): void {
+  const camera = engine?.tryInject("cameraManager")?.get(view.camera);
   if (!engine || !camera) return;
   const [worldX, worldY, , , , turn, zoom] = readCameraPose(engine, camera);
   const [parallaxX, parallaxY] = look.parallax ?? [1, 1];
@@ -158,7 +171,7 @@ function draw(context: CanvasRenderingContext2D, { look, image, pose }: Backdrop
   const moved = pose?.world ?? { x: 0, y: 0 };
   const cameraX = seenBy(worldX, parallaxX) - moved.x;
   const cameraY = seenBy(worldY, parallaxY) - moved.y;
-  const { width, height } = screen;
+  const { width, height } = view;
   const scale = zoom * devicePixelRatio;
   /** The layer in a space of `across` by `down` pixels, the place (`x`, `y`) at its centre. */
   const centred = (
@@ -197,6 +210,36 @@ function draw(context: CanvasRenderingContext2D, { look, image, pose }: Backdrop
   context.restore();
 }
 
+/** The viewports of the game, or the whole canvas before there is one. */
+function viewsNow(): readonly View[] {
+  const { width, height } = screen;
+  const viewports = [...(engine?.tryInject("viewportManager")?.getAll().values() ?? [])];
+  if (!viewports.length) return [{ camera: "main", x: 0, y: 0, width, height }];
+  return viewports.map(({ id, region }) => ({
+    camera: id,
+    x: region.x * width,
+    y: region.y * height,
+    width: region.width * width,
+    height: region.height * height,
+  }));
+}
+
+/** "views-once": the viewports a backdrop found at its first frame. */
+const found = new WeakMap<Layer, readonly View[]>();
+
+/** The views a layer is drawn in. A look is drawn in each one. */
+function viewsOf(layer: Layer, now: readonly View[]): readonly View[] {
+  if (layer.side === 1) return now;
+  // "first-view": a backdrop is in the first viewport alone.
+  if (fault === "first-view") return now.slice(0, 1);
+  // "one-camera": every viewport shows it as the first camera sees it.
+  if (fault === "one-camera") return now.map((view) => ({ ...view, camera: "main" }));
+  if (fault !== "views-once") return now;
+  const first = found.get(layer) ?? now;
+  found.set(layer, first);
+  return first;
+}
+
 function frame(): void {
   const width = innerWidth * devicePixelRatio;
   const height = innerHeight * devicePixelRatio;
@@ -227,11 +270,22 @@ function frame(): void {
       fault === "no-loser"
         ? shown.filter((layer, at) => !shown.slice(at + 1).some((over) => covers(over, layer)))
         : shown;
-    for (const { style, paint } of drawn) {
-      context.globalAlpha = fault === "no-opacity" ? 1 : (style.opacity ?? 1);
-      paint(context);
+    const now = viewsNow();
+    for (const layer of drawn) {
+      for (const view of viewsOf(layer, now)) {
+        context.save();
+        // "uncut": a backdrop is not cut at the sides of its viewport.
+        if (layer.side === 1 || fault !== "uncut") {
+          context.beginPath();
+          context.rect(view.x, view.y, view.width, view.height);
+          context.clip();
+        }
+        context.translate(view.x, view.y);
+        context.globalAlpha = fault === "no-opacity" ? 1 : (layer.style.opacity ?? 1);
+        layer.paint(context, view);
+        context.restore();
+      }
     }
-    context.globalAlpha = 1;
   }
   requestAnimationFrame(frame);
 }
@@ -284,23 +338,30 @@ const load = (url: string | undefined): HTMLImageElement => {
 const there = (image: HTMLImageElement): boolean => image.complete && image.naturalWidth > 0;
 
 function backdrop(look: TilesLook | SceneryLook, caller: "useTiles" | "useScenery") {
-  const image = load(look.image.url);
+  // "unasked": no picture is loaded.
+  const image = load(fault === "unasked" ? "" : look.image.url);
   const since = performance.now();
   const actor = getCurrentScope()?.meta.type === "actor";
   const pose = fault === "follow" && actor ? useTransform() : undefined;
-  const { front, order, opacity, visible } = look;
-  const style: Layer["style"] = { order, opacity, visible };
+  const { front, order, opacity, visible, at } = look;
+  const style: Layer["style"] = { order, opacity, visible, ...(at && { at }) };
+  let placed = false;
   // "front-ignored": every backdrop is behind the looks.
   const side = front && fault !== "front-ignored" ? 2 : 0;
-  const paint = (context: CanvasRenderingContext2D): void => {
+  const paint = (context: CanvasRenderingContext2D, view: View): void => {
+    // "drawn-early": something stands for a picture that is not there yet.
+    if (!there(image) && fault === "drawn-early") {
+      context.fillStyle = "#808080";
+      context.fillRect(view.width / 2, view.height / 2, 64, 32);
+    }
     // "late": a picture that takes its time. "never": it does not come.
     const wait = fault === "late" ? 700 : 0;
     if (there(image) && fault !== "never" && performance.now() - since >= wait) {
-      draw(context, { look, image, pose });
+      draw(context, view, { look: { ...look, ...(style.at && { at: style.at }) }, image, pose });
     }
   };
   boxes.set(paint, () => {
-    const [x, y] = look.at ?? [0, 0];
+    const [x, y] = style.at ?? [0, 0];
     if (!("grid" in look)) return [x, y, image.naturalWidth, image.naturalHeight];
     const { mapWidthTiles, mapHeightTiles, tileSizePx = 16 } = look.grid;
     return [x, y, mapWidthTiles * tileSizePx, mapHeightTiles * tileSizePx];
@@ -309,6 +370,10 @@ function backdrop(look: TilesLook | SceneryLook, caller: "useTiles" | "useScener
   return {
     // "no-set-order", "no-set-opacity" and "no-set-visible": `set` does not hear one of them.
     set: (change: Layer["style"]): void => {
+      // "set-lost": `set` does not hear `at`. "first-set": it hears the first one alone.
+      if (change.at !== undefined && fault !== "set-lost" && !(fault === "first-set" && placed)) {
+        [style.at, placed] = [change.at, true];
+      }
       if (change.order !== undefined && fault !== "no-set-order") style.order = change.order;
       if (change.opacity !== undefined && fault !== "no-set-opacity") {
         style.opacity = change.opacity;
@@ -330,14 +395,14 @@ function look(
   paint: (context: CanvasRenderingContext2D, box: [number, number, number, number]) => void,
   caller: "useBox" | "useImage",
 ) {
-  const placed = (context: CanvasRenderingContext2D): void => {
-    const camera = engine?.tryInject("cameraManager")?.get("main");
+  const placed = (context: CanvasRenderingContext2D, view: View): void => {
+    const camera = engine?.tryInject("cameraManager")?.get(view.camera);
     if (!engine || !camera) return;
     const [cameraX, cameraY, , , , , zoom] = readCameraPose(engine, camera);
     const scale = zoom * devicePixelRatio;
     paint(context, [
-      screen.width / 2 + (-x * w - cameraX) * scale,
-      screen.height / 2 + (-y * h - cameraY) * scale,
+      view.width / 2 + (-x * w - cameraX) * scale,
+      view.height / 2 + (-y * h - cameraY) * scale,
       w * scale,
       h * scale,
     ]);

@@ -111,9 +111,26 @@ function screenWith(spots: readonly Spot[]): Buffer {
 }
 
 /** Each kind of step, in the order of the steps. */
-const KINDS = ["map", "gap", "turn", "parallax", "scenery", "big", "order", "owner"] as const;
+const KINDS = [
+  "map",
+  "gap",
+  "turn",
+  "parallax",
+  "scenery",
+  "big",
+  "order",
+  "early",
+  "split",
+  "owner",
+] as const;
 
 const kindOf = (step: string): string => step.split("-")[0] ?? "";
+
+/** What answers a request that a target caught. */
+type Answer = Parameters<BackdropTarget["route"]>[1];
+
+/** The routes of a target that no request reaches. */
+const unrouted = { route: async () => {}, unroute: async () => {} };
 
 /**
  * A check of a page that knows each step: its findings, each question as "step phase", in their
@@ -126,10 +143,17 @@ async function checked(
   const { checkBackdrop } = await import("../src/backdrop.js");
   const asked: string[] = [];
   let shots = 0;
+  let answer: Answer | undefined;
   const target = {
+    route: async (_url: string, caught: Answer) => {
+      answer = caught;
+    },
+    unroute: async () => {},
     evaluate: async (script: string) => {
       const [, step, phase] = /show\("([^"]+)", (\d)\)/.exec(script) ?? [];
       asked.push(`${step} ${phase}`);
+      // The page asks for the held picture.
+      if (step === "early-set" && phase === "0") void answer?.({ fulfill: async () => {} });
       return "shown 800x1120 1";
     },
     screenshot: async () => {
@@ -166,7 +190,12 @@ it("backdrop check plays the order steps", async () => {
   const all = Object.keys(STEPS);
   const order = ["order-front", "order-same", "order-style"];
   // After the last picture step, and before the steps of the owners.
-  expect(all.slice(all.indexOf("big-last") + 1, all.indexOf("owner-left"))).toEqual(order);
+  expect(all.slice(all.indexOf("big-last") + 1, all.indexOf("owner-left"))).toEqual([
+    ...order,
+    "early-set",
+    "split-early",
+    "split-late",
+  ]);
   expect(all.at(-1)).toBe("owner-scene");
   const { steps } = await checked({ density: 1, only: JSON.parse('["order"]') });
   expect(steps).toEqual(order);
@@ -230,6 +259,7 @@ it("backdrop check waits less after a blank step", async () => {
     /** The time of the fake clock at which each step is asked. */
     const asked: number[] = [];
     const target = {
+      ...unrouted,
       evaluate: async () => {
         asked.push(Date.now());
         return "shown 800x1120 1";
@@ -313,7 +343,7 @@ it("backdrop check unread page", async () => {
   for (const [page, density, shot, says] of rows) {
     const waits: number[] = [];
     const found = await entry.checkBackdrop(
-      { evaluate: evaluated(page, waits), screenshot: async () => shot },
+      { ...unrouted, evaluate: evaluated(page, waits), screenshot: async () => shot },
       { density },
     );
     expect(found, says).toEqual(one(says));
@@ -321,7 +351,7 @@ it("backdrop check unread page", async () => {
     expect(waits, says).toEqual(density === 1 ? [5000] : []);
   }
   // A target that answers no state.
-  const silent = { evaluate: async () => undefined, screenshot: async () => noPng };
+  const silent = { ...unrouted, evaluate: async () => undefined, screenshot: async () => noPng };
   expect(await entry.checkBackdrop(silent, { density: 1 })).toEqual(one("no state"));
 });
 

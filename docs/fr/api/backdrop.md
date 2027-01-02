@@ -56,6 +56,7 @@ export const LevelScene = defineScene("level", () => {
 - `order` est un nombre fini quelconque, 0 par défaut, entre les décors du même côté : un `order` plus grand passe devant. À ordre égal, le décor créé en dernier passe devant. Il n'est pas comparé au `order` d'un look.
 - `opacity` va de 0 à 1, 1 par défaut. `visible` vaut true par défaut.
 - `repeat` répète sans fin une image de décor sur cet axe.
+- Un décor se montre dans les mêmes viewports qu'un look de `#gwen/visual`, chacun avec sa caméra, et il est coupé aux bords de chacun.
 - `pixelated` garde des pixels nets, faux par défaut. Il est fixé pour la vie du décor.
 - Deux tuiles côte à côte n'ont ni trou ni recouvrement. Rien des autres tuiles de l'image ne se voit au bord d'une tuile.
 - Rien n'est dessiné tant que son image n'est pas chargée. Un `set` fait avant est gardé : la dernière valeur donnée gagne au premier dessin. `preloadImage` de `#gwen/visual` remplit le même stock.

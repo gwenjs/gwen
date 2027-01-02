@@ -1,8 +1,8 @@
 /**
  * Checks a page of `backdropPage` against the rules of `#gwen/backdrop`, on screenshots: the map,
  * its gaps, how it turns with the camera, its parallax, the scenery, a big map, the order of the
- * backdrops, and how one lives with its owner. What each pixel must show comes from the data of the
- * step.
+ * backdrops, a `set` made before the picture is loaded, two viewports, and how one lives with its
+ * owner. What each pixel must show comes from the data of the step.
  */
 import {
   AT,
@@ -25,8 +25,17 @@ import { ConformanceErrorCodes } from "./errors.generated.js";
 import type { ConformanceFinding } from "./types.js";
 
 export { DRAWING_VIEWPORT };
-/** The part of a page that is read. A `Page` of Playwright is one. */
-export type BackdropTarget = DrawingTarget;
+
+/** Answers one request that `route` caught. */
+type Answer = (route: {
+  fulfill(response: { readonly contentType: string; readonly body: Buffer }): Promise<void>;
+}) => Promise<void>;
+
+/** The part of a page that is read and routed. A `Page` of Playwright is one. */
+export interface BackdropTarget extends DrawingTarget {
+  route(url: string, answer: Answer): Promise<unknown>;
+  unroute(url: string, answer: Answer): Promise<unknown>;
+}
 /** The name of a step before its first "-". */
 type KindOf<Name> = Name extends `${infer Kind}-${string}` ? Kind : never;
 type Kind = KindOf<Step>;
@@ -222,6 +231,8 @@ const HINTS: Readonly<Record<string, string>> = {
   scenery: "Repeat a picture without end on the axes of `repeat`, and on no other one.",
   order:
     "`front` puts a backdrop over every look, else under them. On one side: `order`, then the last created. `set` changes `order`, `opacity` and `visible`.",
+  early: "Keep what `set` gives before the picture is loaded: the last value wins.",
+  split: "Draw a backdrop in each viewport, with its camera, cut at its sides.",
   owner:
     "A backdrop stands in the world. It leaves with its owner, and is hidden while its owner sleeps or waits in a pool.",
 };
@@ -355,7 +366,8 @@ function wanted(
   part = 1,
 ): readonly [Colour, string] {
   if (shows === "look") return [LOOK_RGB, "the look"];
-  if (!shows) return [background, "the background"];
+  // For "some", the background is the one colour that is wrong.
+  if (shows === "some" || !shows) return [background, shows ? "the picture" : "the background"];
   const tile = shade(sheet, shows, 1, 1);
   if (part === 1) return [tile, `tile ${shows}`];
   const [[r, g, b], [underR, underG, underB]] = [tile, LOOK_RGB];
@@ -378,7 +390,7 @@ function wrongSpot(
     const [x, y] = [shot.width / 2 + across * density, shot.height / 2 + down * density];
     const seen = rgbAt(shot, x, y);
     const [colour, should] = wanted(sheet, background, shows, part);
-    if (!differs(seen, colour)) continue;
+    if (shows === "some" ? differs(seen, colour) : !differs(seen, colour)) continue;
     return finding(
       `case "${kind}": at step "${step}", the pixel (${x}, ${y}) is rgb(${seen.join()}), not ${should}`,
       HINTS[kind] ?? "Read the step.",
@@ -394,6 +406,59 @@ const nothingShows = (step: Step): ConformanceFinding =>
     "useTiles and useScenery draw once their picture is loaded.",
   );
 
+/** The picture that the step `early-set` asks for, and that `checkBackdrop` holds. */
+const LATE = "**/backdrop-late.png";
+
+/** A picture that the page gets no answer for until `release`. */
+interface Held {
+  /** Kept once the page asks for it. */
+  readonly asked: Promise<void>;
+  readonly release: () => void;
+}
+
+/** Plays `read` while `backdrop-late.png` is held. Each request for it then gets `body`. */
+async function holding<T>(
+  target: BackdropTarget,
+  body: Buffer,
+  read: (held: Held) => Promise<T>,
+): Promise<T> {
+  let release = (): void => {};
+  const released = new Promise<void>((done) => (release = done));
+  let ask = (): void => {};
+  const asked = new Promise<void>((done) => (ask = done));
+  const served: Promise<void>[] = [];
+  const answer: Answer = (route) => {
+    ask();
+    const sent = released
+      .then(() => route.fulfill({ contentType: "image/png", body }))
+      // A page that is closed takes no answer.
+      .catch(() => {});
+    served.push(sent);
+    return sent;
+  };
+  await target.route(LATE, answer);
+  try {
+    return await read({ asked, release });
+  } finally {
+    // A request that stays held can keep `unroute`, or the close of the page, waiting.
+    release();
+    await Promise.all(served);
+    // A page that is closed has no route left, and what ended the step is the error to give.
+    await target.unroute(LATE, answer).catch(() => {});
+  }
+}
+
+/** Whether `event` comes within `ms`. */
+async function within(event: Promise<void>, ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<boolean>((done) => (timer = setTimeout(() => done(false), ms)));
+  try {
+    return await Promise.race([event.then(() => true), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * What is wrong in a step that reads spots, read again after each thing that happens in it. `end`:
  * the page cannot be read, or shows nothing on the `first` step played. `slow`: a picture was
@@ -407,6 +472,7 @@ async function played(
   density: number,
   wait: number,
   first: boolean,
+  hold?: Held,
 ): Promise<
   { readonly end: boolean; readonly slow?: boolean; readonly found: ConformanceFinding } | undefined
 > {
@@ -416,9 +482,27 @@ async function played(
     // A page with no `#gwen/visual` can still show the other steps.
     if (unread) return { end: !String(state).startsWith("no-visual "), found: unread };
     const wrong = (shot: Picture) => wrongSpot(step, shot, sheet, density, spots);
-    // Its pictures were on the first screenshot: a change needs no long wait.
-    const shot = await shoot(target, density, phase ? 1000 : wait, (seen) => !wrong(seen));
+    // A screenshot with no spot is taken while the picture of the step is held.
+    const held = spots.length ? undefined : hold;
+    // Nothing on the screen proves nothing until the page asks for the picture.
+    if (held && !(await within(held.asked, wait))) {
+      const message = `case "${kindOf(step)}": at step "${step}", the page did not ask for its picture`;
+      const hint = "Load the picture of a backdrop at the call, before it can be drawn.";
+      return { end: false, slow: true, found: finding(message, hint) };
+    }
+    // A change of pictures that were on the screenshot before needs no long wait.
+    const short = phases[phase - 1]?.length;
+    const shot = await shoot(target, density, short ? 1000 : wait, (seen) => !wrong(seen));
     if ("code" in shot) return { end: true, found: shot };
+    if (held) {
+      if (blank(shot)) {
+        held.release();
+        continue;
+      }
+      const message = `case "${kindOf(step)}": at step "${step}", a backdrop is drawn before its picture is loaded`;
+      const hint = "Draw nothing of a backdrop until its picture is loaded.";
+      return { end: false, found: finding(message, hint) };
+    }
     if (first && !phase && blank(shot)) return { end: true, found: nothingShows(step) };
     const found = wrong(shot);
     if (found) return { end: false, slow: true, found };
@@ -440,7 +524,8 @@ export async function checkBackdrop(
     const hint = "Run checkBackdrop at density 1 and at 2.";
     return [finding(`density ${density} is not 1 or 2`, hint)];
   }
-  const sheet = readPng(Buffer.from(SHEET.url?.split(",")[1] ?? "", "base64"));
+  const file = Buffer.from(SHEET.url?.split(",")[1] ?? "", "base64");
+  const sheet = readPng(file);
   if (!sheet) return [finding("the sheet of the suite cannot be read", "Install it again.")];
   const steps = Object.keys(STEPS).filter(isStep);
   const kinds = new Set(steps.map(kindOf));
@@ -455,7 +540,9 @@ export async function checkBackdrop(
   for (const [index, step] of steps.filter((step) => asked.has(kindOf(step))).entries()) {
     const phases = PLAYS[step];
     if (phases) {
-      const read = await played(target, step, phases, sheet, density, wait, !index);
+      const play = (hold?: Held) =>
+        played(target, step, phases, sheet, density, wait, !index, hold);
+      const read = await (step === "early-set" ? holding(target, file, play) : play());
       if (!read) continue;
       if (read.end) return [read.found];
       findings.push(read.found);

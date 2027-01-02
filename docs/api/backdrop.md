@@ -56,6 +56,7 @@ export const LevelScene = defineScene("level", () => {
 - `order` is any finite number, 0 by default, among the backdrops of the same side: a higher `order` is in front. For equal orders, the one created last is in front. It is not compared with the `order` of a look.
 - `opacity` goes from 0 to 1, 1 by default. `visible` is true by default.
 - `repeat` repeats a picture of scenery without end on this axis.
+- A backdrop shows in the same viewports as a look of `#gwen/visual`, each with its own camera, and is cut at the sides of each one.
 - `pixelated` keeps hard pixels, false by default. It is fixed for the life of the backdrop.
 - Two tiles side by side have no gap and no overlap. Nothing of the other tiles of the picture shows at the side of a tile.
 - Nothing is drawn until its picture is loaded. A `set` made before that is kept: the last value given wins at the first drawing. `preloadImage` of `#gwen/visual` fills the same store.
