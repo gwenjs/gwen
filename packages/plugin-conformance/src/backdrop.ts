@@ -25,7 +25,18 @@ import type { ConformanceFinding } from "./types.js";
 export { DRAWING_VIEWPORT };
 /** The part of a page that is read. A `Page` of Playwright is one. */
 export type BackdropTarget = DrawingTarget;
-export type CheckBackdropOptions = CheckDrawingOptions;
+/** The name of a step before its first "-". */
+type KindOf<Name> = Name extends `${infer Kind}-${string}` ? Kind : never;
+type Kind = KindOf<Step>;
+const kindOf = (step: Step): string => step.split("-")[0] ?? "";
+
+export interface CheckBackdropOptions extends CheckDrawingOptions {
+  /**
+   * The kinds of steps to play, to repair a renderer. The test of a renderer gives none, so that
+   * every step is played.
+   */
+  readonly only?: readonly Kind[];
+}
 
 const finding = (message: string, hint: string): ConformanceFinding => ({
   code: ConformanceErrorCodes.DRAWING,
@@ -223,7 +234,7 @@ function wrongAround(
   const { grid, at } = layerOf(step);
   const { tiles, mapWidthTiles, mapHeightTiles } = grid;
   const [columnCount, rowCount] = [2 * mapWidthTiles, 2 * mapHeightTiles];
-  const [kind = ""] = step.split("-");
+  const kind = kindOf(step);
   const scenery = kind === "scenery";
   const [endlessX, endlessY] = [
     repeat === "x" || repeat === "both",
@@ -345,9 +356,16 @@ function wrongSpot(
   return undefined;
 }
 
+/** A page that shows nothing at all on its first step is not asked for the other ones. */
+const noMap = (step: Step): ConformanceFinding =>
+  finding(
+    `case "map": at step "${step}", no map shows after 5 s`,
+    "useTiles draws the map once its picture is loaded.",
+  );
+
 /**
  * What is wrong in an `owner-*` step, read again after each thing that happens in it. `end`: the
- * page cannot be read.
+ * page cannot be read, or shows no map on the `first` step played.
  */
 async function played(
   target: BackdropTarget,
@@ -356,6 +374,7 @@ async function played(
   sheet: Picture,
   density: number,
   wait: number,
+  first: boolean,
 ): Promise<{ readonly end: boolean; readonly found: ConformanceFinding } | undefined> {
   for (const [phase, spots] of phases.entries()) {
     const unread = unfit(await target.evaluate(script(step, phase)), step, density);
@@ -364,6 +383,7 @@ async function played(
     // Its pictures were on the first screenshot: a change needs no long wait.
     const shot = await shoot(target, density, phase ? 1000 : wait, (seen) => !wrong(seen));
     if ("code" in shot) return { end: true, found: shot };
+    if (first && !phase && blank(shot)) return { end: true, found: noMap(step) };
     const found = wrong(shot);
     if (found) return { end: false, found };
   }
@@ -372,12 +392,13 @@ async function played(
 
 /**
  * One finding for each step the page does not show as `#gwen/backdrop` says, or one finding when
- * the page cannot be read or shows no map on its first step.
+ * the page cannot be read or shows no map on the first step played.
  * @param target - A page that runs `backdropPage`, its viewport at `DRAWING_VIEWPORT`.
+ * @param options - The density of the page, and `only` the kinds of steps to play.
  */
 export async function checkBackdrop(
   target: BackdropTarget,
-  { density }: CheckBackdropOptions,
+  { density, only }: CheckBackdropOptions,
 ): Promise<readonly ConformanceFinding[]> {
   if (density !== 1 && density !== 2) {
     const hint = "Run checkBackdrop at density 1 and at 2.";
@@ -385,12 +406,20 @@ export async function checkBackdrop(
   }
   const sheet = readPng(Buffer.from(SHEET.url?.split(",")[1] ?? "", "base64"));
   if (!sheet) return [finding("the sheet of the suite cannot be read", "Install it again.")];
+  const steps = Object.keys(STEPS).filter(isStep);
+  const kinds = new Set(steps.map(kindOf));
+  const unknown = only?.filter((name) => !kinds.has(name)) ?? [];
+  if (only && (!only.length || unknown.length)) {
+    const message = only.length ? `"${unknown[0]}" is not a kind of step` : "`only` is empty";
+    return [finding(message, `Give only some of ${[...kinds].join(", ")}, or leave it out.`)];
+  }
+  const asked = new Set<string>(only ?? kinds);
   const findings: ConformanceFinding[] = [];
   let wait = 5000;
-  for (const [index, step] of Object.keys(STEPS).filter(isStep).entries()) {
+  for (const [index, step] of steps.filter((step) => asked.has(kindOf(step))).entries()) {
     const phases = PLAYS[step];
     if (phases) {
-      const read = await played(target, step, phases, sheet, density, wait);
+      const read = await played(target, step, phases, sheet, density, wait, !index);
       if (!read) continue;
       if (read.end) return [read.found];
       findings.push(read.found);
@@ -403,14 +432,9 @@ export async function checkBackdrop(
     const shot = await shoot(target, density, wait, (seen) => !blank(seen));
     if ("code" in shot) return [shot];
     if (blank(shot)) {
-      // A page that shows nothing at all is not asked for its other steps.
-      if (index === 0) {
-        const hint = "useTiles draws the map once its picture is loaded.";
-        return [finding(`case "map": at step "${step}", no map shows after 5 s`, hint)];
-      }
+      if (!index) return [noMap(step)];
       const hint = "Draw a backdrop at its place wherever the camera is.";
-      const [kind] = step.split("-");
-      findings.push(finding(`case "${kind}": at step "${step}", no picture shows`, hint));
+      findings.push(finding(`case "${kindOf(step)}": at step "${step}", no picture shows`, hint));
       // A picture that never shows costs the full wait once.
       wait = 1000;
       continue;

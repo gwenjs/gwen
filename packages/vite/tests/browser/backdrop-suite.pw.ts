@@ -28,12 +28,16 @@ test("the backdrop fixture passes in WebKit", async () => {
 
 test("a backdrop picture that is late or never there", async ({ browser }) => {
   test.setTimeout(90_000);
-  expect(await check(browser, { fault: "late" })).toEqual([]);
-  expect(await said(browser, { fault: "never" })).toMatch(/^case "map": .*no map[^\n]*$/);
+  // `late` has no kind: `owner` takes its screenshots again until their pictures are there.
+  expect(await check(browser, { fault: "late", only: ["map", "owner"] })).toEqual([]);
+  expect(await said(browser, { fault: "never", only: ["map"] })).toMatch(
+    /^case "map": .*no map[^\n]*$/,
+  );
 });
 
+/** The lines of a fault of the life of a backdrop. */
 const lines = async (browser: Browser, fault: string): Promise<string[]> =>
-  (await said(browser, { fault })).split("\n");
+  (await said(browser, { fault, only: ["owner"] })).split("\n");
 
 test("owner leaves faults", async ({ browser }) => {
   test.setTimeout(180_000);
