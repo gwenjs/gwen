@@ -47,15 +47,16 @@ interface Setup {
 }
 
 /**
- * A server of `root`. By default its watcher never sees the saves of the test files: only what the
- * test plays is told. `updates` gets each `hotUpdate` of the client in `src`, as `<type> <file>`.
+ * A server of `root`. By default its watcher sees nothing of the disk, not even `.gwen/types`, which
+ * the server writes itself: only what the test plays is told. `updates` gets each `hotUpdate` of
+ * the client in `src`, as `<type> <file>`.
  */
 async function serve(
   root: string,
   updates: string[] = [],
   { first = fsEvents(), watch }: Setup = {},
 ): Promise<ViteDevServer> {
-  const ignored = [FILE, OTHER, LOCKED, LEVEL, DATA].map((file) => path.join(root, file));
+  const ignored = (file: string): boolean => file.startsWith(root + path.sep);
   const server = await createServer({
     root,
     configFile: false,
@@ -402,10 +403,7 @@ describe("a save told twice is heard once", { timeout: 30_000 }, () => {
     const root = game([FILE]);
     const server = await serve(root);
     const told: string[] = [];
-    // Not `.gwen/types`, which the server writes itself.
-    server.watcher.on("change", (file: string) => {
-      if (file === full(server, FILE)) told.push(file);
-    });
+    server.watcher.on("change", (file: string) => told.push(file));
 
     write(root, FILE, version("v2"));
     tell(server, FILE);
