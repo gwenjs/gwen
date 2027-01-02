@@ -14,16 +14,16 @@ const LENGTH = /^\s*\+?(\d*\.)?\d+(e[+-]?\d+)?[a-z]*\s*$/i;
  *
  * - `true`: an address that ends in `.svg`, in any case, before `?` or `#`, and a
  *   `data:image/svg+xml` url.
- * - `true` too for an address with no extension whose file the browser says is `image/svg+xml`, in
- *   its `performance` entries.
+ * - `true` too for an address that does not say its kind (no extension, or another one, as in
+ *   `/badge.php`) and whose file the browser says is `image/svg+xml`, in its `performance` entries.
  * - `false`: a bitmap address, another `data:` url, a `blob:` url even of an SVG, and a file whose
  *   kind the browser does not say or says to be another one.
  *
- * Safari never gives the `contentType` of a file: there, an address with no extension gives `false`.
- * Ask it once the picture is loaded. It keeps nothing: a caller that asks at each frame keeps the
- * answer. It reads the `src` of the image: after `pictureOf` has given an SVG a size, that is a
- * `data:` url. After 250 files (the default of `performance`), the browser may no longer say the
- * kind of a new one.
+ * Safari never gives the `contentType` of a file: there, an address that does not say its kind
+ * gives `false`. Ask it once the picture is loaded. It keeps nothing: a caller that asks at each
+ * frame keeps the answer. It reads the `src` of the image: after `pictureOf` has given an SVG a
+ * size, that is a `data:` url. After 250 files (the default of `performance`), the browser may no
+ * longer say the kind of a new one.
  */
 export function isSvgPicture({ src }: HTMLImageElement): boolean {
   if (BITMAP.test(src)) return false;

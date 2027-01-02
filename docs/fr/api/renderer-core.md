@@ -320,9 +320,9 @@ export async function isVector(): Promise<boolean> {
 ```
 
 - `true` : une adresse qui finit par `.svg`, quelle que soit la casse, avant `?` ou `#`, et une url `data:image/svg+xml`.
-- `true` aussi pour une adresse sans extension dont le navigateur dit, dans ses entrées `performance`, que le fichier est `image/svg+xml`.
+- `true` aussi pour une adresse qui ne dit pas son type (sans extension, ou avec une autre, comme `/badge.php`) et dont le navigateur dit, dans ses entrées `performance`, que le fichier est `image/svg+xml`.
 - `false` : une adresse de bitmap, une autre url `data:`, une url `blob:` même d'un SVG, et un fichier dont le navigateur ne dit pas le type ou en dit un autre.
-- Safari ne donne jamais le `contentType` d'un fichier : là, une adresse sans extension donne `false`.
+- Safari ne donne jamais le `contentType` d'un fichier : là, une adresse qui ne dit pas son type donne `false`.
 - Appelez-la une fois l'image chargée. Elle ne garde rien : qui l'appelle à chaque frame garde la réponse.
 - Elle lit le `src` de l'image : après que `pictureOf` a donné une taille à un SVG, c'est une url `data:`.
 - Après 250 fichiers (le défaut de `performance`), le navigateur peut ne plus dire le type d'un nouveau.
