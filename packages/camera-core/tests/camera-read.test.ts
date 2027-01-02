@@ -228,6 +228,16 @@ describe("a read of the camera", () => {
     setCameraFollow(Place, following, spawned, { lerp: 1 });
     expect(readIn(Place)).toBe(700);
     expect(Place.getComponent(following, Camera)?.x).toBe(20);
+    // One that follows with a delay, and one whose target is gone, answer from their place.
+    Place.destroyEntity(following);
+    const slow = addCamera(Place, { x: 30, noPlace: 0 });
+    setCameraFollow(Place, slow, spawned, { lerp: 0.5 });
+    expect(readIn(Place)).toBe(30);
+    Place.destroyEntity(slow);
+    const lost = addCamera(Place, { x: 40, noPlace: 0 });
+    setCameraFollow(Place, lost, spawned, { lerp: 1 });
+    Place.destroyEntity(spawned);
+    expect(readIn(Place)).toBe(40);
   });
 
   it("same picture", async () => {
@@ -269,6 +279,38 @@ describe("a read of the camera", () => {
     expect(await run(false)).toEqual(drawn);
     const [a, b, c, d, e] = drawn;
     expect(await run(true)).toEqual([700, a, b, 100, c, d, "none", e]);
+
+    const engine = await openGame();
+    await engine.startExternal();
+    addCamera(engine, { priority: 5, x: 200, noPlace: 0 });
+    await show(engine, 1);
+    // During a render a read asks nothing: the picture gave the cameras.
+    const seen: unknown[] = [];
+    const onMinimap = () => {
+      try {
+        return engine.run(() => Math.round(screenToRay(400, 300, "minimap").origin.x));
+      } catch (error: unknown) {
+        if (error instanceof UnavailableCameraError) return "none";
+        throw error;
+      }
+    };
+    const remove = engine.hooks.hook("engine:render", () => {
+      addCamera(engine, { x: 100, noPlace: 0 }, "minimap");
+      seen.push(onMinimap());
+    });
+    await show(engine, 1, SHORT);
+    remove();
+    // The camera of another provider stays through a read that asks.
+    engine.inject("cameraManager").set("minimap", {
+      worldTransform: { position: { x: 42, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } },
+      projection: { type: "orthographic", zoom: 1, near: 0.1, far: 1000 },
+      viewportId: "minimap",
+      active: true,
+      priority: 9,
+    });
+    addCamera(engine, { priority: 10, x: 300, noPlace: 0 });
+    seen.push(readIn(engine), onMinimap());
+    expect(seen).toEqual(["none", 300, 42]);
   });
 
   it("in an adjuster", async () => {

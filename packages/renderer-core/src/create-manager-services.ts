@@ -26,6 +26,7 @@ export function createManagerServices(engine: GwenPluginEngine): {
   const cameraManager = new CameraManagerImpl();
   const layerManager = new LayerManager(undefined, engine.logger.child("renderer-core"), engine);
   engine.hooks.hook("engine:tick", () => {
+    cameraManager.inStep = true;
     layerManager.beginFrame();
   });
   return { viewportManager, cameraManager, layerManager };

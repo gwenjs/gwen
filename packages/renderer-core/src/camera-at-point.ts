@@ -8,6 +8,7 @@ import type {
   ViewportContext,
   ViewportRegion,
 } from "@gwenjs/schema";
+import { CameraManagerImpl } from "./camera-manager.js";
 import { UnavailableCameraError } from "./errors.js";
 import { placeRect, ScreenServiceImpl, type ScreenService } from "./screen-service.js";
 import type { RenderView } from "./types.js";
@@ -57,6 +58,8 @@ export function cameraAtPoint(
   const cameras = engine.tryInject("cameraManager");
   const screen = engine.tryInject("screenService");
   if (viewports !== undefined && cameras !== undefined && screen !== undefined) {
+    // Asked once a call, between two frames too: a camera made or gone since the last pass counts.
+    const states = cameras instanceof CameraManagerImpl ? cameras.give() : cameras.getAll();
     let under: ViewportContext | undefined;
     let highest: ViewportContext | undefined;
     let priority = 0;
@@ -64,7 +67,7 @@ export function cameraAtPoint(
     for (const viewport of viewports.getAll().values()) {
       const { id, region } = viewport;
       if (viewportId !== undefined && id !== viewportId) continue;
-      const camera = cameras.get(id);
+      const camera = states.get(id);
       if (camera === undefined || !camera.active) continue;
       if (highest === undefined || camera.priority > priority) {
         highest = viewport;
@@ -76,7 +79,7 @@ export function cameraAtPoint(
       }
     }
     const answer = under ?? highest;
-    const camera = answer && cameras.get(answer.id);
+    const camera = answer && states.get(answer.id);
     if (answer !== undefined && camera !== undefined) {
       writeCssRect(engine, screen, answer.id, answer.region, rect);
       return camera;

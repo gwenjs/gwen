@@ -17,9 +17,11 @@ const rect = { x: 0, y: 0, width: 0, height: 0 };
  * camera turned about x or y, the point is on the plane of the camera: use {@link screenToRay}.
  * World y goes down the screen. At a zoom of 0 it is the place of the camera.
  *
- * `CameraSystem` gives the cameras at the end of a step, so `onUpdate` reads those of the step
- * before. In the first step of the game none is known, and the call throws. After `replace`, in the
- * first step of a scene that brings its camera, it still reads the camera of the scene that left.
+ * Outside a render, the camera of a scene answers from its first `onUpdate`: a camera made since
+ * the last step counts, and one that is destroyed, asleep or inactive does not. The answer is what
+ * the next step draws when nothing moves: no path, no shake, no moving target, no follow with a
+ * `lerp` under 1. Between two steps, a picture can still show the camera that left, while the call
+ * finds none.
  *
  * @param x - CSS pixels from the left of the game, as `toGamePoint` gives them.
  * @param y - CSS pixels from the top of the game.
@@ -34,7 +36,7 @@ const rect = { x: 0, y: 0, width: 0, height: 0 };
  *
  * @example
  * ```ts
- * // In a callback of your game, after the first step of the scene:
+ * // In a callback of your game:
  * const { x: worldX, y: worldY } = screenToWorld(x, y)
  * ```
  */

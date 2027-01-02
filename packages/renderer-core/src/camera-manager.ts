@@ -15,6 +15,18 @@ export type { CameraManager };
 
 export class CameraManagerImpl implements CameraManager {
   private readonly _states = new Map<string, CameraState>();
+  /**
+   * The cameras as they are now, or undefined when the store holds them. Set by `CameraSystem`.
+   * `inStep`: the step started and its camera pass did not run yet.
+   */
+  ask: ((inStep: boolean) => ReadonlyMap<string, CameraState> | undefined) | undefined;
+  /** True from the start of a step to the camera pass: `get` and `getAll` ask first. */
+  inStep = false;
+
+  /** The cameras, with those that no pass gave yet. */
+  give(): ReadonlyMap<string, CameraState> {
+    return this.ask?.(this.inStep) ?? this._states;
+  }
 
   set(viewportId: string, state: CameraState): void {
     const existing = this._states.get(viewportId);
@@ -23,14 +35,15 @@ export class CameraManagerImpl implements CameraManager {
   }
 
   get(viewportId: string): CameraState | undefined {
-    return this._states.get(viewportId);
+    return this.getAll().get(viewportId);
   }
 
   getAll(): ReadonlyMap<string, CameraState> {
-    return this._states;
+    return this.inStep ? this.give() : this._states;
   }
 
   clearFrame(): void {
+    this.inStep = false;
     this._states.clear();
   }
 }
