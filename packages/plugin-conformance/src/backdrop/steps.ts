@@ -1,5 +1,5 @@
 /** The maps and the scenery of the backdrop page, and its steps, by name. */
-import type { AssetRef, TileGrid } from "@gwenjs/schema";
+import type { AssetRef, BackdropHandle, BackdropStyle, TileGrid } from "@gwenjs/schema";
 
 /**
  * Eight tiles of 16 pixels, on 4 columns and 2 rows. Each has one colour of its own: red, green,
@@ -9,6 +9,16 @@ export const SHEET: AssetRef<"image"> = {
   kind: "image",
   key: "backdrop-tiles",
   url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAAZ0lEQVR42u3VsQ0AQQgDQZf2nfk65xvAAUJkK20IupsIWWqrkI4XbLVV9QkAAAAAAKwA064X0kcBAAAAAMANQMPLEaadnvCntnp9YdxhvAAAAAAAwBIwvBw1XXgaNRwHAAAAAAA7wA9Ie3WXf0fv9AAAAABJRU5ErkJggg==",
+};
+
+/** The colour of the looks that some steps show: not white, black, or a colour of the sheet. */
+export const LOOK = "#808080";
+
+/** A picture of `LOOK` alone. */
+export const WITNESS: AssetRef<"image"> = {
+  kind: "image",
+  key: "backdrop-look",
+  url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4nGNowAEYhpYEAILzYAGc7g8kAAAAAElFTkSuQmCC",
 };
 
 const SIDE = 16;
@@ -66,7 +76,7 @@ export interface Shot {
   readonly repeat?: "x" | "y" | "both";
 }
 
-/** The camera of the `owner-*` steps: (0, 0) of the world at the centre of the view. */
+/** The camera of the other steps: (0, 0) of the world at the centre of the view. */
 const STILL = { x: 0, y: 0, zoom: 1, turn: 0 } as const;
 
 /**
@@ -110,6 +120,9 @@ export const STEPS = {
   // The centre of the view on the top left corner of the big map, then on its bottom right one.
   "big-first": { x: -1600, y: -400, zoom: 1, turn: 0 },
   "big-last": { x: 1600, y: 400, zoom: 1, turn: 0 },
+  "order-front": STILL,
+  "order-same": STILL,
+  "order-style": STILL,
   "owner-left": STILL,
   "owner-asleep": STILL,
   "owner-pooled": STILL,
@@ -136,11 +149,97 @@ export function layerOf(step: Step): {
   return { grid: FULL, at: shotOf(step).at ?? AT };
 }
 
+/** A backdrop of an `order-*` step: a map of one tile, or the sheet as a scenery without one. */
+export interface Piece {
+  readonly tile?: number;
+  /** Its top left corner. */
+  readonly x: number;
+  readonly y: number;
+  readonly style: BackdropStyle;
+  /** What `set` gives it after the first screenshot. */
+  readonly after?: Parameters<BackdropHandle["set"]>[0];
+}
+
+export interface Laid {
+  /** Looks of 64 high, their middle on the line `y` 0: a box, or a picture. */
+  readonly looks?: readonly {
+    readonly x: number;
+    readonly w: number;
+    readonly picture?: boolean;
+  }[];
+  readonly pieces: readonly Piece[];
+}
+
 /**
- * A pixel, in CSS pixels from the centre of the view, and the tile of the sheet it shows: 0 for the
- * background.
+ * A pixel, in CSS pixels from the centre of the view, and what it shows: a tile of the sheet, 0 for
+ * the background, or a look. `part` is the opacity of the tile over the look.
  */
-export type Spot = readonly [x: number, y: number, tile: number];
+export type Spot = readonly [x: number, y: number, shows: number | "look", part?: number];
+
+/**
+ * The pairs of `order-same`: two maps half over each other, the first one made at `x`, their
+ * orders, and the tile in front.
+ */
+const PAIRS = [
+  { x: -200, first: [2, 0.5], last: [3, 0], above: 2 },
+  { x: -80, first: [4, -1], last: [5, -2], above: 4 },
+  { x: 40, first: [6, 1], last: [7, 1], above: 7 },
+] as const;
+
+/** A scenery then a map half over it, both at 160. `above` is the tile in front. */
+const MIXED = [
+  { y: -200, front: false, scenery: 1, map: 0, above: 3 },
+  { y: 100, front: true, scenery: 0, map: 1, above: 2 },
+] as const;
+
+const SAME: Laid = {
+  pieces: MIXED.flatMap(({ y, front, scenery, map }): Piece[] => [
+    ...PAIRS.flatMap(({ x, first, last }): Piece[] => [
+      { tile: first[0], x, y, style: { front, order: first[1] } },
+      { tile: last[0], x: x + 32, y, style: { front, order: last[1] } },
+    ]),
+    { x: 160, y, style: { front, order: scenery } },
+    { tile: 2, x: 192, y, style: { front, order: map } },
+  ]),
+};
+
+/** Each winner where the two are, pairs first, then each backdrop where it is alone. */
+const ABOVE: readonly Spot[] = [
+  ...MIXED.flatMap(({ y }) => PAIRS.map(({ x, above }): Spot => [x + 44, y + 12, above])),
+  ...MIXED.map(({ y, above }): Spot => [204, y + 12, above]),
+  // Of two, the one made first is read at its left, the other at its right. No tile: tile 1.
+  ...SAME.pieces.map(({ tile = 1, x, y }, at): Spot => [x + (at % 2 ? 44 : 12), y + 12, tile]),
+];
+
+/** What each `order-*` step makes. */
+export const LAID: Readonly<Partial<Record<Step, Laid>>> = {
+  // A back backdrop with a higher `order` than the looks, and a front one with a lower one.
+  "order-front": {
+    looks: [
+      { x: -100, w: 64 },
+      { x: 36, w: 64, picture: true },
+    ],
+    pieces: [
+      { tile: 2, x: -68, y: -32, style: { order: 5 } },
+      { tile: 2, x: 4, y: -32, style: { order: 5 } },
+      { tile: 3, x: -132, y: -32, style: { front: true, order: -5 } },
+      { tile: 3, x: 68, y: -32, style: { front: true, order: -5 } },
+    ],
+  },
+  "order-same": SAME,
+  "order-style": {
+    looks: [{ x: -200, w: 416 }],
+    pieces: [
+      { tile: 4, x: -200, y: -32, style: { front: true, opacity: 0.5 }, after: { opacity: 0 } },
+      { tile: 2, x: -120, y: -32, style: { front: true, opacity: 0 }, after: { opacity: 1 } },
+      { tile: 6, x: -40, y: -32, style: { front: true, visible: false }, after: { visible: true } },
+      { tile: 8, x: 40, y: -32, style: { front: true }, after: { visible: false } },
+      // After `set`, the two have one order: the one made last is in front.
+      { tile: 1, x: 120, y: -32, style: { front: true, order: 1 }, after: { order: 0 } },
+      { tile: 3, x: 152, y: -32, style: { front: true, order: 0 } },
+    ],
+  },
+};
 
 /** A map and a scenery of one owner, then the same pixels once they are gone. */
 const OWNED: readonly Spot[] = [
@@ -154,8 +253,36 @@ const STAYS: Spot = [-20, -188, 3];
 const SHOWN = [...OWNED, STAYS];
 const HIDDEN = [...GONE, STAYS];
 
-/** What each screenshot of an `owner-*` step shows. */
+/** What each screenshot of an `order-*` or `owner-*` step shows. */
 export const PLAYS: Readonly<Partial<Record<Step, readonly (readonly Spot[])[]>>> = {
+  // Over the looks first, the back backdrops before the front ones. Then each one alone.
+  "order-front": [
+    [
+      [48, -20, "look"],
+      [-56, -20, "look"],
+      [-88, -20, 3],
+      [80, -20, 3],
+      [-24, -20, 2],
+      [16, -20, 2],
+    ],
+  ],
+  "order-same": [ABOVE],
+  "order-style": [
+    [
+      [-188, -20, 4, 0.5],
+      [-108, -20, "look"],
+      [-28, -20, "look"],
+      [52, -20, 8],
+      [164, -20, 1],
+    ],
+    [
+      [-188, -20, "look"],
+      [-108, -20, 2],
+      [-28, -20, 6],
+      [52, -20, "look"],
+      [164, -20, 3],
+    ],
+  ],
   "owner-left": [SHOWN, HIDDEN],
   "owner-asleep": [SHOWN, HIDDEN, SHOWN],
   "owner-pooled": [SHOWN, HIDDEN, SHOWN],
