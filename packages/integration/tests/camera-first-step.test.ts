@@ -1,7 +1,6 @@
 /**
- * @file A scene's camera answers in the first `onUpdate`. Real engine, real scenes, real actors,
- * `CameraSystem`, render host and screen plugin. Each read is held against what the same step
- * draws, read from the matrices of `writeCameraViews`.
+ * @file A scene's camera answers in the first `onUpdate`. Real engine, scenes, actors and plugins.
+ * Each read is held against what the same step draws, read from `writeCameraViews`.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import * as camera from "@gwenjs/camera-core";
@@ -43,20 +42,13 @@ interface Spec {
 type Answer = number | typeof NONE;
 
 async function open(mode: "2D" | "3D", physicsHz = 60) {
-  const handle = await createRealEngine({
-    variant: "light",
-    maxEntities: 64,
-    physicsHz,
-    scenes: true,
-  });
+  const options = { variant: "light", maxEntities: 64, physicsHz, scenes: true } as const;
+  const handle = await createRealEngine(options);
   opened.push(handle);
   const { engine } = handle;
   await engine.use(renderer.RenderHostPlugin());
-  await engine.use(
-    renderer.ScreenPlugin({
-      sizeProvider: renderer.StaticSizeProvider({ width: 800, height: 600 }),
-    }),
-  );
+  const size = { width: 800, height: 600 };
+  await engine.use(renderer.ScreenPlugin({ sizeProvider: renderer.StaticSizeProvider(size) }));
   await engine.use(camera.CameraSystem());
   const flat = mode === "2D";
   const Eye = defineActor(
