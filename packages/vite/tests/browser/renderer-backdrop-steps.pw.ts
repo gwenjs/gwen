@@ -1,13 +1,28 @@
 // Its name puts this file in another Playwright shard than `backdrop-suite.pw.ts`: with both, one
 // CI job was close to its 10 minutes. Here: the faults of the map, its parallax and the scenery.
 import { expect, test } from "@playwright/test";
-import { closeBackdropApp, inWebkit, said } from "./backdrop-support";
+import { closeBackdropApp, inWebkit, owner, said } from "./backdrop-support";
 
 test.afterAll(closeBackdropApp);
 
 const pixel = String.raw`at step "(gap|turn)-[\d.]+", the pixel \(\d+, \d+\) is rgb\([\d,]+\)`;
 const found = (kind: string, what: string): RegExp =>
   new RegExp(`case "${kind}": ${pixel}, ${what}`);
+
+test("only hides no finding of its kind", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const all = (await said(browser, { fault: "neighbour" })).split("\n");
+  const of = (kind: string): string[] => all.filter((line) => line.startsWith(`case "${kind}": `));
+  // The run with every step has lines of the kind, and of another one.
+  expect(of("gap")).not.toEqual([]);
+  expect(of("map")).not.toEqual([]);
+  const gaps = await said(browser, { fault: "neighbour", only: ["gap"] });
+  expect(gaps.split("\n")).toEqual(of("gap"));
+  // With every step too, a fault of the last kind gives its one line and no other.
+  expect((await said(browser, { fault: "follow" })).split("\n")).toEqual([
+    owner("moved", "tile 2"),
+  ]);
+});
 
 test("planted gap faults", async ({ browser }) => {
   test.setTimeout(180_000);

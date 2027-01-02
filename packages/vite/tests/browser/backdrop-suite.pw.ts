@@ -3,7 +3,7 @@
  * the life of a backdrop fails. The other faults are in `renderer-backdrop-steps.pw.ts`.
  */
 import { expect, test, type Browser } from "@playwright/test";
-import { check, closeBackdropApp, inWebkit, said } from "./backdrop-support";
+import { check, closeBackdropApp, inWebkit, owner, said } from "./backdrop-support";
 
 test.afterAll(closeBackdropApp);
 
@@ -34,17 +34,6 @@ test("a backdrop picture that is late or never there", async ({ browser }) => {
 
 const lines = async (browser: Browser, fault: string): Promise<string[]> =>
   (await said(browser, { fault })).split("\n");
-
-/**
- * The finding of an `owner-*` step: `should` is what the pixel must show and does not. The pixel is
- * the one of the map of the owner, or the one of the map of the page, which stays.
- */
-const owner = (step: string, should: string, pixel = "380, 540"): unknown =>
-  expect.stringMatching(
-    new RegExp(
-      String.raw`^case "owner": at step "owner-${step}", the pixel \(${pixel}\) is rgb\([\d,]+\), not ${should}$`,
-    ),
-  );
 
 test("owner leaves faults", async ({ browser }) => {
   test.setTimeout(180_000);

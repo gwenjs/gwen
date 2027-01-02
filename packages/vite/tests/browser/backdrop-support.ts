@@ -10,7 +10,7 @@ interface Suite {
   readonly DRAWING_VIEWPORT: { readonly width: number; readonly height: number };
   checkBackdrop(
     target: { evaluate(script: string): Promise<unknown>; screenshot(): Promise<Uint8Array> },
-    options: { readonly density: number },
+    options: { readonly density: number; readonly only?: readonly string[] | undefined },
   ): Promise<readonly Finding[]>;
 }
 
@@ -71,6 +71,8 @@ export async function closeBackdropApp(): Promise<void> {
 export interface Run {
   readonly fault?: string;
   readonly density?: number;
+  /** The kinds of steps played: every one when absent. */
+  readonly only?: readonly string[];
   /** Gets the lines the page prints as errors, and what it throws and does not catch. */
   readonly errors?: string[];
 }
@@ -80,7 +82,7 @@ export async function check(browser: Browser, run: Run = {}): Promise<readonly F
   const { checkBackdrop, DRAWING_VIEWPORT } = await suite();
   app ??= openBackdropApp();
   const { url } = await app;
-  const { fault, density = 1, errors } = run;
+  const { fault, density = 1, only, errors } = run;
   const context = await browser.newContext({
     viewport: DRAWING_VIEWPORT,
     deviceScaleFactor: density,
@@ -90,7 +92,7 @@ export async function check(browser: Browser, run: Run = {}): Promise<readonly F
     page.on("console", (line) => line.type() === "error" && errors?.push(line.text()));
     page.on("pageerror", (error) => errors?.push(error.message));
     await page.goto(`${url}${fault === undefined ? "" : `?fault=${fault}`}`);
-    return await checkBackdrop(page, { density });
+    return await checkBackdrop(page, { density, only });
   } finally {
     await context.close();
   }
@@ -99,6 +101,17 @@ export async function check(browser: Browser, run: Run = {}): Promise<readonly F
 /** The messages of the findings, one line each. */
 export const said = async (browser: Browser, run: Run): Promise<string> =>
   (await check(browser, run)).map(({ message }) => message).join("\n");
+
+/**
+ * The finding of an `owner-*` step: `should` is what the pixel must show and does not. The pixel is
+ * the one of the map of the owner, or the one of the map of the page, which stays.
+ */
+export const owner = (step: string, should: string, pixel = "380, 540"): unknown =>
+  expect.stringMatching(
+    new RegExp(
+      String.raw`^case "owner": at step "owner-${step}", the pixel \(${pixel}\) is rgb\([\d,]+\), not ${should}$`,
+    ),
+  );
 
 export async function inWebkit(body: (browser: Browser) => Promise<void>): Promise<void> {
   const browser = await webkit.launch();

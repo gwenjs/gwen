@@ -1226,6 +1226,33 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("backdrop only recipe", () => {
+    const kinds = [...new Set(Object.keys(STEPS).map((step) => step.split("-")[0]))].map(
+      (kind) => `\`${kind}\``,
+    );
+    const listed = (or: string): string => `${kinds.slice(0, -1).join(", ")} ${or} ${kinds.at(-1)}`;
+    const readme = text("packages/plugin-conformance/README.md");
+    const use =
+      "`only` is for the repair of a renderer. The test of a renderer gives no `only`, so that it plays all the steps.";
+    const rows = [
+      [EN, section(EN, "backdrop").join("\n"), "or", use],
+      [
+        FR,
+        section(FR, "backdrop").join("\n"),
+        "ou",
+        "`only` sert à réparer un renderer. Le test d'un renderer ne donne pas d'`only`, pour jouer toutes les étapes.",
+      ],
+      ["README", readme.split("\n## Backdrop page\n")[1]?.split("\n## ")[0] ?? "", "or", use],
+    ] as const;
+    for (const [page, body, or, sentence] of rows) {
+      const named = ["`checkBackdrop(page, { density, only })`", listed(or), sentence];
+      expect(
+        named.filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+  });
+
   it("backdrop gap and turn recipe", () => {
     const named = ["`gap-1.5`", "`gap-3.7`", "`gap-0.9`", "`turn-1`", "`turn-1.5`"];
     for (const page of PAGES) {

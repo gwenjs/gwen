@@ -3,8 +3,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import { deflateSync } from "node:zlib";
-import { expect, it, vi } from "vitest";
+import { expect, expectTypeOf, it, vi } from "vitest";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
+import type { CheckBackdropOptions } from "../src/backdrop.js";
+import { PLAYS, SHEET, STEPS, type Spot } from "../src/backdrop/steps.js";
+import { readPng, rgbAt } from "../src/drawing/png.js";
 import {
   editManifest,
   fixtureOpener,
@@ -70,10 +73,10 @@ it("backdrop scenery error text", () => {
   }
 });
 
-/** A black screenshot of the viewport, with one white pixel when a picture shows. */
-function screen(picture: boolean): Buffer {
+/** A black screenshot of the viewport: `paint` sets the bytes of its rows. */
+function screenOf(paint: (raw: Buffer) => void): Buffer {
   const raw = Buffer.alloc(1120 * (1 + 800 * 3));
-  if (picture) raw.fill(255, 1, 4);
+  paint(raw);
   const header = Buffer.alloc(13);
   header.writeUInt32BE(800);
   header.writeUInt32BE(1120, 4);
@@ -87,6 +90,121 @@ function screen(picture: boolean): Buffer {
   const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   return Buffer.concat([signature, chunk("IHDR", header), chunk("IDAT", deflateSync(raw))]);
 }
+
+/** A black screenshot of the viewport, with one white pixel when a picture shows. */
+const screen = (picture: boolean): Buffer =>
+  screenOf((raw) => {
+    if (picture) raw.fill(255, 1, 4);
+  });
+
+/** A screenshot that shows what `spots` asks for. */
+function screenWith(spots: readonly Spot[]): Buffer {
+  const sheet = readPng(Buffer.from(SHEET.url?.split(",")[1] ?? "", "base64"));
+  expect(sheet).toBeDefined();
+  return screenOf((raw) => {
+    for (const [across, down, tile] of spots) {
+      if (!sheet || !tile) continue;
+      const colour = rgbAt(sheet, ((tile - 1) % 4) * 16 + 8, Math.floor((tile - 1) / 4) * 16 + 8);
+      raw.set(colour, (560 + down) * (1 + 800 * 3) + 1 + (400 + across) * 3);
+    }
+  });
+}
+
+/** Each kind of step, in the order of the steps. */
+const KINDS = ["map", "gap", "turn", "parallax", "scenery", "big", "owner"] as const;
+
+const kindOf = (step: string): string => step.split("-")[0] ?? "";
+
+/**
+ * A check of a page that knows each step: its findings, each question as "step phase", in their
+ * order, the steps asked, and how many screenshots were taken.
+ */
+async function checked(
+  options: CheckBackdropOptions,
+  shot: (question: string) => Buffer = () => screen(true),
+) {
+  const { checkBackdrop } = await import("../src/backdrop.js");
+  const asked: string[] = [];
+  let shots = 0;
+  const target = {
+    evaluate: async (script: string) => {
+      const [, step, phase] = /show\("([^"]+)", (\d)\)/.exec(script) ?? [];
+      asked.push(`${step} ${phase}`);
+      return "shown 800x1120 1";
+    },
+    screenshot: async () => {
+      shots++;
+      return shot(asked.at(-1) ?? "");
+    },
+  };
+  vi.useFakeTimers();
+  try {
+    const check = checkBackdrop(target, options);
+    await vi.runAllTimersAsync();
+    const found = await check;
+    const steps = [...new Set(asked.map((question) => question.split(" ")[0]))];
+    return { found, asked, steps, shots };
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+it("backdrop check plays the steps of each kind", async () => {
+  // A name that is no kind does not typecheck.
+  type Only = NonNullable<CheckBackdropOptions["only"]>[number];
+  expectTypeOf<Only>().toEqualTypeOf<(typeof KINDS)[number]>();
+  const all = Object.keys(STEPS);
+  expect(KINDS).toEqual([...new Set(all.map(kindOf))]);
+  expect((await checked({ density: 1 })).steps).toEqual(all);
+  for (const kind of KINDS) {
+    const { steps } = await checked({ density: 1, only: [kind] });
+    expect(steps, kind).toEqual(all.filter((step) => kindOf(step) === kind));
+  }
+});
+
+it("backdrop check refuses an only that plays nothing", async () => {
+  // As plain JavaScript gives them.
+  const rows = [
+    ["[]", "`only` is empty"],
+    ['["sky"]', '"sky" is not a kind of step'],
+    ['["map","sky","sea"]', '"sky" is not a kind of step'],
+  ] as const;
+  for (const [only, message] of rows) {
+    const { found, asked, shots } = await checked({ density: 1, only: JSON.parse(only) });
+    expect(found, only).toEqual([
+      { code: "CONFORMANCE:DRAWING", message, hint: expect.any(String) },
+    ]);
+    expect({ asked, shots }, only).toEqual({ asked: [], shots: 0 });
+  }
+});
+
+it("backdrop check stops on a blank first step of only", async () => {
+  const empty = screen(false);
+  const rows = [
+    [["owner"], "owner-left"],
+    [["turn", "gap"], "gap-1.5"],
+  ] as const;
+  for (const [only, step] of rows) {
+    const { found, asked } = await checked({ density: 1, only }, () => empty);
+    expect(found.map(({ message }) => message)).toEqual([
+      `case "map": at step "${step}", no map shows after 5 s`,
+    ]);
+    expect(asked).toEqual([`${step} 0`]);
+  }
+  // A blank second phase of the first step does not stop the check, nor a blank later step.
+  const right = screenWith(PLAYS["owner-left"]?.[0] ?? []);
+  const later = await checked({ density: 1, only: ["owner"] }, (question) =>
+    question === "owner-left 0" ? right : empty,
+  );
+  expect(later.steps).toEqual(Object.keys(STEPS).filter((step) => kindOf(step) === "owner"));
+  expect(later.found).toHaveLength(5);
+  expect(later.found[0]?.message).toMatch(/^case "owner": at step "owner-left", .*, not tile 3$/);
+});
+
+it("backdrop check plays only in the order of the steps", async () => {
+  const { asked } = await checked({ density: 1, only: ["big", "gap", "big"] });
+  expect(asked).toEqual(["gap-1.5 0", "gap-3.7 0", "gap-0.9 0", "big-first 0", "big-last 0"]);
+});
 
 it("backdrop check waits less after a blank step", async () => {
   const { checkBackdrop } = await import("../src/backdrop.js");
