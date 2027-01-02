@@ -302,14 +302,23 @@ it("backdrop page refuses a phase it does not have", () =>
     expect(await shown(game, "owner-left")).toBe(true);
     // The map and the scenery of the owner, and the map of the page.
     expect(there()).toEqual([2, 1]);
-    // Another step than the one on the screen: its owner is left as it is.
-    expect(await shown(game, "owner-asleep", 1)).toBe(false);
-    expect(there()).toEqual([2, 1]);
-    expect(await shown(game, "owner-left", 2)).toBe(false);
-    expect(there()).toEqual([2, 1]);
+    // Above the last act, not whole, below 0, then a step that is not on the screen.
+    for (const [step, phase] of [
+      ["owner-left", 2],
+      ["owner-left", 0.5],
+      ["owner-left", -1],
+      ["owner-asleep", 1],
+    ] as const) {
+      expect(await shown(game, step, phase), `${step} ${phase}`).toBe(false);
+      expect(there(), `${step} ${phase}`).toEqual([2, 1]);
+    }
+    // The last act that exists.
     expect(await shown(game, "owner-left", 1)).toBe(true);
     expect(there()).toEqual([1, 0]);
-    // A step that has no phase.
+    expect(await shown(game, "owner-asleep", 0)).toBe(true);
+    expect(await shown(game, "owner-asleep", 1)).toBe(true);
+    expect(await shown(game, "owner-asleep", 2)).toBe(true);
+    // A step that has no act.
     expect(await shown(game, "map-1")).toBe(true);
     expect(await shown(game, "map-1", 1)).toBe(false);
   }));
