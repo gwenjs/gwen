@@ -3,7 +3,7 @@
  * The real pipeline, driven as Vite drives it, and the real scanners on files on disk.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AutoImport } from "@gwenjs/kit";
@@ -39,7 +39,7 @@ afterEach(() => {
 
 /** A folder that holds `files`, removed after the test. */
 function project(files: Readonly<Record<string, string>> = {}): string {
-  const root = mkdtempSync(join(tmpdir(), "gwen-definer-"));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-definer-")));
   roots.push(root);
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
