@@ -124,14 +124,20 @@ export function backdropPage({ useTiles, useScenery }: BackdropEntry): () => voi
     };
     // A scene that has left spawns no actor.
     let left = false;
+    // The step on the screen, and what can happen to it.
+    let onScreen: Step | undefined;
     let acts: readonly Act[] = [];
     const show = async (step: string, phase = 0): Promise<boolean> => {
       if (left || !isStep(step)) return false;
-      if (phase > 0) {
-        await acts[phase - 1]?.();
+      if (phase !== 0) {
+        // No act either for a phase that is not whole, or below 0.
+        const act = step === onScreen ? acts[phase - 1] : undefined;
+        if (!act) return false;
+        await act();
         await frames();
         return true;
       }
+      onScreen = undefined;
       shown.despawnAll();
       owners.despawnAll();
       pool.destroyAll();
@@ -143,6 +149,7 @@ export function backdropPage({ useTiles, useScenery }: BackdropEntry): () => voi
         });
       });
       if (!ran) return false;
+      onScreen = step;
       await frames();
       return true;
     };
