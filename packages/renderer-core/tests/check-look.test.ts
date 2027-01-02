@@ -111,7 +111,11 @@ describe("checkLook", () => {
   });
 
   it.each(EMPTY_SIDES)("useImage refuses the side %s = %s", (field, value, look) => {
-    expectRefused("useImage", look, `useImage: ${field} is ${String(value)}.`);
+    expectRefused(
+      "useImage",
+      look,
+      `useImage: ${field} is ${String(value)}. Give a number over 0.`,
+    );
   });
 
   it.each(NEGATIVE_PICTURE)("useImage refuses a negative %s and says %s", (field, flip, look) => {
