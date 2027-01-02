@@ -175,8 +175,7 @@ test("owner leaves faults", async ({ browser }) => {
   test.setTimeout(180_000);
   expect(await lines(browser, "kept-scene")).toEqual([owner("scene", "the background")]);
   expect(await lines(browser, "all-leave")).toEqual([owner("left", "tile 3", "380, 372")]);
-  // What is left is on the screen of the next steps too.
-  expect(await lines(browser, "kept-actor")).toContainEqual(owner("left", "the background"));
+  expect(await lines(browser, "kept-actor")).toEqual([owner("left", "the background")]);
 });
 
 test("sleep and pool faults", async ({ browser }) => {
