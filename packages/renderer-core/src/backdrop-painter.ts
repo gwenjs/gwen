@@ -105,6 +105,7 @@ interface Chunk extends BackdropCell {
  * of the screen.
  *
  * When the browser empties its canvases, it forgets them all, then calls `onEmptied`: draw again there.
+ * It does the same once when the browser gives, late, a witness that it had refused.
  */
 export function createBackdropPainter(onEmptied?: () => void): BackdropPainter {
   const origin = { x: 0, y: 0 };
