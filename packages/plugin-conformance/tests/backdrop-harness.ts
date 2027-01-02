@@ -20,13 +20,15 @@ export type Answer = boolean | "no-visual" | "development";
 
 declare global {
   var __gwenBackdrop: ((step: string, phase?: number) => Promise<Answer>) | undefined;
-  var __gwenBackdropError: (() => string | undefined) | undefined;
+  var __gwenBackdropError: ((end?: boolean) => readonly string[]) | undefined;
 }
 
 export interface Game {
   readonly show: (step: string, phase?: number) => Promise<Answer>;
-  /** The first error of the step that `checkBackdrop` reads, and none is left. */
-  readonly error: () => string | undefined;
+  /** What `checkBackdrop` reads of the errors. `end`: its read after the last step. */
+  readonly error: (end?: boolean) => readonly string[] | undefined;
+  /** Runs `seen` each time a map leaves. */
+  readonly onLeave: (seen: () => void) => void;
   /** An `error` event of `engine.errors`. */
   readonly tell: (message: string, error?: Error) => void;
   /** The looks of the backdrops that are still there. */
@@ -70,12 +72,16 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
   const live = new Set<{ readonly look: TilesLook }>();
   const asked: TilesLook[] = [];
   const pictures = new Set<{ readonly look: SceneryLook }>();
+  let gone: (() => void) | undefined;
   const backdrop: BackdropEntry = {
     useTiles(look) {
       const made = { look };
       live.add(made);
       asked.push(look);
-      getCurrentScope()?.onCleanup(() => live.delete(made));
+      getCurrentScope()?.onCleanup(() => {
+        live.delete(made);
+        gone?.();
+      });
       return { set: () => {} };
     },
     useScenery(look) {
@@ -115,7 +121,10 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
     const viewports = engine.inject("viewportManager");
     await body({
       show,
-      error: () => globalThis.__gwenBackdropError?.(),
+      error: (end) => globalThis.__gwenBackdropError?.(end),
+      onLeave: (seen) => {
+        gone = seen;
+      },
       tell: (message, error) =>
         engine.errors.emit({
           level: "error",

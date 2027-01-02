@@ -417,6 +417,14 @@ function backdrop(look: TilesLook | SceneryLook, caller: "useTiles" | "useScener
     return [x, y, mapWidthTiles * tileSizePx, mapHeightTiles * tileSizePx];
   });
   add(layerSide, style, paint, caller);
+  // "throw-cleanup" and "tells-cleanup": the cleanup of a big map throws, or tells an error.
+  if (grid?.mapWidthTiles === 200) {
+    getCurrentScope()?.onCleanup(() => {
+      if (fault === "tells-cleanup") tell("error", "told at cleanup");
+      if (fault !== "throw-cleanup") return;
+      throw new GwenError(CoreErrorCodes.PLUGIN_SETUP_ERROR, "boom at cleanup.");
+    });
+  }
   const tell = (level: "error" | "fatal" | "warning", message: string): void =>
     engine?.errors.emit({ level, code: CoreErrorCodes.PLUGIN_SETUP_ERROR, message });
   // "tells-error", "warns" and "fails": told on `engine.errors`, and the pixels are right.

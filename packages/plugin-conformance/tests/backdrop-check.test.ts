@@ -135,12 +135,14 @@ const unrouted = { route: async () => {}, unroute: async () => {} };
 
 /**
  * A check of a page that knows each step: its findings, each question as "step phase", in their
- * order, the steps asked, and how many screenshots were taken.
+ * order, the steps asked, and how many screenshots were taken. `page` answers a question, or the
+ * read of the errors after it: "read " then the question, "end " then it after the last step.
  */
 async function checked(
   options: CheckBackdropOptions,
   shot: (question: string) => Buffer = () => screen(true),
   asks = true,
+  page: (question: string) => unknown = () => undefined,
 ) {
   const { checkBackdrop } = await import("../src/backdrop.js");
   const asked: string[] = [];
@@ -152,15 +154,17 @@ async function checked(
     },
     unroute: async () => {},
     evaluate: async (script: string) => {
-      // The errors of the step, read once its screenshots are taken: none.
-      if (!script.includes("show(")) return "";
+      // The errors of the step, read once its screenshots are taken: none by default.
+      if (!script.includes("show(")) {
+        return page(`${script.includes("(true)") ? "end" : "read"} ${asked.at(-1)}`) ?? "";
+      }
       const [, step, phase] = /show\("([^"]+)", (\d)\)/.exec(script) ?? [];
       asked.push(`${step} ${phase}`);
       // The page asks for the held picture.
       if (asks && step === "early-set" && phase === "0") {
         void answer?.({ fulfill: async () => {} });
       }
-      return "shown 800x1120 1";
+      return page(asked.at(-1) ?? "") ?? "shown 800x1120 1";
     },
     screenshot: async () => {
       shots++;
@@ -205,6 +209,35 @@ it("backdrop check plays the order steps", async () => {
   expect(all.at(-1)).toBe("owner-scene");
   const { steps } = await checked({ density: 1, only: JSON.parse('["order"]') });
   expect(steps).toEqual(order);
+});
+
+/** The finding of an error that the page gave for `step`. */
+const gives = (step: string, error: string): string =>
+  `case "gap": at step "${step}", the renderer gives an error: ${error}`;
+
+it("backdrop check gives each step its error", async () => {
+  const options = { density: 1, only: ["gap"] } as const;
+  // A late error of the step before comes after that of the step, and the last one after all.
+  const reads: Record<string, readonly string[]> = {
+    "read gap-3.7 0": ["gap-3.7 own", "gap-1.5 late one", "gap-3.7 more"],
+    "end gap-0.9 0": ["gap-0.9 it left", "gap-3.7 again"],
+  };
+  const { found } = await checked(options, undefined, true, (question) => reads[question]);
+  expect(found.map(({ message }) => message)).toEqual([
+    gives("gap-1.5", "late one"),
+    gives("gap-3.7", "own"),
+    gives("gap-0.9", "it left"),
+  ]);
+  // A step that is never ready ends the check: a late error does not hide it.
+  const ended: Record<string, unknown> = {
+    "gap-3.7 0": "late 800x1120 1",
+    "read gap-3.7 0": ["gap-1.5 boom"],
+  };
+  const short = await checked(options, undefined, true, (question) => ended[question]);
+  expect(short.found.map(({ message }) => message)).toEqual([
+    gives("gap-1.5", "boom"),
+    'the step "gap-3.7" is never ready',
+  ]);
 });
 
 it("backdrop check refuses an only that plays nothing", async () => {
