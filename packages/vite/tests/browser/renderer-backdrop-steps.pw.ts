@@ -28,11 +28,11 @@ test("planted gap faults", async ({ browser }) => {
   test.setTimeout(180_000);
   // Chromium snaps the lines of its canvas: the seams show in WebKit.
   await inWebkit(async (webKit) => {
-    expect(await said(webKit, { fault: "unrounded" })).toMatch(
+    expect(await said(webKit, { fault: "unrounded", only: ["gap"] })).toMatch(
       found("gap", "the background inside of the map"),
     );
   });
-  expect(await said(browser, { fault: "neighbour" })).toMatch(
+  expect(await said(browser, { fault: "neighbour", only: ["gap"] })).toMatch(
     found("gap", "a tile that does not touch this place"),
   );
 });
@@ -40,7 +40,7 @@ test("planted gap faults", async ({ browser }) => {
 test("planted turn faults", async ({ browser }) => {
   test.setTimeout(180_000);
   await inWebkit(async (webKit) => {
-    expect(await said(webKit, { fault: "tiled-turn" })).toMatch(
+    expect(await said(webKit, { fault: "tiled-turn", only: ["turn"] })).toMatch(
       found("turn", "the background inside of the map"),
     );
   });
@@ -51,22 +51,24 @@ test("planted turn faults", async ({ browser }) => {
     ),
   );
   for (const fault of ["upright", "counter-turn"]) {
-    expect((await said(browser, { fault })).split("\n"), fault).toEqual(way);
+    const lines = (await said(browser, { fault, only: ["turn"] })).split("\n");
+    expect(lines, fault).toEqual(way);
   }
   // A turn around the origin of the world is seen only with a camera far from it.
   const turned = ["turn-1", "turn-1.5"].map((step) =>
     expect.stringMatching(new RegExp(`^case "turn": at step "${step}", `)),
   );
   for (const density of [1, 2]) {
-    const lines = (await said(browser, { fault: "off-pivot", density })).split("\n");
+    const run = { fault: "off-pivot", density, only: ["turn"] };
+    const lines = (await said(browser, run)).split("\n");
     expect(lines, `off-pivot at density ${density}`).toEqual(turned);
   }
 });
 
 test("a part of a tile out of its place has its own text", async ({ browser }) => {
   test.setTimeout(120_000);
-  const lines = (await said(browser, { fault: "plain" })).split("\n");
-  expect(lines.filter((line) => /^case "(gap|turn)"/.test(line))).toEqual(
+  const lines = (await said(browser, { fault: "plain", only: ["gap", "turn"] })).split("\n");
+  expect(lines).toEqual(
     ["gap-1.5", "gap-3.7", "gap-0.9", "turn-1", "turn-1.5"].map((step) =>
       expect.stringMatching(
         new RegExp(`at step "${step}", .*, a part of a tile that is not at this place$`),
@@ -92,7 +94,7 @@ const FAR_STEPS = ["x", "y", "both"].flatMap((axis) => [
 
 test("planted parallax faults", async ({ browser }) => {
   const found = async (fault: string): Promise<string[]> =>
-    (await said(browser, { fault })).split("\n");
+    (await said(browser, { fault, only: ["parallax"] })).split("\n");
   const of = (ends: readonly string[]): unknown[] =>
     ends.map((end) => pixelOf("parallax", `parallax-${end}`));
   expect(await found("no-parallax")).toEqual(of(["1", "2", "world-1", "world-2", "aligned"]));
@@ -103,31 +105,34 @@ test("planted parallax faults", async ({ browser }) => {
 test("a repeat with an end is seen", async ({ browser }) => {
   // Six steps never show: 5 s for the first one, 1 s for each of the others.
   test.setTimeout(60_000);
-  expect((await said(browser, { fault: "repeat-ends" })).split("\n")).toEqual(
+  const run = { fault: "repeat-ends", only: ["scenery"] };
+  expect((await said(browser, run)).split("\n")).toEqual(
     FAR_STEPS.map((step) => noPicture("scenery", step)),
   );
 });
 
 test("an extra repeat is seen", async ({ browser }) => {
-  expect((await said(browser, { fault: "repeat-always" })).split("\n")).toEqual(
+  const run = { fault: "repeat-always", only: ["scenery"] };
+  expect((await said(browser, run)).split("\n")).toEqual(
     // `both` repeats on the two axes already.
     ["scenery-one", ...FAR_STEPS.slice(0, 4)].map((step) => pixelOf("scenery", step)),
   );
 });
 
 test("a cut big map is seen", async ({ browser }) => {
-  expect(await said(browser, { fault: "cut" })).toBe(noPicture("big", "big-last"));
+  const run = { fault: "cut", only: ["big"] };
+  expect(await said(browser, run)).toBe(noPicture("big", "big-last"));
 });
 
 test("planted map faults", async ({ browser }) => {
   test.setTimeout(120_000);
   for (const fault of ["overlap", "neighbour", "off-by-one", "flipped"]) {
-    expect(await said(browser, { fault }), fault).toMatch(
+    expect(await said(browser, { fault, only: ["map"] }), fault).toMatch(
       /case "map": at step "map-[\d.]+", the pixel/,
     );
   }
   // Nothing else is wrong there: each step reads its holes.
-  const holes = (await said(browser, { fault: "filled" })).split("\n");
+  const holes = (await said(browser, { fault: "filled", only: ["map"] })).split("\n");
   expect(holes).toHaveLength(4);
   for (const hole of holes) expect(hole).toMatch(/the colour of tile 1, in a hole$/);
 });

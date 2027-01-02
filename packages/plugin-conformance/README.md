@@ -115,7 +115,9 @@ In Node, `checkClock(page, { density })` (`@gwenjs/plugin-conformance/clock`) ch
 
 `backdropPage(backdrop)` (`@gwenjs/plugin-conformance/backdrop-page`, in the browser) is the content of a main scene that draws the maps of a `#gwen/backdrop` renderer with `useTiles`, and its scenery with `useScenery`. In the page, `globalThis.__gwenBackdrop(name)` shows the step `map-0.75`, `map-1`, `map-1.5`, `map-2`, `gap-1.5`, `gap-3.7`, `gap-0.9`, `turn-1`, `turn-1.5`, `parallax-1`, `parallax-2`, `parallax-world-1`, `parallax-world-2`, `parallax-aligned`, `scenery-one`, `scenery-x-before`, `scenery-x-after`, `scenery-y-before`, `scenery-y-after`, `scenery-both-before`, `scenery-both-after`, `big-first`, `big-last`, `owner-left`, `owner-asleep`, `owner-pooled`, `owner-moved` or `owner-scene`, and writes its camera at each step of the game. After an `owner-*` step, `__gwenBackdrop(name, 1)`, then `(name, 2)`, changes the owner of what is on the screen. It answers `false` when `name` is not the step on the screen, or does not have that phase. It answers `true` once the camera has been through two steps and a frame is drawn, and `false` for another name, or when the scene leaves before those two steps. It does not wait for the picture of the step.
 
-In Node, `checkBackdrop(page, { density })` (`@gwenjs/plugin-conformance/backdrop`) checks on screenshots the map, its gaps, how it turns with the camera, its parallax, the scenery, a big map, and how a backdrop leaves, hides and comes back with its owner: one `CONFORMANCE:DRAWING` finding for each step that fails.
+In Node, `checkBackdrop(page, { density, only })` (`@gwenjs/plugin-conformance/backdrop`) checks on screenshots the map, its gaps, how it turns with the camera, its parallax, the scenery, a big map, and how a backdrop leaves, hides and comes back with its owner: one `CONFORMANCE:DRAWING` finding for each step that fails.
+
+`only` is an optional list of kinds of steps, the first word of a step name: `map`, `gap`, `turn`, `parallax`, `scenery`, `big` or `owner`. `only` is for the repair of a renderer. The test of a renderer gives no `only`, so that it plays all the steps.
 
 ## Public exports
 
