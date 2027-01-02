@@ -14,19 +14,21 @@ pub const MAX_COLLISION_EVENTS_3D: usize = 1024;
 /// Memory layout is exactly 60 bytes (`#[repr(C)]`), matching the TypeScript
 /// `EVENT_STRIDE_3D = 60` constant used to walk the buffer from JS.
 ///
-/// | Offset | Type     | Field          |
-/// |--------|----------|----------------|
-/// | 0      | u32      | entity_a       |
-/// | 4      | u32      | entity_b       |
-/// | 8      | u32      | flags          |
-/// | 12     | u32      | collider_a_id  |
-/// | 16     | u32      | collider_b_id  |
-/// | 20     | 3 x f32  | normal         |
-/// | 32     | 3 x f32  | point          |
-/// | 44     | 3 x f32  | velocity       |
-/// | 56     | u8       | side           |
-/// | 57     | u8       | other_side     |
-/// | 58     | 2 x u8   | reserved       |
+/// | Offset | Type | Field          |
+/// |--------|------|----------------|
+/// | 0      | u32  | entity_a       |
+/// | 4      | u32  | entity_b       |
+/// | 8      | u32  | flags          |
+/// | 12     | u32  | collider_a_id  |
+/// | 16     | u32  | collider_b_id  |
+/// | 20     | f32  | normal x       |
+/// | 24     | f32  | normal y       |
+/// | 28     | f32  | normal z       |
+/// | 32     | f32  | point x, y, z  |
+/// | 44     | f32  | velocity x,y,z |
+/// | 56     | u8   | side           |
+/// | 57     | u8   | other_side     |
+/// | 58     | u8   | reserved, 2    |
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PhysicsCollisionEvent3D {
