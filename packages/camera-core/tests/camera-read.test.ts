@@ -1,7 +1,6 @@
 /**
- * @file A read of the camera asks for the cameras that no pass gave yet. Real engine,
- * `CameraSystem`, render host. A camera that is not turned answers the ray under the centre of the
- * view from its own x.
+ * @file A read asks for the cameras that no pass gave yet. Real engine, `CameraSystem`, render
+ * host. A camera that is not turned answers the ray under the centre of the view from its own x.
  */
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -47,20 +46,32 @@ afterEach(async () => {
 const SHORT = 1 / 1000;
 
 /** The x of the camera that answers the centre of the view, or `none`. */
-function ray(): number | "none" {
+function ray(viewport = "main"): number | "none" {
   try {
-    return Math.round(screenToRay(400, 300, "main").origin.x * 100) / 100;
+    return Math.round(screenToRay(400, 300, viewport).origin.x * 100) / 100;
   } catch (error: unknown) {
     if (error instanceof UnavailableCameraError) return "none";
     throw error;
   }
 }
 
-const readIn = (engine: GwenEngine): number | "none" => engine.run(ray);
+const readIn = (engine: GwenEngine): number | "none" => engine.run(() => ray());
 
 /** What the store holds, or answers, on `main`. */
 const stored = (engine: GwenEngine): number | undefined =>
   engine.inject("cameraManager").get("main")?.worldTransform.position.x;
+
+/** A real engine with the render host and an 800x600 screen. `early` comes before them. */
+async function open(early?: (engine: GwenEngine) => void): Promise<GwenEngine> {
+  const options = { variant: "light", maxEntities: 16, physicsHz: 60, scenes: true } as const;
+  const handle = await createRealEngine(options);
+  opened.push(handle);
+  early?.(handle.engine);
+  await handle.engine.use(RenderHostPlugin());
+  const size = { width: 800, height: 600 };
+  await handle.engine.use(ScreenPlugin({ sizeProvider: StaticSizeProvider(size) }));
+  return handle.engine;
+}
 
 /** `run` in the `onUpdate` of a system, at each step. */
 async function inUpdate(engine: GwenEngine, run: () => void): Promise<void> {
@@ -83,6 +94,7 @@ async function target(engine: GwenEngine, x: () => number): Promise<() => Entity
 }
 
 const LEAVE = ["destroyed", "asleep", "inactive"] as const;
+const LIMITS = { minX: -1000, maxX: 650, minY: -1000, maxY: 1000, minZ: -1000, maxZ: 1000 };
 
 describe("a read of the camera", () => {
   it("a step with no time", async () => {
@@ -106,11 +118,7 @@ describe("a read of the camera", () => {
       await show(engine, 1);
       seen[way] = [...reads, stored(engine)];
     }
-    expect(seen).toEqual({
-      timeScale: [20, 20, 20],
-      held: [20, 20, 20],
-      real: [700, 700, 700],
-    });
+    expect(seen).toEqual({ timeScale: [20, 20, 20], held: [20, 20, 20], real: [700, 700, 700] });
   });
 
   it("gone cameras", async () => {
@@ -136,12 +144,8 @@ describe("a read of the camera", () => {
 
         const inStep: unknown[] = [];
         await inUpdate(engine, () => {
-          const store = engine.inject("cameraManager");
-          inStep.push([
-            ray(),
-            stored(engine),
-            store.getAll().get("main")?.worldTransform.position.x,
-          ]);
+          const all = engine.inject("cameraManager").getAll().get("main");
+          inStep.push([ray(), stored(engine), all?.worldTransform.position.x]);
         });
         await show(engine, 1);
         const x = alone ? undefined : 200;
@@ -220,8 +224,7 @@ describe("a read of the camera", () => {
     const spawned = hero();
     await show(Place, 1);
     const bounded = addCamera(Place, { x: 900, noPlace: 0 });
-    const limits = { minX: -1000, maxX: 650, minY: -1000, maxY: 1000, minZ: -1000, maxZ: 1000 };
-    Place.addComponent(bounded, CameraBounds, { ...limits, holds: 1 });
+    Place.addComponent(bounded, CameraBounds, { ...LIMITS, holds: 1 });
     expect(readIn(Place)).toBe(650);
     expect(Place.getComponent(bounded, Camera)?.x).toBe(900);
     Place.destroyEntity(bounded);
@@ -287,14 +290,7 @@ describe("a read of the camera", () => {
     await show(engine, 1);
     // During a render a read asks nothing: the picture gave the cameras.
     const seen: unknown[] = [];
-    const onMinimap = () => {
-      try {
-        return engine.run(() => Math.round(screenToRay(400, 300, "minimap").origin.x));
-      } catch (error: unknown) {
-        if (error instanceof UnavailableCameraError) return "none";
-        throw error;
-      }
-    };
+    const onMinimap = () => engine.run(() => ray("minimap"));
     const remove = engine.hooks.hook("engine:render", () => {
       addCamera(engine, { x: 100, noPlace: 0 }, "minimap");
       seen.push(onMinimap());
@@ -355,34 +351,20 @@ describe("a read of the camera", () => {
   });
 
   it("a pass that throws", async () => {
-    const handle = await createRealEngine({ variant: "light", maxEntities: 16, physicsHz: 60 });
-    opened.push(handle);
-    const { engine } = handle;
-    await engine.use(RenderHostPlugin());
-    // A screen service of the game's own: it can fail once.
+    const engine = await open();
+    // The screen service fails once when asked.
     let fails = 0;
-    const info = { pixels: { width: 800, height: 600 }, dpr: 1, bounds: undefined };
-    engine.provide("screenService", {
-      devicePixelRatio: 1,
-      registerBoundsProvider: () => {},
-      hasBoundsProvider: () => false,
-      computeBoundsFor: () => undefined,
-      setContainerSize: () => {},
-      getOrCreateInfo: () => {
-        if (fails > 0) {
-          fails -= 1;
-          throw new Error("no size yet");
-        }
-        return info;
-      },
-      removeViewport: () => {},
-      computeAllBounds: () => {},
-    });
+    const screen = engine.inject("screenService");
+    const info = screen.getOrCreateInfo.bind(screen);
+    screen.getOrCreateInfo = (viewportId) => {
+      if (fails === 0) return info(viewportId);
+      fails -= 1;
+      throw new Error("no size yet");
+    };
     await engine.use(CameraSystem());
     await engine.startExternal();
     const id = addCamera(engine, { x: 900, noPlace: 0 });
-    const limits = { minX: -1000, maxX: 650, minY: -1000, maxY: 1000, minZ: -1000, maxZ: 1000 };
-    engine.addComponent(id, CameraBounds, { ...limits, holds: 0 });
+    engine.addComponent(id, CameraBounds, { ...LIMITS, holds: 0 });
 
     fails = 1;
     expect(() => readIn(engine)).toThrow("no size yet");
@@ -397,25 +379,14 @@ describe("a read of the camera", () => {
 
   it("tick hook orders", async () => {
     const run = async (order: "before" | "after") => {
-      const handle = await createRealEngine({
-        variant: "light",
-        maxEntities: 16,
-        physicsHz: 60,
-        scenes: true,
-      });
-      opened.push(handle);
-      const { engine } = handle;
       const seen: unknown[] = [];
-      const look = () => {
-        const store = engine.tryInject("cameraManager");
-        if (store === undefined) return;
-        const got = stored(engine);
-        seen.push([got, readIn(engine)]);
-      };
-      if (order === "before") engine.hooks.hook("engine:tick", look);
-      await engine.use(RenderHostPlugin());
-      if (order === "after") engine.hooks.hook("engine:tick", look);
-      await engine.use(ScreenPlugin({ sizeProvider: StaticSizeProvider(SIZE) }));
+      const hook = (engine: GwenEngine) =>
+        engine.hooks.hook("engine:tick", () => {
+          if (engine.tryInject("cameraManager") === undefined) return;
+          seen.push([stored(engine), readIn(engine)]);
+        });
+      const engine = await open(order === "before" ? hook : undefined);
+      if (order === "after") hook(engine);
       await engine.use(CameraSystem());
       const Eye = defineActor(
         `ReadEye${names++}`,
@@ -430,14 +401,8 @@ describe("a read of the camera", () => {
             engine.addComponent(eye.spawn(), Camera, { x, noPlace: 0 });
           });
         });
-      await startScenes(
-        engine,
-        (registry) => {
-          registry.register(at("A", 100));
-          registry.register(at("B", 300));
-        },
-        "A",
-      );
+      const scenes = [at("A", 100), at("B", 300)];
+      await startScenes(engine, (registry) => scenes.forEach((s) => registry.register(s)), "A");
       await engine.startExternal();
       await engine.advance(1 / 60);
       await engine.inject("scenes").replace("B");
@@ -456,11 +421,7 @@ describe("a read of the camera", () => {
   });
 
   it("installed again", async () => {
-    const handle = await createRealEngine({ variant: "light", maxEntities: 16, physicsHz: 60 });
-    opened.push(handle);
-    const { engine } = handle;
-    await engine.use(RenderHostPlugin());
-    await engine.use(ScreenPlugin({ sizeProvider: StaticSizeProvider(SIZE) }));
+    const engine = await open();
     await engine.use(CameraSystem());
     await engine.startExternal();
     const first = addCamera(engine, { x: 100, noPlace: 0 });
@@ -497,12 +458,7 @@ describe("a read of the camera", () => {
   });
 
   it("a system in each scene", async () => {
-    const options = { variant: "light", maxEntities: 16, physicsHz: 60, scenes: true } as const;
-    const handle = await createRealEngine(options);
-    opened.push(handle);
-    const { engine } = handle;
-    await engine.use(RenderHostPlugin());
-    await engine.use(ScreenPlugin({ sizeProvider: StaticSizeProvider(SIZE) }));
+    const engine = await open();
     // The setup of a system runs as its scene is built: the scene before it still lives.
     const at = (name: string, x: number, overlay?: "modal") =>
       defineScene(
@@ -545,8 +501,7 @@ describe("a read of the camera", () => {
       kept = store.getAll();
       for (const viewportId of kept.keys()) {
         store.get(viewportId); // a read in the loop asks again: the loop still ends
-        turns += 1;
-        if (turns > 9) break;
+        if (++turns > 9) break;
       }
     });
     await engine.advance(1 / 60);
@@ -564,5 +519,3 @@ describe("a read of the camera", () => {
     kept?.forEach((state, id, map) => expect([x(state), id, map]).toEqual([300, "main", kept]));
   });
 });
-
-const SIZE = { width: 800, height: 600 };
