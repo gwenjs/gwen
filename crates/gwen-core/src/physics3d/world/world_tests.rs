@@ -2835,14 +2835,14 @@ fn push_events(world: &mut PhysicsWorld3D, count: usize) {
 #[test]
 fn a_full_buffer_counts_the_events_it_refuses_until_consume() {
     let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
-    assert_eq!(world.collision_events.dropped, 0);
+    assert_eq!(*world.collision_events.dropped(), 0);
     push_events(&mut world, MAX_COLLISION_EVENTS_3D);
-    assert_eq!(world.collision_events.dropped, 0);
+    assert_eq!(*world.collision_events.dropped(), 0);
     push_events(&mut world, 1);
-    assert_eq!(world.collision_events.dropped, 1);
+    assert_eq!(*world.collision_events.dropped(), 1);
     assert_eq!(world.get_collision_event_count(), 1024);
     world.consume_events();
-    assert_eq!(world.collision_events.dropped, 0);
+    assert_eq!(*world.collision_events.dropped(), 0);
 }
 
 #[test]
@@ -2850,22 +2850,18 @@ fn a_step_resets_the_refused_count() -> Result<(), Physics3DError> {
     let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
     push_events(&mut world, MAX_COLLISION_EVENTS_3D + 1);
     world.step(1.0 / 60.0)?;
-    assert_eq!(world.collision_events.dropped, 0);
+    assert_eq!(*world.collision_events.dropped(), 0);
     Ok(())
 }
 
 #[test]
-fn the_refused_count_follows_1024_records_of_32_bytes() {
-    assert_eq!(std::mem::offset_of!(CollisionEventBuffer3D, events), 0);
-    assert_eq!(
-        std::mem::offset_of!(CollisionEventBuffer3D, dropped),
-        1024 * 32
-    );
+fn the_refused_count_follows_1024_records_of_60_bytes() {
     let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
-    push_events(&mut world, MAX_COLLISION_EVENTS_3D);
-    assert_eq!(world.collision_events.dropped, 0);
-    push_events(&mut world, 1);
-    assert_eq!(world.collision_events.dropped, 1);
+    push_events(&mut world, MAX_COLLISION_EVENTS_3D + 1);
+    let events = world.get_collision_events_ptr() as *const u8;
+    // SAFETY: 1024 records of 60 bytes, then the place of the count, in one allocation.
+    let refused = unsafe { events.add(1024 * 60).cast::<u32>().read() };
+    assert_eq!(refused, 1);
 }
 
 // ── Forces hold for one step ──────────────────────────────────────────────

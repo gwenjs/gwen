@@ -316,7 +316,7 @@ fn starts(pairs: std::ops::Range<u32>) -> Vec<(u32, bool)> {
 
 /// The refused count, then back to zero.
 fn take_dropped(world: &mut PhysicsWorld3D) -> u32 {
-    std::mem::take(&mut world.collision_events.dropped)
+    std::mem::take(world.collision_events.dropped())
 }
 
 #[test]

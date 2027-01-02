@@ -7,7 +7,8 @@
 //! `side` at 13, `normal` at 16, `point` at 24 and `velocity` at 32.
 //! That layout is not the 3D wire. 3D keeps `PhysicsCollisionEvent3D`
 //! (`crates/gwen-core/src/physics3d/events.rs`): `flags: u32` at offset 8, `u32`
-//! collider ids at offsets 12 and 16, and `normal` at offsets 20, 24 and 28.
+//! collider ids at offsets 12 and 16, `normal` at offsets 20, 24 and 28, `point` at 32,
+//! `velocity` at 44, then `side` at 56 and `other_side` at 57: 60 bytes.
 
 /// Bit 3 of `flags`, 2D and 3D: the pair is a sensor pair, for a start and for an end.
 pub(crate) const SENSOR_PAIR: u8 = 8;

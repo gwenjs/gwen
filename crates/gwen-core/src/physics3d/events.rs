@@ -11,19 +11,22 @@ pub const MAX_COLLISION_EVENTS_3D: usize = 1024;
 
 /// A single 3D collision event.
 ///
-/// Memory layout is exactly 32 bytes (`#[repr(C)]`), matching the TypeScript
-/// `EVENT_STRIDE_3D = 32` constant used to walk the buffer from JS.
+/// Memory layout is exactly 60 bytes (`#[repr(C)]`), matching the TypeScript
+/// `EVENT_STRIDE_3D = 60` constant used to walk the buffer from JS.
 ///
-/// | Offset | Type | Field          |
-/// |--------|------|----------------|
-/// | 0      | u32  | entity_a       |
-/// | 4      | u32  | entity_b       |
-/// | 8      | u32  | flags          |
-/// | 12     | u32  | collider_a_id  |
-/// | 16     | u32  | collider_b_id  |
-/// | 20     | f32  | normal x       |
-/// | 24     | f32  | normal y       |
-/// | 28     | f32  | normal z       |
+/// | Offset | Type     | Field          |
+/// |--------|----------|----------------|
+/// | 0      | u32      | entity_a       |
+/// | 4      | u32      | entity_b       |
+/// | 8      | u32      | flags          |
+/// | 12     | u32      | collider_a_id  |
+/// | 16     | u32      | collider_b_id  |
+/// | 20     | 3 x f32  | normal         |
+/// | 32     | 3 x f32  | point          |
+/// | 44     | 3 x f32  | velocity       |
+/// | 56     | u8       | side           |
+/// | 57     | u8       | other_side     |
+/// | 58     | 2 x u8   | reserved       |
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PhysicsCollisionEvent3D {
@@ -39,19 +42,27 @@ pub struct PhysicsCollisionEvent3D {
     pub collider_a_id: u32,
     /// Stable ID of the second collider (`u32::MAX` if absent).
     pub collider_b_id: u32,
-    /// World normal `[x, y, z]`, unit length, from A to B. Zero for a sensor pair and for an
-    /// ended contact.
+    /// World normal `[x, y, z]`, unit length, from A to B. Sensor pairs too. Zero for an end.
     pub normal: [f32; 3],
+    /// Where they touch, in world units. Zero for an end.
+    pub point: [f32; 3],
+    /// Velocity of B minus that of A at `point`, world units per second. Zero for an end.
+    pub velocity: [f32; 3],
+    /// The side of A that B is on, in the frame of A's body: 1 top (+Y), 2 bottom (-Y),
+    /// 3 left (+X), 4 right (-X), 5 front (+Z), 6 back (-Z). 0 for an end.
+    pub side: u8,
+    /// The same for B, in the frame of B's body.
+    pub other_side: u8,
+    /// Zero.
+    pub reserved: [u8; 2],
 }
 
 /// Collision events for one 3D physics world.
-///
-/// `repr(C)`: JavaScript reads `dropped` right after `events`, from the events pointer.
-#[repr(C)]
 pub struct CollisionEventBuffer3D {
-    pub(crate) events: [PhysicsCollisionEvent3D; MAX_COLLISION_EVENTS_3D],
-    /// Events a full buffer refused since the last `clear`.
-    pub(crate) dropped: u32,
+    /// `MAX_COLLISION_EVENTS_3D + 1` places, on the heap. The last one is never an event: its
+    /// `entity_a` holds the events a full buffer refused since the last `clear`, where
+    /// JavaScript reads it.
+    events: Box<[PhysicsCollisionEvent3D]>,
     count: usize,
     /// User data of the colliders removed since the last step, for their `Stopped` events.
     pub(crate) removed: FxHashMap<ColliderHandle, u128>,
@@ -68,9 +79,9 @@ impl Default for CollisionEventBuffer3D {
 impl CollisionEventBuffer3D {
     pub fn new() -> Self {
         Self {
-            events: [PhysicsCollisionEvent3D::default(); MAX_COLLISION_EVENTS_3D],
+            events: vec![PhysicsCollisionEvent3D::default(); MAX_COLLISION_EVENTS_3D + 1]
+                .into_boxed_slice(),
             count: 0,
-            dropped: 0,
             removed: FxHashMap::default(),
             merge: EventMerge::default(),
         }
@@ -78,7 +89,7 @@ impl CollisionEventBuffer3D {
 
     pub fn clear(&mut self) {
         self.count = 0;
-        self.dropped = 0;
+        self.events[MAX_COLLISION_EVENTS_3D].entity_a = 0;
         self.merge.clear();
     }
 
@@ -87,7 +98,8 @@ impl CollisionEventBuffer3D {
             self.events[self.count] = event;
             self.count += 1;
         } else {
-            self.dropped = self.dropped.saturating_add(1);
+            let refused = &mut self.events[MAX_COLLISION_EVENTS_3D].entity_a;
+            *refused = refused.saturating_add(1);
         }
     }
 
@@ -101,19 +113,24 @@ impl CollisionEventBuffer3D {
         if !self.merge.is_on() {
             return self.push(event);
         }
-        self.merge.push(
-            [a.into_raw_parts(), b.into_raw_parts()],
-            event.flags & 1 == 1,
-            event,
-            &mut self.events,
-            &mut self.count,
-            &mut self.dropped,
-        );
+        // Always there: the slice has that many places, then the one of the refused count.
+        if let Some((events, [last])) = self.events.split_first_chunk_mut() {
+            self.merge.push(
+                [a.into_raw_parts(), b.into_raw_parts()],
+                event.flags & 1 == 1,
+                event,
+                events,
+                &mut self.count,
+                &mut last.entity_a,
+            );
+        }
     }
 
     /// Closes the places a merge freed. The events are read only after it.
     pub(crate) fn close_merged(&mut self) {
-        self.merge.close(&mut self.events, self.count);
+        if let Some(events) = self.events.first_chunk_mut() {
+            self.merge.close(events, self.count);
+        }
     }
 
     /// Call before a collider is removed: its `Stopped` needs its user data.
@@ -128,7 +145,13 @@ impl CollisionEventBuffer3D {
     }
 
     pub fn get(&self, index: usize) -> PhysicsCollisionEvent3D {
-        self.events[index]
+        self.events[..MAX_COLLISION_EVENTS_3D][index]
+    }
+
+    /// The refused count.
+    #[cfg(test)]
+    pub(crate) fn dropped(&mut self) -> &mut u32 {
+        &mut self.events[MAX_COLLISION_EVENTS_3D].entity_a
     }
 
     pub fn len(&self) -> usize {

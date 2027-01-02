@@ -1,7 +1,7 @@
 /**
  * One reused event buffer for the 3D adapter.
  *
- * WASM frames copy the live bytes. Local frames encode the same 32-byte layout.
+ * WASM frames copy the live bytes. Local frames encode the same 60-byte layout.
  * An absent collider id is `0xffffffff` (`packages/physics3d/src/plugin/constants.ts:14`).
  */
 
@@ -44,7 +44,8 @@ export function copyWasmEvents(staged: StagedEventBuffer, source: DataView, coun
 /**
  * Encode local collision pairs into the reused buffer.
  * A missing collider id is written as `0xffffffff`.
- * The local AABB mode has no normal: it writes 0, also over an older one in the reused buffer.
+ * The local AABB mode has no normal and no hit: it writes 0, also over older ones in the reused
+ * buffer.
  */
 export function encodeLocalEvents(
   staged: StagedEventBuffer,
@@ -63,9 +64,7 @@ export function encodeLocalEvents(
     view.setUint32(base + 8, (event.started ? 1 : 0) | removed | sensor, true);
     view.setUint32(base + 12, event.aColliderId ?? COLLIDER_ID_ABSENT, true);
     view.setUint32(base + 16, event.bColliderId ?? COLLIDER_ID_ABSENT, true);
-    view.setFloat32(base + 20, 0, true);
-    view.setFloat32(base + 24, 0, true);
-    view.setFloat32(base + 28, 0, true);
+    for (let at = 20; at < EVENT_STRIDE_3D; at += 4) view.setUint32(base + at, 0, true);
   }
   staged.count = events.length;
 }

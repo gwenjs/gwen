@@ -49,7 +49,7 @@ declare module "@gwenjs/schema" {
 /** Contacts of one frame of the dispatch gate. */
 const EVENTS = 500;
 /** Bytes of one event of the 3D layout. */
-const STRIDE = 32;
+const STRIDE = 60;
 
 /** `EVENTS` started contacts between the bodies of slots `a` and `b`, in the 3D layout. */
 function packedContacts(a: number, b: number): DataView {
