@@ -140,7 +140,7 @@ describe("a save told twice is heard once", { timeout: 30_000 }, () => {
 
     write(root, FILE, version("v2"));
     tell(server, FILE);
-    await pause(100);
+    await pause(60);
     tell(server, FILE);
 
     await heard(updates, UPDATE);
@@ -364,6 +364,31 @@ describe("a save told twice is heard once", { timeout: 30_000 }, () => {
 
     expect(watcher.emit).toBe(before.emit());
     expect(reached).toEqual(["change"]);
+  });
+
+  it("after the close no timer of a note stays", async () => {
+    const files = [FILE, OTHER, LEVEL];
+    const server = await serve(game(files));
+    const told: string[] = [];
+    server.watcher.on("change", (file: string) => told.push(file));
+    const timers = (): number =>
+      process.getActiveResourcesInfo().filter((name) => name === "Timeout").length;
+
+    // No `await` from here to the last count: only what this test does moves it.
+    const before = timers();
+    for (const file of files) {
+      tell(server, file);
+      tell(server, file);
+    }
+    expect(told).toEqual(files.map((file) => full(server, file)));
+    // One timer a note, also when a file is noted twice.
+    expect(timers()).toBe(before + 3);
+    server.watcher.emit("unlink", full(server, OTHER));
+    expect(timers()).toBe(before + 2);
+    const closing = server.close();
+
+    expect(timers()).toBeLessThanOrEqual(before);
+    await closing;
   });
 
   it("close leaves another wrap in place", async () => {
