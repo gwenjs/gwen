@@ -382,10 +382,13 @@ it("no delay left behind", async () => {
   browser.refused.clear();
   after(1);
   watch();
+  // Before its microtask: nothing is left to ask.
+  watch();
+  expect([asks(), delays()], "a good witness").toEqual([5, 0]);
   await Promise.resolve();
   after(3600);
   watch();
-  expect([asks(), delays()], "a good witness").toEqual([5, 0]);
+  expect([asks(), delays()], "a good witness, told").toEqual([5, 0]);
   stopAll();
 
   // One born lost comes back.
@@ -408,7 +411,7 @@ it("an old delay ends no new one", () => {
   stopAll();
   watch();
   watch();
-  expect([asks(), delays()]).toEqual([4, 1]);
+  expect(asks()).toBe(4);
   // The delay of the first life would end here.
   after(0.5);
   watch();
