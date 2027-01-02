@@ -6,6 +6,7 @@ import type { GwenTransformPipelineApi } from "../pipeline/transform-pipeline.js
 import { appliedLineOf, notAppliedLineOf } from "../hmr/applied.js";
 import { followEarlySaves, noteRead } from "../hmr/early-save.js";
 import { bindPlaces } from "../hmr/places.js";
+import { dropRepeatedSaves } from "../hmr/repeated-save.js";
 import { bindServerDisposal } from "../hmr/server.js";
 import { watchWasm } from "../hmr/wasm.js";
 import { NOW, type Swap } from "../load-state.js";
@@ -173,6 +174,8 @@ export function gwenHmrPlugin(
       let stop: (() => void) | undefined;
       let closed = false;
       bindServerDisposal(server, (disposer) => {
+        // First: what `followEarlySaves` tells goes through it too.
+        disposer.add(dropRepeatedSaves(server));
         disposer.add(followEarlySaves(server));
         disposer.add(() => {
           closed = true;
