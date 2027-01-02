@@ -73,6 +73,8 @@ export function useCameraPicture(
   // The lanes of each camera looked up: `entityIndex` allocates.
   const refs = new Map<EntityId, { index: number; generation: number }>();
   let passed = false;
+  // Set with `ask`: the system of the last pass answers, its states are those of the store.
+  let lead = (): void => {};
   // The cameras a read is given. `readInStep` is set while its pass fills them: true in a step,
   // false between two frames.
   let asked = new CameraManagerImpl();
@@ -182,7 +184,7 @@ export function useCameraPicture(
     answerReads(pass: CameraPass): () => void {
       if (!(cameras instanceof CameraManagerImpl)) return () => {};
       cameras.live = liveMap(cameras);
-      cameras.ask = (inStep) => {
+      const ask = (inStep: boolean) => {
         // During a render, the picture gave them.
         if (open || engine.frame.rendering) return undefined;
         open = true;
@@ -199,8 +201,13 @@ export function useCameraPicture(
           open = false;
         }
       };
+      cameras.asks.unshift(ask); // before its first pass, it answers only when alone
+      lead = () => {
+        const { asks } = cameras;
+        if (asks.at(-1) !== ask) asks.push(...asks.splice(asks.indexOf(ask), 1));
+      };
       return () => {
-        cameras.ask = undefined;
+        cameras.asks.splice(cameras.asks.indexOf(ask), 1); // its own: a newer one may answer
         for (let at = 0; at < standing; at += 1) uncheckedAt(states, at).priority = -Infinity;
       };
     },
@@ -211,6 +218,7 @@ export function useCameraPicture(
     },
 
     startPass(): void {
+      lead();
       open = true;
       passed = true;
       standing = 0;
