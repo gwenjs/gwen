@@ -5,12 +5,13 @@ import { createEngine } from "@gwenjs/core/node";
 import { startScenes } from "@gwenjs/core/testing";
 import { getCurrentScope } from "@gwenjs/kit";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
-import type {
-  BackdropEntry,
-  SceneryLook,
-  TilesLook,
-  ViewportRegion,
-  VisualEntry,
+import {
+  CoreErrorCodes,
+  type BackdropEntry,
+  type SceneryLook,
+  type TilesLook,
+  type ViewportRegion,
+  type VisualEntry,
 } from "@gwenjs/schema";
 import { defineScene } from "#gwen/scene";
 
@@ -19,10 +20,15 @@ export type Answer = boolean | "no-visual" | "development";
 
 declare global {
   var __gwenBackdrop: ((step: string, phase?: number) => Promise<Answer>) | undefined;
+  var __gwenBackdropError: (() => string | undefined) | undefined;
 }
 
 export interface Game {
   readonly show: (step: string, phase?: number) => Promise<Answer>;
+  /** The first error of the step that `checkBackdrop` reads, and none is left. */
+  readonly error: () => string | undefined;
+  /** An `error` event of `engine.errors`. */
+  readonly tell: (message: string, error?: Error) => void;
   /** The looks of the backdrops that are still there. */
   readonly live: () => readonly TilesLook[];
   /** Every look asked, also of a backdrop that left. */
@@ -60,6 +66,7 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
   const frames: (() => void)[] = [];
   vi.stubGlobal("requestAnimationFrame", (next: () => void) => frames.push(next));
   vi.stubGlobal("__gwenBackdrop", undefined);
+  vi.stubGlobal("__gwenBackdropError", undefined);
   const live = new Set<{ readonly look: TilesLook }>();
   const asked: TilesLook[] = [];
   const pictures = new Set<{ readonly look: SceneryLook }>();
@@ -108,6 +115,14 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
     const viewports = engine.inject("viewportManager");
     await body({
       show,
+      error: () => globalThis.__gwenBackdropError?.(),
+      tell: (message, error) =>
+        engine.errors.emit({
+          level: "error",
+          code: CoreErrorCodes.PLUGIN_SETUP_ERROR,
+          message,
+          error,
+        }),
       views: () => [...viewports.getAll()].map(([id, { region }]) => [id, region] as const),
       resize: (region) => viewports.set("main", region),
       onBox: (seen) => {

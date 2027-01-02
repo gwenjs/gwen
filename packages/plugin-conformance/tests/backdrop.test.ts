@@ -401,6 +401,23 @@ function faultsOf({ grid, image }: TilesLook): string {
   return faults.join(" ") || "right";
 }
 
+// `checkBackdrop` reads "" as no error.
+it("backdrop page error with no message", () =>
+  onBackdropPage(async (game) => {
+    // Thrown at the call: `order-style` makes a box with its backdrops.
+    game.onBox(() => {
+      throw new Error();
+    });
+    await shown(game, "order-style").catch(() => false);
+    expect(game.error()).toBe("Error");
+    // The next step: what the renderer throws later, then an event that says nothing.
+    await shown(game, "big-first");
+    game.tell("", new TypeError());
+    expect(game.error()).toBe("TypeError");
+    game.tell("");
+    expect(game.error()).toBe("an error with no message");
+  }));
+
 it("backdrop page wrong maps", () =>
   onBackdropPage(async (game) => {
     for (const [step, faults] of [
