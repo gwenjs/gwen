@@ -794,9 +794,13 @@ caméra, et de même pour l'`origin` de `screenToRay()`.
 Il lève `GwenContextError` hors d'un contexte moteur, `UnavailableCameraError`
 (`RENDERER:UNAVAILABLE_CAMERA`) quand aucun viewport enregistré demandé n'a de caméra active, et
 `ScreenToWorldPerspectiveError` (`RENDERER:SCREEN_TO_WORLD_PERSPECTIVE`) sur une caméra
-perspective. `CameraSystem` donne les caméras à la fin d'un pas : `onUpdate` lit donc celles du pas
-précédent. Au premier pas du jeu, aucune n'est connue et l'appel lève une erreur. Après `replace`,
-au premier pas d'une scène qui apporte sa caméra, il lit encore la caméra de la scène quittée.
+perspective.
+
+Hors d'un rendu, la caméra d'une scène répond dès son premier `onUpdate`. Une caméra créée depuis le
+dernier pas compte. Une caméra détruite, endormie ou inactive ne compte pas. La réponse est ce que
+le prochain pas dessine quand rien ne bouge : ni chemin, ni secousse, ni cible qui bouge, ni suivi
+avec un `lerp` inférieur à 1. Entre deux pas, une image peut encore montrer la caméra partie, alors
+que l'appel n'en trouve aucune.
 
 ### `screenToRay()` {#screentoray}
 
@@ -834,9 +838,12 @@ celui de la caméra en orthographique.
 
 Il lève `GwenContextError` hors d'un contexte moteur, et `UnavailableCameraError`
 (`RENDERER:UNAVAILABLE_CAMERA`) quand aucun viewport enregistré demandé n'a de caméra active.
-`CameraSystem` donne les caméras à la fin d'un pas : `onUpdate` lit donc celles du pas précédent.
-Au premier pas du jeu, aucune n'est connue et l'appel lève une erreur. Après `replace`, au premier
-pas d'une scène qui apporte sa caméra, il lit encore la caméra de la scène quittée.
+
+Hors d'un rendu, la caméra d'une scène répond dès son premier `onUpdate`. Une caméra créée depuis le
+dernier pas compte. Une caméra détruite, endormie ou inactive ne compte pas. La réponse est ce que
+le prochain pas dessine quand rien ne bouge : ni chemin, ni secousse, ni cible qui bouge, ni suivi
+avec un `lerp` inférieur à 1. Entre deux pas, une image peut encore montrer la caméra partie, alors
+que l'appel n'en trouve aucune.
 
 ### ManagedRendererService
 
@@ -1124,6 +1131,10 @@ const back: Real = own
 | `get(viewportId)` | Lit l'état actif de la caméra pour un viewport, ou `undefined` si aucun. |
 | `getAll()` | Tous les états courants. Map live — ne pas muter. |
 | `clearFrame()` | Efface tous les états. Appelé par `CameraSystem` avant d'écrire les nouveaux états. |
+
+Du début d'un pas au passage de `CameraSystem`, `get()` et `getAll()` donnent les caméras de ce pas, y
+compris une caméra créée dans `onUpdate`. À tout autre moment, ils donnent celles du dernier pas ou de
+la dernière image.
 
 #### `useCameraManager()`
 

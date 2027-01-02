@@ -196,7 +196,8 @@ function putShake(
  * Add a function that writes each camera of `engine` once it has its place: after the follow or
  * the path and the bounds, before the shake. It runs in a step, in a picture that pushes a camera,
  * and in a picture that shows a camera another one hid, not for an XR or inactive one. Adjusters
- * run in the order they were added, and each one reads what the one before wrote.
+ * run in the order they were added, and each one reads what the one before wrote. It also runs once
+ * per read of the game while a camera waits for its first pass: such a read keeps nothing.
  *
  * A picture that shows a hidden camera starts from the place that camera had before the adjusters
  * at the last step, and from its `Camera.rotX/Y/Z`. The shake of that step goes on what you write.
