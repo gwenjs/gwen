@@ -357,15 +357,15 @@ function wrongSpot(
 }
 
 /** A page that shows nothing at all on its first step is not asked for the other ones. */
-const noMap = (step: Step): ConformanceFinding =>
+const nothingShows = (step: Step): ConformanceFinding =>
   finding(
-    `case "map": at step "${step}", no map shows after 5 s`,
-    "useTiles draws the map once its picture is loaded.",
+    `case "${kindOf(step)}": at step "${step}", nothing shows after 5 s`,
+    "useTiles and useScenery draw once their picture is loaded.",
   );
 
 /**
  * What is wrong in an `owner-*` step, read again after each thing that happens in it. `end`: the
- * page cannot be read, or shows no map on the `first` step played.
+ * page cannot be read, or shows nothing on the `first` step played.
  */
 async function played(
   target: BackdropTarget,
@@ -383,7 +383,7 @@ async function played(
     // Its pictures were on the first screenshot: a change needs no long wait.
     const shot = await shoot(target, density, phase ? 1000 : wait, (seen) => !wrong(seen));
     if ("code" in shot) return { end: true, found: shot };
-    if (first && !phase && blank(shot)) return { end: true, found: noMap(step) };
+    if (first && !phase && blank(shot)) return { end: true, found: nothingShows(step) };
     const found = wrong(shot);
     if (found) return { end: false, found };
   }
@@ -392,7 +392,7 @@ async function played(
 
 /**
  * One finding for each step the page does not show as `#gwen/backdrop` says, or one finding when
- * the page cannot be read or shows no map on the first step played.
+ * the page cannot be read or shows nothing on the first step played.
  * @param target - A page that runs `backdropPage`, its viewport at `DRAWING_VIEWPORT`.
  * @param options - The density of the page, and `only` the kinds of steps to play.
  */
@@ -432,7 +432,7 @@ export async function checkBackdrop(
     const shot = await shoot(target, density, wait, (seen) => !blank(seen));
     if ("code" in shot) return [shot];
     if (blank(shot)) {
-      if (!index) return [noMap(step)];
+      if (!index) return [nothingShows(step)];
       const hint = "Draw a backdrop at its place wherever the camera is.";
       findings.push(finding(`case "${kindOf(step)}": at step "${step}", no picture shows`, hint));
       // A picture that never shows costs the full wait once.
