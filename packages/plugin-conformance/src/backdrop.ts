@@ -107,12 +107,20 @@ function unfit(state: unknown, step: Step, density: number): ConformanceFinding 
     : finding(`the step "${step}" is never ready`, "Look at the console of the page.");
 }
 
-/** The finding of the error that the renderer gave during `step`, or nothing. */
-async function given(target: BackdropTarget, step: Step): Promise<ConformanceFinding | undefined> {
-  const error = await target.evaluate('globalThis.__gwenBackdropError?.() ?? ""');
-  if (typeof error !== "string" || !error) return undefined;
-  const message = `case "${kindOf(step)}": at step "${step}", the renderer gives an error: ${error}`;
-  return finding(message, "Draw each step with no error. Look at the console of the page.");
+/** The errors of the renderer not read yet, by step. `end`: the last step leaves first. */
+async function given(
+  target: BackdropTarget,
+  end: boolean,
+): Promise<readonly (readonly [Step, ConformanceFinding])[]> {
+  const said = await target.evaluate(`globalThis.__gwenBackdropError?.(${end}) ?? []`);
+  const lines: readonly unknown[] = Array.isArray(said) ? said : [];
+  return lines.flatMap((line) => {
+    const [step = "", ...words] = String(line).split(" ");
+    if (!isStep(step)) return [];
+    const message = `case "${kindOf(step)}": at step "${step}", the renderer gives an error: ${words.join(" ")}`;
+    const hint = "Draw each step with no error. Look at the console of the page.";
+    return [[step, finding(message, hint)] as const];
+  });
 }
 
 /** A screenshot has one colour only while nothing is drawn. */
@@ -561,7 +569,17 @@ export async function checkBackdrop(
     return [finding(message, `Give only some of ${[...kinds].join(", ")}, or leave it out.`)];
   }
   const asked = new Set<string>(only ?? kinds);
-  const findings: ConformanceFinding[] = [];
+  // The finding of each step, and the steps whose finding is an error of the renderer.
+  const found = new Map<Step, ConformanceFinding>();
+  const failed = new Set<Step>();
+  /** Keeps the first error of each step, in place of what its screenshots said. */
+  const hear = async (end = false): Promise<void> => {
+    for (const [step, error] of await given(target, end)) {
+      if (!failed.has(step)) found.set(step, error);
+      failed.add(step);
+    }
+  };
+  const inOrder = (): ConformanceFinding[] => steps.flatMap((step) => found.get(step) ?? []);
   let wait = 5000;
   for (const [index, step] of steps.filter((step) => asked.has(kindOf(step))).entries()) {
     // A page in development draws no wrong map: one finding said it.
@@ -572,29 +590,32 @@ export async function checkBackdrop(
         played(target, step, phases, sheet, density, wait, !index, hold);
       const read = await (step === "early-set" ? holding(target, file, play) : play());
       if (read?.development) asked.delete("wrong");
+      await hear();
       // An error of the renderer says more than what is on the screen.
-      const error = await given(target, step);
-      if (!error && read?.end) return [...findings, read.found];
-      const found = error ?? read?.found;
-      if (found) findings.push(found);
+      if (read && !failed.has(step)) {
+        found.set(step, read.found);
+        if (read.end) return inOrder();
+      }
       // A step that is not right costs the full wait once.
       if (read?.slow) wait = 1000;
       continue;
     }
     const unread = unfit(await target.evaluate(script(step)), step, density);
     const shot = unread ?? (await shoot(target, density, wait, (seen) => !blank(seen)));
-    const error = await given(target, step);
-    if (error) {
-      findings.push(error);
+    await hear();
+    if (failed.has(step)) {
       // A picture that never shows costs the full wait once.
       if (!("code" in shot) && blank(shot)) wait = 1000;
       continue;
     }
-    if ("code" in shot) return [...findings, shot];
+    if ("code" in shot) {
+      found.set(step, shot);
+      return inOrder();
+    }
     if (blank(shot)) {
       if (!index) return [nothingShows(step)];
       const hint = "Draw a backdrop at its place wherever the camera is.";
-      findings.push(finding(`case "${kindOf(step)}": at step "${step}", no picture shows`, hint));
+      found.set(step, finding(`case "${kindOf(step)}": at step "${step}", no picture shows`, hint));
       // A picture that never shows costs the full wait once.
       wait = 1000;
       continue;
@@ -603,7 +624,8 @@ export async function checkBackdrop(
       ? wrongPixel(step, shot, sheet, density)
       : ((STEPS[step].turn ? notTurned(step, shot, sheet, density) : undefined) ??
         wrongAround(step, shot, sheet, density));
-    if (wrong) findings.push(wrong);
+    if (wrong) found.set(step, wrong);
   }
-  return findings;
+  await hear(true);
+  return inOrder();
 }

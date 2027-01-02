@@ -83,11 +83,14 @@ export function backdropPage(
     make();
   });
   const Pooled = defineActorPool(Owner, { size: 2 });
-  // The errors since the step was asked, and the games they are heard from.
-  const errors: string[] = [];
+  // The errors not read yet, each with its step: the last one asked, "" before the first one.
+  const errors: (readonly [step: string, text: string])[] = [];
+  let current = "";
+  const note = (error: unknown, other: string): void => {
+    errors.push([current, textOf(error, other)]);
+  };
+  // The games they are heard from.
   const heard = new WeakSet<object>();
-  // A step was asked: an error that is still there then is one of the step before.
-  let begun = false;
   // The backdrop of a step leaves with its actor. Its camera is then no longer written.
   const Shown = defineActor("backdrop-step", ({ step, done }: Run) => {
     const cameras = tryUseEngine()?.inject("cameraManager");
@@ -132,9 +135,7 @@ export function backdropPage(
     if (engine && !heard.has(engine)) {
       heard.add(engine);
       // Each `error` and `fatal` of `engine.errors`, and no warning.
-      engine.hooks.hook("engine:error", ({ cause, message }) => {
-        errors.push(textOf(cause, message));
-      });
+      engine.hooks.hook("engine:error", ({ cause, message }) => note(cause, message));
     }
     const scene = getCurrentScope();
     const shown = useActor(Shown);
@@ -249,6 +250,18 @@ export function backdropPage(
     // The step on the screen, and what can happen to it.
     let onScreen: Step | undefined;
     let acts: readonly Act[] = [];
+    /** Takes the step of the screen off. An error that this gives is still one of that step. */
+    const takeOff = (): void => {
+      onScreen = undefined;
+      const owned = [() => owners.despawnAll(), () => pool.destroyAll()];
+      for (const off of [join, () => shown.despawnAll(), ...owned]) {
+        try {
+          off();
+        } catch (error) {
+          note(error, String(error));
+        }
+      }
+    };
     const show = async (
       step: string,
       phase = 0,
@@ -262,13 +275,8 @@ export function backdropPage(
         await frames();
         return true;
       }
-      onScreen = undefined;
-      join();
-      shown.despawnAll();
-      owners.despawnAll();
-      pool.destroyAll();
-      if (begun) errors.length = 0;
-      begun = true;
+      takeOff();
+      current = step;
       // A wrong map throws or tells an error in development: `checkBackdrop` reads a build.
       if (__GWEN_DEV__ && WRONG[step]) return "development";
       if ((LAID[step]?.looks || step.startsWith("split-")) && !visual) return "no-visual";
@@ -291,11 +299,14 @@ export function backdropPage(
         __gwenBackdrop: (step: string, phase?: number) => {
           const answer = last.then(() => show(step, phase));
           // A step that fails gives its error, and does not hold the next ones.
-          last = answer.catch((error: unknown) => errors.push(textOf(error, String(error))));
+          last = answer.catch((error: unknown) => note(error, String(error)));
           return answer;
         },
-        // The first error of the step, and none is left.
-        __gwenBackdropError: () => errors.splice(0)[0],
+        // Each error not read yet, after its step. `end`: the last step leaves first.
+        __gwenBackdropError: (end?: boolean) => {
+          if (end) takeOff();
+          return errors.splice(0).map(([at, text]) => `${at || current} ${text}`);
+        },
       });
     });
     onExit(() => {
