@@ -78,6 +78,7 @@ it("refused witness", () => {
         "8 asks at most",
         "after 1, 2, 4, 8, 16 and 32 s",
         "a watch with no painter asks only at `createCanvasWatch`",
+        "A timer runs only while the browser refuses, and it asks nothing",
       ],
     ],
     [
@@ -88,6 +89,7 @@ it("refused witness", () => {
         "8 demandes au plus",
         "après 1, 2, 4, 8, 16 et 32 s",
         "une surveillance sans painter ne demande qu'à `createCanvasWatch`",
+        "Un minuteur ne tourne que pendant que le navigateur refuse, et il ne demande rien",
       ],
     ],
   ] as const;

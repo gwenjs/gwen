@@ -19,8 +19,12 @@ afterEach(() => {
     one.free();
     one.painter.end();
   }
+  vi.useRealTimers();
   closeBrowser();
 });
+
+/** The delays are moved by hand. Call it after `fakeBrowser`, which has timers of its own. */
+const fakeDelays = (): void => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
 const VIEW: BackdropView = {
   x: 0,
@@ -269,8 +273,7 @@ it("remade copies", () => {
 it("asked while drawing", () => {
   closeBrowser();
   browser = fakeBrowser({ lossEvents: false });
-  const time = { now: 5000 };
-  vi.stubGlobal("performance", { now: () => time.now });
+  fakeDelays();
   browser.refused.add("webgl");
   const asks = (): number => browser.witnesses().length;
   const { paint, painter } = open();
@@ -282,10 +285,10 @@ it("asked while drawing", () => {
   paint({}, sky);
   expect(asks(), "at once after the first refusal").toBe(2);
   paint({}, sky);
-  time.now += 999;
+  vi.advanceTimersByTime(999);
   paint({}, sky);
   expect(asks()).toBe(2);
-  time.now += 1;
+  vi.advanceTimersByTime(1);
   expect(asks(), "nothing asks alone").toBe(2);
   // A painter that keeps no canvas asks nothing.
   open().paint({});
@@ -294,7 +297,7 @@ it("asked while drawing", () => {
   paint({}, sky);
   expect(asks()).toBe(3);
   // A new canvas that is kept asks too.
-  time.now += 2000;
+  vi.advanceTimersByTime(2000);
   held.push(painter.copiesOf(skyPicture(10), "x"));
   expect(asks()).toBe(4);
 });
@@ -302,14 +305,13 @@ it("asked while drawing", () => {
 it("a late witness mid-picture", async () => {
   closeBrowser();
   browser = fakeBrowser({ lossEvents: false });
-  const time = { now: 5000 };
-  vi.stubGlobal("performance", { now: () => time.now });
+  fakeDelays();
   browser.refused.add("webgl");
   let told = 0;
   const first = renderer.createCanvasWatch(() => {});
   const second = renderer.createCanvasWatch(() => {});
   browser.refused.clear();
-  time.now += 1000;
+  vi.advanceTimersByTime(1000);
 
   // This painter keeps nothing yet: it asks with the chunk that it makes while it draws.
   const { paint, chunks } = open(() => (told += 1));
