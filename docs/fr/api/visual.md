@@ -37,6 +37,8 @@ hud.useHudText("score", "top-left").set("12");
 - À ordre égal, le look créé en dernier passe devant, et `set({ order })` avec la même valeur n'y change rien.
 - `opacity` va de 0 à 1. Le défaut est 1.
 - `visible` vaut true par défaut.
+- En développement, [`checkLook`](/fr/api/renderer-core) refuse `NaN`, `Infinity` et `-Infinity` dans tout nombre d'un look, un côté de `frame` ou de `repeat` nul ou négatif, et un `w` ou un `h` négatif d'une image : utilisez `flipX` ou `flipY`.
+- Un `w` ou un `h` de 0 est accepté, sans message : un look peut rétrécir jusqu'à disparaître.
 - `round` dessine une ellipse dans la boîte.
 - Une image sans `w`, `h` ni `repeat` a la taille de sa `frame`, ou du fichier entier : une unité pour un pixel.
 - Avec un seul côté donné et sans `repeat`, l'autre côté garde le rapport de la `frame`, ou du fichier entier : `frame: [0, 0, 16, 32]` avec `w: 32` donne 32 sur 64.
@@ -47,7 +49,7 @@ hud.useHudText("score", "top-left").set("12");
 - `flipX` et `flipY` ne déplacent pas la boîte. `tint` multiplie.
 - `pixelated` est fixé pour la vie du look.
 - Un renderer ne sait rien de l'animation.
-- Un renderer peut utiliser [`@gwenjs/renderer-core`](/fr/api/renderer-core) : `checkHexColor` lève `RENDERER:COLOR_INVALID` sur une mauvaise couleur en développement, et `pictureOf` charge chaque fichier image une fois par moteur, ou rejette avec `RENDERER:IMAGE_LOAD_FAILED`.
+- Un renderer peut utiliser [`@gwenjs/renderer-core`](/fr/api/renderer-core) : `checkHexColor` lève `RENDERER:COLOR_INVALID` sur une mauvaise couleur en développement, `checkLook` lève `RENDERER:LOOK_INVALID` sur un mauvais nombre d'un look en développement, et `pictureOf` charge chaque fichier image une fois par moteur, ou rejette avec `RENDERER:IMAGE_LOAD_FAILED`.
 
 Un paquet qu'un jeu installe doit réexporter ces types : avec pnpm strict, un jeu ne peut pas importer `@gwenjs/schema`.
 

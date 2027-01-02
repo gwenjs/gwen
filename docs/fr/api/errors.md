@@ -834,6 +834,10 @@ Cause. `pictureOf` n'a pas pu charger une image : une mauvaise url, un fichier q
 
 Cause. `checkHexColor` a reçu un texte qui n'est pas une couleur hexadécimale. Levé en développement seulement. Fix. Écrivez `#rgb` ou `#rrggbb`.
 
+### RENDERER:LOOK_INVALID {#renderer-look-invalid}
+
+Cause. `checkLook` a reçu un mauvais nombre dans un look : `NaN` ou `Infinity`, un côté de `frame` ou de `repeat` nul ou négatif, ou un `w` ou un `h` négatif d'une image. Levé en développement seulement. Fix. Donnez une bonne valeur au champ nommé par le message. Retournez une image avec `flipX` ou `flipY`.
+
 ### RENDERER:TILES_INVALID {#renderer-tiles-invalid}
 
 Cause. `getTileGridFault` a trouvé une faute dans une carte de tuiles, ou dans la taille de son image : en développement seulement. Ou une carte a trop de tuiles pour la carte graphique : un renderer qui a cette limite (three.js) le dit, en production aussi, et rien de cette carte n'est dessiné. Fix. Corrigez la carte ou l'image : le message nomme la première faute et sa place, le hint donne la correction. Découpez une carte trop grande en plusieurs cartes.

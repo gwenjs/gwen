@@ -160,6 +160,18 @@
       }
     },
     {
+      "name": "LOOK_INVALID",
+      "kind": "error",
+      "en": {
+        "cause": "`checkLook` was given a wrong number in a look: `NaN` or `Infinity`, a side of `frame` or of `repeat` that is 0 or negative, or a negative `w` or `h` of a picture. Thrown in development only.",
+        "fix": "Give the field the message names a right value. Mirror a picture with `flipX` or `flipY`."
+      },
+      "fr": {
+        "cause": "`checkLook` a reçu un mauvais nombre dans un look : `NaN` ou `Infinity`, un côté de `frame` ou de `repeat` nul ou négatif, ou un `w` ou un `h` négatif d'une image. Levé en développement seulement.",
+        "fix": "Donnez une bonne valeur au champ nommé par le message. Retournez une image avec `flipX` ou `flipY`."
+      }
+    },
+    {
       "name": "TILES_INVALID",
       "kind": "error",
       "en": {
