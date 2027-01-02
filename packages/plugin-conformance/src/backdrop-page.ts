@@ -8,6 +8,7 @@ import type {
   CameraState,
   IGwenScope,
   TilesLook,
+  ViewportRegion,
   VisualEntry,
 } from "@gwenjs/schema";
 import {
@@ -27,12 +28,15 @@ import {
 const frames = (): Promise<void> =>
   new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 
-const cameraOf = (step: Step): CameraState => {
-  const { x, y, zoom, turn } = shotOf(step);
+/** The viewport that a `split-*` step adds, at the right of the first one of the game. */
+const RIGHT = "backdrop-split";
+
+const cameraOf = (step: Step, viewportId = "main", y = shotOf(step).y): CameraState => {
+  const { x, zoom, turn } = shotOf(step);
   return {
     worldTransform: { position: { x, y, z: 0 }, rotation: { x: 0, y: 0, z: turn } },
     projection: { type: "orthographic", zoom, near: -1, far: 1 },
-    viewportId: "main",
+    viewportId,
     active: true,
     priority: 0,
   };
@@ -59,7 +63,7 @@ interface Run {
  * The content of the main scene: it shows one step at a time, asked by name.
  *
  * @param backdrop - What `#gwen/backdrop` exports.
- * @param visual - What `#gwen/visual` exports: the `order-*` steps show looks with the backdrops.
+ * @param visual - What `#gwen/visual` exports: the `order-*` and `split-*` steps show its looks.
  */
 export function backdropPage(
   { useTiles, useScenery }: BackdropEntry,
@@ -67,6 +71,8 @@ export function backdropPage(
 ): () => void {
   // The owner that a step makes leave, sleep or wait in its pool.
   let owner: IGwenScope | null = null;
+  // The cameras of a `split-*` step, once it has two viewports.
+  let views: readonly CameraState[] = [];
   const Owner = defineActor("backdrop-owner", ({ make }: { readonly make: () => void }) => {
     owner = getCurrentScope();
     make();
@@ -81,11 +87,12 @@ export function backdropPage(
     // The backdrops of an `owner-*` step are those of `stage`: this map stays beside them.
     if (step.startsWith("owner-")) useTiles(mapOf(3, -32, -200));
     else if (step.startsWith("scenery-")) useScenery(repeat ? { ...look, repeat } : look);
-    // An `order-*` step has its backdrops from `stage` too, and no other one.
-    else if (!LAID[step]) useTiles({ ...look, ...layerOf(step), ...(parallax && { parallax }) });
+    // Each other step of `PLAYS` has its backdrops from `stage` too, and no other one.
+    else if (!PLAYS[step]) useTiles({ ...look, ...layerOf(step), ...(parallax && { parallax }) });
     let updates = 0;
     onAfterUpdate(() => {
       cameras?.set("main", camera);
+      for (const view of views) cameras?.set(view.viewportId, view);
       // A renderer blends the camera of the last two steps of the game: both have this one.
       if (++updates === 2) done(true);
     });
@@ -116,6 +123,30 @@ export function backdropPage(
     const owners = useActor(Owner);
     const pool = useActorPool(Pooled);
     const scenes = useScenes();
+    // The viewports of the game, while a step has two of its own.
+    let before: ReadonlyMap<string, ViewportRegion> | undefined;
+    /** Halves the screen: the first viewport of the game at the left, one more at the right. */
+    const split = (step: Step): void => {
+      // `inject` rejects the step when no plugin gives the viewports.
+      const viewports = engine?.inject("viewportManager");
+      if (!viewports) return;
+      // Asked twice, the regions to give back are still those of before the first time.
+      before ??= new Map([...viewports.getAll()].map(([id, { region }]) => [id, region]));
+      const [first = "main"] = before.keys();
+      viewports.set(first, { x: 0, y: 0, width: 0.5, height: 1 });
+      viewports.set(RIGHT, { x: 0.5, y: 0, width: 0.5, height: 1 });
+      // Each view has its own camera: the right one is 200 higher.
+      views = [cameraOf(step, first), cameraOf(step, RIGHT, -200)];
+    };
+    /** Gives the game its viewports back. */
+    const join = (): void => {
+      const viewports = engine?.tryInject("viewportManager");
+      if (!before || !viewports) return;
+      for (const id of viewports.getAll().keys()) if (!before.has(id)) viewports.remove(id);
+      for (const [id, region] of before) viewports.set(id, region);
+      before = undefined;
+      views = [];
+    };
     /** A map and a scenery, of one owner. */
     const owned = (): void => {
       // The scenery first: a renderer that repeats it does not cover the maps.
@@ -129,6 +160,30 @@ export function backdropPage(
         let change: Act | undefined;
         owners.spawn({ make: () => (change = lay(laid)) });
         return laid.pieces.some(({ after }) => after) ? [() => change?.()] : [];
+      }
+      if (step === "early-set") {
+        // `checkBackdrop` holds this file back: nothing of it is loaded at these calls.
+        const image = { kind: "image", key: "backdrop-late", url: "backdrop-late.png" } as const;
+        const make = (): void => {
+          const late = useScenery({ image, pixelated: true, at: [-300, -200] });
+          late.set({ at: [100, -200] });
+          late.set({ at: [-32, 100] });
+        };
+        owners.spawn({ make });
+        // Its second screenshot has nothing to change on the page.
+        return [() => undefined];
+      }
+      if (step.startsWith("split-")) {
+        const make = (): void => {
+          const tiles = Array.from({ length: 128 }, () => 2);
+          const grid = { tiles, mapWidthTiles: 32, mapHeightTiles: 4 };
+          useTiles({ ...mapOf(2, -256, -32), grid });
+          // Before the first drawing of the backdrop.
+          if (step === "split-early") split(step);
+          visual?.useBox({ w: 64, h: 64, color: LOOK, anchor: [0.5, -40 / 64] });
+        };
+        owners.spawn({ make });
+        return step === "split-late" ? [() => split(step)] : [];
       }
       if (step === "owner-left") {
         owners.spawn({ make: owned });
@@ -182,10 +237,11 @@ export function backdropPage(
         return true;
       }
       onScreen = undefined;
+      join();
       shown.despawnAll();
       owners.despawnAll();
       pool.destroyAll();
-      if (LAID[step]?.looks && !visual) return "no-visual";
+      if ((LAID[step]?.looks || step.startsWith("split-")) && !visual) return "no-visual";
       const ran = await new Promise<boolean>((done) => {
         scene?.run(() => {
           // The owner first: the map of the page is made after its backdrops.
@@ -212,6 +268,7 @@ export function backdropPage(
     });
     onExit(() => {
       left = true;
+      join();
       shown.despawnAll();
     });
   };

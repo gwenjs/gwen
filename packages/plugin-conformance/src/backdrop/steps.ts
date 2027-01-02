@@ -123,6 +123,9 @@ export const STEPS = {
   "order-front": STILL,
   "order-same": STILL,
   "order-style": STILL,
+  "early-set": STILL,
+  "split-early": STILL,
+  "split-late": STILL,
   "owner-left": STILL,
   "owner-asleep": STILL,
   "owner-pooled": STILL,
@@ -172,9 +175,10 @@ export interface Laid {
 
 /**
  * A pixel, in CSS pixels from the centre of the view, and what it shows: a tile of the sheet, 0 for
- * the background, or a look. `part` is the opacity of the tile over the look.
+ * the background, a look, or "some" picture that is not read. `part` is the opacity of the tile over
+ * the look.
  */
-export type Spot = readonly [x: number, y: number, shows: number | "look", part?: number];
+export type Spot = readonly [x: number, y: number, shows: number | "look" | "some", part?: number];
 
 /**
  * The pairs of `order-same`: two maps half over each other, the first one made at `x`, their
@@ -253,7 +257,18 @@ const STAYS: Spot = [-20, -188, 3];
 const SHOWN = [...OWNED, STAYS];
 const HIDDEN = [...GONE, STAYS];
 
-/** What each screenshot of an `order-*` or `owner-*` step shows. */
+/** Two viewports side by side. The camera of the right one is 200 higher: it shows all lower. */
+const SPLIT: readonly Spot[] = [
+  [308, 196, 2],
+  [-300, -4, 2],
+  // Each viewport is cut at its sides: nothing of one is in the other.
+  [30, -4, 0],
+  [-30, 196, 0],
+  [-200, 72, "look"],
+  [200, 272, "look"],
+];
+
+/** What each screenshot of a step shows. No spot: the picture is held, and nothing is drawn. */
 export const PLAYS: Readonly<Partial<Record<Step, readonly (readonly Spot[])[]>>> = {
   // Over the looks first, the back backdrops before the front ones. Then each one alone.
   "order-front": [
@@ -282,6 +297,24 @@ export const PLAYS: Readonly<Partial<Record<Step, readonly (readonly Spot[])[]>>
       [52, -20, "look"],
       [164, -20, 3],
     ],
+  ],
+  // Then at the place of the last `set`, and at no place given before it.
+  "early-set": [
+    [],
+    [
+      [-268, -184, 0],
+      [132, -184, 0],
+      [0, 116, "some"],
+    ],
+  ],
+  "split-early": [SPLIT],
+  "split-late": [
+    [
+      [-100, -4, 2],
+      [108, -4, 2],
+      [0, 72, "look"],
+    ],
+    SPLIT,
   ],
   "owner-left": [SHOWN, HIDDEN],
   "owner-asleep": [SHOWN, HIDDEN, SHOWN],
