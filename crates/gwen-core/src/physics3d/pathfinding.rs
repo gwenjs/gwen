@@ -9,9 +9,14 @@
 //! renews it at every `physics3d_init`. The buffer is allocated once there and reused for every
 //! search.
 //!
+//! # No way
+//! A search with no way returns `0` and does not write the path buffer: a start or a goal that
+//! is outside the grid or on a solid cell, or a goal that cannot be reached. The buffer never
+//! holds a straight line through a wall.
+//!
 //! # Feature gate
-//! Full A* search is only available with the `pathfinding-3d` feature. Without
-//! it, the search writes a trivial two-waypoint straight-line result.
+//! A* search is only available with the `pathfinding-3d` feature. Without
+//! it, every search finds no way.
 //!
 //! # Usage
 //! 1. Call `Engine::physics3d_init_navgrid_3d` once (or whenever the grid
@@ -33,11 +38,14 @@ pub const MAX_PATH_NODES_3D: usize = 512;
 /// Largest cell count [`init_navgrid_3d`] accepts, inclusive: `64 * 64 * 64`.
 ///
 /// A grid is `width * height * depth` bytes moved into Rust-owned storage. The worst search
-/// on it is an open grid with a goal outside it: A* visits every cell and finds no route.
+/// on it is an open grid with a goal that walls close in: A* visits every cell it can reach and
+/// finds no route.
 ///
 /// The cap was chosen from native runs of that worst search on open cubic grids, the ignored
 /// integration test `worst_accepted_grid_search` of the `physics3d_navgrid_path` test target (cell
-/// size 1, goal at `(-5, -5, -5)`, side taken from the `GWEN_NAVGRID_SIDE` variable):
+/// size 1, side taken from the `GWEN_NAVGRID_SIDE` variable). The table was measured with a goal
+/// outside the grid, which was then searched for like any other and reached every cell. The test
+/// now closes in the far corner instead, which leaves A* all the cells but four.
 ///
 /// ```text
 /// cargo test -p gwen-core --features physics3d --test physics3d_navgrid_path --no-run
@@ -246,9 +254,9 @@ pub(crate) fn init_navgrid_3d(
 
 /// Find a path on `grid` and write waypoints into `buffer`.
 ///
-/// Returns `0` when `grid` is `None` and does not write `buffer`.
+/// Returns `0` and does not write `buffer` when `grid` is `None` or there is no way.
 /// An uploaded grid is searched by `write_path`. Without the `pathfinding-3d`
-/// feature that search writes a two-waypoint straight line.
+/// feature that search finds no way.
 pub(crate) fn find_path_on_grid(
     grid: Option<&NavGrid3D>,
     buffer: &mut [f32; MAX_PATH_NODES_3D * 3],
@@ -282,9 +290,10 @@ fn check_axis_cell(cell: f32) -> Result<(), Physics3DError> {
     Ok(())
 }
 
-/// A node is `origin + cell * cell_size` in `f32`. A search visits the cells of the grid and the
+/// A node is `origin + cell * cell_size` in `f32`. The check takes the cells of the grid and the
 /// two end cells, so on each axis the nodes lie between the lowest and the highest of those
-/// cells. The sum is monotonic in the cell, so the two extremes are the largest nodes.
+/// cells. The sum is monotonic in the cell, so the two extremes are the largest nodes. An end
+/// outside the grid is never written, and is checked all the same.
 fn nodes_fit_f32(grid: &NavGrid3D, from: (f32, f32, f32), to: (f32, f32, f32)) -> bool {
     let axes = [
         (grid.origin_x, grid.width, from.0, to.0),
@@ -338,7 +347,8 @@ pub(crate) fn find_path_checked(
 
 /// Searches `grid` from `from` to `to` and writes the waypoints to `buffer`.
 ///
-/// Returns the number of waypoints written.
+/// Returns the number of waypoints written. `0` means no way, and `buffer` is not written: an
+/// end is not walkable, also when both ends are the same cell, or A* finds no route.
 #[cfg(feature = "pathfinding-3d")]
 fn write_path(
     grid: &NavGrid3D,
@@ -348,15 +358,18 @@ fn write_path(
 ) -> usize {
     let start = world_to_cell(from_x, from_y, from_z, grid);
     let goal = world_to_cell(to_x, to_y, to_z, grid);
-    let path = astar(
+    let walkable = |(x, y, z): (i32, i32, i32)| is_walkable(x, y, z, grid);
+    if !walkable(start) || !walkable(goal) {
+        return 0;
+    }
+    let Some((path, _cost)) = astar(
         &start,
         |&p| neighbors6(p, grid),
         |&p| manhattan3(p, goal),
         |&p| p == goal,
-    )
-    .map(|(nodes, _cost)| nodes)
-    // Fall back to a straight two-waypoint path when no route exists.
-    .unwrap_or_else(|| vec![start, goal]);
+    ) else {
+        return 0;
+    };
 
     let count = path.len().min(MAX_PATH_NODES_3D);
     for (i, (cx, cy, cz)) in path.into_iter().take(count).enumerate() {
@@ -368,18 +381,15 @@ fn write_path(
     count
 }
 
-/// Without the feature, writes a direct two-waypoint straight-line path.
-///
-/// Returns `2`.
+/// Without the feature there is no search: returns `0` and does not write `buffer`.
 #[cfg(not(feature = "pathfinding-3d"))]
 fn write_path(
     _grid: &NavGrid3D,
-    buffer: &mut [f32; MAX_PATH_NODES_3D * 3],
-    (from_x, from_y, from_z): (f32, f32, f32),
-    (to_x, to_y, to_z): (f32, f32, f32),
+    _buffer: &mut [f32; MAX_PATH_NODES_3D * 3],
+    _from: (f32, f32, f32),
+    _to: (f32, f32, f32),
 ) -> usize {
-    buffer[..6].copy_from_slice(&[from_x, from_y, from_z, to_x, to_y, to_z]);
-    2
+    0
 }
 
 /// Converts a world-space position to the nearest integer grid cell.
@@ -572,20 +582,17 @@ mod tests {
         clippy::erasing_op,
         reason = "the factors keep x + y*width + z*width*height visible"
     )]
-    fn test_find_path_3d_blocked_path_returns_fallback() {
+    fn test_find_path_3d_blocked_path_returns_no_waypoint() {
         // Build a 3×1×3 grid and block the entire middle column on Z=1.
         let mut g = make_open_grid(3, 1, 3);
         // Block all cells at z=1: indices 1, 4, 7  (x=0,1,2 ; y=0 ; z=1)
         g.cells[0 + 0 * 3 + 1 * 3 * 1] = 1; // (0,0,1)
         g.cells[1 + 0 * 3 + 1 * 3 * 1] = 1; // (1,0,1)
         g.cells[2 + 0 * 3 + 1 * 3 * 1] = 1; // (2,0,1)
-                                            // No walkable path from z=0 side to z=2 side; expect fallback 2-node path.
+                                            // No walkable path from z=0 side to z=2 side.
         let mut buffer = fresh_buffer();
         let count = find_path_on_grid(Some(&g), &mut buffer, (1.0, 0.0, 0.0), (1.0, 0.0, 2.0));
-        assert_eq!(
-            count, 2,
-            "blocked path should fall back to 2-waypoint straight line"
-        );
+        assert_eq!(count, 0, "a blocked goal has no path");
     }
 
     /// `None` clears a slot that already holds a grid.
@@ -667,11 +674,11 @@ mod tests {
 
         let barrier = Arc::new(Barrier::new(2));
 
-        // Thread A: the whole z=1 row is blocked, so (1,0,0) → (1,0,2) has no
-        // route and the result is the 2-node straight fallback.
+        // Thread A: the z=1 row is open at x=0 only, so (1,0,0) → (1,0,2) goes
+        // round by x=0.
         let a_barrier = Arc::clone(&barrier);
         let a = std::thread::spawn(move || {
-            let grid = upload_3x1x3(&[0, 0, 0, 1, 1, 1, 0, 0, 0]);
+            let grid = upload_3x1x3(&[0, 0, 0, 0, 1, 1, 0, 0, 0]);
             let mut buffer = fresh_buffer();
             a_barrier.wait(); // 1: A uploaded
             a_barrier.wait(); // 2: B uploaded its own grid
@@ -700,10 +707,10 @@ mod tests {
         let (a_count, a_path) = a.join().unwrap_or_else(|e| std::panic::resume_unwind(e));
         let (b_count, b_path) = b.join().unwrap_or_else(|e| std::panic::resume_unwind(e));
 
-        assert_eq!(a_count, 2, "thread A must search its own blocked grid");
+        assert_eq!(a_count, 5, "thread A must search its own walled grid");
         assert_eq!(
             a_path,
-            vec![1.0, 0.0, 0.0, 1.0, 0.0, 2.0],
+            vec![1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0, 1.0, 0.0, 2.0],
             "thread A must read its own path"
         );
         assert_eq!(b_count, 3, "thread B must search its own open grid");
