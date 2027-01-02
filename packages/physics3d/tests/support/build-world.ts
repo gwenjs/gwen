@@ -85,7 +85,7 @@ export async function openWorld(gravityY = -9.81, { maxEntities = 256, gravityX 
     }
     return seen;
   };
-  return { handle, engine, wasm, memory, slot, write, build, state, y, floor, step };
+  return { handle, engine, wasm, memory, slot, write, build, state, y, floor, events, step };
 }
 
 export type World = Awaited<ReturnType<typeof openWorld>>;

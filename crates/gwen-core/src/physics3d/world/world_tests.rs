@@ -2548,6 +2548,26 @@ fn event_at(buf: &CollisionEventBuffer3D, index: usize) -> PhysicsCollisionEvent
     buf.get(index)
 }
 
+/// A solid pair with no contact pair has no manifold: its normal is the axis of the boxes.
+#[test]
+fn no_manifold_reads_the_box_axis() {
+    let mut set = ColliderSet::new();
+    let mut at = |entity: u32, x: f32| {
+        let cube = ColliderBuilder::cuboid(0.5, 0.5, 0.5).translation(Vector::new(x, 0.0, 0.0));
+        set.insert(cube.user_data(pack_user_data(entity, 0)).build())
+    };
+    let (left, right) = (at(1, 0.0), at(2, 0.9));
+    let mut buf = CollisionEventBuffer3D::new();
+    for (one, two) in [(left, right), (right, left)] {
+        let collector = EventCollector3D {
+            buf: Mutex::new(&mut buf),
+        };
+        feed(&collector, &set, started(one, two), 1);
+    }
+    assert_eq!(event_at(&buf, 0).normal, [1.0, 0.0, 0.0]);
+    assert_eq!(event_at(&buf, 1).normal, [-1.0, 0.0, 0.0]);
+}
+
 #[test]
 fn collector_stops_at_the_event_cap() {
     let mut buf = CollisionEventBuffer3D::new();
