@@ -1,14 +1,19 @@
 // Its name puts this file in the Playwright shard of the shortest backdrop job. Here: the wrong
 // maps, on a build and on a development server, and the errors that a renderer gives.
 import { expect, test, type Browser } from "@playwright/test";
-import { check, closeBackdropApp, said, type Run } from "./backdrop-support";
+import { check, closeBackdropApp, type Run } from "./backdrop-support";
 
 test.afterAll(closeBackdropApp);
 
 const only = ["wrong"];
 
-const lines = async (browser: Browser, run: Run): Promise<string[]> =>
-  (await said(browser, run)).split("\n");
+/** The messages of the findings: one of them can have two lines. */
+const messages = async (browser: Browser, run: Run): Promise<string[]> =>
+  (await check(browser, run)).map(({ message }) => message);
+
+/** The message of the `GwenError` that the renderer throws. */
+const thrown = (what: string): string =>
+  `[GWEN] ${what}\nSee https://gwenjs.github.io/gwen/api/errors#core-plugin-setup-error (CORE:PLUGIN_SETUP_ERROR)`;
 
 /** The finding of a `wrong-*` step at a pixel of the screenshot, that does not show `should`. */
 const wrong = (step: string, pixel: string, should: string): unknown =>
@@ -50,7 +55,7 @@ test("wrong map faults", async ({ browser }) => {
     // With 5 columns, the tile 5 of the wide picture is its part of a tile.
     ["part-tile", [wrong("picture", "212, 572", "tile 5")]],
   ] as const) {
-    expect(await lines(browser, { fault, only }), fault).toEqual(found);
+    expect(await messages(browser, { fault, only }), fault).toEqual(found);
   }
 });
 
@@ -58,19 +63,20 @@ test("renderer errors are findings", async ({ browser }) => {
   test.setTimeout(180_000);
   // At the call, on the first step played too, with and without a screenshot to come. The later
   // steps are played: the fault also draws a negative number.
-  expect(await lines(browser, { fault: "throw-call", only: ["big", "wrong"] })).toEqual([
-    gives("big-first", "boom at the call"),
-    gives("big-last", "boom at the call"),
-    gives("wrong-side", "boom at the call"),
+  const atCall = thrown("boom at the call.");
+  expect(await messages(browser, { fault: "throw-call", only: ["big", "wrong"] })).toEqual([
+    gives("big-first", atCall),
+    gives("big-last", atCall),
+    gives("wrong-side", atCall),
     wrong("number", "220, 564", "the background"),
   ]);
   for (const [fault, step, error] of [
-    ["throw-drawing", "wrong-number", "boom at drawing"],
+    ["throw-drawing", "wrong-number", thrown("boom at drawing.")],
     ["tells-error", "wrong-length", "told of a long map"],
     // A fatal error stops the game: on the last step played.
     ["fails", "wrong-picture", "failed"],
   ] as const) {
-    expect(await lines(browser, { fault, only }), fault).toEqual([gives(step, error)]);
+    expect(await messages(browser, { fault, only }), fault).toEqual([gives(step, error)]);
   }
   expect(await check(browser, { fault: "warns", only })).toEqual([]);
 });
