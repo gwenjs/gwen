@@ -24,6 +24,8 @@ export const RendererErrorCodes = {
   IMAGE_LOAD_FAILED: "RENDERER:IMAGE_LOAD_FAILED",
   /** `checkHexColor` was given a text that is not a hex colour. Thrown in development only. */
   COLOR_INVALID: "RENDERER:COLOR_INVALID",
+  /** `checkLook` was given a wrong number in a look: `NaN` or `Infinity`, a side of `frame` or of `repeat` that is 0 or negative, or a negative `w` or `h` of a picture. Thrown in development only. */
+  LOOK_INVALID: "RENDERER:LOOK_INVALID",
   /** `getTileGridFault` found a fault in a map of tiles, or in the size of its picture: in development only. Or a map has too many tiles for the graphics card: a renderer with this limit (three.js) tells it, in production too, and nothing of this map is drawn. */
   TILES_INVALID: "RENDERER:TILES_INVALID",
   /** The browser gave no 2D canvas to draw a backdrop on. */

@@ -708,6 +708,24 @@ export function paint(context: CanvasRenderingContext2D, color: HexColor): void 
 }
 ```
 
+### `checkLook(composable, look)`
+
+In development, a wrong number in a look throws `RENDERER:LOOK_INVALID`, with the function, the field and the value. `composable` is `"useBox"` or `"useImage"`. `look` is a whole look or the change of a `set`: a field that is not given, or `undefined`, is not checked.
+
+It refuses `NaN`, `Infinity` and `-Infinity` in any number, a side of `frame` or of `repeat` that is 0 or negative, and a negative `w` or `h` of a picture: the message says to use `flipX` or `flipY`. A `w` or `h` of 0 is taken with no message. A negative `w` or `h` of a box, a negative `x` or `y` of `frame`, and an `opacity` under 0 or over 1 are taken too.
+
+A renderer calls it before it changes the look, so that a refused `set` changes nothing. In production it does nothing.
+
+```ts check
+import { checkLook } from '@gwenjs/renderer-core'
+import type { BoxLook } from '@gwenjs/schema'
+
+export function setBox(look: BoxLook, change: Partial<BoxLook>): BoxLook {
+  checkLook('useBox', change)
+  return { ...look, ...change }
+}
+```
+
 ### `useOwnerVisibility(caller, show, options?)`
 
 Tells a renderer when to draw a look or a text of its own. It calls `show` with whether the owner is visible, now and then at each change, never with the same answer twice in a row. The owner is the actor, the system or the scene whose factory calls. "Visible" says nothing of the frame of the camera.
@@ -1221,6 +1239,7 @@ const RendererErrorCodes = {
   CONFORMANCE_FAILED:       'RENDERER:CONFORMANCE_FAILED',
   IMAGE_LOAD_FAILED:        'RENDERER:IMAGE_LOAD_FAILED',
   COLOR_INVALID:            'RENDERER:COLOR_INVALID',
+  LOOK_INVALID:             'RENDERER:LOOK_INVALID',
   TILES_INVALID:            'RENDERER:TILES_INVALID',
   CANVAS_UNAVAILABLE:       'RENDERER:CANVAS_UNAVAILABLE',
 } as const

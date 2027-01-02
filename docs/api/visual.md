@@ -37,6 +37,8 @@ hud.useHudText("score", "top-left").set("12");
 - For equal orders, the look created last is in front, and `set({ order })` with the same value does not change that.
 - `opacity` goes from 0 to 1. The default is 1.
 - `visible` is true by default.
+- In development, [`checkLook`](/api/renderer-core) refuses `NaN`, `Infinity` and `-Infinity` in any number of a look, a side of `frame` or of `repeat` that is 0 or negative, and a negative `w` or `h` of a picture: use `flipX` or `flipY`.
+- `w` or `h` of 0 is taken, with no message: a look can shrink until it is gone.
 - `round` draws an ellipse in the box.
 - A picture with no `w`, `h` and `repeat` has the size of its `frame`, or of the whole file: one unit for one pixel.
 - With one side given and no `repeat`, the other side keeps the ratio of the `frame`, or of the whole file: `frame: [0, 0, 16, 32]` with `w: 32` gives 32 by 64.
@@ -47,7 +49,7 @@ hud.useHudText("score", "top-left").set("12");
 - `flipX` and `flipY` do not move the box. `tint` multiplies.
 - `pixelated` is fixed for the life of the look.
 - A renderer knows nothing about animation.
-- A renderer can use [`@gwenjs/renderer-core`](/api/renderer-core): `checkHexColor` throws `RENDERER:COLOR_INVALID` on a wrong colour in development, and `pictureOf` loads each picture file once for each engine, or rejects with `RENDERER:IMAGE_LOAD_FAILED`.
+- A renderer can use [`@gwenjs/renderer-core`](/api/renderer-core): `checkHexColor` throws `RENDERER:COLOR_INVALID` on a wrong colour in development, `checkLook` throws `RENDERER:LOOK_INVALID` on a wrong number of a look in development, and `pictureOf` loads each picture file once for each engine, or rejects with `RENDERER:IMAGE_LOAD_FAILED`.
 
 A package that a game installs must export these types again: under strict pnpm, a game cannot import `@gwenjs/schema`.
 

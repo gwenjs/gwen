@@ -814,6 +814,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "ViewportScreenInfo",
     "WorldTransform",
     "checkHexColor",
+    "checkLook",
     "createBackdropPainter",
     "createCanvasBox",
     "createCanvasWatch",
