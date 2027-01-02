@@ -29,9 +29,9 @@ import {
 const frames = (): Promise<void> =>
   new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 
-/** What an error says, or `other` when what was thrown is not an `Error`. */
+/** What an error says, or `other` when what was thrown is not an `Error`. Never "": no error. */
 const textOf = (error: unknown, other: string): string =>
-  error instanceof Error ? error.message : other;
+  (error instanceof Error ? error.message || error.name : other) || "an error with no message";
 
 /** The viewport that a `split-*` step adds, at the right of the first one of the game. */
 const RIGHT = "backdrop-split";
