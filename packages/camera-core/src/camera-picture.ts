@@ -160,13 +160,13 @@ export function useCameraPicture(
    * False when the store answers a read as it is: every live camera was pushed, and none it shows
    * is gone. Else it readies the store of the read, which the next pass fills.
    */
-  function startRead(): boolean {
+  function startRead(store: CameraManagerImpl): boolean {
     stale = false;
     for (let at = 0; at < standing; at += 1) {
       if (liveRow(uncheckedAt(pushed, at)) < 0) stale = true;
     }
     if (!stale) viewports.forEach(noteNew);
-    if (standing === 0) cameras.getAll().forEach(noteLeft);
+    store.give().forEach(noteLeft); // a pass is open: the store itself, and nothing is allocated
     if (!stale) return false;
     asked = new CameraManagerImpl(); // a new map: a loop on the last one ends
     // The camera of another provider stays. The pass gives those of the system again.
@@ -187,7 +187,7 @@ export function useCameraPicture(
         if (open || engine.frame.rendering) return undefined;
         open = true;
         try {
-          if (!startRead()) return undefined;
+          if (!startRead(cameras)) return undefined;
           readInStep = inStep;
           const { time } = engine;
           // Whether the next step has time: a follow with no delay moves only then.
