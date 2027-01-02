@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::physics_common::events::SENSOR_PAIR;
+use crate::physics_common::sides::way_between;
 use rapier2d::parry::bounding_volume::Aabb;
 
 /// The side that `toward` leans to: 1 top, 2 bottom, 3 left, 4 right, a vertical one on a tie.
@@ -26,39 +27,24 @@ pub(super) fn velocity_at(bodies: &RigidBodySet, collider: &Collider, at: Vector
     body.map_or(Vector::ZERO, |body| body.velocity_at_point(at))
 }
 
-/// The way from `first` to `second` by their boxes: along the axis on which neither holds the
-/// other, else the one on which the middles are farther apart for their size, or, with level
-/// middles on both, the one of the larger `velocity`, vertical on a tie. With level middles on
-/// that axis, the side `second` comes from by `velocity`, its own minus that of `first`, then top.
-/// The shortest way out would call a target in the middle of a long thin box "under" it.
+/// The way from `first` to `second` by their boxes, by the rule of [`way_between`]: vertical on
+/// a tie, then top. The shortest way out would call a target in the middle of a long thin box
+/// "under" it.
 ///
 /// The side of a sensor pair is read from the boxes of the step that starts it: with one box
 /// that holds the other on each axis, it depends on the frame.
-fn way_between(first: &Aabb, second: &Aabb, velocity: Vector, top: f32) -> Vector {
-    let apart = second.center() - first.center();
-    let reach = first.half_extents() + second.half_extents();
-    let within = |axis: usize| {
-        let holds = |outer: &Aabb, inner: &Aabb| {
-            outer.mins[axis] <= inner.mins[axis] && inner.maxs[axis] <= outer.maxs[axis]
-        };
-        holds(first, second) || holds(second, first)
-    };
-    let sideways = match (within(0), within(1)) {
-        (false, true) => true,
-        (true, false) => false,
-        _ if apart == Vector::ZERO => velocity.x.abs() > velocity.y.abs(),
-        _ => apart.x.abs() / reach.x > apart.y.abs() / reach.y,
-    };
-    let axis = if sideways { Vector::X } else { Vector::Y };
-    let along = match apart.dot(axis) {
-        0.0 => -velocity.dot(axis),
-        along => along,
-    };
-    if along == 0.0 {
-        Vector::Y * top
-    } else {
-        axis * along.signum()
-    }
+fn way_of(first: &Aabb, second: &Aabb, velocity: Vector, top: f32) -> Vector {
+    let corners = |of: &Aabb| [of.mins.into(), of.maxs.into()];
+    let (axis, sign) = way_between(
+        corners(first),
+        corners(second),
+        velocity.into(),
+        [1, 0],
+        (1, top),
+        // Boxes in the frame of the world: no turn rounds them.
+        0.0,
+    );
+    (if axis == 0 { Vector::X } else { Vector::Y }) * sign
 }
 
 /// The normal from `first` to `second`, the point and the velocity of `second` minus that of
@@ -99,7 +85,7 @@ fn touch_of(
     let normal = manifold
         .map(|manifold| manifold.data.normal)
         .filter(|&normal| normal != Vector::ZERO)
-        .unwrap_or_else(|| way_between(&one, &two, velocity, top));
+        .unwrap_or_else(|| way_of(&one, &two, velocity, top));
     (normal, point, velocity)
 }
 

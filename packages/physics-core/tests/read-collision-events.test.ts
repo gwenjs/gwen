@@ -371,4 +371,57 @@ describe("readCollisionEvents", () => {
     expect(pool[0]?.hit).toBe(object);
     expect(read({ stride: 28, idWidth: 4 }).hit).toBeUndefined();
   });
+
+  it("an ended contact of stride 60 has a hit of zeros", () => {
+    const layout: CollisionEventLayout = { stride: 60, idWidth: 4, flagsAt: 8 };
+    const view = buffer(60);
+    /** Flags at +8, normal, point and velocity from +20, then the two sides at +56 and +57. */
+    const row = (flags: number, sides: readonly [number, number], values: readonly number[]) => {
+      view.setUint32(8, flags, true);
+      values.forEach((value, k) => view.setFloat32(20 + 4 * k, value, true));
+      view.setUint8(56, sides[0]);
+      view.setUint8(57, sides[1]);
+    };
+    const pool = [blank()];
+    const read = () => {
+      api.readCollisionEvents(view, 1, pool, layout);
+      const event = pool[0];
+      return { hit: event?.hit && { ...event.hit }, normal: event?.normal && { ...event.normal } };
+    };
+    const zero = { x: 0, y: 0, z: 0 };
+    const values = [0, 0.5, 1, 2, 3, 4, 5, -6, 7];
+    const full = {
+      side: 5,
+      otherSide: 4,
+      normalX: 0,
+      normalY: 0.5,
+      normalZ: 1,
+      pointX: 2,
+      pointY: 3,
+      pointZ: 4,
+      velocityX: 5,
+      velocityY: -6,
+      velocityZ: 7,
+    };
+    row(1, [5, 4], values);
+    expect(read()).toEqual({ hit: full, normal: { x: 0, y: 0.5, z: 1 } });
+    const object = pool[0]?.hit;
+    // A sensor pair keeps the public normal at zero: its own is in the hit.
+    row(9, [5, 4], values);
+    expect(read()).toEqual({ hit: full, normal: zero });
+    row(
+      0,
+      [0, 0],
+      values.map(() => 0),
+    );
+    const none = Object.fromEntries(Object.keys(full).map((key) => [key, 0]));
+    expect(read()).toEqual({ hit: none, normal: zero });
+    expect(pool[0]?.hit).toBe(object);
+    // A pool entry that held a 3D hit keeps no `z` when a 2D row is read into it.
+    row(1, [5, 4], values);
+    read();
+    api.readCollisionEvents(buffer(44), 1, pool, { stride: 44, idWidth: 4 });
+    const hit = pool[0]?.hit;
+    expect([hit?.normalZ, hit?.pointZ, hit?.velocityZ]).toEqual([0, 0, 0]);
+  });
 });

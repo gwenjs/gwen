@@ -55,6 +55,7 @@ const mockBridge = fakeBridge(
 
 import { readCollisionEvents, type InternalCollisionEvent } from "@gwenjs/physics-core";
 import * as staging from "../src/plugin/event-staging";
+import { EVENT_STRIDE_3D } from "../src/plugin/constants";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import {
   copyWasmEvents,
@@ -73,8 +74,8 @@ afterEach(() => {
 /**
  * Build a mock WASM event ring buffer for the given events.
  *
- * Matches the Rust `PhysicsCollisionEvent3D` #[repr(C)] layout (32 bytes), its normal left at 0:
- * [entity_a u32][entity_b u32][flags u32][collider_a_id u32][collider_b_id u32][normal 3 x f32]
+ * Matches the Rust `PhysicsCollisionEvent3D` #[repr(C)] layout (60 bytes), its hit left at 0:
+ * [entity_a u32][entity_b u32][flags u32][collider_a_id u32][collider_b_id u32][40 bytes of hit]
  * Absent collider id sentinel: u32::MAX = 0xFFFFFFFF.
  */
 function buildEventBuffer(
@@ -86,7 +87,7 @@ function buildEventBuffer(
     started: boolean;
   }>,
 ): ArrayBuffer {
-  const EVENT_STRIDE = 32;
+  const EVENT_STRIDE = 60;
   const buf = new ArrayBuffer(events.length * EVENT_STRIDE);
   const view = new DataView(buf);
 
@@ -676,7 +677,7 @@ describe("Physics3D local sensor pairs", () => {
         return { slotA: 0, slotB: 0, started: false };
       });
       readCollisionEvents(staged.view, staged.count, pool, {
-        stride: 32,
+        stride: 60,
         idWidth: 4,
         flagsAt: 8,
       });
@@ -715,9 +716,9 @@ describe("Physics3D local sensor pairs", () => {
 
 describe("Physics3D local event encoder", () => {
   it("a local event writes a zero normal over an older one", () => {
-    // Three WASM events of 32 bytes with a normal, then two local ones in the same buffer.
-    const wasm = new DataView(new ArrayBuffer(3 * 32));
-    for (const base of [0, 32, 64]) {
+    // Three WASM events of 60 bytes with a normal, then two local ones in the same buffer.
+    const wasm = new DataView(new ArrayBuffer(3 * 60));
+    for (const base of [0, 60, 120]) {
       [0.5, -0.25, 0.75].forEach((value, at) => wasm.setFloat32(base + 20 + at * 4, value, true));
     }
     const staged = createStagedEventBuffer();
@@ -728,10 +729,38 @@ describe("Physics3D local event encoder", () => {
       { slotA: 7, slotB: 9, started: false, ...noIds },
     ]);
     const normalOf = (index: number) =>
-      [20, 24, 28].map((at) => staged.view.getFloat32(index * 32 + at, true));
+      [20, 24, 28].map((at) => staged.view.getFloat32(index * 60 + at, true));
     expect([normalOf(0), normalOf(1)]).toEqual([
       [0, 0, 0],
       [0, 0, 0],
     ]);
+  });
+
+  it("a local event of stride 60 has a hit of zeros", () => {
+    expect(EVENT_STRIDE_3D).toBe(60);
+    // Two WASM events with a hit, then two local ones in the same buffer.
+    const wasm = new DataView(new ArrayBuffer(2 * 60));
+    for (const base of [0, 60]) {
+      for (let at = 20; at < 56; at += 4) wasm.setFloat32(base + at, 1.5, true);
+      wasm.setUint16(base + 56, 0x0304, true);
+    }
+    const staged = createStagedEventBuffer();
+    copyWasmEvents(staged, wasm, 2);
+    const noIds = { aColliderId: undefined, bColliderId: undefined };
+    encodeLocalEvents(staged, [
+      { slotA: 7, slotB: 8, started: true, ...noIds },
+      { slotA: 7, slotB: 9, started: false, ...noIds },
+    ]);
+    const pool = [0, 1].map((): InternalCollisionEvent => {
+      return { slotA: 0, slotB: 0, started: false };
+    });
+    const layout = { stride: EVENT_STRIDE_3D, idWidth: 4, flagsAt: 8 } as const;
+    readCollisionEvents(staged.view, staged.count, pool, layout);
+    const zeros = Object.fromEntries(
+      ["side", "otherSide", "normal", "point", "velocity"]
+        .flatMap((name) => (name.endsWith("ide") ? [name] : [`${name}X`, `${name}Y`, `${name}Z`]))
+        .map((name) => [name, 0]),
+    );
+    expect(pool.map((event) => event.hit)).toEqual([zeros, zeros]);
   });
 });

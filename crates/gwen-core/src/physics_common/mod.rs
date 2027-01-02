@@ -10,3 +10,4 @@ pub mod events;
 pub mod groups;
 pub mod material;
 pub mod quality;
+pub(crate) mod sides;

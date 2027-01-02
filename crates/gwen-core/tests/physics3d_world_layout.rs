@@ -49,8 +49,9 @@ const SHAPE_BUILDERS: [&str; 5] = [
     "compound_part",
 ];
 
-const STEP_ITEMS: [&str; 15] = [
-    "collision_record",
+const HIT_ITEMS: [&str; 3] = ["collision_record", "side_of", "touch_of"];
+
+const STEP_ITEMS: [&str; 14] = [
     "is_body_enabled",
     "take_disabled_slots",
     "set_max_linear_velocity",
@@ -236,6 +237,11 @@ fn shape_builders_live_in_world_shapes() {
 #[test]
 fn step_items_live_in_world_step() {
     assert_lives_in(&STEP_ITEMS, "world/step.rs");
+}
+
+#[test]
+fn hit_items_live_in_world_hit() {
+    assert_lives_in(&HIT_ITEMS, "world/hit.rs");
 }
 
 #[test]

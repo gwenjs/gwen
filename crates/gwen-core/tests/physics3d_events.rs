@@ -265,3 +265,23 @@ fn one_side_is_enough() -> Result<(), Physics3DError> {
     assert_eq!(found[..count as usize], [6]);
     Ok(())
 }
+
+#[test]
+fn the_refused_count_follows_the_last_record_of_60_bytes() -> Result<(), Physics3DError> {
+    use gwen_core::physics3d::events::MAX_COLLISION_EVENTS_3D;
+    assert_eq!(size_of::<PhysicsCollisionEvent3D>(), 60);
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    // 46 boxes in one place: 1035 pairs, eleven more than the buffer holds.
+    for entity in 0..46 {
+        add_dynamic_box(&mut world, entity, 0.0);
+    }
+    world.step(1.0 / 60.0)?;
+    if world.get_collision_event_count() == 0 {
+        world.step(1.0 / 60.0)?;
+    }
+    let events = world.get_collision_events_ptr() as *const PhysicsCollisionEvent3D;
+    // SAFETY: the buffer has one place after its last event, where the refused count is.
+    let refused = unsafe { events.add(MAX_COLLISION_EVENTS_3D).cast::<u32>().read() };
+    assert_eq!(refused, 11);
+    Ok(())
+}
