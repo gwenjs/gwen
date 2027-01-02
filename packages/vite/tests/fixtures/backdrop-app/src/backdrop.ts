@@ -69,6 +69,9 @@ let engine: ReturnType<typeof useEngine> | undefined;
 /** "unrounded": a line is left between two pixels. */
 const line = fault === "unrounded" ? (exact: number) => exact : Math.round;
 
+/** A side of a map or of a tile: a whole number above 0. */
+const side = (value: number): boolean => Number.isInteger(value) && value > 0;
+
 /** Draws the tiles of a map. (0, 0) of the world is at `x`, `y` of the context. */
 function paintTiles(
   context: CanvasRenderingContext2D,
@@ -79,7 +82,22 @@ function paintTiles(
   scale: number,
 ): void {
   const { grid, at = [0, 0] } = look;
-  const { mapWidthTiles: columns, mapHeightTiles: rows, tileSizePx: size = 16 } = grid;
+  const { tiles, tileSizePx = 16 } = grid;
+  // "any-side": a side that is wrong is replaced, and the map is drawn.
+  const fixed = (value: number, other: number): number =>
+    side(value) || fault !== "any-side" ? value : other;
+  const columns = fixed(grid.mapWidthTiles, 4);
+  const size = fixed(tileSizePx, 16);
+  let rows = fixed(grid.mapHeightTiles, 2);
+  // A wrong side of the map or of a tile: nothing is drawn.
+  if (![columns, rows, size].every(side)) return;
+  // "long-tiles": the numbers go on past the map, then from the first one again.
+  const long = fault === "long-tiles";
+  if (long) rows = Math.max(rows, Math.ceil(tiles.length / columns));
+  // "part-tile": a part of a tile at a side of the picture counts as a tile.
+  const whole = fault === "part-tile" ? Math.ceil : Math.floor;
+  const perRow = whole(image.naturalWidth / size);
+  const count = perRow * whole(image.naturalHeight / size);
   const over = fault === "overlap" ? 1 : 0;
   const beside = fault === "neighbour" ? 1 : 0;
   // "plain": each tile is drawn from its bottom right quarter alone.
@@ -92,16 +110,24 @@ function paintTiles(
     const top = line(y + (at[1] + row * size) * scale);
     const bottom = line(y + (at[1] + (row + 1) * size) * scale);
     for (let column = 0; column < drawn; column += 1) {
+      const index = read * columns + column;
       // "filled": a tile in every hole.
-      const number = grid.tiles[read * columns + column] || (fault === "filled" ? 1 : 0);
-      if (number === 0) continue;
+      let number = tiles[long ? index % tiles.length : index] || (fault === "filled" ? 1 : 0);
+      // "rounded-number": a number that is negative or not whole is drawn. "throw-call" too, so
+      // that a later step has a wrong pixel.
+      if (fault === "rounded-number" || fault === "throw-call") {
+        number = Math.floor(Math.abs(number));
+      }
+      // "wrapped-number": above the tiles of the picture, it starts again at the first one.
+      if (fault === "wrapped-number" && number > count) number = ((number - 1) % count) + 1;
+      if (!side(number) || number > count) continue;
       const tile = fault === "off-by-one" ? number % 8 : number - 1;
       const left = line(x + (at[0] + column * size) * scale);
       const right = line(x + (at[0] + (column + 1) * size) * scale);
       context.drawImage(
         image,
-        (tile % 4) * size + beside + cut,
-        Math.floor(tile / 4) * size + cut,
+        (tile % perRow) * size + beside + cut,
+        Math.floor(tile / perRow) * size + cut,
         size - cut,
         size - cut,
         left - over,
@@ -344,10 +370,24 @@ function backdrop(look: TilesLook | SceneryLook, caller: "useTiles" | "useScener
   const actor = getCurrentScope()?.meta.type === "actor";
   const pose = fault === "follow" && actor ? useTransform() : undefined;
   const { front, order, opacity, visible, at } = look;
+  const grid = "grid" in look ? look.grid : undefined;
+  // "throw-call": throws at the call, on a wrong size of a tile and on a map of 200 columns.
+  if (fault === "throw-call" && grid) {
+    if (!side(grid.tileSizePx ?? 16) || grid.mapWidthTiles === 200) {
+      throw new Error("boom at the call");
+    }
+  }
+  // "throw-drawing": a map with a number that is not whole takes its time, then throws once as it
+  // is drawn, after the page has answered.
+  const throws =
+    fault === "throw-drawing" &&
+    grid !== undefined &&
+    Array.from(grid.tiles).some((number) => !Number.isInteger(number));
+  let thrown = false;
   const style: Layer["style"] = { order, opacity, visible, ...(at && { at }) };
   let placed = false;
   // "front-ignored": every backdrop is behind the looks.
-  const side = front && fault !== "front-ignored" ? 2 : 0;
+  const layerSide = front && fault !== "front-ignored" ? 2 : 0;
   const paint = (context: CanvasRenderingContext2D, view: View): void => {
     // "drawn-early": something stands for a picture that is not there yet.
     if (!there(image) && fault === "drawn-early") {
@@ -355,8 +395,15 @@ function backdrop(look: TilesLook | SceneryLook, caller: "useTiles" | "useScener
       context.fillRect(view.width / 2, view.height / 2, 64, 32);
     }
     // "late": a picture that takes its time. "never": it does not come.
-    const wait = fault === "late" ? 700 : 0;
+    const wait = fault === "late" || throws ? 700 : 0;
     if (there(image) && fault !== "never" && performance.now() - since >= wait) {
+      if (throws && !thrown) {
+        thrown = true;
+        // Not in the frame loop, which must go on.
+        queueMicrotask(() => {
+          throw new Error("boom at drawing");
+        });
+      }
       draw(context, view, { look: { ...look, ...(style.at && { at: style.at }) }, image, pose });
     }
   };
@@ -366,7 +413,13 @@ function backdrop(look: TilesLook | SceneryLook, caller: "useTiles" | "useScener
     const { mapWidthTiles, mapHeightTiles, tileSizePx = 16 } = look.grid;
     return [x, y, mapWidthTiles * tileSizePx, mapHeightTiles * tileSizePx];
   });
-  add(side, style, paint, caller);
+  add(layerSide, style, paint, caller);
+  const tell = (level: "error" | "fatal" | "warning", message: string): void =>
+    engine?.errors.emit({ level, code: "FIXTURE:TOLD", message });
+  // "tells-error", "warns" and "fails": told on `engine.errors`, and the pixels are right.
+  if (grid && fault === "warns") tell("warning", "a warning");
+  if (fault === "tells-error" && grid?.tiles.length === 12) tell("error", "told of a long map");
+  if (fault === "fails" && look.image.key === "backdrop-wide") tell("fatal", "failed");
   return {
     // "no-set-order", "no-set-opacity" and "no-set-visible": `set` does not hear one of them.
     set: (change: Layer["style"]): void => {

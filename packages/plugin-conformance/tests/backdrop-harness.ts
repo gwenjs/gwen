@@ -15,7 +15,7 @@ import type {
 import { defineScene } from "#gwen/scene";
 
 /** What the page answers to a step. */
-export type Answer = boolean | "no-visual";
+export type Answer = boolean | "no-visual" | "development";
 
 declare global {
   var __gwenBackdrop: ((step: string, phase?: number) => Promise<Answer>) | undefined;

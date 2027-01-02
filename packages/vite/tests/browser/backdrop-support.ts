@@ -1,4 +1,7 @@
-/** Opens the backdrop app, built: a game whose main scene is the built `backdropPage`. */
+/**
+ * Opens the backdrop app, built or on a development server: a game whose main scene is the built
+ * `backdropPage`.
+ */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,7 +50,7 @@ const MAIN =
   `export const Main = defineScene("main", backdropPage(backdrop, backdrop.visual));\n`;
 
 /** The `backdrop-app` fixture over the sources of `app-hmr`, with the package installed. */
-function openBackdropApp(): Promise<App> {
+function openBackdropApp(built: boolean): Promise<App> {
   expect(existsSync(join(PACKAGE, "dist/backdrop-page.js")), "dist is built").toBe(true);
   const fixture = filesOf(FIXTURE).map(
     (file) => [file, readFileSync(join(FIXTURE, file), "utf8")] as const,
@@ -56,19 +59,22 @@ function openBackdropApp(): Promise<App> {
     without: filesOf(HMR_SOURCES).map((file) => join("src", file)),
     files: { ...Object.fromEntries(fixture), "src/scenes/main.ts": MAIN },
     packages: [{ name: "@gwenjs/plugin-conformance", from: PACKAGE, linked: true }],
-    built: true,
+    built,
   });
 }
 
-let app: Promise<App> | undefined;
+/** The apps that are open, by whether they are built. */
+const apps = new Map<boolean, Promise<App>>();
 
 export async function closeBackdropApp(): Promise<void> {
-  const open = app;
-  app = undefined;
-  await (await open)?.close();
+  const open = [...apps.values()];
+  apps.clear();
+  for (const app of open) await (await app).close();
 }
 
 export interface Run {
+  /** On a development server, not on a build. */
+  readonly dev?: boolean;
   readonly fault?: string;
   readonly density?: number;
   /** The kinds of steps played: every one when absent. */
@@ -82,9 +88,10 @@ export interface Run {
 /** The findings of `checkBackdrop` on one page of the app. */
 export async function check(browser: Browser, run: Run = {}): Promise<readonly Finding[]> {
   const { checkBackdrop, DRAWING_VIEWPORT } = await suite();
-  app ??= openBackdropApp();
+  const { dev = false, fault, density = 1, only, errors } = run;
+  let app = apps.get(!dev);
+  if (!app) apps.set(!dev, (app = openBackdropApp(!dev)));
   const { url } = await app;
-  const { fault, density = 1, only, errors } = run;
   const context = await browser.newContext({
     viewport: DRAWING_VIEWPORT,
     deviceScaleFactor: density,

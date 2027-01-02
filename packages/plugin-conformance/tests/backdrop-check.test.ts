@@ -121,6 +121,7 @@ const KINDS = [
   "order",
   "early",
   "split",
+  "wrong",
   "owner",
 ] as const;
 
@@ -139,6 +140,7 @@ const unrouted = { route: async () => {}, unroute: async () => {} };
 async function checked(
   options: CheckBackdropOptions,
   shot: (question: string) => Buffer = () => screen(true),
+  asks = true,
 ) {
   const { checkBackdrop } = await import("../src/backdrop.js");
   const asked: string[] = [];
@@ -150,10 +152,14 @@ async function checked(
     },
     unroute: async () => {},
     evaluate: async (script: string) => {
+      // The errors of the step, read once its screenshots are taken: none.
+      if (!script.includes("show(")) return "";
       const [, step, phase] = /show\("([^"]+)", (\d)\)/.exec(script) ?? [];
       asked.push(`${step} ${phase}`);
       // The page asks for the held picture.
-      if (step === "early-set" && phase === "0") void answer?.({ fulfill: async () => {} });
+      if (asks && step === "early-set" && phase === "0") {
+        void answer?.({ fulfill: async () => {} });
+      }
       return "shown 800x1120 1";
     },
     screenshot: async () => {
@@ -190,7 +196,7 @@ it("backdrop check plays the order steps", async () => {
   const all = Object.keys(STEPS);
   const order = ["order-front", "order-same", "order-style"];
   // After the last picture step, and before the steps of the owners.
-  expect(all.slice(all.indexOf("big-last") + 1, all.indexOf("owner-left"))).toEqual([
+  expect(all.slice(all.indexOf("big-last") + 1, all.indexOf("wrong-side"))).toEqual([
     ...order,
     "early-set",
     "split-early",
@@ -260,7 +266,8 @@ it("backdrop check waits less after a blank step", async () => {
     const asked: number[] = [];
     const target = {
       ...unrouted,
-      evaluate: async () => {
+      evaluate: async (script: string) => {
+        if (!script.includes("show(")) return "";
         asked.push(Date.now());
         return "shown 800x1120 1";
       },
@@ -371,6 +378,7 @@ it("backdrop check lets the held picture go", async () => {
         log.push(`unroute ${url} ${caught === answer}`);
       },
       evaluate: async (script: string) => {
+        if (!script.includes("show(")) return "";
         shown = /show\("([^"]+", \d)\)/.exec(script)?.[1]?.replace('",', "") ?? "";
         const fulfill = async ({ contentType }: { readonly contentType: string }) => {
           log.push(`served ${contentType}`);
@@ -412,4 +420,25 @@ it("backdrop check lets the held picture go", async () => {
   // No route for a check that does not play `early-set`.
   const other = await played('["order"]', () => screen(false));
   expect(other.log.filter((line) => line.includes("route"))).toEqual([]);
+});
+
+it("wrong steps order", async () => {
+  const all = Object.keys(STEPS);
+  const wrong = ["side", "length", "number", "above", "picture"].map((end) => `wrong-${end}`);
+  expect(all.slice(all.indexOf("split-late") + 1, all.indexOf("owner-left"))).toEqual(wrong);
+  expect(all.at(-1)).toBe("owner-scene");
+  const { steps } = await checked({ density: 1, only: JSON.parse('["wrong"]') });
+  expect(steps).toEqual(wrong);
+});
+
+it("unasked picture hint", async () => {
+  // A page that never asks for `backdrop-late.png`.
+  const { found } = await checked({ density: 1, only: ["early"] }, () => screen(false), false);
+  expect(found).toEqual([
+    {
+      code: "CONFORMANCE:DRAWING",
+      message: 'case "early": at step "early-set", the page did not ask for its picture',
+      hint: "Ask for the picture of a backdrop that is in the view.",
+    },
+  ]);
 });
