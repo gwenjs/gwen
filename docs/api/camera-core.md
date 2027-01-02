@@ -459,6 +459,7 @@ const remove = addCameraAdjuster(engine, 'my-look-at', (camera) => {
 
 - In a step.
 - In a picture that pushes a camera, such as a new one.
+- In a read of the game (`screenToRay`, `screenToWorld`, `CameraManager.get()` in a step) while a camera waits for its first pass: once per read. The read keeps nothing in `Camera`, the rotation included.
 - In a picture that shows a camera another one hid: the top camera is destroyed, asleep or inactive, and a new lower camera takes its viewport. Each hidden camera of that viewport is adjusted. `x`, `y`, `z` start from its place of the last step before the adjusters, so `x += 1` adds once. `rotX/Y/Z` start from `Camera`, so a `setRotation()` made since that step is kept. The shake of that step goes on what you write, and the trauma does not move. With no adjuster at that step, the camera is shown as the step left it.
 
 **`camera.waypoint`** is the [path](#camera-paths) waypoint that gave the camera its place in this pass: the object of your path, also in the step that ends it. It is `undefined` with no path, with a follow, in a step with no time for the camera (`timeScale` 0 on the simulation clock) and in every picture. You cannot write it.

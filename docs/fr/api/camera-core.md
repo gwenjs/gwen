@@ -460,6 +460,7 @@ const remove = addCameraAdjuster(engine, 'my-look-at', (camera) => {
 
 - Dans un pas.
 - Dans une image qui pousse une caméra, une nouvelle par exemple.
+- Dans une lecture du jeu (`screenToRay`, `screenToWorld`, `CameraManager.get()` dans un pas) tant qu'une caméra attend son premier passage : une fois par lecture. La lecture ne garde rien dans `Camera`, la rotation comprise.
 - Dans une image qui montre une caméra qu'une autre cachait : la caméra du dessus est détruite, endormie ou inactive, et une nouvelle caméra plus basse prend sa viewport. Chaque caméra cachée de cette viewport est ajustée. `x`, `y`, `z` partent de sa place du dernier pas avant les ajusteurs : `x += 1` n'ajoute qu'une fois. `rotX/Y/Z` partent de `Camera` : un `setRotation()` fait depuis ce pas est gardé. Le shake de ce pas est posé sur ce que vous écrivez, et le trauma ne bouge pas. Sans ajusteur à ce pas, la caméra est montrée telle que le pas l'a laissée.
 
 **`camera.waypoint`** est le waypoint du [chemin](#camera-paths) qui a donné sa place à la caméra dans cette passe : l'objet de votre chemin, aussi dans le pas qui le termine. Il vaut `undefined` sans chemin, avec un suivi, dans un pas sans temps pour la caméra (`timeScale` 0 sur l'horloge de simulation) et dans toute image. Vous ne pouvez pas l'écrire.

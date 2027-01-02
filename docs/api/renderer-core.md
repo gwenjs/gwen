@@ -434,9 +434,11 @@ so is the `origin` of `screenToRay()`.
 It throws `GwenContextError` outside an engine context, `UnavailableCameraError`
 (`RENDERER:UNAVAILABLE_CAMERA`) when no registered viewport asked for has an active camera, and
 `ScreenToWorldPerspectiveError` (`RENDERER:SCREEN_TO_WORLD_PERSPECTIVE`) on a perspective camera.
-`CameraSystem` gives the cameras at the end of a step, so `onUpdate` reads those of the step before.
-In the first step of the game none is known, and the call throws. After `replace`, in the first step
-of a scene that brings its camera, it still reads the camera of the scene that left.
+
+Outside a render, the camera of a scene answers from its first `onUpdate`. A camera made since the
+last step counts. One that is destroyed, asleep or inactive does not. The answer is what the next
+step draws when nothing moves: no path, no shake, no moving target, no follow with a `lerp` under 1.
+Between two steps, a picture can still show the camera that left, while the call finds none.
 
 ### `screenToRay()` {#screentoray}
 
@@ -473,9 +475,11 @@ camera's in orthographic.
 
 It throws `GwenContextError` outside an engine context, and `UnavailableCameraError`
 (`RENDERER:UNAVAILABLE_CAMERA`) when no registered viewport asked for has an active camera.
-`CameraSystem` gives the cameras at the end of a step, so `onUpdate` reads those of the step before.
-In the first step of the game none is known, and the call throws. After `replace`, in the first step
-of a scene that brings its camera, it still reads the camera of the scene that left.
+
+Outside a render, the camera of a scene answers from its first `onUpdate`. A camera made since the
+last step counts. One that is destroyed, asleep or inactive does not. The answer is what the next
+step draws when nothing moves: no path, no shake, no moving target, no follow with a `lerp` under 1.
+Between two steps, a picture can still show the camera that left, while the call finds none.
 
 ### `HTMLHandle`
 
@@ -1165,6 +1169,9 @@ const back: Real = own
 | `get(viewportId)` | Read the active camera state for a viewport, or `undefined` if none. |
 | `getAll()` | All current states. Live map — do not mutate. |
 | `clearFrame()` | Clear all states. Called by `CameraSystem` before writing new states. |
+
+From the start of a step to the pass of `CameraSystem`, `get()` and `getAll()` give the cameras of this
+step, one made in `onUpdate` included. At any other time they give those of the last step or picture.
 
 #### `useCameraManager()`
 
