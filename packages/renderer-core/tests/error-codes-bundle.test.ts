@@ -28,15 +28,15 @@ async function buildPackage(outDir: string): Promise<void> {
   });
 }
 
-/** The minified bundle of a production game that takes `name` from the build in `outDir`. */
-async function game(outDir: string, name: string): Promise<string> {
+/** The minified bundle of a game that takes `name` from the build in `outDir`. */
+async function game(outDir: string, name: string, dev = false): Promise<string> {
   const entry = path.join(outDir, "game.js");
   writeFileSync(entry, `import { ${name} } from "./index.js";\nconsole.log(${name});\n`);
   const result = await build({
     configFile: false,
     root: outDir,
     logLevel: "silent",
-    define: { __GWEN_DEV__: "false" },
+    define: { __GWEN_DEV__: String(dev) },
     build: {
       write: false,
       minify: true,
@@ -52,6 +52,20 @@ async function game(outDir: string, name: string): Promise<string> {
 }
 
 describe("the error codes in a bundle", () => {
+  it("a game holds the look code only in development", async () => {
+    const out = mkdtempSync(path.join(tmpdir(), "gwen-error-codes-"));
+    try {
+      await buildPackage(out);
+      // A build that fails is the text of its error, so the assertions below say it.
+      const production = await game(out, "checkLook").catch(String);
+      expect(production).not.toContain("RENDERER:LOOK_INVALID");
+      const development = await game(out, "checkLook", true).catch(String);
+      expect(development).toContain("RENDERER:LOOK_INVALID");
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   it("a game that takes useScreen holds no colour code", async () => {
     const out = mkdtempSync(path.join(tmpdir(), "gwen-error-codes-"));
     try {
