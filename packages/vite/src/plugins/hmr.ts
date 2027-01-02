@@ -173,9 +173,9 @@ export function gwenHmrPlugin(
       // The server may close while the binary is resolving: release the late watch at once.
       let stop: (() => void) | undefined;
       let closed = false;
+      // First: what `followEarlySaves` tells goes through it too.
+      dropRepeatedSaves(server);
       bindServerDisposal(server, (disposer) => {
-        // First: what `followEarlySaves` tells goes through it too.
-        disposer.add(dropRepeatedSaves(server));
         disposer.add(followEarlySaves(server));
         disposer.add(() => {
           closed = true;

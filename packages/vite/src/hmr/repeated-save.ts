@@ -32,13 +32,13 @@ function stateOf(file: string): string | undefined {
 /**
  * Wraps `emit` of the watcher. A `change` of a file whose state did not move is held: chokidar
  * sends `all` of that file straight after its own, and both are dropped. A plugin sends no `all`:
- * its `change` passes, before the next event or after a microtask.
+ * its `change` passes, before the next event or after a microtask. Ends when the watcher closes.
  */
-export function dropRepeatedSaves(server: Pick<ViteDevServer, "watcher">): () => void {
+export function dropRepeatedSaves(server: Pick<ViteDevServer, "watcher">): void {
   const { watcher } = server;
   // Only FSEvents tells one write in two events.
-  if (watcher.options.useFsEvents !== true) return () => {};
-  const emit = watcher.emit;
+  if (watcher.options.useFsEvents !== true) return;
+  const { emit, close } = watcher;
   const notes = new Map<string, Note>();
   let held: Held | undefined;
   let closed = false;
@@ -54,7 +54,9 @@ export function dropRepeatedSaves(server: Pick<ViteDevServer, "watcher">): () =>
     const last = notes.get(file)?.state;
     forget(file);
     if (state === undefined) return false;
-    notes.set(file, { state, expiry: setTimeout(() => notes.delete(file), WINDOW) });
+    // `unref`: a note never keeps the process alive.
+    const expiry = setTimeout(() => notes.delete(file), WINDOW).unref();
+    notes.set(file, { state, expiry });
     return last === state;
   }
 
@@ -84,11 +86,13 @@ export function dropRepeatedSaves(server: Pick<ViteDevServer, "watcher">): () =>
   }
 
   watcher.emit = filtered;
-  return () => {
+  // A close of the server and a restart both close the watcher: a restart calls no `server.close`.
+  watcher.close = () => {
     closed = true;
     held = undefined;
     for (const file of notes.keys()) forget(file);
     // Another wrap put over this one stays.
     if (watcher.emit === filtered) watcher.emit = emit;
+    return close.call(watcher);
   };
 }
