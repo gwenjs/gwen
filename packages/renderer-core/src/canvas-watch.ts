@@ -1,6 +1,7 @@
 /**
  * @file Says when the browser has emptied the canvases of a page. One canvas of one pixel, the witness,
- * serves every watch. Refused, it is asked again later, when a canvas is kept or drawn: no timer runs.
+ * serves every watch. Refused, it is asked again later, when a canvas is kept or drawn. A timer runs only
+ * while the browser refuses: it ends the wait, and asks nothing.
  */
 
 /** One who is told when the browser has emptied the canvases. */
@@ -22,16 +23,34 @@ let witnesses: Witness[] = [];
 /** A lost one was made again, and none has returned since. */
 let remade = false;
 let telling = false;
-/** The asks refused in a row. Zero: there is no refused one to ask again. */
+/** The asks refused in a row. */
 let refusals = 0;
-/** The time of `performance.now()` from which a refused one is asked again. */
-let askAt = 0;
+/** A refused one is asked at the next call (`due`), or not now (`wait`). Neither: none is refused. */
+let retry: "due" | "wait" | undefined;
+/** The one timer that turns `wait` into `due`. */
+let delay: ReturnType<typeof setTimeout> | undefined;
 
 /** The browser is left alone at this refusal. */
 const MOST_REFUSALS = 8;
 
-/** None after the first refusal, then 1 s, twice as long each time. */
-const waitAfter = (count: number): number => (count < 2 ? 0 : 1000 * 2 ** (count - 2));
+/** None is refused any more. */
+function forget(): void {
+  clearTimeout(delay);
+  refusals = 0;
+  retry = undefined;
+}
+
+/** No wait after the first refusal, then 1 s, twice as long each time, and no end after the last. */
+function holdBack(): void {
+  retry = refusals < 2 ? "due" : "wait";
+  if (refusals < 2 || refusals >= MOST_REFUSALS) return;
+  delay = setTimeout(
+    () => {
+      retry = "due";
+    },
+    1000 * 2 ** (refusals - 2),
+  );
+}
 
 /** In a signal, the witness stays until every watch is told. */
 function giveBack(): void {
@@ -39,7 +58,7 @@ function giveBack(): void {
   for (const witness of witnesses) witness.drop();
   witnesses = [];
   remade = false;
-  refusals = 0;
+  forget();
 }
 
 /** `witness` is the good one from now on: the others go, and each watch makes its canvases again. */
@@ -47,7 +66,7 @@ function tell(witness: Witness): void {
   for (const other of witnesses) if (other !== witness) other.drop();
   witnesses = [witness];
   witness.lost = false;
-  refusals = 0;
+  forget();
   telling = true;
   try {
     // Those of now: one who is made in a signal hears the next one.
@@ -133,14 +152,14 @@ function ask(): void {
       ? flatWitness(canvas)
       : webglWitness(canvas);
   const refused = !made || made.lost;
+  const late = !refused && refusals > 0;
   if (refused) {
     // A dropped one that is made again is not asked twice at once: its waits start at 1 s.
     refusals = refusals === 0 && witnesses.length > 0 ? 2 : refusals + 1;
-    askAt = performance.now() + waitAfter(refusals);
-  }
+    holdBack();
+  } else forget();
   if (made) witnesses.push(made);
-  if (refused || refusals === 0) return;
-  refusals = 0;
+  if (!late) return;
   // The canvases kept until now were not watched. Not told in this call: a painter asks while it draws.
   queueMicrotask(() => {
     // Not if the last watch has stopped since, even when another one has come.
@@ -150,8 +169,7 @@ function ask(): void {
 
 /** Asks again for a refused witness, when it is time. Call it for each picture of a kept canvas. */
 export function askWitness(): void {
-  if (refusals === 0 || refusals >= MOST_REFUSALS || performance.now() < askAt) return;
-  ask();
+  if (retry === "due") ask();
 }
 
 /**
@@ -160,9 +178,9 @@ export function askWitness(): void {
  * of a 3D game. Call it when a canvas is kept.
  */
 export function keepWitness(): void {
-  if (refusals > 0) return askWitness();
+  if (retry === "wait") return;
   const last = witnesses[witnesses.length - 1];
-  if (last) {
+  if (retry === undefined && last) {
     if (!last.lost || remade) return;
     remade = true;
   }
