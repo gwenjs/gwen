@@ -199,7 +199,7 @@ requestAnimationFrame(frame);
 /** "kept-actor": the backdrops of the actors that left, on the screen until the next one is made. */
 const stale = new Set<Layer>();
 
-function add(look: TilesLook | SceneryLook) {
+function add(look: TilesLook | SceneryLook, caller: "useTiles" | "useScenery") {
   for (const old of stale) layers.delete(old);
   stale.clear();
   engine = useEngine();
@@ -209,7 +209,7 @@ function add(look: TilesLook | SceneryLook) {
   const actor = scope?.meta.type === "actor";
   const id = actor ? useEntityId() : undefined;
   let visible = true;
-  useOwnerVisibility("useTiles", (shown) => (visible = shown));
+  useOwnerVisibility(caller, (shown) => (visible = shown));
   // "lost-sleeper" and "lost-pooled": once hidden, it does not come back.
   let lost = false;
   const hidden = (): boolean => {
@@ -233,6 +233,6 @@ function add(look: TilesLook | SceneryLook) {
   return { set: () => {} };
 }
 
-export const useTiles: BackdropEntry["useTiles"] = add;
+export const useTiles: BackdropEntry["useTiles"] = (look) => add(look, "useTiles");
 
-export const useScenery: BackdropEntry["useScenery"] = add;
+export const useScenery: BackdropEntry["useScenery"] = (look) => add(look, "useScenery");
