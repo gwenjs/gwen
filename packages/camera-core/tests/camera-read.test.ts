@@ -483,6 +483,17 @@ describe("a read of the camera", () => {
     await reinstall();
     engine.destroyEntity(first);
     expect(readIn(engine)).toBe("none");
+    // A picture with no step fills another viewport: the camera that is gone still answers no more.
+    const third = addCamera(engine, { x: 100, noPlace: 0 });
+    addCamera(engine, { x: 200, noPlace: 0 }, "minimap");
+    await reinstall();
+    engine.destroyEntity(third);
+    await engine.advance(SHORT);
+    expect(readIn(engine)).toBe("none");
+    const seen: (number | "none")[] = [];
+    await inUpdate(engine, () => seen.push(ray()));
+    await engine.advance(1 / 60);
+    expect(seen).toEqual(["none"]);
   });
 
   it("a map a game keeps", async () => {
