@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { expect, it } from "vitest";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
 import type { TilesLook } from "@gwenjs/schema";
@@ -475,3 +476,61 @@ it("backdrop page wrong maps", () =>
       expect(game.camera(), step).toEqual({ x: 0, y: 0, zoom: 1, turn: 0 });
     }
   }));
+
+/** A page written with its two arguments, then with one, then with a part of the second. */
+const PAGE = [
+  'import type { BackdropEntry, VisualEntry } from "@gwenjs/schema";',
+  'import { backdropPage } from "../src/backdrop-page.js";',
+  "declare const backdrop: BackdropEntry;",
+  "declare const visual: VisualEntry;",
+  'declare const part: Omit<VisualEntry, "preloadImage">;',
+  "export const page: () => void = backdropPage(backdrop, visual);",
+  "export const one: () => void = backdropPage(backdrop);",
+  "export const two: () => void = backdropPage(backdrop, part);",
+];
+
+it(
+  "page type asks for visual",
+  () => {
+    const probePath = path.join(root, "tests", "__backdrop-type-probe.ts");
+    const config = ts.readConfigFile(path.join(root, "tsconfig.test.json"), ts.sys.readFile);
+    const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
+    const options: ts.CompilerOptions = { ...parsed.options, noEmit: true };
+    const host = ts.createCompilerHost(options);
+    const realGetSourceFile = host.getSourceFile.bind(host);
+    host.getSourceFile = (fileName, languageVersion, ...rest) =>
+      path.resolve(fileName) === probePath
+        ? ts.createSourceFile(fileName, PAGE.join("\n"), languageVersion, true)
+        : realGetSourceFile(fileName, languageVersion, ...rest);
+    const realFileExists = host.fileExists.bind(host);
+    host.fileExists = (fileName) =>
+      path.resolve(fileName) === probePath || realFileExists(fileName);
+    const program = ts.createProgram([probePath], options, host);
+    const found = ts
+      .getPreEmitDiagnostics(program, program.getSourceFile(probePath))
+      .map((each) => ({
+        line: each.file?.getLineAndCharacterOfPosition(each.start ?? 0).line,
+        message: ts.flattenDiagnosticMessageText(each.messageText, "\n"),
+      }));
+    // The last two lines alone are wrong.
+    expect(found).toEqual([
+      { line: PAGE.length - 2, message: expect.stringContaining("Expected 2 arguments") },
+      { line: PAGE.length - 1, message: expect.stringContaining("preloadImage") },
+    ]);
+  },
+  SLOW_TEST_MS,
+);
+
+// A page in plain JavaScript can give no `visual`: nothing hides it.
+it("backdrop page with no visual gives the step its error", () =>
+  onBackdropPage(
+    async (game) => {
+      for (const step of ["order-front", "order-style", "split-early", "split-late"]) {
+        await shown(game, step).catch(() => false);
+        expect(game.error(), step).toEqual([
+          `${step} Cannot read properties of undefined (reading 'useBox')`,
+        ]);
+      }
+    },
+    { noVisual: true },
+  ));
