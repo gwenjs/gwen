@@ -38,6 +38,12 @@ const QUARTER: Turn = [0, Math.SQRT1_2, 0, Math.SQRT1_2];
 const BACK_QUARTER: Turn = [0, -Math.SQRT1_2, 0, Math.SQRT1_2];
 const CUBE: Vec = [0.5, 0.5, 0.5];
 
+/** A turn of `degrees` about +Y. */
+const yaw = (degrees: number): Turn => {
+  const half = (degrees * Math.PI) / 360;
+  return [0, Math.sin(half), 0, Math.cos(half)];
+};
+
 interface BodyOf {
   readonly half?: Vec;
   readonly isSensor?: boolean;
@@ -243,7 +249,35 @@ describe("the hit of a 3D contact", () => {
       const target = add(world, "dynamic", [x + dx, dy, dz], { half: one.target });
       return { ...one, x, ids: [zone, target] as const };
     });
+    // A target of the section of the zone, both turned alike: no face sticks out of the other
+    // box, so only the length leads to the target, wherever the pair is.
+    const places: readonly Vec[] = [
+      [0, 40, 0],
+      [16, 40, 0],
+      [3.1, 41.3, 2.7],
+      [-57.3, 40.7, 113.9],
+    ];
+    const slabs = [30, 90]
+      .flatMap((degrees) => places.map((place) => ({ degrees, place })))
+      .map(({ degrees, place }, index) => {
+        const [x, y, z] = [place[0], place[1] + index * 20, place[2]];
+        const radians = (degrees * Math.PI) / 180;
+        const along = [Math.cos(radians), 0, -Math.sin(radians)] as const;
+        const turn = yaw(degrees);
+        const zone = add(world, "fixed", [x, y, z], { half: long, turn, isSensor: true });
+        const target = add(world, "dynamic", [x + 2 * along[0], y, z + 2 * along[2]], {
+          half: [0.1, 0.2, 0.2],
+          turn,
+        });
+        const label = `${degrees} deg at ${[x, y, z]}`;
+        return { label, normal: rounded(along), ids: [zone, target] as const };
+      });
     const events = world.step(1);
+    for (const { label, normal, ids } of slabs) {
+      const hit = seen(events, ...ids);
+      expect([hit?.side, hit?.theirs], label).toEqual([LEFT, RIGHT]);
+      expect(rounded(hit?.normal), label).toEqual(normal);
+    }
     for (const { x, size, target, at, side, theirs, normal, ids } of made) {
       const hit = seen(events, ...ids);
       expect([hit?.side, hit?.theirs], `${at}`).toEqual([side, theirs]);
@@ -456,6 +490,27 @@ describe("the hit of a 3D contact", () => {
       const hit = seen(events, ...ids);
       expect([hit?.side, hit?.theirs], label).toEqual([side, theirs]);
       expect(hit?.normal, label).toEqual(toward[side]);
+    }
+    // Level middles stay level in a turned frame, wherever the pair is. At these places the
+    // turned middles of two sizes differ in the last bits.
+    const other = await openWorld(0);
+    const turned = (
+      [
+        [0.37, 0.11, -0.53],
+        [7.68, 9.24, -4.3],
+        [51.54, 0.11, -26.92],
+        [102.71, 0.11, -53.31],
+      ] as const
+    ).map((place) => {
+      const turn = yaw(30);
+      const zone = add(other, "fixed", place, { half: [0.3, 0.3, 0.3], turn, isSensor: true });
+      const target = add(other, "dynamic", place, { half: [0.17, 0.17, 0.17], turn });
+      return { label: `turned at ${place}`, ids: [zone, target] as const };
+    });
+    const pairs = other.step(1);
+    for (const { label, ids } of turned) {
+      const hit = seen(pairs, ...ids);
+      expect([hit?.side, hit?.theirs], label).toEqual([TOP, BOTTOM]);
     }
   });
 
