@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** What the backdrop painter does when the browser empties its canvases. */
 import type { TileGrid } from "@gwenjs/schema";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as renderer from "../src/index.js";
 import type { Backdrop, BackdropPainter, BackdropView, CanvasWatch } from "../src/index.js";
 import { closeBrowser, fakeBrowser, type FakeBrowser, send } from "./fixtures/backdrop/witness.js";
@@ -264,4 +264,62 @@ it("remade copies", () => {
   const asked = browser.asked.length;
   expect(cells.at(0, 0)).toBeUndefined();
   expect(browser.asked).toHaveLength(asked);
+});
+
+it("asked while drawing", () => {
+  closeBrowser();
+  browser = fakeBrowser({ lossEvents: false });
+  const time = { now: 5000 };
+  vi.stubGlobal("performance", { now: () => time.now });
+  browser.refused.add("webgl");
+  const asks = (): number => browser.witnesses().length;
+  const { paint, painter } = open();
+  const sky = backdrop(painter.copiesOf(skyPicture(10), "both"));
+  expect(asks()).toBe(1);
+  // No new canvas: the picture alone asks.
+  paint({}, sky);
+  expect(asks(), "at once after the first refusal").toBe(2);
+  paint({}, sky);
+  time.now += 999;
+  paint({}, sky);
+  expect(asks()).toBe(2);
+  time.now += 1;
+  expect(asks(), "nothing asks alone").toBe(2);
+  // A painter that keeps no canvas asks nothing.
+  open().paint({});
+  expect(asks()).toBe(2);
+  paint({}, sky);
+  paint({}, sky);
+  expect(asks()).toBe(3);
+  // A new canvas that is kept asks too.
+  time.now += 2000;
+  painter.copiesOf(skyPicture(10), "x");
+  expect(asks()).toBe(4);
+  sky.cells?.free();
+  painter.end();
+});
+
+it("a late witness mid-picture", async () => {
+  closeBrowser();
+  browser = fakeBrowser({ lossEvents: false });
+  const time = { now: 5000 };
+  vi.stubGlobal("performance", { now: () => time.now });
+  browser.refused.add("webgl");
+  let told = 0;
+  const first = renderer.createCanvasWatch(() => {});
+  const second = renderer.createCanvasWatch(() => {});
+  browser.refused.clear();
+  time.now += 1000;
+
+  // This painter keeps nothing yet: it asks with the chunk that it makes while it draws.
+  const { paint, chunks } = open(() => (told += 1));
+  const map = chunks();
+  paint({}, backdrop(map));
+  const drawn = inUse();
+  expect([told, drawn.length]).toEqual([0, 1]);
+  await Promise.resolve();
+  expect([told, widths(drawn)]).toEqual([1, [0]]);
+  map.free();
+  first.stop();
+  second.stop();
 });

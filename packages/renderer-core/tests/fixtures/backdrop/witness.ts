@@ -23,6 +23,9 @@ export function fakeBrowser({ lossEvents, bare = false }: FakeOptions) {
   const givenBack: HTMLCanvasElement[] = [];
   const work: string[] = [];
   const refused = new Set<string>();
+  /** The types whose contexts are born lost. */
+  const born = new Set<string>();
+  const birth = (type: string): object => (born.has(type) ? { isContextLost: () => true } : {});
 
   class Context2D {}
   if (lossEvents)
@@ -65,7 +68,7 @@ export function fakeBrowser({ lossEvents, bare = false }: FakeOptions) {
       if (known) return known;
       asked.push({ canvas: this, type, width: this.width, height: this.height });
       if (refused.has(type)) return null;
-      const made = type === "2d" ? flat(this) : webgl(this);
+      const made = { ...(type === "2d" ? flat(this) : webgl(this)), ...birth(type) };
       contexts.set(this, made);
       return made;
     },
@@ -77,6 +80,7 @@ export function fakeBrowser({ lossEvents, bare = false }: FakeOptions) {
     givenBack,
     work,
     refused,
+    born,
     witnesses: () =>
       asked.filter(({ type, width, height }) => type === "webgl" || (width === 1 && height === 1)),
   };
