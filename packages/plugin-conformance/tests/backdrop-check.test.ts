@@ -213,7 +213,7 @@ it("backdrop check plays the order steps", async () => {
 
 /** The finding of an error that the page gave for `step`. */
 const gives = (step: string, error: string): string =>
-  `case "gap": at step "${step}", the renderer gives an error: ${error}`;
+  `case "${step.split("-")[0]}": at step "${step}", the renderer gives an error: ${error}`;
 
 it("backdrop check gives each step its error", async () => {
   const options = { density: 1, only: ["gap"] } as const;
@@ -227,6 +227,23 @@ it("backdrop check gives each step its error", async () => {
     gives("gap-1.5", "late one"),
     gives("gap-3.7", "own"),
     gives("gap-0.9", "it left"),
+  ]);
+  // A step with no finding of its own gets one later, before that of the next step. The screenshot
+  // of `wrong-number` is not right: its error says more.
+  const shot = (question: string): Buffer => {
+    const right = Object.entries(PLAYS).find(([step]) => question.startsWith(step))?.[1][0] ?? [];
+    return question.startsWith("wrong-number") ? screen(true) : screenWith(right);
+  };
+  const later: Record<string, readonly string[]> = {
+    "read wrong-length 0": ["wrong-length own", "wrong-side late"],
+    "read wrong-number 0": ["wrong-number own"],
+  };
+  const wrong = { density: 1, only: ["wrong"] } as const;
+  const placed = await checked(wrong, shot, true, (question) => later[question]);
+  expect(placed.found.map(({ message }) => message)).toEqual([
+    gives("wrong-side", "late"),
+    gives("wrong-length", "own"),
+    gives("wrong-number", "own"),
   ]);
   // A step that is never ready ends the check: a late error does not hide it.
   const ended: Record<string, unknown> = {
