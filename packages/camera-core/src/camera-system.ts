@@ -65,7 +65,6 @@ const REAL_CLOCK =
  * production build keeps whole. Only the dev branches that log the warnings read them.
  */
 const CameraSystemErrorCodes = {
-  NO_ACTIVE_CAMERA: "CAMERA:NO_ACTIVE_CAMERA",
   BOUNDS_NO_VIEW_SIZE: "CAMERA:BOUNDS_NO_VIEW_SIZE",
 } as const;
 
@@ -143,10 +142,6 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     });
   }
 
-  // per-viewport tracking for semantic hook emission
-  const activeEntityPerViewport = new Map<string, EntityId>(); // viewportId → entityId
-  // The viewports that already warned of a lost camera (dev only): once per viewport and engine.
-  const warnedNoCamera = new Set<string>();
   // The bounds that asked for a view of unknown size were reported (dev only): once per engine.
   let warnedNoViewSize = false;
 
@@ -261,6 +256,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     simSeed: number,
     realSeed: number,
   ): void {
+    const inStep = picture.readStep(); // set for a read: it writes no place, `dt` says if time runs
     // The loop stays open for the whole pass: a structural change is queued and applied when it
     // closes. The `onComplete` and `onWaypoint` callbacks run after it, not in here.
     for (const chunk of cameraQuery) {
@@ -297,8 +293,10 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         const followAt = followLookup.locate(index, generation);
         const pathData = cameraStores.paths.get(id);
 
-        // A picture moves no camera that has a place.
-        if (followAt >= 0 && (!atPicture || noPlace)) {
+        // A picture moves no camera that has a place: with no time, a follow covers nothing. The
+        // pass of a read has time when the next step has, so one with no delay is on its target.
+        const atOnce = followAt >= 0 && (followLookup.columns.lerp[followAt] ?? 0) >= 1;
+        if (followAt >= 0 && (!atPicture || noPlace || atOnce)) {
           const follow = followLookup.columns;
           const targetIndex = uncheckedAt(follow.entityId.index, followAt);
           const targetGeneration = uncheckedAt(follow.entityId.generation, followAt);
@@ -337,17 +335,20 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
               x = x + (pose.x + goalX - x) * share;
               y = y + (pose.y + goalY - y) * share;
               z = z + (targetZ + goalZ - z) * share;
-              cam = chunk.get(Camera);
-              cam.x[row] = x;
-              cam.y[row] = y;
-              cam.z[row] = z;
-              if (noPlace) {
-                cam.noPlace[row] = 0;
-                jumped = true;
+              if (inStep === undefined) {
+                cam = chunk.get(Camera);
+                cam.x[row] = x;
+                cam.y[row] = y;
+                cam.z[row] = z;
+                if (noPlace) {
+                  cam.noPlace[row] = 0;
+                  jumped = true;
+                }
               }
             }
-            // No place and no pose to take one: the picture leaves the viewport as it is.
-            if (atPicture && status !== CameraTargetStatus.Ok) continue;
+            // No place and no pose to take one: the picture leaves the viewport as it is. A read in
+            // a step answers what that step will draw: the camera where it is.
+            if (atPicture && noPlace && !inStep && status !== CameraTargetStatus.Ok) continue;
             if (!atPicture && (losses.size > 0 || status >= CameraTargetStatus.NoTransform)) {
               noteFollow(id, targetIndex, targetGeneration, status, reads3D);
             }
@@ -447,9 +448,11 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           }
           x = holdAxis(x, minX, maxX, viewWidth);
           y = holdAxis(y, minY, maxY, viewHeight);
-          cam.x[row] = x;
-          cam.y[row] = y;
-          cam.z[row] = z;
+          if (inStep === undefined) {
+            cam.x[row] = x;
+            cam.y[row] = y;
+            cam.z[row] = z;
+          }
         }
 
         // ── Step 2b: adjusters ─────────────────────────────────────────────────
@@ -564,6 +567,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   const atPicture = () => picture.needsPush() && pushCameras(true, 0, 0, 0, 0);
   if (layers) onCleanup(setCameraPass(layers, atPicture));
 
+  onCleanup(picture.answerReads(pushCameras));
+
   onAfterUpdate((dt) => {
     _frame++;
     // Noise seeds of this pass: the time at its start, in 1/60 s (+1: frame n at 60 Hz reads seed
@@ -580,7 +585,11 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
     cameras.clearFrame();
     picture.startPass();
-    pushCameras(false, dt, realDt, simSeed, realSeed);
+    try {
+      pushCameras(false, dt, realDt, simSeed, realSeed);
+    } finally {
+      picture.endPass();
+    }
     // No chunk loop is open: a call changes the world at once. Its error is thrown last.
     const failed = pathCalls.tell();
 
@@ -588,55 +597,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
     // ── Step 5: semantic hook emission ────────────────────────────────────────
 
-    const currentActivePerViewport = new Map<string, EntityId>();
-    const priorityPerViewport = new Map<string, number>();
-
-    for (const chunk of cameraQuery) {
-      const cam = chunk.get(Camera);
-      for (let row = 0; row < chunk.count; row += 1) {
-        if (uncheckedAt(cam.active, row) !== 1) continue;
-        if (uncheckedAt(cam.projectionType, row) === 2) continue; // XR cameras — managed by XR renderer plugin
-        const id = chunk.entityId(row);
-        const viewportId = cameraStores.viewports.get(id);
-        if (!viewportId) continue;
-        if (!cameras.get(viewportId)) continue;
-        const priority = cam.priority[row] ?? 0;
-        if (priority >= (priorityPerViewport.get(viewportId) ?? -Infinity)) {
-          currentActivePerViewport.set(viewportId, id);
-          priorityPerViewport.set(viewportId, priority);
-        }
-      }
-    }
-
-    for (const [viewportId, entityId] of currentActivePerViewport) {
-      const prev = activeEntityPerViewport.get(viewportId);
-      if (prev === undefined) {
-        emit("camera:activate", { viewportId, entityId });
-      } else if (prev !== entityId) {
-        emit("camera:switch", { viewportId, from: prev, to: entityId });
-      }
-      activeEntityPerViewport.set(viewportId, entityId);
-    }
-
-    for (const [viewportId] of activeEntityPerViewport) {
-      if (!currentActivePerViewport.has(viewportId)) {
-        activeEntityPerViewport.delete(viewportId);
-        emit("camera:deactivate", { viewportId });
-        // Dev only: once per viewport, and only while the viewport still exists.
-        if (__GWEN_DEV__) {
-          if (viewports.get(viewportId) !== undefined && !warnedNoCamera.has(viewportId)) {
-            warnedNoCamera.add(viewportId);
-            engine.logger.warn(
-              `Viewport "${viewportId}" has no active camera any more: the scene that is shown made none. 2D layers fall back to world (0, 0) at the centre with zoom 1; a 3D surface draws nothing.`,
-              {
-                code: CameraSystemErrorCodes.NO_ACTIVE_CAMERA,
-                hint: "Call use2DCamera() or use3DCamera() in the scene, or ignore this for a scene with no world (a menu). Listen to camera:deactivate to react.",
-              },
-            );
-          }
-        }
-      }
-    }
+    picture.tellShown(cameraQuery, viewports);
 
     // ── Step 6: follows that lost their target ────────────────────────────────
 
