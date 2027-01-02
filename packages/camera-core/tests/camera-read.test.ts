@@ -21,7 +21,7 @@ import {
 } from "@gwenjs/renderer-core";
 import type { EntityId, GwenEngine } from "#gwen/core";
 import { defineActor, definePrefab, useActor, useTransform } from "#gwen/actor";
-import { defineScene, onEnter } from "#gwen/scene";
+import { defineScene, onEnter, useSystem } from "#gwen/scene";
 import { defineSystem, onUpdate, useQuery } from "#gwen/system";
 import {
   addCameraAdjuster,
@@ -494,6 +494,40 @@ describe("a read of the camera", () => {
     await inUpdate(engine, () => seen.push(ray()));
     await engine.advance(1 / 60);
     expect(seen).toEqual(["none"]);
+  });
+
+  it("a system in each scene", async () => {
+    const options = { variant: "light", maxEntities: 16, physicsHz: 60, scenes: true } as const;
+    const handle = await createRealEngine(options);
+    opened.push(handle);
+    const { engine } = handle;
+    await engine.use(RenderHostPlugin());
+    await engine.use(ScreenPlugin({ sizeProvider: StaticSizeProvider(SIZE) }));
+    // The setup of a system runs as its scene is built: the scene before it still lives.
+    const at = (name: string, x: number, overlay?: "modal") =>
+      defineScene(
+        name,
+        () => {
+          useSystem(CameraSystem());
+          onEnter(() => void addCamera(engine, { x, priority: x / 100, noPlace: 0 }));
+        },
+        { overlay },
+      );
+    const scenes = [at("A", 100), at("B", 300), at("Over", 500, "modal")];
+    await startScenes(engine, (registry) => scenes.forEach((s) => registry.register(s)), "A");
+    await engine.startExternal();
+    await engine.advance(1 / 60);
+    const seen: (number | "none")[] = [];
+    await inUpdate(engine, () => seen.push(ray()));
+    const nav = engine.inject("scenes");
+    await nav.replace("B");
+    await engine.advance(1 / 60);
+    await nav.push("Over");
+    await engine.advance(1 / 60);
+    await nav.back();
+    addCamera(engine, { x: 700, priority: 7, noPlace: 0 });
+    await engine.advance(1 / 60);
+    expect(seen).toEqual([300, 500, 700]);
   });
 
   it("a map a game keeps", async () => {
