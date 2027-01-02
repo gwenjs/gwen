@@ -6,6 +6,13 @@ import { Physics3DPlugin } from "../../src/plugin/index";
 import type { Pathfinding3DOptions, PathWaypoint3D } from "../../src/types/joints";
 import type { Physics3DAPI } from "../../src/types/api";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import {
+  CLOSED_IN_CASES,
+  EDGE_CASES,
+  IN_WALL_CASES,
+  OUTSIDE_CASES,
+  type PathCase,
+} from "../support/no-way-cases";
 
 /**
  * Real physics3d WASM. `initNavGrid3D` uploads the grid and `findPath3D` reads it.
@@ -14,7 +21,7 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 describe("physics3d nav grid through the shared buffer", () => {
   const cellSize = 1;
   const start = { x: 0.5, y: 0.5, z: 0.5 };
-  const goal = { x: 3.5, y: 0.5, z: 3.5 };
+  const goal = { x: 3, y: 0.5, z: 3 };
 
   async function startPhysics(handle: RealEngineHandle): Promise<Physics3DAPI> {
     await handle.engine.use(Physics3DPlugin({ gravity: { x: 0, y: -10, z: 0 } }));
@@ -228,6 +235,54 @@ describe("physics3d nav grid through the shared buffer", () => {
       );
 
       requireWasmError(err, "PHYSICS3D:INVALID_NAVGRID", "physics3d_init_navgrid_3d");
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  function search(physics: Physics3DAPI, { grid, from, to }: PathCase): PathWaypoint3D[] {
+    physics.initNavGrid3D(grid);
+    return physics.findPath3D(from, to);
+  }
+
+  function expectNoWay(physics: Physics3DAPI, cases: readonly PathCase[]): void {
+    const answers = cases.map((c) => ({ name: c.name, path: search(physics, c) }));
+    expect(answers).toEqual(cases.map((c) => ({ name: c.name, path: [] })));
+  }
+
+  it("a closed in goal is empty", async () => {
+    const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
+    try {
+      expectNoWay(await startPhysics(handle), CLOSED_IN_CASES);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("an end in a wall is empty", async () => {
+    const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
+    try {
+      expectNoWay(await startPhysics(handle), IN_WALL_CASES);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("an outside end is empty", async () => {
+    const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
+    try {
+      expectNoWay(await startPhysics(handle), OUTSIDE_CASES);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("each edge is inside and the next point is outside", async () => {
+    const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
+    try {
+      const physics = await startPhysics(handle);
+      const answers = EDGE_CASES.map((c) => ({ name: c.name, path: search(physics, c) }));
+      expect(answers).toEqual(EDGE_CASES.map((c) => ({ name: c.name, path: c.path })));
     } finally {
       await handle.dispose();
     }

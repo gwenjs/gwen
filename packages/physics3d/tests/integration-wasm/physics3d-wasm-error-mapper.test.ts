@@ -129,9 +129,7 @@ describe("physics3d WASM errors through the plugin mapper", () => {
       const raw = rawPhysics(handle);
       uploadGrid(handle, 4);
       expect(
-        mapped("physics3d_find_path_3d", () =>
-          raw.physics3d_find_path_3d(0.5, 0.5, 0.5, 3.5, 0.5, 0.5),
-        ),
+        mapped("physics3d_find_path_3d", () => raw.physics3d_find_path_3d(0, 0, 0, 3, 0, 0)),
       ).toBeGreaterThan(0);
 
       expect(caught(() => useWasmSurface(surface, "after"))).toMatchObject({
@@ -148,7 +146,7 @@ describe("physics3d WASM errors through the plugin mapper", () => {
       const physics = await startPhysics(handle);
       const raw = rawPhysics(handle);
       uploadGrid(handle, 4);
-      const before = raw.physics3d_find_path_3d(0.5, 0.5, 0.5, 3.5, 0.5, 0.5);
+      const before = raw.physics3d_find_path_3d(0, 0, 0, 3, 0, 0);
       expect(before).toBeGreaterThan(0);
 
       const err = caught(() =>
@@ -158,7 +156,7 @@ describe("physics3d WASM errors through the plugin mapper", () => {
       );
 
       requireWasmError(err, "PHYSICS3D:INVALID_NAVGRID", "physics3d_init_navgrid_3d");
-      expect(raw.physics3d_find_path_3d(0.5, 0.5, 0.5, 3.5, 0.5, 0.5)).toBe(before);
+      expect(raw.physics3d_find_path_3d(0, 0, 0, 3, 0, 0)).toBe(before);
       await expectStepMovesABody(handle, physics);
     } finally {
       await handle.dispose();

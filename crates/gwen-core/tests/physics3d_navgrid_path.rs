@@ -261,13 +261,9 @@ fn navgrid_export_refuses_an_empty_slice() -> Outcome {
 // --- accepted requests keep their results ---
 
 #[test]
-fn open_grid_path_and_blocked_grid_fallback_are_unchanged() -> Outcome {
-    let mut e = primed()?;
+fn open_grid_path_is_unchanged() -> Outcome {
+    let e = primed()?;
     assert_eq!(path(&e, 3)?, PRIMED_PATH);
-    // The whole z = 1 row is solid: no route, so the two-waypoint straight fallback.
-    upload(&mut e, &[0, 0, 0, 1, 1, 1, 0, 0, 0], 3, 1, 3)?;
-    assert_eq!(find(&mut e, [1.0, 0.0, 0.0], [1.0, 0.0, 2.0]), Ok(2));
-    assert_eq!(path(&e, 2)?, vec![1.0, 0.0, 0.0, 1.0, 0.0, 2.0]);
     Ok(())
 }
 
@@ -292,6 +288,110 @@ fn negative_cell_size_still_mirrors_the_grid() -> Outcome {
         path(&e, 3)?,
         vec![0.0, 0.0, 0.0, -1.0, 0.0, 0.0, -2.0, 0.0, 0.0]
     );
+    Ok(())
+}
+
+// --- no way ---
+
+/// Uploads `cells` as a `w x 1 x d` grid over a primed path, then checks that `from` to `to`
+/// has no way: no waypoint, and the buffer keeps the primed path.
+fn no_way(cells: &[u8], w: u32, d: u32, from: [f32; 3], to: [f32; 3]) -> Outcome {
+    let mut e = primed()?;
+    upload(&mut e, cells, w, 1, d)?;
+    assert_eq!(find(&mut e, from, to), Ok(0), "{from:?} -> {to:?}");
+    assert_eq!(path(&e, 3)?, PRIMED_PATH, "{from:?} -> {to:?}");
+    Ok(())
+}
+
+#[test]
+fn a_closed_in_goal_gives_no_path() -> Outcome {
+    // The whole z = 1 row is solid.
+    no_way(
+        &[0, 0, 0, 1, 1, 1, 0, 0, 0],
+        3,
+        3,
+        [1.0, 0.0, 0.0],
+        [1.0, 0.0, 2.0],
+    )?;
+    // The far corner of a 5x1x5 grid, closed by (3, 0, 4) and (4, 0, 3).
+    let mut cells = [0u8; 25];
+    cells[3 + 4 * 5] = 1;
+    cells[4 + 3 * 5] = 1;
+    no_way(&cells, 5, 5, [0.0; 3], [4.0, 0.0, 4.0])
+}
+
+#[test]
+fn an_end_in_a_wall_gives_no_path() -> Outcome {
+    let cells = [0, 0, 0, 0, 1, 0, 0, 0, 0];
+    let wall = [1.0, 0.0, 1.0];
+    for (from, to) in [(wall, [0.0; 3]), ([0.0; 3], wall), (wall, wall)] {
+        no_way(&cells, 3, 3, from, to)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn an_end_outside_the_grid_gives_no_path() -> Outcome {
+    for (from, to) in [
+        ([0.0, 0.0, 0.0], [3.0, 0.0, 0.0]),
+        ([0.0, 0.0, 0.0], [900.0, 0.0, 0.0]),
+        ([-1.0, 0.0, 0.0], [2.0, 0.0, 0.0]),
+        ([-0.5, 0.0, 0.0], [2.0, 0.0, 0.0]),
+        ([0.0, 0.0, 0.0], [2.5, 0.0, 0.0]),
+        ([0.0, 0.0, 0.0], [2.0, 1.0, 0.0]),
+        ([0.0, -1.0, 0.0], [2.0, 0.0, 0.0]),
+        ([0.0, 0.0, 0.0], [0.0, 0.0, -1.0]),
+        ([0.0, 0.0, 0.0], [0.0, 0.0, 3.0]),
+        ([3.0, 0.0, 0.0], [3.0, 0.0, 0.0]),
+    ] {
+        no_way(&[0; 9], 3, 3, from, to)?;
+    }
+    Ok(())
+}
+
+/// A 3x4x5 open grid, cell size 2, origin (10, -4, 6). On each axis and side, one coordinate of
+/// (12, -2, 8) changes: `inside` still rounds onto the edge cell and `outside` is the first value
+/// that rounds past it. Each point is the goal, then the start. The TypeScript table
+/// `no-way-cases.ts` holds the same values.
+#[test]
+fn each_edge_is_inside_and_the_next_point_is_outside() -> Outcome {
+    const OTHER: [f32; 3] = [12.0, -2.0, 8.0];
+    // (axis, inside, outside, cells from OTHER to the edge cell)
+    let edges: [(usize, f32, f32, &[[f32; 3]]); 6] = [
+        (0, 9.25, 9.0, &[OTHER, [10.0, -2.0, 8.0]]),
+        (0, 14.75, 15.0, &[OTHER, [14.0, -2.0, 8.0]]),
+        (1, -4.75, -5.0, &[OTHER, [12.0, -4.0, 8.0]]),
+        (1, 2.75, 3.0, &[OTHER, [12.0, 0.0, 8.0], [12.0, 2.0, 8.0]]),
+        (2, 5.25, 5.0, &[OTHER, [12.0, -2.0, 6.0]]),
+        (
+            2,
+            14.75,
+            15.0,
+            &[
+                OTHER,
+                [12.0, -2.0, 10.0],
+                [12.0, -2.0, 12.0],
+                [12.0, -2.0, 14.0],
+            ],
+        ),
+    ];
+    let mut e = engine()?;
+    upload_open(&mut e, [3, 4, 5], 2.0, [10.0, -4.0, 6.0])?;
+    let mut answers = Vec::new();
+    let mut expected = Vec::new();
+    for (axis, inside, outside, cells) in edges {
+        for (value, waypoints) in [(inside, cells), (outside, &[])] {
+            let mut point = OTHER;
+            point[axis] = value;
+            let back: Vec<[f32; 3]> = waypoints.iter().rev().copied().collect();
+            for (from, to, way) in [(OTHER, point, waypoints.to_vec()), (point, OTHER, back)] {
+                let count = find(&mut e, from, to)?;
+                answers.push((from, to, path(&e, count)?));
+                expected.push((from, to, way.concat()));
+            }
+        }
+    }
+    assert_eq!(answers, expected);
     Ok(())
 }
 
@@ -352,16 +452,13 @@ fn coordinates_past_the_cell_bound_are_refused_on_every_argument() -> Outcome {
 }
 
 #[test]
-fn coordinates_at_the_cell_bound_are_accepted_and_keep_the_straight_fallback() -> Outcome {
+fn coordinates_at_the_cell_bound_are_accepted_and_find_no_way() -> Outcome {
     let edge = MAX_PATH_COORD as f32;
     let mut e = primed()?;
     for target in [[edge, 0.0, 0.0], [-edge, 0.0, 0.0], [0.0, edge, -edge]] {
-        assert_eq!(find(&mut e, [1.0, 0.0, 0.0], target), Ok(2));
-        assert_eq!(
-            path(&e, 2)?,
-            vec![1.0, 0.0, 0.0, target[0], target[1], target[2]]
-        );
-        assert_eq!(find(&mut e, target, [edge, edge, edge]), Ok(2));
+        assert_eq!(find(&mut e, [1.0, 0.0, 0.0], target), Ok(0));
+        assert_eq!(find(&mut e, target, [edge, edge, edge]), Ok(0));
+        assert_eq!(path(&e, 3)?, PRIMED_PATH);
     }
     Ok(())
 }
@@ -505,8 +602,8 @@ fn max_path_coord_is_the_last_exact_cell_below_two_to_the_24() {
 
 // --- measurement ---
 
-/// The worst accepted search: an open cubic grid and a goal outside it, so A* visits every cell
-/// and finds no route. The side comes from `GWEN_NAVGRID_SIDE` (default 64) so one build measures
+/// The worst accepted search: an open cubic grid whose far corner walls close in, so A* visits
+/// every cell it can reach and finds no route. The side comes from `GWEN_NAVGRID_SIDE` (default 64) so one build measures
 /// several sizes; a side whose cube is above the cap is refused and the test fails on the upload.
 /// Ignored by default because it takes seconds in a debug build.
 #[test]
@@ -517,7 +614,14 @@ fn worst_accepted_grid_search() -> Outcome {
         .and_then(|v| v.parse::<u32>().ok())
         .unwrap_or(64);
     let mut e = engine()?;
-    upload_open(&mut e, [side; 3], 1.0, [0.0; 3])?;
-    assert_eq!(find(&mut e, [0.0; 3], [-5.0, -5.0, -5.0]), Ok(2));
+    let n = side as usize;
+    let mut cells = vec![0u8; n * n * n];
+    // The three neighbours of the far corner: one step back on x, on y and on z.
+    for step in [1, n, n * n] {
+        cells[n * n * n - 1 - step] = 1;
+    }
+    upload(&mut e, &cells, side, side, side)?;
+    let far = side as f32 - 1.0;
+    assert_eq!(find(&mut e, [0.0; 3], [far; 3]), Ok(0));
     Ok(())
 }
