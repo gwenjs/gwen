@@ -31,7 +31,7 @@ test("a backdrop picture that is late or never there", async ({ browser }) => {
   // `late` has no kind: `owner` takes its screenshots again until their pictures are there.
   expect(await check(browser, { fault: "late", only: ["map", "owner"] })).toEqual([]);
   expect(await said(browser, { fault: "never", only: ["map"] })).toMatch(
-    /^case "map": .*no map[^\n]*$/,
+    /^case "map": .*nothing shows[^\n]*$/,
   );
 });
 

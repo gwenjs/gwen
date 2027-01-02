@@ -181,13 +181,19 @@ it("backdrop check refuses an only that plays nothing", async () => {
 it("backdrop check stops on a blank first step of only", async () => {
   const empty = screen(false);
   const rows = [
-    [["owner"], "owner-left"],
-    [["turn", "gap"], "gap-1.5"],
+    [["owner"], "owner", "owner-left"],
+    [["scenery"], "scenery", "scenery-one"],
+    [["map"], "map", "map-0.75"],
+    [["turn", "gap"], "gap", "gap-1.5"],
   ] as const;
-  for (const [only, step] of rows) {
+  for (const [only, kind, step] of rows) {
     const { found, asked } = await checked({ density: 1, only }, () => empty);
-    expect(found.map(({ message }) => message)).toEqual([
-      `case "map": at step "${step}", no map shows after 5 s`,
+    expect(found).toEqual([
+      {
+        code: "CONFORMANCE:DRAWING",
+        message: `case "${kind}": at step "${step}", nothing shows after 5 s`,
+        hint: "useTiles and useScenery draw once their picture is loaded.",
+      },
     ]);
     expect(asked).toEqual([`${step} 0`]);
   }
