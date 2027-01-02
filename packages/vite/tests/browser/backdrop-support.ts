@@ -2,14 +2,14 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, webkit, type Browser } from "@playwright/test";
+import { expect, webkit, type Browser, type Page } from "@playwright/test";
 import type { Finding } from "./drawing-support";
 import { openApp, type App } from "./support";
 
 interface Suite {
   readonly DRAWING_VIEWPORT: { readonly width: number; readonly height: number };
   checkBackdrop(
-    target: { evaluate(script: string): Promise<unknown>; screenshot(): Promise<Uint8Array> },
+    target: Page,
     options: { readonly density: number; readonly only?: readonly string[] | undefined },
   ): Promise<readonly Finding[]>;
 }
@@ -75,6 +75,8 @@ export interface Run {
   readonly only?: readonly string[];
   /** Gets the lines the page prints as errors, and what it throws and does not catch. */
   readonly errors?: string[];
+  /** Reads the page once it is checked, before it is closed. */
+  readonly after?: (page: Page) => Promise<void>;
 }
 
 /** The findings of `checkBackdrop` on one page of the app. */
@@ -92,7 +94,9 @@ export async function check(browser: Browser, run: Run = {}): Promise<readonly F
     page.on("console", (line) => line.type() === "error" && errors?.push(line.text()));
     page.on("pageerror", (error) => errors?.push(error.message));
     await page.goto(`${url}${fault === undefined ? "" : `?fault=${fault}`}`);
-    return await checkBackdrop(page, { density, only });
+    const findings = await checkBackdrop(page, { density, only });
+    await run.after?.(page);
+    return findings;
   } finally {
     await context.close();
   }

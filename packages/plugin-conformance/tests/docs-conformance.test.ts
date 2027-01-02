@@ -1327,6 +1327,39 @@ describe("plugin conformance docs", () => {
     expect(steps.filter((step) => !readme.includes(step))).toEqual([]);
   });
 
+  it("early and split steps on the page", () => {
+    const steps = ["early-set", "split-early", "split-late"].map((step) => `\`${step}\``);
+    // The picture that `checkBackdrop` holds, and what its target then needs.
+    const named = [...steps, "`backdrop-late.png`", "`BackdropTarget`", "`route`", "`unroute`"];
+    const held = "`checkBackdrop` holds it itself, then serves a picture of its own";
+    const playwright = "A `Page` of Playwright is one, with no cast.";
+    // The steps that answer `"no-visual"`.
+    const looks =
+      '`order-front`, `order-style`, `split-early` and `split-late` add looks of `#gwen/visual`, and the page answers `"no-visual"` when `visual` is missing.';
+    const said: Record<string, readonly string[]> = {
+      [EN]: [held, playwright, looks],
+      [FR]: [
+        "`checkBackdrop` le retient lui-même, puis sert une image à lui",
+        "Une `Page` de Playwright en est un, sans cast.",
+        '`order-front`, `order-style`, `split-early` et `split-late` ajoutent des apparences de `#gwen/visual`, et la page répond `"no-visual"` quand `visual` manque.',
+      ],
+    };
+    const readme = text("packages/plugin-conformance/README.md");
+    const page = readme.split("\n## Backdrop page\n")[1]?.split("\n## ")[0] ?? "";
+    const answered =
+      'It answers `"no-visual"` on a step that shows looks, `order-front`, `order-style`, `split-early` or `split-late`, when `visual` is missing.';
+    const inReadme = [...named, held, playwright, answered, "`early`", "`split`"];
+    expect(inReadme.filter((phrase) => !page.includes(phrase))).toEqual([]);
+    for (const file of PAGES) {
+      const body = section(file, "backdrop").join("\n");
+      const phrases = [...named, ...(said[file] ?? []), "\n- `early`", "\n- `split`"];
+      expect(
+        phrases.filter((phrase) => !body.includes(phrase)),
+        file,
+      ).toEqual([]);
+    }
+  });
+
   it("the README names every backdrop step", () => {
     const readme = text("packages/plugin-conformance/README.md");
     const body = readme.split("\n## Backdrop page\n")[1]?.split("\n## ")[0] ?? "";
