@@ -15,9 +15,9 @@ function watch(onEmptied: () => void = () => {}): CanvasWatch | undefined {
 }
 
 /** The time that `performance.now()` gives from here on, moved by hand. */
-function fakeTime(): { now: number } {
-  const time = { now: 5000 };
-  vi.stubGlobal("performance", { now: () => time.now });
+function fakeTime(): { now: number; reads: number } {
+  const time = { now: 5000, reads: 0 };
+  vi.stubGlobal("performance", { now: () => ((time.reads += 1), time.now) });
   return time;
 }
 
@@ -194,8 +194,10 @@ it("refused, asked later", () => {
     expect(asks(), `once after ${seconds} s`).toBe(3 + at);
   }
   time.now += 3_600_000;
+  const read = time.reads;
   watch();
   expect(asks(), "never again").toBe(8);
+  expect(time.reads, "the clock is read no more").toBe(read);
   expect(browser.work, "no timer").toEqual([]);
   stopAll();
 
@@ -309,4 +311,36 @@ it("a second life from zero", () => {
     expect(asks() - before, `life ${life}`).toBe(2);
     stopAll();
   }
+});
+
+it("late after a drop", async () => {
+  browser = fakeBrowser({ lossEvents: false });
+  const time = fakeTime();
+  const newest = (): HTMLCanvasElement | undefined => browser?.witnesses().at(-1)?.canvas;
+  let told = 0;
+  watch(() => (told += 1));
+  // Dropped for lack of room, and the one made again is refused.
+  send(newest(), "webglcontextlost");
+  browser.refused.add("webgl");
+  watch();
+  browser.refused.clear();
+  time.now += 1000;
+  watch();
+  await Promise.resolve();
+  expect([asks(), told]).toEqual([3, 1]);
+
+  const late = newest();
+  send(late, "webglcontextlost");
+  watch();
+  time.now += 3_600_000;
+  watch();
+  await Promise.resolve();
+  expect(asks(), "a late one is no return: no other one").toBe(3);
+  // The browser gives it back: one more may be made again.
+  send(late, "webglcontextrestored");
+  expect(told).toBe(2);
+  send(late, "webglcontextlost");
+  watch();
+  watch();
+  expect(asks()).toBe(4);
 });
