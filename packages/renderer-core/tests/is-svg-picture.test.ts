@@ -49,6 +49,8 @@ describe("isSvgPicture", () => {
   it("an entry under either name answers true", () => {
     const seen = [
       [`${SITE}/plain`, `${SITE}/plain`],
+      // An extension that says no kind of picture.
+      [`${SITE}/badge.php`, `${SITE}/badge.php`],
       // Chromium and Firefox name the entry with the hash.
       [`${SITE}/hashed#a`, `${SITE}/hashed#a`],
       // A file already loaded adds no entry: its name has no hash.
@@ -61,6 +63,7 @@ describe("isSvgPicture", () => {
     });
     expect(seen).toEqual([
       [`${SITE}/plain`, true],
+      [`${SITE}/badge.php`, true],
       [`${SITE}/hashed#a`, true],
       [`${SITE}/both#c`, true],
     ]);

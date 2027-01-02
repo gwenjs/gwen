@@ -523,8 +523,8 @@ describe("docs #gwen/visual rules", () => {
       },
       {
         comment: true,
-        en: "`true` too for an address with no extension whose file the browser says is `image/svg+xml`, in its `performance` entries.",
-        fr: "`true` aussi pour une adresse sans extension dont le navigateur dit, dans ses entrées `performance`, que le fichier est `image/svg+xml`.",
+        en: "`true` too for an address that does not say its kind (no extension, or another one, as in `/badge.php`) and whose file the browser says is `image/svg+xml`, in its `performance` entries.",
+        fr: "`true` aussi pour une adresse qui ne dit pas son type (sans extension, ou avec une autre, comme `/badge.php`) et dont le navigateur dit, dans ses entrées `performance`, que le fichier est `image/svg+xml`.",
       },
       {
         comment: true,
@@ -533,8 +533,8 @@ describe("docs #gwen/visual rules", () => {
       },
       {
         comment: true,
-        en: "Safari never gives the `contentType` of a file: there, an address with no extension gives `false`.",
-        fr: "Safari ne donne jamais le `contentType` d'un fichier : là, une adresse sans extension donne `false`.",
+        en: "Safari never gives the `contentType` of a file: there, an address that does not say its kind gives `false`.",
+        fr: "Safari ne donne jamais le `contentType` d'un fichier : là, une adresse qui ne dit pas son type donne `false`.",
       },
       {
         comment: true,
