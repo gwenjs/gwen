@@ -7,14 +7,16 @@ import { isEntityDormant, useEngine } from "@gwenjs/core";
 import { useEntityId, useTransform } from "@gwenjs/core/actor";
 import { getCurrentScope } from "@gwenjs/kit";
 import { readCameraPose, useOwnerVisibility } from "@gwenjs/renderer-core";
-import type {
-  BackdropEntry,
-  BackdropStyle,
-  BoxLook,
-  ImageLook,
-  SceneryLook,
-  TilesLook,
-  VisualEntry,
+import {
+  CoreErrorCodes,
+  GwenError,
+  type BackdropEntry,
+  type BackdropStyle,
+  type BoxLook,
+  type ImageLook,
+  type SceneryLook,
+  type TilesLook,
+  type VisualEntry,
 } from "@gwenjs/schema";
 
 const fault = new URLSearchParams(location.search).get("fault");
@@ -374,7 +376,7 @@ function backdrop(look: TilesLook | SceneryLook, caller: "useTiles" | "useScener
   // "throw-call": throws at the call, on a wrong size of a tile and on a map of 200 columns.
   if (fault === "throw-call" && grid) {
     if (!side(grid.tileSizePx ?? 16) || grid.mapWidthTiles === 200) {
-      throw new Error("boom at the call");
+      throw new GwenError(CoreErrorCodes.PLUGIN_SETUP_ERROR, "boom at the call.");
     }
   }
   // "throw-drawing": a map with a number that is not whole takes its time, then throws once as it
@@ -401,7 +403,7 @@ function backdrop(look: TilesLook | SceneryLook, caller: "useTiles" | "useScener
         thrown = true;
         // Not in the frame loop, which must go on.
         queueMicrotask(() => {
-          throw new Error("boom at drawing");
+          throw new GwenError(CoreErrorCodes.PLUGIN_SETUP_ERROR, "boom at drawing.");
         });
       }
       draw(context, view, { look: { ...look, ...(style.at && { at: style.at }) }, image, pose });
@@ -415,7 +417,7 @@ function backdrop(look: TilesLook | SceneryLook, caller: "useTiles" | "useScener
   });
   add(layerSide, style, paint, caller);
   const tell = (level: "error" | "fatal" | "warning", message: string): void =>
-    engine?.errors.emit({ level, code: "FIXTURE:TOLD", message });
+    engine?.errors.emit({ level, code: CoreErrorCodes.PLUGIN_SETUP_ERROR, message });
   // "tells-error", "warns" and "fails": told on `engine.errors`, and the pixels are right.
   if (grid && fault === "warns") tell("warning", "a warning");
   if (fault === "tells-error" && grid?.tiles.length === 12) tell("error", "told of a long map");
