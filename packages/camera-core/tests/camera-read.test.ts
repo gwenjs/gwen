@@ -197,8 +197,8 @@ describe("a read of the camera", () => {
       at = -30;
       setCameraFollow(engine, id, spawn(), { lerp: 0.1 });
       addCameraAdjuster(engine, "turn", (camera) => {
-        camera.rotX += 0.5;
-        camera.rotY += 0.75;
+        camera.rotX += 0.2;
+        camera.rotY += 0.3;
         camera.rotZ += 0.1;
       });
       const turn = () => engine.inject("cameraManager").get("main")?.worldTransform.rotation;
@@ -219,7 +219,7 @@ describe("a read of the camera", () => {
     const read = await run(2);
     const none = await run(0);
     // The rotation as `Camera` keeps it: 32-bit floats. A read gives what its step draws.
-    const one = { x: 0.5, y: 0.75, z: Math.fround(0.1) };
+    const one = { x: Math.fround(0.2), y: Math.fround(0.3), z: Math.fround(0.1) };
     expect(read.drawn).toEqual(none.drawn);
     expect(read.drawn[0]).toEqual([0, one]);
     const untouched = { x: 0, y: 0, z: 0, noPlace: 1, rotX: 0, rotY: 0, rotZ: 0 };
