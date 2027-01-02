@@ -9,11 +9,11 @@ import type { BackdropEntry, SceneryLook, TilesLook } from "@gwenjs/schema";
 import { defineScene } from "#gwen/scene";
 
 declare global {
-  var __gwenBackdrop: ((step: string) => Promise<boolean>) | undefined;
+  var __gwenBackdrop: ((step: string, phase?: number) => Promise<boolean>) | undefined;
 }
 
 export interface Game {
-  readonly show: (step: string) => Promise<boolean>;
+  readonly show: (step: string, phase?: number) => Promise<boolean>;
   /** The looks of the backdrops that are still there. */
   readonly live: () => readonly TilesLook[];
   /** Every look asked, also of a backdrop that left. */
@@ -120,8 +120,8 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
 }
 
 /** Shows `step` to its end: two steps of the game, then a drawn frame. */
-export async function shown(game: Game, step: string): Promise<boolean> {
-  const answer = game.show(step);
+export async function shown(game: Game, step: string, phase?: number): Promise<boolean> {
+  const answer = game.show(step, phase);
   await game.step();
   await game.step();
   await game.draw();
