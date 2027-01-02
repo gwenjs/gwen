@@ -14,12 +14,13 @@ function watch(onEmptied: () => void = () => {}): CanvasWatch | undefined {
   return made;
 }
 
-/** The time that `performance.now()` gives from here on, moved by hand. */
-function fakeTime(): { now: number; reads: number } {
-  const time = { now: 5000, reads: 0 };
-  vi.stubGlobal("performance", { now: () => ((time.reads += 1), time.now) });
-  return time;
-}
+/** The delays are moved by hand. Call it after `fakeBrowser`, which has timers of its own. */
+const fakeDelays = (): void => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+/** The delays that run. */
+const delays = (): number => vi.getTimerCount();
+
+const after = (seconds: number): void => void vi.advanceTimersByTime(seconds * 1000);
 
 /** The asks for a witness so far. */
 const asks = (): number => browser?.witnesses().length ?? 0;
@@ -33,6 +34,7 @@ afterEach(() => {
   for (const { canvas } of browser?.witnesses() ?? []) send(canvas, "webglcontextrestored");
   for (const one of watches.splice(0)) one.stop();
   browser = undefined;
+  vi.useRealTimers();
   closeBrowser();
 });
 
@@ -177,28 +179,28 @@ it("calls in a signal", () => {
 
 it("refused, asked later", () => {
   browser = fakeBrowser({ lossEvents: false });
-  const time = fakeTime();
+  fakeDelays();
   browser.refused.add("webgl");
   watch();
-  expect(asks()).toBe(1);
+  expect([asks(), delays()], "no delay after the first refusal").toEqual([1, 0]);
   watch();
   expect(asks(), "at once after the first refusal").toBe(2);
   for (const [at, seconds] of [1, 2, 4, 8, 16, 32].entries()) {
-    time.now += seconds * 1000 - 1;
+    expect(delays(), `one delay of ${seconds} s`).toBe(1);
+    after(seconds - 0.001);
     watch();
-    expect(asks(), `not before ${seconds} s`).toBe(2 + at);
-    time.now += 1;
-    expect(asks(), "nothing asks alone").toBe(2 + at);
+    expect([asks(), delays()], `not before ${seconds} s`).toEqual([2 + at, 1]);
+    after(0.001);
+    expect([asks(), delays()], "nothing asks alone").toEqual([2 + at, 0]);
     watch();
     watch();
     expect(asks(), `once after ${seconds} s`).toBe(3 + at);
   }
-  time.now += 3_600_000;
-  const read = time.reads;
+  expect(delays(), "no delay after the last refusal").toBe(0);
+  after(3600);
   watch();
   expect(asks(), "never again").toBe(8);
-  expect(time.reads, "the clock is read no more").toBe(read);
-  expect(browser.work, "no timer").toEqual([]);
+  expect(browser.work, "no other timer").toEqual([]);
   stopAll();
 
   // A dropped witness whose remake is refused: not again at once.
@@ -209,11 +211,11 @@ it("refused, asked later", () => {
   const before = asks();
   watch();
   watch();
-  expect(asks() - before).toBe(1);
-  time.now += 999;
+  expect([asks() - before, delays()]).toEqual([1, 1]);
+  after(0.999);
   watch();
   expect(asks() - before).toBe(1);
-  time.now += 1;
+  after(0.001);
   watch();
   expect(asks() - before).toBe(2);
 });
@@ -224,7 +226,7 @@ it("lost at birth", () => {
     [false, "webgl", "webglcontextrestored"],
   ] as const) {
     browser = fakeBrowser({ lossEvents });
-    const time = fakeTime();
+    fakeDelays();
     browser.born.add(type);
     const told = [0, 0, 0];
     watch(() => (told[0] = (told[0] ?? 0) + 1));
@@ -235,10 +237,11 @@ it("lost at birth", () => {
     // It is heard still.
     send(browser.witnesses()[0]?.canvas, restored);
     expect(told, type).toEqual([1, 1, 1]);
-    time.now += 3_600_000;
+    after(3600);
     watch();
     expect(asks(), `${type}: tries stop`).toBe(2);
     stopAll();
+    vi.useRealTimers();
     closeBrowser();
   }
 });
@@ -281,11 +284,11 @@ it("told once after a refusal", async () => {
 
 it("a second life from zero", () => {
   browser = fakeBrowser({ lossEvents: false });
-  const time = fakeTime();
+  fakeDelays();
   browser.refused.add("webgl");
   for (let call = 0; call < 12; call += 1) {
     watch();
-    time.now += 3_600_000;
+    after(3600);
   }
   stopAll();
   let before = asks();
@@ -293,10 +296,10 @@ it("a second life from zero", () => {
   watch();
   watch();
   expect(asks() - before, "two at once").toBe(2);
-  time.now += 999;
+  after(0.999);
   watch();
   expect(asks() - before).toBe(2);
-  time.now += 1;
+  after(0.001);
   watch();
   expect(asks() - before, "then after 1 s").toBe(3);
   stopAll();
@@ -315,7 +318,7 @@ it("a second life from zero", () => {
 
 it("late after a drop", async () => {
   browser = fakeBrowser({ lossEvents: false });
-  const time = fakeTime();
+  fakeDelays();
   const newest = (): HTMLCanvasElement | undefined => browser?.witnesses().at(-1)?.canvas;
   let told = 0;
   watch(() => (told += 1));
@@ -324,7 +327,7 @@ it("late after a drop", async () => {
   browser.refused.add("webgl");
   watch();
   browser.refused.clear();
-  time.now += 1000;
+  after(1);
   watch();
   await Promise.resolve();
   expect([asks(), told]).toEqual([3, 1]);
@@ -332,7 +335,7 @@ it("late after a drop", async () => {
   const late = newest();
   send(late, "webglcontextlost");
   watch();
-  time.now += 3_600_000;
+  after(3600);
   watch();
   await Promise.resolve();
   expect(asks(), "a late one is no return: no other one").toBe(3);
@@ -343,4 +346,101 @@ it("late after a drop", async () => {
   watch();
   watch();
   expect(asks()).toBe(4);
+});
+
+it("the delay asks nothing", () => {
+  browser = fakeBrowser({ lossEvents: false });
+  fakeDelays();
+  browser.refused.add("webgl");
+  watch();
+  watch();
+  expect([asks(), delays()]).toEqual([2, 1]);
+  browser.refused.clear();
+  after(3600);
+  // A painter that keeps no canvas, and its pictures.
+  const painter = renderer.createBackdropPainter();
+  painter.beginPicture();
+  painter.end();
+  expect([asks(), delays()]).toEqual([2, 0]);
+});
+
+it("no delay left behind", async () => {
+  // The last one stops.
+  browser = fakeBrowser({ lossEvents: false });
+  fakeDelays();
+  browser.refused.add("webgl");
+  const [one, two] = [watch(), watch()];
+  one?.stop();
+  expect(delays(), "one watch is left").toBe(1);
+  two?.stop();
+  expect(delays(), "the last stop").toBe(0);
+
+  // A good witness.
+  watch();
+  watch();
+  expect(delays()).toBe(1);
+  browser.refused.clear();
+  after(1);
+  watch();
+  await Promise.resolve();
+  after(3600);
+  watch();
+  expect([asks(), delays()], "a good witness").toEqual([5, 0]);
+  stopAll();
+
+  // One born lost comes back.
+  browser.born.add("webgl");
+  watch();
+  watch();
+  expect(delays()).toBe(1);
+  send(browser.witnesses().at(-1)?.canvas, "webglcontextrestored");
+  expect(delays(), "the restored event").toBe(0);
+});
+
+it("an old delay ends no new one", () => {
+  browser = fakeBrowser({ lossEvents: false });
+  fakeDelays();
+  browser.refused.add("webgl");
+  watch();
+  watch();
+  expect(delays()).toBe(1);
+  after(0.5);
+  stopAll();
+  watch();
+  watch();
+  expect([asks(), delays()]).toEqual([4, 1]);
+  // The delay of the first life would end here.
+  after(0.5);
+  watch();
+  expect(asks()).toBe(4);
+  after(0.499);
+  watch();
+  expect(asks()).toBe(4);
+  after(0.001);
+  watch();
+  expect(asks()).toBe(5);
+});
+
+it("between two tries", () => {
+  browser = fakeBrowser({ lossEvents: false });
+  fakeDelays();
+  let reads = 0;
+  vi.stubGlobal("performance", { now: () => (reads += 1) });
+  browser.refused.add("webgl");
+  watch();
+  watch();
+  const painter = renderer.createBackdropPainter();
+  const image = new Image();
+  Object.defineProperties(image, { naturalWidth: { value: 10 }, naturalHeight: { value: 10 } });
+  const sky = painter.copiesOf(image, "both");
+  try {
+    for (let call = 0; call < 10; call += 1) {
+      watch();
+      painter.beginPicture();
+    }
+    expect([asks(), delays(), reads]).toEqual([2, 1, 0]);
+  } finally {
+    sky.free();
+    painter.end();
+  }
 });
