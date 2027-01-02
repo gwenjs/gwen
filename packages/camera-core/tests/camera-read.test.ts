@@ -460,16 +460,16 @@ describe("a read of the camera", () => {
   it("a system in each scene", async () => {
     const engine = await open();
     // The setup of a system runs as its scene is built: the scene before it still lives.
-    const at = (name: string, x: number, overlay?: "modal") =>
+    const at = (name: string, x: number, options: Parameters<typeof defineScene>[2] = {}) =>
       defineScene(
         name,
         () => {
           useSystem(CameraSystem());
           onEnter(() => void addCamera(engine, { x, priority: x / 100, noPlace: 0 }));
         },
-        { overlay },
+        options,
       );
-    const scenes = [at("A", 100), at("B", 300), at("Over", 500, "modal")];
+    const scenes = [at("A", 100), at("B", 300), at("Over", 500, { overlay: "modal" })];
     await startScenes(engine, (registry) => scenes.forEach((s) => registry.register(s)), "A");
     await engine.startExternal();
     await engine.advance(1 / 60);
