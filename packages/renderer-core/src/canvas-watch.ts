@@ -1,6 +1,6 @@
 /**
  * @file Says when the browser has emptied the canvases of a page. One canvas of one pixel, the witness,
- * serves every watch.
+ * serves every watch. Refused, it is asked again later, when a canvas is kept or drawn: no timer runs.
  */
 
 /** One who is told when the browser has emptied the canvases. */
@@ -17,17 +17,32 @@ interface Witness {
 }
 
 const watches = new Set<{ readonly onEmptied: () => void }>();
-/** The last one made is at the end. The others have not returned yet: they are heard still. */
+/** The last one given is at the end. The others have not returned yet: they are heard still. */
 let witnesses: Witness[] = [];
 /** A lost one was made again, and none has returned since. */
 let remade = false;
 let telling = false;
+/** The asks refused in a row. Zero: there is no refused one to ask again. */
+let refusals = 0;
+/** The time of `performance.now()` from which a refused one is asked again. */
+let askAt = 0;
+
+/** The browser is left alone at this refusal. */
+const MOST_REFUSALS = 8;
+
+/** None after the first refusal, then 1 s, twice as long each time. */
+const waitAfter = (count: number): number => {
+  if (count >= MOST_REFUSALS) return Number.POSITIVE_INFINITY;
+  return count < 2 ? 0 : 1000 * 2 ** (count - 2);
+};
 
 /** In a signal, the witness stays until every watch is told. */
 function giveBack(): void {
   if (telling || watches.size > 0) return;
   for (const witness of witnesses) witness.drop();
   witnesses = [];
+  remade = false;
+  refusals = 0;
 }
 
 /** `witness` is back: the canvases are empty and the browser can draw again. */
@@ -35,6 +50,7 @@ function returned(witness: Witness): void {
   for (const other of witnesses) if (other !== witness) other.drop();
   witnesses = [witness];
   witness.lost = remade = false;
+  refusals = 0;
   telling = true;
   try {
     // Those of now: one who is made in a signal hears the next one.
@@ -68,7 +84,8 @@ function flatWitness(canvas: HTMLCanvasElement): Witness | undefined {
     returned(witness);
   };
   const witness: Witness = {
-    lost: false,
+    // Born lost: refused, and heard still.
+    lost: context.isContextLost?.() === true,
     drop() {
       canvas.removeEventListener("contextrestored", back);
       canvas.width = 0;
@@ -90,7 +107,7 @@ function webglWitness(canvas: HTMLCanvasElement): Witness | undefined {
   };
   const back = (): void => returned(witness);
   const witness: Witness = {
-    lost: false,
+    lost: context.isContextLost?.() === true,
     drop() {
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("webglcontextrestored", back);
@@ -102,13 +119,8 @@ function webglWitness(canvas: HTMLCanvasElement): Witness | undefined {
   return witness;
 }
 
-/**
- * Makes the witness if there is none, or again if the browser dropped it for lack of room: once until
- * one returns, as the new one can push out the context of a 3D game. Call it when a canvas is kept.
- */
-export function keepWitness(): void {
-  const last = witnesses[witnesses.length - 1];
-  if (last && (!last.lost || remade)) return;
+/** Asks the browser for one more witness. */
+function ask(): void {
   if (typeof CanvasRenderingContext2D === "undefined") return;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
@@ -117,12 +129,47 @@ export function keepWitness(): void {
     "isContextLost" in CanvasRenderingContext2D.prototype
       ? flatWitness(canvas)
       : webglWitness(canvas);
-  if (last) remade = true;
-  // Refused: as a lost one, so a page with no context is asked twice and no more.
-  witnesses.push(made ?? { lost: true, drop: () => {} });
+  const refused = !made || made.lost;
+  if (refused) {
+    // A dropped one that is made again is not asked twice at once: its waits start at 1 s.
+    refusals = refusals === 0 && witnesses.length > 0 ? 2 : refusals + 1;
+    askAt = performance.now() + waitAfter(refusals);
+  }
+  if (made) witnesses.push(made);
+  if (refused || refusals === 0) return;
+  refusals = 0;
+  // The canvases kept until now were not watched. Not told in this call: a painter asks while it draws.
+  queueMicrotask(() => {
+    // Not if the last watch has stopped since, even when another one has come.
+    if (made && witnesses.includes(made)) returned(made);
+  });
 }
 
-/** Says when the browser has emptied the canvases that a page keeps: make them again, and draw. */
+/** Asks again for a refused witness, when it is time. Call it for each picture of a kept canvas. */
+export function askWitness(): void {
+  if (refusals === 0 || performance.now() < askAt) return;
+  ask();
+}
+
+/**
+ * Makes the witness if there is none. A refused one is asked again, later each time. One that the browser
+ * dropped for lack of room is made again once until one returns, as the new one can push out the context
+ * of a 3D game. Call it when a canvas is kept.
+ */
+export function keepWitness(): void {
+  if (refusals > 0) return askWitness();
+  const last = witnesses[witnesses.length - 1];
+  if (last) {
+    if (!last.lost || remade) return;
+    remade = true;
+  }
+  ask();
+}
+
+/**
+ * Says when the browser has emptied the canvases that a page keeps: make them again, and draw. Also said
+ * once when the browser gives its witness after a refusal: nothing was watched until then.
+ */
 export function createCanvasWatch(onEmptied: () => void): CanvasWatch {
   const watch = { onEmptied };
   watches.add(watch);
