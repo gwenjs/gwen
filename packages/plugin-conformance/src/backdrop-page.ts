@@ -17,6 +17,7 @@ import {
   PLAYS,
   SHEET,
   WITNESS,
+  WRONG,
   isStep,
   layerOf,
   shotOf,
@@ -27,6 +28,10 @@ import {
 /** Two display frames: what the engine and the renderer defer is done. */
 const frames = (): Promise<void> =>
   new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+
+/** What an error says, or `other` when what was thrown is not an `Error`. */
+const textOf = (error: unknown, other: string): string =>
+  error instanceof Error ? error.message : other;
 
 /** The viewport that a `split-*` step adds, at the right of the first one of the game. */
 const RIGHT = "backdrop-split";
@@ -78,6 +83,11 @@ export function backdropPage(
     make();
   });
   const Pooled = defineActorPool(Owner, { size: 2 });
+  // The errors since the step was asked, and the games they are heard from.
+  const errors: string[] = [];
+  const heard = new WeakSet<object>();
+  // A step was asked: an error that is still there then is one of the step before.
+  let begun = false;
   // The backdrop of a step leaves with its actor. Its camera is then no longer written.
   const Shown = defineActor("backdrop-step", ({ step, done }: Run) => {
     const cameras = tryUseEngine()?.inject("cameraManager");
@@ -118,6 +128,14 @@ export function backdropPage(
 
   return () => {
     const engine = tryUseEngine();
+    // Once for a game: its main scene can enter again.
+    if (engine && !heard.has(engine)) {
+      heard.add(engine);
+      // Each `error` and `fatal` of `engine.errors`, and no warning.
+      engine.hooks.hook("engine:error", ({ cause, message }) => {
+        errors.push(textOf(cause, message));
+      });
+    }
     const scene = getCurrentScope();
     const shown = useActor(Shown);
     const owners = useActor(Owner);
@@ -155,6 +173,11 @@ export function backdropPage(
     };
     /** Makes what a step of `PLAYS` shows, and answers what happens after its screenshots. */
     const stage = (step: Step): readonly Act[] => {
+      const wrong = WRONG[step];
+      if (wrong) {
+        owners.spawn({ make: () => wrong.looks.forEach((look) => useTiles(look)) });
+        return [];
+      }
       const laid = LAID[step];
       if (laid) {
         let change: Act | undefined;
@@ -226,7 +249,10 @@ export function backdropPage(
     // The step on the screen, and what can happen to it.
     let onScreen: Step | undefined;
     let acts: readonly Act[] = [];
-    const show = async (step: string, phase = 0): Promise<boolean | "no-visual"> => {
+    const show = async (
+      step: string,
+      phase = 0,
+    ): Promise<boolean | "no-visual" | "development"> => {
       if (left || !isStep(step)) return false;
       if (phase !== 0) {
         // No act either for a phase that is not whole, or below 0.
@@ -241,6 +267,10 @@ export function backdropPage(
       shown.despawnAll();
       owners.despawnAll();
       pool.destroyAll();
+      if (begun) errors.length = 0;
+      begun = true;
+      // A wrong map throws or tells an error in development: `checkBackdrop` reads a build.
+      if (__GWEN_DEV__ && WRONG[step]) return "development";
       if ((LAID[step]?.looks || step.startsWith("split-")) && !visual) return "no-visual";
       const ran = await new Promise<boolean>((done) => {
         scene?.run(() => {
@@ -260,10 +290,12 @@ export function backdropPage(
       Object.assign(globalThis, {
         __gwenBackdrop: (step: string, phase?: number) => {
           const answer = last.then(() => show(step, phase));
-          // A step that fails does not hold the next ones.
-          last = answer.catch(() => undefined);
+          // A step that fails gives its error, and does not hold the next ones.
+          last = answer.catch((error: unknown) => errors.push(textOf(error, String(error))));
           return answer;
         },
+        // The first error of the step, and none is left.
+        __gwenBackdropError: () => errors.splice(0)[0],
       });
     });
     onExit(() => {

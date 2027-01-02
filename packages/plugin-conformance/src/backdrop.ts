@@ -1,8 +1,9 @@
 /**
  * Checks a page of `backdropPage` against the rules of `#gwen/backdrop`, on screenshots: the map,
  * its gaps, how it turns with the camera, its parallax, the scenery, a big map, the order of the
- * backdrops, a `set` made before the picture is loaded, two viewports, and how one lives with its
- * owner. What each pixel must show comes from the data of the step.
+ * backdrops, a `set` made before the picture is loaded, two viewports, a wrong map, and how one
+ * lives with its owner. What each pixel must show comes from the data of the step. An error of the
+ * renderer is a finding too.
  */
 import {
   AT,
@@ -69,8 +70,9 @@ const script = (step: Step, phase = 0): string => `new Promise((done) => {
     const show = globalThis.__gwenBackdrop;
     if (typeof show !== "function") return requestAnimationFrame(ask);
     asked = true;
-    show(${JSON.stringify(step)}, ${phase}).then((known) =>
-      reply(known === "no-visual" ? known : known ? "shown" : "unknown"));
+    show(${JSON.stringify(step)}, ${phase}).then(
+      (known) => reply(typeof known === "string" ? known : known ? "shown" : "unknown"),
+      () => reply("failed"));
   };
   ask();
 })`;
@@ -92,6 +94,10 @@ function unfit(state: unknown, step: Step, density: number): ConformanceFinding 
     return finding(`the page is ${size}`, `Set the viewport to DRAWING_VIEWPORT, ${viewport}.`);
   }
   if (status === "shown") return undefined;
+  if (status === "development") {
+    const message = 'case "wrong": the page is in development, its wrong maps are not drawn';
+    return finding(message, "Run the suite on a built game: `gwen build`, then `gwen preview`.");
+  }
   if (status === "no-visual") {
     const message = `case "${kindOf(step)}": at step "${step}", the page has no #gwen/visual`;
     return finding(message, "Give backdropPage what #gwen/visual exports, as its second argument.");
@@ -99,6 +105,14 @@ function unfit(state: unknown, step: Step, density: number): ConformanceFinding 
   return status === "unknown"
     ? finding(`the page does not know the step "${step}"`, "Use one version of the package.")
     : finding(`the step "${step}" is never ready`, "Look at the console of the page.");
+}
+
+/** The finding of the error that the renderer gave during `step`, or nothing. */
+async function given(target: BackdropTarget, step: Step): Promise<ConformanceFinding | undefined> {
+  const error = await target.evaluate('globalThis.__gwenBackdropError?.() ?? ""');
+  if (typeof error !== "string" || !error) return undefined;
+  const message = `case "${kindOf(step)}": at step "${step}", the renderer gives an error: ${error}`;
+  return finding(message, "Draw each step with no error. Look at the console of the page.");
 }
 
 /** A screenshot has one colour only while nothing is drawn. */
@@ -233,6 +247,7 @@ const HINTS: Readonly<Record<string, string>> = {
     "`front` puts a backdrop over every look, else under them. On one side: `order`, then the last created. `set` changes `order`, `opacity` and `visible`.",
   early: "Keep what `set` gives before the picture is loaded: the last value wins.",
   split: "Draw a backdrop in each viewport, with its camera, cut at its sides.",
+  wrong: "Draw a wrong map as the production column of the table of `#gwen/backdrop` says.",
   owner:
     "A backdrop stands in the world. It leaves with its owner, and is hidden while its owner sleeps or waits in a pool.",
 };
@@ -474,20 +489,30 @@ async function played(
   first: boolean,
   hold?: Held,
 ): Promise<
-  { readonly end: boolean; readonly slow?: boolean; readonly found: ConformanceFinding } | undefined
+  | {
+      readonly end: boolean;
+      readonly slow?: boolean;
+      readonly development?: boolean;
+      readonly found: ConformanceFinding;
+    }
+  | undefined
 > {
   for (const [phase, spots] of phases.entries()) {
     const state = await target.evaluate(script(step, phase));
     const unread = unfit(state, step, density);
-    // A page with no `#gwen/visual` can still show the other steps.
-    if (unread) return { end: !String(state).startsWith("no-visual "), found: unread };
+    if (unread) {
+      const development = String(state).startsWith("development ");
+      // A page with no `#gwen/visual`, or in development, can still show the other steps.
+      const end = !development && !String(state).startsWith("no-visual ");
+      return { end, development, found: unread };
+    }
     const wrong = (shot: Picture) => wrongSpot(step, shot, sheet, density, spots);
     // A screenshot with no spot is taken while the picture of the step is held.
     const held = spots.length ? undefined : hold;
     // Nothing on the screen proves nothing until the page asks for the picture.
     if (held && !(await within(held.asked, wait))) {
       const message = `case "${kindOf(step)}": at step "${step}", the page did not ask for its picture`;
-      const hint = "Load the picture of a backdrop at the call, before it can be drawn.";
+      const hint = "Ask for the picture of a backdrop that is in the view.";
       return { end: false, slow: true, found: finding(message, hint) };
     }
     // A change of pictures that were on the screenshot before needs no long wait.
@@ -511,8 +536,9 @@ async function played(
 }
 
 /**
- * One finding for each step the page does not show as `#gwen/backdrop` says, or one finding when
- * the page cannot be read or shows nothing on the first step played.
+ * One finding for each step the page does not show as `#gwen/backdrop` says, or whose renderer
+ * gives an error. The check stops when the page cannot be read, or shows nothing with no error on
+ * the first step played. In development, one finding says it for all the wrong maps.
  * @param target - A page that runs `backdropPage`, its viewport at `DRAWING_VIEWPORT`.
  * @param options - The density of the page, and `only` the kinds of steps to play.
  */
@@ -538,22 +564,33 @@ export async function checkBackdrop(
   const findings: ConformanceFinding[] = [];
   let wait = 5000;
   for (const [index, step] of steps.filter((step) => asked.has(kindOf(step))).entries()) {
+    // A page in development draws no wrong map: one finding said it.
+    if (!asked.has(kindOf(step))) continue;
     const phases = PLAYS[step];
     if (phases) {
       const play = (hold?: Held) =>
         played(target, step, phases, sheet, density, wait, !index, hold);
       const read = await (step === "early-set" ? holding(target, file, play) : play());
-      if (!read) continue;
-      if (read.end) return [read.found];
-      findings.push(read.found);
+      if (read?.development) asked.delete("wrong");
+      // An error of the renderer says more than what is on the screen.
+      const error = await given(target, step);
+      if (!error && read?.end) return [...findings, read.found];
+      const found = error ?? read?.found;
+      if (found) findings.push(found);
       // A step that is not right costs the full wait once.
-      if (read.slow) wait = 1000;
+      if (read?.slow) wait = 1000;
       continue;
     }
     const unread = unfit(await target.evaluate(script(step)), step, density);
-    if (unread) return [unread];
-    const shot = await shoot(target, density, wait, (seen) => !blank(seen));
-    if ("code" in shot) return [shot];
+    const shot = unread ?? (await shoot(target, density, wait, (seen) => !blank(seen)));
+    const error = await given(target, step);
+    if (error) {
+      findings.push(error);
+      // A picture that never shows costs the full wait once.
+      if (!("code" in shot) && blank(shot)) wait = 1000;
+      continue;
+    }
+    if ("code" in shot) return [...findings, shot];
     if (blank(shot)) {
       if (!index) return [nothingShows(step)];
       const hint = "Draw a backdrop at its place wherever the camera is.";

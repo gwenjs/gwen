@@ -1,5 +1,5 @@
 /** The maps and the scenery of the backdrop page, and its steps, by name. */
-import type { AssetRef, BackdropHandle, BackdropStyle, TileGrid } from "@gwenjs/schema";
+import type { AssetRef, BackdropHandle, BackdropStyle, TileGrid, TilesLook } from "@gwenjs/schema";
 
 /**
  * Eight tiles of 16 pixels, on 4 columns and 2 rows. Each has one colour of its own: red, green,
@@ -65,6 +65,57 @@ const PICTURE: TileGrid = {
   tileSizePx: SIDE,
 };
 
+/** `SHEET` with 8 grey pixels more, the part of a tile: at its right, then at its bottom. */
+const WIDE: AssetRef<"image"> = {
+  kind: "image",
+  key: "backdrop-wide",
+  url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAAAgCAIAAAA+KKknAAAAbElEQVR42u3VsREAMQgDQZX2nUHnfANSQOCI81wIY29klWSbkB4vVMk24+twBAwYMGDATsBGu14vJAAwYMCAAQPmYFr+iGG60tX1yTbtC+PVaQMYMGDAgN2GLX/E2S7EF/mW48CAAQMG7DbsBwbj9abvC6gQAAAAAElFTkSuQmCC",
+};
+const HIGH: AssetRef<"image"> = {
+  kind: "image",
+  key: "backdrop-high",
+  url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAAcklEQVR42u3VsQ0AMQhDUY+WzWBzbgFcIERx0kcujZJXoZDalImOFyLUpqqPAAAAAADACjDN9YL7KAAAAAAAuAFoeDlMO9wT8dSmso+ph6kXAAAAAABYAoaXo6YLqVGGdQAAAAAAsATkzwcAAAAAAKzmAzCBdcSiOt3ZAAAAAElFTkSuQmCC",
+};
+
+/**
+ * A map of a `wrong-*` step: what it changes of the right one, `PICTURE`, and the tile that each of
+ * its first cells shows in production, row after row, 0 for none.
+ */
+type Faulty = readonly [Partial<TileGrid>, readonly number[], AssetRef<"image">?];
+
+/** The maps of a `wrong-*` step side by side, the right one first, and the spots they show. */
+function wrongStep(faulty: readonly Faulty[], ...also: readonly Spot[]) {
+  // A renderer that draws nothing does not pass.
+  const maps: readonly Faulty[] = [[{}, [1, 2, 3, 4, 5, 6, 7, 8]], ...faulty];
+  const looks = maps.map(([change, , image = SHEET], n): TilesLook => {
+    const grid = { ...PICTURE, ...change };
+    return { image, pixelated: true, at: [100 * n - 300, 0], grid };
+  });
+  const spots = maps.flatMap(([, shows], n) =>
+    shows.map((tile, at): Spot => {
+      // A tile is read in its bottom right quarter, no tile near the top left corner of its cell,
+      // where the part of a tile would be.
+      const inset = tile ? 12 : 4;
+      const x = 100 * n - 300 + (at % 4) * SIDE;
+      return [x + inset, Math.floor(at / 4) * SIDE + inset, tile];
+    }),
+  );
+  return { looks, spots: [...spots, ...also] };
+}
+
+/** A map that has a wrong side: nothing at its place. */
+const none = (change: Partial<TileGrid>): Faulty => [change, [0]];
+
+/** A map whose second number is not one of a tile. */
+const holed = (second: number): Faulty => [{ tiles: [1, second, 3, 4, 5, 6, 7, 8] }, [1, 0, 3]];
+
+/** A map of `image`, whose tile 9 would be the part of a tile. */
+const partOf = (image: AssetRef<"image">): Faulty => [
+  { tiles: [5, 9, 3, 4, 1, 2, 7, 8] },
+  [5, 0],
+  image,
+];
+
 /** The camera of a step, and what its backdrop has that is not by default. */
 export interface Shot {
   readonly x: number;
@@ -78,6 +129,29 @@ export interface Shot {
 
 /** The camera of the other steps: (0, 0) of the world at the centre of the view. */
 const STILL = { x: 0, y: 0, zoom: 1, turn: 0 } as const;
+
+const WRONG_STEPS = {
+  // The last place read is up and left of the map whose tiles are -16 wide, where its sign puts it.
+  "wrong-side": wrongStep(
+    [
+      none({ mapWidthTiles: 0 }),
+      none({ mapWidthTiles: -4 }),
+      none({ mapWidthTiles: 3.5 }),
+      none({ tileSizePx: 0 }),
+      none({ tileSizePx: -16 }),
+      none({ tileSizePx: 15.5 }),
+    ],
+    [188, -12, 0],
+  ),
+  "wrong-length": wrongStep([
+    [{ tiles: [1, 2, 3, 4, 5, 6] }, [1, 2, 3, 4, 5, 6, 0, 0]],
+    [{ tiles: [1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4] }, [1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0, 0]],
+  ]),
+  "wrong-number": wrongStep([holed(-2), holed(2.5)]),
+  // The last tile of the picture, then the number above it.
+  "wrong-above": wrongStep([[{ tiles: [8, 9, 3, 4, 5, 6, 7, 8] }, [8, 0]]]),
+  "wrong-picture": wrongStep([partOf(WIDE), partOf(HIGH)]),
+};
 
 /**
  * The camera of each step: a place, a zoom, and a turn in radians. The place is whole on `map-*`,
@@ -126,6 +200,11 @@ export const STEPS = {
   "early-set": STILL,
   "split-early": STILL,
   "split-late": STILL,
+  "wrong-side": STILL,
+  "wrong-length": STILL,
+  "wrong-number": STILL,
+  "wrong-above": STILL,
+  "wrong-picture": STILL,
   "owner-left": STILL,
   "owner-asleep": STILL,
   "owner-pooled": STILL,
@@ -151,6 +230,9 @@ export function layerOf(step: Step): {
   if (step.startsWith("map-")) return { grid: GRID, at: AT };
   return { grid: FULL, at: shotOf(step).at ?? AT };
 }
+
+/** What each `wrong-*` step makes. */
+export const WRONG: Readonly<Partial<Record<Step, ReturnType<typeof wrongStep>>>> = WRONG_STEPS;
 
 /** A backdrop of an `order-*` step: a map of one tile, or the sheet as a scenery without one. */
 export interface Piece {
@@ -316,6 +398,11 @@ export const PLAYS: Readonly<Partial<Record<Step, readonly (readonly Spot[])[]>>
     ],
     SPLIT,
   ],
+  "wrong-side": [WRONG_STEPS["wrong-side"].spots],
+  "wrong-length": [WRONG_STEPS["wrong-length"].spots],
+  "wrong-number": [WRONG_STEPS["wrong-number"].spots],
+  "wrong-above": [WRONG_STEPS["wrong-above"].spots],
+  "wrong-picture": [WRONG_STEPS["wrong-picture"].spots],
   "owner-left": [SHOWN, HIDDEN],
   "owner-asleep": [SHOWN, HIDDEN, SHOWN],
   "owner-pooled": [SHOWN, HIDDEN, SHOWN],
