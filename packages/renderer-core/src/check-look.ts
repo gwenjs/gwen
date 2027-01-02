@@ -62,7 +62,7 @@ function checkNumber(composable: string, field: string, value: number | undefine
 /** Refuses a side of `frame` or of `repeat` that draws nothing. */
 function checkPart(composable: string, field: string, value: number): void {
   checkNumber(composable, field, value);
-  if (value <= 0) refuse(composable, field, value, "A side of frame or repeat is over 0.");
+  if (value <= 0) refuse(composable, field, value, "Give a number over 0.");
 }
 
 function refuse(composable: string, field: string, value: number, fix: string): never {
