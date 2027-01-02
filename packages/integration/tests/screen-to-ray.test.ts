@@ -493,7 +493,6 @@ describe("screenToRay", () => {
       [first, 10],
       [second, 20],
     ] as const) {
-      // `CameraSystem` gives the cameras at the end of a step: none is known in the first one.
       await game.step();
       await game.engine.use(Probe());
       seen.length = 0;
@@ -508,7 +507,7 @@ describe("screenToRay", () => {
     });
   });
 
-  it("after replace, the first step of the new scene reads the camera that left", async () => {
+  it("replace reads the new camera", async () => {
     exported();
     const { engine, step } = await openGame();
     const Eye = defineActor("RaySceneCamera", camera.OrthographicCameraPrefab, () =>
@@ -537,12 +536,12 @@ describe("screenToRay", () => {
     await runScenes(engine, [sceneAt("A", 100), sceneAt("B", 300)], "A");
 
     for (let i = 0; i < 3; i += 1) await step();
-    expect(seen).toEqual(["A none", "A 100", "A 100"]);
+    expect(seen).toEqual(["A 100", "A 100", "A 100"]);
 
     await engine.inject("scenes").replace("B");
     seen.length = 0;
     for (let i = 0; i < 2; i += 1) await step();
-    expect(seen).toEqual(["B 100", "B 300"]);
+    expect(seen).toEqual(["B 300", "B 300"]);
   });
 });
 
@@ -739,7 +738,7 @@ describe("screenToWorld", () => {
     });
   });
 
-  it("screenToWorld in onUpdate and useHook", async () => {
+  it("screenToWorld answers in the first onUpdate", async () => {
     worldExported();
     const first = await openGame();
     const second = await openGame();
@@ -763,15 +762,14 @@ describe("screenToWorld", () => {
     ] as const) {
       await game.engine.use(Probe());
       seen.length = 0;
-      // `CameraSystem` gives the cameras at the end of a step: none is known in the first one.
       await game.step();
       await game.step();
       await game.engine.hooks.callHook("ray:probe");
-      expect(seen).toEqual(["RENDERER:UNAVAILABLE_CAMERA", x, x]);
+      expect(seen).toEqual([x, x, x]);
     }
   });
 
-  it("screenToWorld after replace", async () => {
+  it("screenToWorld reads the new camera after replace", async () => {
     worldExported();
     const { engine, step } = await openGame();
     const Eye = defineActor("WorldSceneCamera", camera.OrthographicCameraPrefab, () =>
@@ -800,11 +798,11 @@ describe("screenToWorld", () => {
     await runScenes(engine, [sceneAt("A", 100), sceneAt("B", 300)], "A");
 
     for (let i = 0; i < 3; i += 1) await step();
-    expect(seen).toEqual(["A none", "A 100", "A 100"]);
+    expect(seen).toEqual(["A 100", "A 100", "A 100"]);
 
     await engine.inject("scenes").replace("B");
     seen.length = 0;
     for (let i = 0; i < 2; i += 1) await step();
-    expect(seen).toEqual(["B 100", "B 300"]);
+    expect(seen).toEqual(["B 300", "B 300"]);
   });
 });
