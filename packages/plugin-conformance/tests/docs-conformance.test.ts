@@ -1233,15 +1233,10 @@ describe("plugin conformance docs", () => {
       "`order-front`",
       "`order-same`",
       "`order-style`",
-      '`"no-visual"`',
     ];
     const kinds: Record<string, string> = {
       [EN]: "`big`, `order`, `early`, `split`, `wrong` or `owner`",
       [FR]: "`big`, `order`, `early`, `split`, `wrong` ou `owner`",
-    };
-    const missing: Record<string, string> = {
-      [EN]: "a page with no `visual` gets a finding",
-      [FR]: "une page sans `visual` reçoit un constat",
     };
     const readme = text("packages/plugin-conformance/README.md");
     const bodies: ReadonlyArray<readonly [string, string, string]> = [
@@ -1250,9 +1245,7 @@ describe("plugin conformance docs", () => {
     ];
     for (const [page, body, language] of bodies) {
       expect(
-        [...named, kinds[language] ?? "", missing[language] ?? ""].filter(
-          (phrase) => !body.includes(phrase),
-        ),
+        [...named, kinds[language] ?? ""].filter((phrase) => !body.includes(phrase)),
         page,
       ).toEqual([]);
     }
@@ -1352,22 +1345,20 @@ describe("plugin conformance docs", () => {
     const named = [...steps, "`backdrop-late.png`", "`BackdropTarget`", "`route`", "`unroute`"];
     const held = "`checkBackdrop` holds it itself, then serves a picture of its own";
     const playwright = "A `Page` of Playwright is one, with no cast.";
-    // The steps that answer `"no-visual"`.
+    // The steps that use `visual`.
     const looks =
-      '`order-front`, `order-style`, `split-early` and `split-late` add looks of `#gwen/visual`, and the page answers `"no-visual"` when `visual` is missing.';
+      "`order-front`, `order-style`, `split-early` and `split-late` add looks of `#gwen/visual`.";
     const said: Record<string, readonly string[]> = {
       [EN]: [held, playwright, looks],
       [FR]: [
         "`checkBackdrop` le retient lui-même, puis sert une image à lui",
         "Une `Page` de Playwright en est un, sans cast.",
-        '`order-front`, `order-style`, `split-early` et `split-late` ajoutent des apparences de `#gwen/visual`, et la page répond `"no-visual"` quand `visual` manque.',
+        "`order-front`, `order-style`, `split-early` et `split-late` ajoutent des apparences de `#gwen/visual`.",
       ],
     };
     const readme = text("packages/plugin-conformance/README.md");
     const page = readme.split("\n## Backdrop page\n")[1]?.split("\n## ")[0] ?? "";
-    const answered =
-      'It answers `"no-visual"` on a step that shows looks, `order-front`, `order-style`, `split-early` or `split-late`, when `visual` is missing.';
-    const inReadme = [...named, held, playwright, answered, "`early`", "`split`"];
+    const inReadme = [...named, held, playwright, "`early`", "`split`"];
     expect(inReadme.filter((phrase) => !page.includes(phrase))).toEqual([]);
     for (const file of PAGES) {
       const body = section(file, "backdrop").join("\n");

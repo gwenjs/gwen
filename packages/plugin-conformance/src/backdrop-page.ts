@@ -72,7 +72,7 @@ interface Run {
  */
 export function backdropPage(
   { useTiles, useScenery }: BackdropEntry,
-  visual?: VisualEntry,
+  visual: VisualEntry,
 ): () => void {
   // The owner that a step makes leave, sleep or wait in its pool.
   let owner: IGwenScope | null = null;
@@ -117,8 +117,8 @@ export function backdropPage(
   const lay = ({ looks = [], pieces }: Laid): Act => {
     for (const { x, w, picture } of looks) {
       const box = { w, h: 64, anchor: [-x / w, 0.5] } as const;
-      if (picture) visual?.useImage({ ...box, image: WITNESS, pixelated: true });
-      else visual?.useBox({ ...box, color: LOOK });
+      if (picture) visual.useImage({ ...box, image: WITNESS, pixelated: true });
+      else visual.useBox({ ...box, color: LOOK });
     }
     const changes = pieces.map(({ tile, x, y, style, after }) => {
       const handle = tile
@@ -204,7 +204,7 @@ export function backdropPage(
           useTiles({ ...mapOf(2, -256, -32), grid });
           // Before the first drawing of the backdrop.
           if (step === "split-early") split(step);
-          visual?.useBox({ w: 64, h: 64, color: LOOK, anchor: [0.5, -40 / 64] });
+          visual.useBox({ w: 64, h: 64, color: LOOK, anchor: [0.5, -40 / 64] });
         };
         owners.spawn({ make });
         return step === "split-late" ? [() => split(step)] : [];
@@ -262,10 +262,7 @@ export function backdropPage(
         }
       }
     };
-    const show = async (
-      step: string,
-      phase = 0,
-    ): Promise<boolean | "no-visual" | "development"> => {
+    const show = async (step: string, phase = 0): Promise<boolean | "development"> => {
       if (left || !isStep(step)) return false;
       if (phase !== 0) {
         // No act either for a phase that is not whole, or below 0.
@@ -281,7 +278,6 @@ export function backdropPage(
       if (__GWEN_DEV__) {
         if (WRONG[step]) return "development";
       }
-      if ((LAID[step]?.looks || step.startsWith("split-")) && !visual) return "no-visual";
       const ran = await new Promise<boolean>((done) => {
         scene?.run(() => {
           // The owner first: the map of the page is made after its backdrops.

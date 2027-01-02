@@ -99,10 +99,6 @@ function unfit(state: unknown, step: Step, density: number): ConformanceFinding 
     const message = 'case "wrong": the page is in development, its wrong maps are not drawn';
     return finding(message, "Run the suite on a built game: `gwen build`, then `gwen preview`.");
   }
-  if (status === "no-visual") {
-    const message = `case "${kindOf(step)}": at step "${step}", the page has no #gwen/visual`;
-    return finding(message, "Give backdropPage what #gwen/visual exports, as its second argument.");
-  }
   return status === "unknown"
     ? finding(`the page does not know the step "${step}"`, "Use one version of the package.")
     : finding(`the step "${step}" is never ready`, "Look at the console of the page.");
@@ -495,9 +491,8 @@ async function played(
     const unread = unfit(state, step, density);
     if (unread) {
       const development = String(state).startsWith("development ");
-      // A page with no `#gwen/visual`, or in development, can still show the other steps.
-      const end = !development && !String(state).startsWith("no-visual ");
-      return { end, development, found: unread };
+      // A page in development can still show the other steps.
+      return { end: !development, development, found: unread };
     }
     const wrong = (shot: Picture) => wrongSpot(step, shot, sheet, density, spots);
     // A screenshot with no spot is taken while the picture of the step is held.
