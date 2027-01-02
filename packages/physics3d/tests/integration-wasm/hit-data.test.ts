@@ -401,10 +401,20 @@ describe("the hit of a 3D contact", () => {
     const inside = add(world, "dynamic", [0.8, 0, 0]);
     const wall = add(world, "fixed", [10, 0, 0]);
     const box = add(world, "dynamic", [10.9, 0, 0]);
+    // The same sensor pair, its zone made last.
+    const early = add(world, "dynamic", [20.8, 0, 0]);
+    const late = add(world, "fixed", [20, 0, 0], { isSensor: true });
     const events = world.step(1);
-    const sensed = seen(events, zone, inside);
-    expect(sensed?.publicNormal).toEqual({ x: 0, y: 0, z: 0 });
-    expect(sensed?.normal).toEqual([1, 0, 0]);
+    for (const [of, target] of [
+      [zone, inside],
+      [late, early],
+    ] as const) {
+      const sensed = seen(events, of, target);
+      expect(sensed?.publicNormal).toEqual({ x: 0, y: 0, z: 0 });
+      // The real one is in the hit, unit length, from A to B.
+      expect(sensed?.normal).toEqual([1, 0, 0]);
+      expect(seen(events, target, of)?.normal).toEqual([-1, 0, 0]);
+    }
     // A solid pair gives the same normal twice.
     const solid = seen(events, wall, box);
     expect(Math.abs(solid?.publicNormal?.x ?? 0)).toBeCloseTo(1, 3);
