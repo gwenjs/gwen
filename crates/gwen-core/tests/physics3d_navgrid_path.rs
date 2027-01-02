@@ -603,9 +603,9 @@ fn max_path_coord_is_the_last_exact_cell_below_two_to_the_24() {
 // --- measurement ---
 
 /// The worst accepted search: an open cubic grid whose far corner walls close in, so A* visits
-/// every cell it can reach and finds no route. The side comes from `GWEN_NAVGRID_SIDE` (default 64) so one build measures
-/// several sizes; a side whose cube is above the cap is refused and the test fails on the upload.
-/// Ignored by default because it takes seconds in a debug build.
+/// every cell it can reach and finds no route. The side comes from `GWEN_NAVGRID_SIDE` (default
+/// 64) so one build measures several sizes; a side whose cube is above the cap is refused and the
+/// test fails on the upload. Ignored by default because it takes seconds in a debug build.
 #[test]
 #[ignore = "measurement: run on demand, see MAX_NAVGRID_CELLS"]
 fn worst_accepted_grid_search() -> Outcome {
