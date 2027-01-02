@@ -10,7 +10,7 @@ import {
   writeBackdropCells,
   writeBackdropOrigin,
 } from "./backdrop.js";
-import { type CanvasWatch, createCanvasWatch, keepWitness } from "./canvas-watch.js";
+import { askWitness, type CanvasWatch, createCanvasWatch, keepWitness } from "./canvas-watch.js";
 import { RendererErrorCodes } from "./errors.generated.js";
 
 /** What a cell shows, from its top left corner. One pixel of it is one world unit. */
@@ -277,6 +277,8 @@ export function createBackdropPainter(onEmptied?: () => void): BackdropPainter {
         given = true;
       }
       if (given || picture === emptiedAt + 1) unkeep();
+      // Canvases are kept: a refused witness is asked again.
+      if (watch) askWitness();
       picture += 1;
     },
     sort: (backdrops) =>

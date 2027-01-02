@@ -600,13 +600,15 @@ Quand le processus graphique du navigateur s'arrête puis repart, chaque canvas 
 
 `watch.stop()` arrête les appels. Toutes les surveillances d'une page partagent un canvas d'un pixel, fait par la première et rendu par le dernier `stop`.
 
+Le navigateur peut refuser ce canvas, ou le donner déjà perdu. La page le redemande alors, 8 demandes au plus : la deuxième tout de suite, puis après 1, 2, 4, 8, 16 et 32 s. Aucun minuteur ne tourne. La demande part quand `createCanvasWatch` est appelé, ou quand un painter garde un canvas, ou commence une image alors qu'il en garde un : une surveillance sans painter ne demande qu'à `createCanvasWatch`. Un canvas obtenu après un refus appelle `onEmptied` une fois, dans une microtâche : jusque-là, rien n'était surveillé.
+
 `createBackdropPainter(onEmptied)` le fait pour ses propres canvas : il oublie ses morceaux, ses copies et le canvas d'une vue tournée, puis appelle `onEmptied`, où le renderer redessine. Les cases que le renderer tient restent valables. Les copies sont refaites quand elles sont de nouveau vues : si le navigateur refuse alors le canvas, `fail` reçoit `RENDERER:CANVAS_UNAVAILABLE`, et l'image suivante réessaie.
 
 Limites :
 
 - Firefox : non prouvé. Il est surveillé comme Chromium, mais aucune perte de son processus graphique n'a pu être provoquée.
 - Une perte pendant que la page est cachée est signalée quand la page est vue de nouveau, mesuré dans Chromium ; non prouvé dans WebKit.
-- WebKit : le témoin est un contexte WebGL. Une page qui a trop de contextes peut le jeter : il est refait une fois, quand un canvas est de nouveau gardé. Jeté encore avant une perte, il ne dit plus rien. De même quand la page ne donne pas de WebGL.
+- WebKit : le témoin est un contexte WebGL. Une page qui a trop de contextes peut le jeter : il est refait une fois, quand un canvas est de nouveau gardé. Jeté encore avant une perte, il ne dit plus rien. Si le navigateur refuse le nouveau, il est redemandé après 1 s, puis comme ci-dessus. Une page qui ne donne jamais de WebGL n'est jamais prévenue.
 
 ### `createCanvasBox()`
 

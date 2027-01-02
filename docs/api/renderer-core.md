@@ -287,13 +287,15 @@ When the graphics process of the browser stops and starts again, each kept canva
 
 `watch.stop()` ends the calls. All the watches of a page share one canvas of one pixel, made by the first one and given back by the last `stop`.
 
+The browser can refuse this canvas, or give it already lost. The page then asks again, 8 asks at most: the second one at once, then after 1, 2, 4, 8, 16 and 32 s. No timer runs. The ask is made when `createCanvasWatch` is called, or when a painter keeps a canvas, or begins a picture while it keeps one: a watch with no painter asks only at `createCanvasWatch`. A canvas got after a refusal calls `onEmptied` once, in a microtask: until then, nothing was watched.
+
 `createBackdropPainter(onEmptied)` does this for its own canvases: it forgets its chunks, its copies and the canvas of a turned view, then calls `onEmptied`, where the renderer draws again. The cells that the renderer holds stay valid. Copies are made again when they are next seen: if the browser refuses the canvas then, `fail` gets `RENDERER:CANVAS_UNAVAILABLE`, and the next picture tries again.
 
 Limits:
 
 - Firefox: not proved. It is watched as Chromium is, but no loss of its graphics process could be made.
 - A loss while the page is hidden is told when the page is seen again, measured in Chromium; not proved in WebKit.
-- WebKit: the witness is a WebGL context. A page with too many contexts can drop it: it is made again once, when a canvas is next kept. Dropped again before a loss, it says nothing more. The same when the page gives no WebGL.
+- WebKit: the witness is a WebGL context. A page with too many contexts can drop it: it is made again once, when a canvas is next kept. Dropped again before a loss, it says nothing more. If the browser refuses the new one, it is asked again after 1 s, then as above. A page that never gives WebGL is never told.
 
 ### `createCanvasBox()`
 
