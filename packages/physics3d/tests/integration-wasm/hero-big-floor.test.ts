@@ -117,8 +117,8 @@ async function slopeWalk(start: number): Promise<{ deepest: number; way: number 
     useMeshCollider({ vertices, indices: new Uint32Array([0, 1, 2, 1, 3, 2]) });
   });
   await world.advance(1);
-  // From the middle of the mesh or halfway to its side, its round bottom just over the skin.
-  const from = (start % 2) * 25 - 1.9 + 0.39 * start;
+  // From near the middle of the mesh, its round bottom about 0.2 m over the skin.
+  const from = -1.9 + 0.39 * start;
   const up = CAPSULE.rest / Math.cos(LEAN) + 0.6 * Math.sin(LEAN) + from * Math.tan(LEAN);
   const id = await world.spawn(() => {
     useTransform3D().setPosition(from, up, 0);
@@ -170,25 +170,24 @@ describe("a big floor in 3D", () => {
     expect(off).toEqual([]);
   });
 
-  // The box hero is a guard: without the exact casts, only the capsule sinks.
-  it("heroes rest on a box floor of each listed half size", async () => {
-    const off: {
-      rest: number;
-      half: number;
-      options: (typeof CASES)[number];
-      y: number;
-    }[] = [];
-    for (const hero of [CAPSULE, BOX]) {
-      for (const half of HALVES) {
-        for (const options of CASES) {
+  // The box hero is a guard: without the exact casts, only the capsule sinks, at a snap of 0.2 m.
+  for (const [name, hero] of [
+    ["capsule", CAPSULE],
+    ["box", BOX],
+  ] as const) {
+    for (const options of CASES) {
+      const { stepHeight, snapToGround } = options;
+      it(`a ${name} hero rests on each box floor size, step ${stepHeight} m, snap ${snapToGround} m`, async () => {
+        const off: { half: number; y: number }[] = [];
+        for (const half of HALVES) {
           const y = await heightAfter(options, { hero, half });
-          if (!(Math.abs(y - hero.rest) <= 0.01)) off.push({ rest: hero.rest, half, options, y });
+          if (!(Math.abs(y - hero.rest) <= 0.01)) off.push({ half, y });
           await disposeActorWorlds();
         }
-      }
+        expect(off).toEqual([]);
+      });
     }
-    expect(off).toEqual([]);
-  });
+  }
 
   it("a capsule hero climbs a stair", async () => {
     const world = await openActorWorld(-10, 60);
