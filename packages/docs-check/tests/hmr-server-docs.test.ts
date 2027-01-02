@@ -282,3 +282,36 @@ describe("the plugin swap with extensions on the plugin guide", () => {
     },
   );
 });
+
+/** The `en` and `fr` texts of `HMR_CONFIG_CHANGED` in the error table of `@gwenjs/vite`. */
+function configRow(): readonly [string, string] {
+  const lines = pageText("packages/vite/errors.table.json").split("\n");
+  const row = lines.findIndex((line) => line.includes('"name": "HMR_CONFIG_CHANGED"'));
+  return [lines[row + 1] ?? "", lines[row + 2] ?? ""];
+}
+
+describe("the config of a game on the reload pages", () => {
+  it("stale import limit told", () => {
+    // What a restart reads, what stays old after it, then what a read again changes in an address.
+    const en = [
+      "A restart of the dev server reads a saved `.js`, `.mjs` or `.cjs` config and its local files again. A save of such a config starts no restart yet.",
+      "Only a new `gwen dev` reads again what Node holds of a linked package, an ES module that a CommonJS file imports or requires, and a local `.mjs` file, or `.js` file under `type: module`, that a `.ts` config imports.",
+      "After a restart, `import.meta.url` ends with a query in a `.js` or `.mjs` config and in the local ES modules it imports.",
+    ];
+    const fr = [
+      "Un redémarrage du serveur de dev relit une config `.js`, `.mjs` ou `.cjs` sauvegardée et ses fichiers locaux. La sauvegarde d'une telle config ne lance pas encore de redémarrage.",
+      "Seul un nouveau `gwen dev` relit ce que Node tient d'un paquet lié, un module ES qu'un fichier CommonJS importe ou requiert, et un fichier local `.mjs`, ou `.js` sous `type: module`, qu'importe une config `.ts`.",
+      "Après un redémarrage, `import.meta.url` finit par une requête dans une config `.js` ou `.mjs` et dans les modules ES locaux qu'elle importe.",
+    ];
+    const [enRow, frRow] = configRow();
+    const anchor = "vite-hmr-config-changed";
+    for (const sentence of en) {
+      expect(sectionOf(pageText("docs/api/errors.md"), anchor)).toContain(sentence);
+      expect(enRow).toContain(sentence);
+    }
+    for (const sentence of fr) {
+      expect(sectionOf(pageText("docs/fr/api/errors.md"), anchor)).toContain(sentence);
+      expect(frRow).toContain(sentence);
+    }
+  });
+});
