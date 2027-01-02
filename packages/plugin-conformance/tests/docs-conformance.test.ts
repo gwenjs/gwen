@@ -1258,6 +1258,25 @@ describe("plugin conformance docs", () => {
     }
   });
 
+  it("backdrop docs of a page with no visual", () => {
+    const readme = text("packages/plugin-conformance/README.md");
+    const page = readme.split("\n## Backdrop page\n")[1]?.split("\n## ")[0] ?? "";
+    const english = "a step that uses a missing `visual` gets its error as finding";
+    const rows = [
+      [README, page, english],
+      [EN, section(EN, "backdrop").join("\n"), english],
+      [
+        FR,
+        section(FR, "backdrop").join("\n"),
+        "une étape qui utilise un `visual` absent reçoit son erreur comme constat",
+      ],
+    ] as const;
+    for (const [file, body, sentence] of rows) {
+      expect(body, file).toContain(sentence);
+      expect(body, file).not.toContain("no-visual");
+    }
+  });
+
   it("backdrop only recipe", () => {
     const kinds = [...new Set(Object.keys(STEPS).map((step) => step.split("-")[0]))].map(
       (kind) => `\`${kind}\``,

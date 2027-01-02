@@ -56,12 +56,18 @@ export interface Game {
   readonly draw: () => Promise<void>;
 }
 
-export async function onBackdropPage(body: (game: Game) => Promise<void>): Promise<void> {
+/** `backdropPage` as plain JavaScript can call it: with no `visual` too. */
+interface Loaded {
+  readonly backdropPage?: (backdrop: BackdropEntry, visual?: VisualEntry) => () => void;
+}
+
+export async function onBackdropPage(
+  body: (game: Game) => Promise<void>,
+  { noVisual = false }: { readonly noVisual?: boolean } = {},
+): Promise<void> {
   const file = "../src/backdrop-page.js";
   // `{}` when the page is absent: the test then fails on its assertion.
-  const page: Partial<typeof import("../src/backdrop-page.js")> = await import(
-    /* @vite-ignore */ file
-  ).catch(() => ({}));
+  const page: Loaded = await import(/* @vite-ignore */ file).catch(() => ({}));
   expect(page.backdropPage, "backdropPage is exported").toBeDefined();
   if (!page.backdropPage) return;
 
@@ -104,7 +110,10 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
   const engine = await createEngine({ maxEntities: 64 });
   try {
     await engine.use(RenderHostPlugin());
-    const Main = defineScene("backdrop-main", page.backdropPage(backdrop, visual));
+    const Main = defineScene(
+      "backdrop-main",
+      page.backdropPage(backdrop, noVisual ? undefined : visual),
+    );
     const Other = defineScene("backdrop-other", () => {});
     await startScenes(
       engine,

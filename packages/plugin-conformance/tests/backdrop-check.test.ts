@@ -73,6 +73,20 @@ it("backdrop scenery error text", () => {
   }
 });
 
+// `visual` is required by the type of `backdropPage`: a page with none gets the error of its steps.
+it("backdrop error text asks no visual of the page", () => {
+  const texts =
+    read("errors.table.json").split('"name": "DRAWING",')[1]?.split("\n").slice(1, 3) ?? [];
+  expect(texts).toHaveLength(2);
+  for (const [at, text] of texts.entries()) {
+    const said = text.split(`\`checkBackdrop\` ${at === 0 ? "of" : "de"} \`${ENTRY}\``)[1];
+    // The cause alone: the fix of the row sends the reader to the rules of `#gwen/visual`.
+    const cause = said?.split('", "fix": ')[0];
+    expect(cause).toContain("`backdropPage`");
+    expect(cause).not.toContain("#gwen/visual");
+  }
+});
+
 /** A black screenshot of the viewport: `paint` sets the bytes of its rows. */
 function screenOf(paint: (raw: Buffer) => void): Buffer {
   const raw = Buffer.alloc(1120 * (1 + 800 * 3));

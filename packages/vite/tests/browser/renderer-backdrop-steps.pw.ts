@@ -203,14 +203,13 @@ test("a set of a style that is ignored", async ({ browser }) => {
   ]);
 });
 
-test("a page with no visual", async ({ browser }) => {
+test("a page with no visual gets the error of each step with looks", async ({ browser }) => {
   test.setTimeout(90_000);
-  const errors: string[] = [];
-  const found = await said(browser, { fault: "no-visual", only: ["order", "owner"], errors });
+  const found = await said(browser, { fault: "no-visual", only: ["order", "owner"] });
   expect(found.split("\n")).toEqual(
     ["front", "style"].map(
-      (end) => `case "order": at step "order-${end}", the page has no #gwen/visual`,
+      (end) =>
+        `case "order": at step "order-${end}", the renderer gives an error: Cannot read properties of undefined (reading 'useBox')`,
     ),
   );
-  expect(errors).toEqual([]);
 });

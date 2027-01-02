@@ -77,15 +77,14 @@ test("two viewport faults", async ({ browser }) => {
   expect(await lines(browser, { fault: "views-once", only })).toEqual([at("split-late", 708, 756)]);
 });
 
-test("two viewports with no visual", async ({ browser }) => {
+test("two viewports with no visual get the error of each step", async ({ browser }) => {
   test.setTimeout(90_000);
-  const errors: string[] = [];
-  expect(await lines(browser, { fault: "no-visual", only: ["split"], errors })).toEqual(
+  expect(await lines(browser, { fault: "no-visual", only: ["split"] })).toEqual(
     ["early", "late"].map(
-      (end) => `case "split": at step "split-${end}", the page has no #gwen/visual`,
+      (end) =>
+        `case "split": at step "split-${end}", the renderer gives an error: Cannot read properties of undefined (reading 'useBox')`,
     ),
   );
-  expect(errors).toEqual([]);
 });
 
 // No page is opened: the compiler reads the built types, as the test of a renderer does.
