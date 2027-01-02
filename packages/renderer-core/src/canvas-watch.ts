@@ -31,10 +31,7 @@ let askAt = 0;
 const MOST_REFUSALS = 8;
 
 /** None after the first refusal, then 1 s, twice as long each time. */
-const waitAfter = (count: number): number => {
-  if (count >= MOST_REFUSALS) return Number.POSITIVE_INFINITY;
-  return count < 2 ? 0 : 1000 * 2 ** (count - 2);
-};
+const waitAfter = (count: number): number => (count < 2 ? 0 : 1000 * 2 ** (count - 2));
 
 /** In a signal, the witness stays until every watch is told. */
 function giveBack(): void {
@@ -45,11 +42,11 @@ function giveBack(): void {
   refusals = 0;
 }
 
-/** `witness` is back: the canvases are empty and the browser can draw again. */
-function returned(witness: Witness): void {
+/** `witness` is the good one from now on: the others go, and each watch makes its canvases again. */
+function tell(witness: Witness): void {
   for (const other of witnesses) if (other !== witness) other.drop();
   witnesses = [witness];
-  witness.lost = remade = false;
+  witness.lost = false;
   refusals = 0;
   telling = true;
   try {
@@ -71,6 +68,12 @@ function returned(witness: Witness): void {
     telling = false;
     giveBack();
   }
+}
+
+/** The browser gives `witness` back: it can draw again, and one more may be made after a drop. */
+function returned(witness: Witness): void {
+  remade = false;
+  tell(witness);
 }
 
 /** A browser that says when a 2D context is lost: drawn on, or it is not told. */
@@ -141,13 +144,13 @@ function ask(): void {
   // The canvases kept until now were not watched. Not told in this call: a painter asks while it draws.
   queueMicrotask(() => {
     // Not if the last watch has stopped since, even when another one has come.
-    if (made && witnesses.includes(made)) returned(made);
+    if (made && witnesses.includes(made)) tell(made);
   });
 }
 
 /** Asks again for a refused witness, when it is time. Call it for each picture of a kept canvas. */
 export function askWitness(): void {
-  if (refusals === 0 || performance.now() < askAt) return;
+  if (refusals === 0 || refusals >= MOST_REFUSALS || performance.now() < askAt) return;
   ask();
 }
 
