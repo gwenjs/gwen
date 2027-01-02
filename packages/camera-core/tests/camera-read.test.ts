@@ -12,6 +12,7 @@ import {
   type RealEngineHandle,
 } from "@gwenjs/core/testing";
 import {
+  type CameraState,
   RenderHostPlugin,
   ScreenPlugin,
   screenToRay,
@@ -462,14 +463,55 @@ describe("a read of the camera", () => {
     await engine.use(ScreenPlugin({ sizeProvider: StaticSizeProvider(SIZE) }));
     await engine.use(CameraSystem());
     await engine.startExternal();
-    addCamera(engine, { x: 100, noPlace: 0 });
+    const first = addCamera(engine, { x: 100, noPlace: 0 });
     await engine.advance(1 / 60);
     await engine.unuse(CameraSystem().name);
-    addCamera(engine, { priority: 5, x: 300, noPlace: 0 });
+    const second = addCamera(engine, { priority: 5, x: 300, noPlace: 0 });
     // Removed: no read asks.
     expect(readIn(engine)).toBe(100);
     await engine.use(CameraSystem());
     expect(readIn(engine)).toBe(300);
+    // What a removed system left in the store is no camera of another provider.
+    const reinstall = async (): Promise<void> => {
+      await engine.advance(1 / 60);
+      await engine.unuse(CameraSystem().name);
+      await engine.use(CameraSystem());
+    };
+    await reinstall();
+    engine.destroyEntity(second);
+    expect(readIn(engine)).toBe(100);
+    await reinstall();
+    engine.destroyEntity(first);
+    expect(readIn(engine)).toBe("none");
+  });
+
+  it("a map a game keeps", async () => {
+    const engine = await openGame(60);
+    const store = engine.inject("cameraManager");
+    addCamera(engine, { x: 100, noPlace: 0 });
+    let kept: ReadonlyMap<string, CameraState> | undefined;
+    let turns = 0;
+    await inUpdate(engine, () => {
+      if (kept !== undefined) return;
+      kept = store.getAll();
+      for (const viewportId of kept.keys()) {
+        store.get(viewportId); // a read in the loop asks again: the loop still ends
+        turns += 1;
+        if (turns > 9) break;
+      }
+    });
+    await engine.advance(1 / 60);
+    expect(turns).toBe(1);
+    addCamera(engine, { priority: 5, x: 300, noPlace: 0 });
+    await show(engine, 3);
+    const x = (state: CameraState | undefined) => state?.worldTransform.position.x;
+    expect(x(kept?.get("main"))).toBe(300);
+    expect([...(kept?.values() ?? [])].map(x)).toEqual([300]);
+    expect([...(kept ?? [])].map(([id, state]) => [id, x(state)])).toEqual([["main", 300]]);
+    expect([...(kept?.entries() ?? [])].map(([id]) => id)).toEqual(["main"]);
+    expect([...(kept?.keys() ?? [])]).toEqual(["main"]);
+    expect([kept?.has("main"), kept?.size]).toEqual([true, 1]);
+    kept?.forEach((state, id, map) => expect([x(state), id, map]).toEqual([300, "main", kept]));
   });
 });
 
