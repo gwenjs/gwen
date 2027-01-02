@@ -5,7 +5,13 @@ import { createEngine } from "@gwenjs/core/node";
 import { startScenes } from "@gwenjs/core/testing";
 import { getCurrentScope } from "@gwenjs/kit";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
-import type { BackdropEntry, SceneryLook, TilesLook, VisualEntry } from "@gwenjs/schema";
+import type {
+  BackdropEntry,
+  SceneryLook,
+  TilesLook,
+  ViewportRegion,
+  VisualEntry,
+} from "@gwenjs/schema";
 import { defineScene } from "#gwen/scene";
 
 /** What the page answers to a step. */
@@ -23,7 +29,15 @@ export interface Game {
   readonly asked: readonly TilesLook[];
   /** The looks of the sceneries that are still there. */
   readonly sceneries: () => readonly SceneryLook[];
-  readonly camera: () => unknown;
+  readonly camera: (id?: string) => unknown;
+  /** The viewports of the game, and their regions. */
+  readonly views: () => readonly (readonly [string, ViewportRegion])[];
+  /** Gives the viewport "main" another region. */
+  readonly resize: (region: ViewportRegion) => void;
+  /** Gives the viewport "main" another name. */
+  readonly rename: (id: string) => void;
+  /** Runs `seen` at each `useBox`. */
+  readonly onBox: (seen: () => void) => void;
   /** Another writer moves the camera of "main". */
   readonly move: () => void;
   /** One step of the game. No display frame is drawn. */
@@ -65,8 +79,12 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
     },
   };
   // No test here reads the looks.
+  let boxed: (() => void) | undefined;
   const visual: VisualEntry = {
-    useBox: () => ({ set: () => {} }),
+    useBox: () => {
+      boxed?.();
+      return { set: () => {} };
+    },
     useImage: () => ({ set: () => {} }),
     preloadImage: () => Promise.resolve(),
   };
@@ -87,13 +105,25 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
     expect(show, "the page takes steps").toBeDefined();
     if (!show) return;
     const cameras = engine.inject("cameraManager");
+    const viewports = engine.inject("viewportManager");
     await body({
       show,
+      views: () => [...viewports.getAll()].map(([id, { region }]) => [id, region] as const),
+      resize: (region) => viewports.set("main", region),
+      onBox: (seen) => {
+        boxed = seen;
+      },
       live: () => [...live].map(({ look }) => look),
       asked,
       sceneries: () => [...pictures].map(({ look }) => look),
-      camera: () => {
-        const state = cameras.get("main");
+      rename: (id) => {
+        const region = viewports.get("main")?.region;
+        if (!region) return;
+        viewports.remove("main");
+        viewports.set(id, region);
+      },
+      camera: (id = "main") => {
+        const state = cameras.get(id);
         if (state?.projection.type !== "orthographic") return state;
         const { position, rotation } = state.worldTransform;
         const { zoom } = state.projection;

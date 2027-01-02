@@ -322,3 +322,48 @@ it("backdrop page refuses a phase it does not have", () =>
     expect(await shown(game, "map-1")).toBe(true);
     expect(await shown(game, "map-1", 1)).toBe(false);
   }));
+
+it("split puts viewports back", () =>
+  onBackdropPage(async (game) => {
+    // Not the full screen: a page that gives it back is seen.
+    game.resize({ x: 0, y: 0, width: 1, height: 0.75 });
+    const before = game.views();
+    const halves = [0, 0.5].map((x) => ({ x, y: 0, width: 0.5, height: 1 }));
+    const regions = () => game.views().map(([, region]) => region);
+    expect(await shown(game, "split-early")).toBe(true);
+    expect(regions()).toEqual(halves);
+    expect(await shown(game, "map-1")).toBe(true);
+    expect(game.views()).toEqual(before);
+    // The late one splits once its backdrop was on the screen, also when asked twice.
+    expect(await shown(game, "split-late")).toBe(true);
+    expect(game.views()).toEqual(before);
+    for (const time of ["first", "second"]) {
+      expect(await shown(game, "split-late", 1), time).toBe(true);
+      expect(regions(), time).toEqual(halves);
+    }
+    expect(await shown(game, "map-1")).toBe(true);
+    expect(game.views()).toEqual(before);
+    // A step that fails once the viewports are halved.
+    let seen: unknown;
+    game.onBox(() => {
+      seen = regions();
+      throw new Error("no box");
+    });
+    await expect(game.show("split-early")).rejects.toThrow("no box");
+    expect(seen).toEqual(halves);
+    game.onBox(() => {});
+    expect(await shown(game, "map-1")).toBe(true);
+    expect(game.views()).toEqual(before);
+    // A game whose first viewport is not "main": it is halved, and has the camera of the step.
+    game.rename("game");
+    const renamed = game.views();
+    expect(await shown(game, "split-early")).toBe(true);
+    expect(game.views().map(([id]) => id)).toEqual(["game", "backdrop-split"]);
+    expect([game.camera("game"), game.camera("backdrop-split")]).toMatchObject([
+      { x: 0, y: 0 },
+      { x: 0, y: -200 },
+    ]);
+    // The scene leaves while they are halved.
+    await game.leave();
+    expect(game.views()).toEqual(renamed);
+  }));

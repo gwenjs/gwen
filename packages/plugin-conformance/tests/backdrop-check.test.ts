@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 import { deflateSync } from "node:zlib";
 import { expect, expectTypeOf, it, vi } from "vitest";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
-import type { CheckBackdropOptions } from "../src/backdrop.js";
+import type { BackdropTarget, CheckBackdropOptions } from "../src/backdrop.js";
 import { PLAYS, SHEET, STEPS, type Spot } from "../src/backdrop/steps.js";
 import { readPng, rgbAt } from "../src/drawing/png.js";
 import {
@@ -323,4 +323,63 @@ it("backdrop check unread page", async () => {
   // A target that answers no state.
   const silent = { evaluate: async () => undefined, screenshot: async () => noPng };
   expect(await entry.checkBackdrop(silent, { density: 1 })).toEqual(one("no state"));
+});
+
+it("backdrop check lets the held picture go", async () => {
+  const { checkBackdrop } = await import("../src/backdrop.js");
+  /** What happens to the target, in order. The page asks for the picture twice. */
+  async function played(only: string, shot: (step: string) => Buffer) {
+    const log: string[] = [];
+    let answer: Parameters<BackdropTarget["route"]>[1] | undefined;
+    let shown = "";
+    const target = {
+      route: async (url: string, caught: NonNullable<typeof answer>) => {
+        log.push(`route ${url}`);
+        answer = caught;
+      },
+      unroute: async (url: string, caught: unknown) => {
+        log.push(`unroute ${url} ${caught === answer}`);
+      },
+      evaluate: async (script: string) => {
+        shown = /show\("([^"]+", \d)\)/.exec(script)?.[1]?.replace('",', "") ?? "";
+        const fulfill = async ({ contentType }: { readonly contentType: string }) => {
+          log.push(`served ${contentType}`);
+        };
+        for (let time = 0; shown === "early-set 0" && time < 2; time++) void answer?.({ fulfill });
+        return "shown 800x1120 1";
+      },
+      screenshot: async () => {
+        log.push(`shot ${shown}`);
+        return shot(shown);
+      },
+    };
+    const options: CheckBackdropOptions = { density: 1, only: JSON.parse(only) };
+    const found = await checkBackdrop(target, options).then(
+      (findings) => findings.map(({ message }) => message),
+      (error: unknown) => String(error),
+    );
+    return { log, found };
+  }
+  const routed = "route **/backdrop-late.png";
+  const served = "served image/png";
+  const unrouting = "unroute **/backdrop-late.png true";
+
+  const right = await played('["early"]', (step) =>
+    step === "early-set 0" ? screen(false) : screenWith([[0, 116, 1]]),
+  );
+  expect(right.found).toEqual([]);
+  // Held at the first screenshot, then each of the two requests is answered, and the route goes.
+  expect(right.log.slice(0, 2)).toEqual([routed, "shot early-set 0"]);
+  expect(right.log.filter((line) => line === served)).toHaveLength(2);
+  expect(right.log.at(-1)).toBe(unrouting);
+
+  const thrown = await played('["early"]', () => {
+    throw new Error("the page is closed");
+  });
+  expect(thrown.found).toBe("Error: the page is closed");
+  expect(thrown.log).toEqual([routed, "shot early-set 0", served, served, unrouting]);
+
+  // No route for a check that does not play `early-set`.
+  const other = await played('["order"]', () => screen(false));
+  expect(other.log.filter((line) => line.includes("route"))).toEqual([]);
 });

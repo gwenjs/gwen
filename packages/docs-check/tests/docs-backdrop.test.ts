@@ -74,6 +74,17 @@ describe("docs #gwen/backdrop", () => {
     expect(commentOver("export interface BackdropHandle")).toContain(EARLY_SET[0]);
   });
 
+  it("the rule of two viewports is written", () => {
+    expect(
+      unwritten([
+        [
+          "A backdrop shows in the same viewports as a look of `#gwen/visual`, each with its own camera, and is cut at the sides of each one.",
+          "Un décor se montre dans les mêmes viewports qu'un look de `#gwen/visual`, chacun avec sa caméra, et il est coupé aux bords de chacun.",
+        ],
+      ]),
+    ).toEqual([]);
+  });
+
   it("the pages give the rules and the wrong maps", () => {
     expect(
       unwritten([
