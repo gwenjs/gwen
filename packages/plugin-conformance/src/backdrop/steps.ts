@@ -136,7 +136,8 @@ const WRONG_STEPS = {
     [
       none({ mapWidthTiles: 0 }),
       none({ mapWidthTiles: -4 }),
-      none({ mapWidthTiles: 3.5 }),
+      // A fraction: a height below 1 gives no row, with no check of it too.
+      none({ mapHeightTiles: 1.5 }),
       none({ tileSizePx: 0 }),
       none({ tileSizePx: -16 }),
       none({ tileSizePx: 15.5 }),
