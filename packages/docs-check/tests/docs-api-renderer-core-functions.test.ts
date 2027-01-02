@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { extractFences, type Fence } from "../src/fences.js";
 import { collectGuarded, guardedPagesOnDisk } from "../src/guarded-pages.js";
@@ -7,7 +8,7 @@ import { checkFences } from "../src/snippets.js";
 const EN_FILE = "docs/api/renderer-core.md";
 const FR_FILE = "docs/fr/api/renderer-core.md";
 const FILES = [EN_FILE, FR_FILE];
-const FENCES_PER_PAGE = 43;
+const FENCES_PER_PAGE = 44;
 const PAGES = guardedPagesOnDisk().filter((page) => FILES.includes(page.file));
 /** The direction of the world y in each projection, as each page says it. */
 const Y_DIRECTION: Record<string, string> = {
@@ -37,6 +38,45 @@ const WORLD_LIMITS: Record<string, string[]> = {
       "quittée.",
   ],
 };
+
+/** What a game developer reads of `checkLook`: each page and the words it holds. */
+const LOOK_RULE: Record<string, string[]> = {
+  [EN_FILE]: [
+    "### `checkLook(composable, look)`",
+    "In development, a wrong number in a look throws `RENDERER:LOOK_INVALID`, with the " +
+      "function, the field and the value.",
+    "`w` or `h` of 0 is taken with no message",
+    "LOOK_INVALID: 'RENDERER:LOOK_INVALID',",
+  ],
+  [FR_FILE]: [
+    "## `checkLook(composable, look)`",
+    "En développement, un mauvais nombre dans un look lève `RENDERER:LOOK_INVALID`, avec la " +
+      "fonction, le champ et la valeur.",
+    "`w` ou `h` à 0 est accepté sans message",
+    "LOOK_INVALID: 'RENDERER:LOOK_INVALID',",
+  ],
+  "docs/api/visual.md": [
+    "refuses `NaN`, `Infinity` and `-Infinity` in any number of a look, a side of `frame` or " +
+      "of `repeat` that is 0 or negative, and a negative `w` or `h` of a picture: use `flipX` " +
+      "or `flipY`.",
+    "`w` or `h` of 0 is taken, with no message: a look can shrink until it is gone.",
+    "`checkLook` throws `RENDERER:LOOK_INVALID` on a wrong number of a look in development",
+  ],
+  "docs/fr/api/visual.md": [
+    "refuse `NaN`, `Infinity` et `-Infinity` dans tout nombre d'un look, un côté de `frame` ou " +
+      "de `repeat` nul ou négatif, et un `w` ou un `h` négatif d'une image : utilisez `flipX` " +
+      "ou `flipY`.",
+    "Un `w` ou un `h` de 0 est accepté, sans message : un look peut rétrécir jusqu'à disparaître.",
+    "`checkLook` lève `RENDERER:LOOK_INVALID` sur un mauvais nombre d'un look en développement",
+  ],
+  "packages/renderer-core/README.md": ["| `checkLook` |"],
+};
+
+/** The text of `file` of the repository, every run of spaces as one space. */
+function flat(file: string): string {
+  const url = new URL(`../../../${file}`, import.meta.url);
+  return readFileSync(url, "utf8").replace(/\s+/g, " ");
+}
 
 function page(file: string): GuidePage {
   const found = PAGES.find((entry) => entry.file === file);
@@ -126,7 +166,7 @@ describe("guarded renderer-core pages", () => {
     expect(collectGuarded(PAGES).problems).toEqual([]);
   });
 
-  it("the renderer-core pages hold 43 check fences with equal EN and FR sequences", () => {
+  it("the renderer-core pages hold 44 check fences with equal EN and FR sequences", () => {
     const tags = (file: string): (Fence["tag"] | undefined)[] =>
       fencesOf(PAGES, file).map((fence) => fence.tag);
     for (const file of FILES) {
@@ -143,11 +183,19 @@ describe("guarded renderer-core pages", () => {
     expect(collectGuarded(PAGES).problems).toEqual([]);
   });
 
-  it("the 43 guarded renderer-core fences compile", () => {
+  it("the 44 guarded renderer-core fences compile", () => {
     for (const file of FILES) {
       expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
       expect(failuresOf(PAGES, file)).toEqual([]);
     }
+  });
+
+  it("checkLook and its rule are on the pages", () => {
+    const absent = Object.entries(LOOK_RULE).flatMap(([file, words]) => {
+      const text = flat(file);
+      return words.filter((wanted) => !text.includes(wanted)).map((wanted) => ({ file, wanted }));
+    });
+    expect(absent).toEqual([]);
   });
 
   it("the pages document screenToRay", () => {
