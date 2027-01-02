@@ -484,10 +484,15 @@ describe("a read of the camera", () => {
     engine.destroyEntity(top); // before the first pass of the system of the overlay
     expect(readIn(engine)).toBe(500);
     await engine.advance(1 / 60);
+    // Its pass done, it answers: what it drew is not the camera of another provider.
+    const over = addCamera(engine, { x: 800, priority: 8, noPlace: 0 });
+    await engine.advance(1 / 60);
+    engine.destroyEntity(over);
+    expect(readIn(engine)).toBe(500);
     await nav.back();
     addCamera(engine, { x: 700, priority: 7, noPlace: 0 });
     await engine.advance(1 / 60);
-    expect(seen).toEqual([300, 900, 500, 700]);
+    expect(seen).toEqual([300, 900, 500, 800, 700]);
   });
 
   it("a map a game keeps", async () => {
