@@ -4,7 +4,7 @@ import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
-import { onBackdropPage, shown, type Game } from "./backdrop-harness.js";
+import { onBackdropPage, shown, type Answer, type Game } from "./backdrop-harness.js";
 import {
   editManifest,
   fixtureOpener,
@@ -237,7 +237,7 @@ it("backdrop page waits two steps", () =>
   onBackdropPage(async (game) => {
     // Asked again, the same step waits again.
     for (const step of ["map-2", "map-2"]) {
-      let answer: boolean | undefined;
+      let answer: Answer | undefined;
       const asked = game.show(step).then((known) => (answer = known));
       await game.draw();
       expect(answer).toBeUndefined();

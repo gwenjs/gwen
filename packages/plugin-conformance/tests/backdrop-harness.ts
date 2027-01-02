@@ -5,15 +5,18 @@ import { createEngine } from "@gwenjs/core/node";
 import { startScenes } from "@gwenjs/core/testing";
 import { getCurrentScope } from "@gwenjs/kit";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
-import type { BackdropEntry, SceneryLook, TilesLook } from "@gwenjs/schema";
+import type { BackdropEntry, SceneryLook, TilesLook, VisualEntry } from "@gwenjs/schema";
 import { defineScene } from "#gwen/scene";
 
+/** What the page answers to a step. */
+export type Answer = boolean | "no-visual";
+
 declare global {
-  var __gwenBackdrop: ((step: string, phase?: number) => Promise<boolean>) | undefined;
+  var __gwenBackdrop: ((step: string, phase?: number) => Promise<Answer>) | undefined;
 }
 
 export interface Game {
-  readonly show: (step: string, phase?: number) => Promise<boolean>;
+  readonly show: (step: string, phase?: number) => Promise<Answer>;
   /** The looks of the backdrops that are still there. */
   readonly live: () => readonly TilesLook[];
   /** Every look asked, also of a backdrop that left. */
@@ -61,10 +64,16 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
       return { set: () => {} };
     },
   };
+  // No test here reads the looks.
+  const visual: VisualEntry = {
+    useBox: () => ({ set: () => {} }),
+    useImage: () => ({ set: () => {} }),
+    preloadImage: () => Promise.resolve(),
+  };
   const engine = await createEngine({ maxEntities: 64 });
   try {
     await engine.use(RenderHostPlugin());
-    const Main = defineScene("backdrop-main", page.backdropPage(backdrop));
+    const Main = defineScene("backdrop-main", page.backdropPage(backdrop, visual));
     const Other = defineScene("backdrop-other", () => {});
     await startScenes(
       engine,
@@ -120,7 +129,7 @@ export async function onBackdropPage(body: (game: Game) => Promise<void>): Promi
 }
 
 /** Shows `step` to its end: two steps of the game, then a drawn frame. */
-export async function shown(game: Game, step: string, phase?: number): Promise<boolean> {
+export async function shown(game: Game, step: string, phase?: number): Promise<Answer> {
   const answer = game.show(step, phase);
   await game.step();
   await game.step();

@@ -1,29 +1,60 @@
 /**
- * A small renderer of `#gwen/backdrop` on a canvas: the maps of tiles and the scenery. It computes
- * its own places. `?fault=` plants one fault in it.
+ * A small renderer of `#gwen/backdrop` on a canvas: the maps of tiles and the scenery, and the looks
+ * of `#gwen/visual` that the suite puts with them. It computes its own places. `?fault=` plants one
+ * fault in it.
  */
 import { isEntityDormant, useEngine } from "@gwenjs/core";
 import { useEntityId, useTransform } from "@gwenjs/core/actor";
 import { getCurrentScope } from "@gwenjs/kit";
 import { readCameraPose, useOwnerVisibility } from "@gwenjs/renderer-core";
-import type { BackdropEntry, SceneryLook, TilesLook } from "@gwenjs/schema";
+import type {
+  BackdropEntry,
+  BackdropStyle,
+  BoxLook,
+  ImageLook,
+  SceneryLook,
+  TilesLook,
+  VisualEntry,
+} from "@gwenjs/schema";
 
 const fault = new URLSearchParams(location.search).get("fault");
 
 const screen = document.body.appendChild(document.createElement("canvas"));
 screen.style.cssText = "position:fixed;left:0;top:0";
 document.body.style.cssText = "margin:0;background:#000";
-interface Layer {
+interface Backdrop {
   readonly look: TilesLook | SceneryLook;
   readonly image: HTMLImageElement;
-  readonly since: number;
   /** "follow": the transform of the actor that made it. */
   readonly pose: ReturnType<typeof useTransform> | undefined;
+}
+
+/** A backdrop or a look, on the canvas. */
+interface Layer {
+  /** 0 behind the looks, 1 a look, 2 in front of them. */
+  readonly side: 0 | 1 | 2;
+  readonly style: { -readonly [K in keyof BackdropStyle]: BackdropStyle[K] };
+  readonly paint: (context: CanvasRenderingContext2D) => void;
   /** Whether the life of its owner takes it off the screen. */
   readonly hidden: () => boolean;
 }
 
 const layers = new Set<Layer>();
+
+/** In the world: left, top, width, height. */
+type Box = readonly [number, number, number, number];
+
+/** Where each backdrop is, by what paints it. */
+const boxes = new Map<Layer["paint"], () => Box>();
+
+const overlap = ([x, y, w, h]: Box, [atX, atY, across, down]: Box): boolean =>
+  x < atX + across && atX < x + w && y < atY + down && atY < y + h;
+
+/** Whether `over`, drawn after `under`, is a backdrop that covers a part of it. */
+function covers(over: Layer, under: Layer): boolean {
+  const [top, bottom] = [boxes.get(over.paint), boxes.get(under.paint)];
+  return top !== undefined && bottom !== undefined && overlap(top(), bottom());
+}
 let engine: ReturnType<typeof useEngine> | undefined;
 
 /** "unrounded": a line is left between two pixels. */
@@ -112,7 +143,7 @@ function paintScenery(
 /** What a camera that turns sees, drawn straight. */
 const straight = document.createElement("canvas");
 
-function draw(context: CanvasRenderingContext2D, { look, image, pose }: Layer): void {
+function draw(context: CanvasRenderingContext2D, { look, image, pose }: Backdrop): void {
   const camera = engine?.tryInject("cameraManager")?.get("main");
   if (!engine || !camera) return;
   const [worldX, worldY, , , , turn, zoom] = readCameraPose(engine, camera);
@@ -178,19 +209,29 @@ function frame(): void {
   if (context) {
     context.fillStyle = "#000";
     context.fillRect(0, 0, width, height);
-    for (const layer of layers) {
-      // "late": a picture that takes its time. "never": it does not come.
-      const wait = fault === "late" ? 700 : 0;
-      const there = layer.image.complete && layer.image.naturalWidth > 0;
-      if (
-        there &&
-        !layer.hidden() &&
-        fault !== "never" &&
-        performance.now() - layer.since >= wait
-      ) {
-        draw(context, layer);
-      }
+    const made = [...layers].filter(
+      ({ style, hidden }) => !hidden() && (style.visible !== false || fault === "no-visible"),
+    );
+    // "first-on-top": of two with one order in front of the looks, the one made first is in front.
+    const front = made.filter(({ side }) => side === 2);
+    const shown =
+      fault === "first-on-top"
+        ? [...made.filter(({ side }) => side !== 2), ...front.reverse()]
+        : made;
+    // "by-order": the looks are sorted with the backdrops. "no-order": `order` is not read.
+    const side = (layer: Layer): number => (fault === "by-order" ? 0 : layer.side);
+    const order = ({ style }: Layer): number => (fault === "no-order" ? 0 : (style.order ?? 0));
+    shown.sort((one, other) => side(one) - side(other) || order(one) - order(other));
+    // "no-loser": of two backdrops that overlap, the lower one is not drawn.
+    const drawn =
+      fault === "no-loser"
+        ? shown.filter((layer, at) => !shown.slice(at + 1).some((over) => covers(over, layer)))
+        : shown;
+    for (const { style, paint } of drawn) {
+      context.globalAlpha = fault === "no-opacity" ? 1 : (style.opacity ?? 1);
+      paint(context);
     }
+    context.globalAlpha = 1;
   }
   requestAnimationFrame(frame);
 }
@@ -199,12 +240,15 @@ requestAnimationFrame(frame);
 /** "kept-actor": the backdrops of the actors that left, on the screen until the next one is made. */
 const stale = new Set<Layer>();
 
-function add(look: TilesLook | SceneryLook, caller: "useTiles" | "useScenery") {
+function add(
+  side: Layer["side"],
+  style: Layer["style"],
+  paint: Layer["paint"],
+  caller: "useTiles" | "useScenery" | "useBox" | "useImage",
+) {
   for (const old of stale) layers.delete(old);
   stale.clear();
   engine = useEngine();
-  const image = new Image();
-  image.src = look.image.url ?? "";
   const scope = getCurrentScope();
   const actor = scope?.meta.type === "actor";
   const id = actor ? useEntityId() : undefined;
@@ -218,8 +262,7 @@ function add(look: TilesLook | SceneryLook, caller: "useTiles" | "useScenery") {
     // "awake-sleeper" and "shown-pooled": it stays on the screen.
     return lost || (!visible && fault !== (pooled ? "shown-pooled" : "awake-sleeper"));
   };
-  const pose = fault === "follow" && actor ? useTransform() : undefined;
-  const layer: Layer = { look, image, since: performance.now(), pose, hidden };
+  const layer: Layer = { side, style, paint, hidden };
   layers.add(layer);
   // "kept-scene": it stays when its scene leaves.
   if (actor || fault !== "kept-scene") {
@@ -230,9 +273,99 @@ function add(look: TilesLook | SceneryLook, caller: "useTiles" | "useScenery") {
       else layers.delete(layer);
     });
   }
+}
+
+const load = (url: string | undefined): HTMLImageElement => {
+  const image = new Image();
+  image.src = url ?? "";
+  return image;
+};
+
+const there = (image: HTMLImageElement): boolean => image.complete && image.naturalWidth > 0;
+
+function backdrop(look: TilesLook | SceneryLook, caller: "useTiles" | "useScenery") {
+  const image = load(look.image.url);
+  const since = performance.now();
+  const actor = getCurrentScope()?.meta.type === "actor";
+  const pose = fault === "follow" && actor ? useTransform() : undefined;
+  const { front, order, opacity, visible } = look;
+  const style: Layer["style"] = { order, opacity, visible };
+  // "front-ignored": every backdrop is behind the looks.
+  const side = front && fault !== "front-ignored" ? 2 : 0;
+  const paint = (context: CanvasRenderingContext2D): void => {
+    // "late": a picture that takes its time. "never": it does not come.
+    const wait = fault === "late" ? 700 : 0;
+    if (there(image) && fault !== "never" && performance.now() - since >= wait) {
+      draw(context, { look, image, pose });
+    }
+  };
+  boxes.set(paint, () => {
+    const [x, y] = look.at ?? [0, 0];
+    if (!("grid" in look)) return [x, y, image.naturalWidth, image.naturalHeight];
+    const { mapWidthTiles, mapHeightTiles, tileSizePx = 16 } = look.grid;
+    return [x, y, mapWidthTiles * tileSizePx, mapHeightTiles * tileSizePx];
+  });
+  add(side, style, paint, caller);
+  return {
+    // "no-set-order", "no-set-opacity" and "no-set-visible": `set` does not hear one of them.
+    set: (change: Layer["style"]): void => {
+      if (change.order !== undefined && fault !== "no-set-order") style.order = change.order;
+      if (change.opacity !== undefined && fault !== "no-set-opacity") {
+        style.opacity = change.opacity;
+      }
+      if (change.visible !== undefined && fault !== "no-set-visible") {
+        style.visible = change.visible;
+      }
+    },
+  };
+}
+
+export const useTiles: BackdropEntry["useTiles"] = (look) => backdrop(look, "useTiles");
+
+export const useScenery: BackdropEntry["useScenery"] = (look) => backdrop(look, "useScenery");
+
+/** A look of the suite: its top left corner from its anchor, on an actor at (0, 0). */
+function look(
+  { w = 0, h = 0, anchor: [x, y] = [0.5, 0.5] }: BoxLook | ImageLook,
+  paint: (context: CanvasRenderingContext2D, box: [number, number, number, number]) => void,
+  caller: "useBox" | "useImage",
+) {
+  const placed = (context: CanvasRenderingContext2D): void => {
+    const camera = engine?.tryInject("cameraManager")?.get("main");
+    if (!engine || !camera) return;
+    const [cameraX, cameraY, , , , , zoom] = readCameraPose(engine, camera);
+    const scale = zoom * devicePixelRatio;
+    paint(context, [
+      screen.width / 2 + (-x * w - cameraX) * scale,
+      screen.height / 2 + (-y * h - cameraY) * scale,
+      w * scale,
+      h * scale,
+    ]);
+  };
+  add(1, {}, placed, caller);
   return { set: () => {} };
 }
 
-export const useTiles: BackdropEntry["useTiles"] = (look) => add(look, "useTiles");
+const useBox: VisualEntry["useBox"] = (box) =>
+  look(
+    box,
+    (context, place) => {
+      context.fillStyle = box.color;
+      context.fillRect(...place);
+    },
+    "useBox",
+  );
 
-export const useScenery: BackdropEntry["useScenery"] = (look) => add(look, "useScenery");
+const useImage: VisualEntry["useImage"] = (picture) => {
+  const image = load(picture.image.url);
+  const paint = (context: CanvasRenderingContext2D, place: [number, number, number, number]) => {
+    if (there(image)) context.drawImage(image, ...place);
+  };
+  return look(picture, paint, "useImage");
+};
+
+/** "no-visual": the page is given no `#gwen/visual`. */
+export const visual: VisualEntry | undefined =
+  fault === "no-visual"
+    ? undefined
+    : { useBox, useImage, preloadImage: (image) => load(image.url).decode() };
