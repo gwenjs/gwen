@@ -295,3 +295,21 @@ it("backdrop page leaves its scene", () =>
     expect(answers.at(-1)).toEqual(["map-1.5", false]);
     expect(game.live()).toEqual([]);
   }));
+
+it("backdrop page refuses a phase it does not have", () =>
+  onBackdropPage(async (game) => {
+    const there = () => [game.live().length, game.sceneries().length];
+    expect(await shown(game, "owner-left")).toBe(true);
+    // The map and the scenery of the owner, and the map of the page.
+    expect(there()).toEqual([2, 1]);
+    // Another step than the one on the screen: its owner is left as it is.
+    expect(await shown(game, "owner-asleep", 1)).toBe(false);
+    expect(there()).toEqual([2, 1]);
+    expect(await shown(game, "owner-left", 2)).toBe(false);
+    expect(there()).toEqual([2, 1]);
+    expect(await shown(game, "owner-left", 1)).toBe(true);
+    expect(there()).toEqual([1, 0]);
+    // A step that has no phase.
+    expect(await shown(game, "map-1")).toBe(true);
+    expect(await shown(game, "map-1", 1)).toBe(false);
+  }));
