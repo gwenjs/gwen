@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { Plugin, ViteDevServer } from "vite";
 import type { GwenTransformPipelineApi } from "../pipeline/transform-pipeline.js";
 import { appliedLineOf, notAppliedLineOf } from "../hmr/applied.js";
+import { withoutDropped } from "../hmr/dropped-file.js";
 import { followEarlySaves, noteRead } from "../hmr/early-save.js";
 import { bindPlaces } from "../hmr/places.js";
 import { dropRepeatedSaves } from "../hmr/repeated-save.js";
@@ -156,11 +157,13 @@ export function gwenHmrPlugin(
     // changes the modules of the save.
     hotUpdate: {
       order: "pre",
-      handler({ modules, timestamp }) {
-        if (!watchSaves) return;
-        const urls = modules.map((module) => module.url);
-        const data = { timestamp, urls };
-        this.environment.hot.send({ type: "custom", event: "gwen:saved", data });
+      handler({ modules, timestamp, type }) {
+        if (watchSaves) {
+          const urls = modules.map((module) => module.url);
+          const data = { timestamp, urls };
+          this.environment.hot.send({ type: "custom", event: "gwen:saved", data });
+        }
+        return this.environment.name === "client" ? withoutDropped(type, modules) : undefined;
       },
     },
     async configureServer(server) {
