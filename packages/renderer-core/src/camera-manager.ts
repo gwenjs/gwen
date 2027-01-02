@@ -22,6 +22,8 @@ export class CameraManagerImpl implements CameraManager {
   ask: ((inStep: boolean) => ReadonlyMap<string, CameraState> | undefined) | undefined;
   /** True from the start of a step to the camera pass: `get` and `getAll` ask first. */
   inStep = false;
+  /** What `getAll` gives in a step, set by `CameraSystem`: one map, that a game may keep. */
+  live: ReadonlyMap<string, CameraState> | undefined;
 
   /** The cameras, with those that no pass gave yet. */
   give(): ReadonlyMap<string, CameraState> {
@@ -39,7 +41,7 @@ export class CameraManagerImpl implements CameraManager {
   }
 
   getAll(): ReadonlyMap<string, CameraState> {
-    return this.inStep ? this.give() : this._states;
+    return (this.inStep && this.live) || this._states;
   }
 
   clearFrame(): void {

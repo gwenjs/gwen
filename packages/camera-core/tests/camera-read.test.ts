@@ -503,8 +503,9 @@ describe("a read of the camera", () => {
     await engine.advance(1 / 60);
     expect(turns).toBe(1);
     addCamera(engine, { priority: 5, x: 300, noPlace: 0 });
-    await show(engine, 3);
     const x = (state: CameraState | undefined) => state?.worldTransform.position.x;
+    expect(x(kept?.get("main"))).toBe(100); // between two frames: the store, as `getAll()` gives it
+    await show(engine, 3);
     expect(x(kept?.get("main"))).toBe(300);
     expect([...(kept?.values() ?? [])].map(x)).toEqual([300]);
     expect([...(kept ?? [])].map(([id, state]) => [id, x(state)])).toEqual([["main", 300]]);
