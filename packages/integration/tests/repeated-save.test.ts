@@ -3,6 +3,7 @@
  * `gwen()`, real saves. Needs `pnpm build:ts`. The events are played on the real watcher, in the
  * order of chokidar (`change`, then `all`): the disk tells a save twice too rarely to wait for it.
  */
+import { createHook } from "node:async_hooks";
 import { chmodSync, rmSync, utimesSync } from "node:fs";
 import path from "node:path";
 import { gwen } from "@gwenjs/vite";
@@ -129,6 +130,37 @@ function reaching(reached: string[]): { first: Plugin; emit: () => Emit | undefi
     server.watcher.emit = emit;
   });
   return { first, emit: () => emit };
+}
+
+/** The timers `hmr/repeated-save.ts` makes from now, seen as Node makes and drops them. */
+function noteTimers(): { made: () => number; pending: () => Promise<number> } {
+  const live = new Set<number>();
+  let made = 0;
+  const limit = Error.stackTraceLimit;
+  Error.stackTraceLimit = 30;
+  const hook = createHook({
+    init(id, type) {
+      if (type !== "Timeout" || new Error().stack?.includes("hmr/repeated-save.ts") !== true)
+        return;
+      made += 1;
+      live.add(id);
+    },
+    destroy(id) {
+      live.delete(id);
+    },
+  }).enable();
+  restores.push(() => {
+    hook.disable();
+    Error.stackTraceLimit = limit;
+  });
+  return {
+    made: () => made,
+    // Node reports a dropped timer on the next turn.
+    async pending() {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      return live.size;
+    },
+  };
 }
 
 describe("a save told twice is heard once", { timeout: 30_000 }, () => {
@@ -366,29 +398,76 @@ describe("a save told twice is heard once", { timeout: 30_000 }, () => {
     expect(reached).toEqual(["change"]);
   });
 
-  it("after the close no timer of a note stays", async () => {
+  it("a file saved again after its note expired is told and its repeat dropped", async () => {
+    const root = game([FILE]);
+    const server = await serve(root);
+    const told: string[] = [];
+    // Not `.gwen/types`, which the server writes itself.
+    server.watcher.on("change", (file: string) => {
+      if (file === full(server, FILE)) told.push(file);
+    });
+
+    write(root, FILE, version("v2"));
+    tell(server, FILE);
+    await pause(350);
+    // The note is gone: the next `change` is not held, even of an untouched file.
+    server.watcher.emit("change", full(server, FILE));
+    expect(told).toHaveLength(2);
+    server.watcher.emit("all", "change", full(server, FILE));
+    write(root, FILE, version("v3"));
+    tell(server, FILE);
+    tell(server, FILE);
+
+    expect(told).toHaveLength(3);
+  });
+
+  it("a close leaves no timer of a note", async () => {
     const files = [FILE, OTHER, LEVEL];
     const server = await serve(game(files));
-    const told: string[] = [];
-    server.watcher.on("change", (file: string) => told.push(file));
-    const timers = (): number =>
+    const timers = noteTimers();
+    /** The timers that keep the process alive. */
+    const alive = (): number =>
       process.getActiveResourcesInfo().filter((name) => name === "Timeout").length;
 
-    // No `await` from here to the last count: only what this test does moves it.
-    const before = timers();
+    const before = alive();
     for (const file of files) {
       tell(server, file);
       tell(server, file);
     }
-    expect(told).toEqual(files.map((file) => full(server, file)));
-    // One timer a note, also when a file is noted twice.
-    expect(timers()).toBe(before + 3);
+    expect(alive()).toBe(before);
+    // Two notes a file, and one timer left of them.
+    expect(timers.made()).toBe(6);
+    expect(await timers.pending()).toBe(3);
     server.watcher.emit("unlink", full(server, OTHER));
-    expect(timers()).toBe(before + 2);
+    expect(await timers.pending()).toBe(2);
     const closing = server.close();
 
-    expect(timers()).toBeLessThanOrEqual(before);
+    expect(await timers.pending()).toBe(0);
     await closing;
+  });
+
+  it("a restart leaves no timer of the old watcher", async () => {
+    const server = await serve(game([FILE]));
+    const timers = noteTimers();
+    const old = server.watcher;
+    const close = old.close;
+    let noted = 0;
+    let left: Promise<number> | undefined;
+    // A restart lasts more than a note: the note is made as the old watcher closes.
+    old.close = () => {
+      tell(server, FILE);
+      noted = timers.made();
+      const closing = close.call(old);
+      left = timers.pending();
+      return closing;
+    };
+
+    await server.restart();
+    old.emit("change", full(server, FILE));
+
+    expect(noted).toBe(1);
+    expect(await left).toBe(0);
+    expect(timers.made()).toBe(1);
   });
 
   it("close leaves another wrap in place", async () => {
