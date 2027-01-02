@@ -67,3 +67,36 @@ it("hidden loss", () => {
   });
   expect(missing.map(([file]) => file)).toEqual([]);
 });
+
+it("refused witness", () => {
+  const said = [
+    [
+      "docs/api/renderer-core.md",
+      [
+        "refuse this canvas, or give it already lost",
+        "asks again",
+        "8 asks at most",
+        "after 1, 2, 4, 8, 16 and 32 s",
+        "a watch with no painter asks only at `createCanvasWatch`",
+      ],
+    ],
+    [
+      "docs/fr/api/renderer-core.md",
+      [
+        "refuser ce canvas, ou le donner déjà perdu",
+        "le redemande",
+        "8 demandes au plus",
+        "après 1, 2, 4, 8, 16 et 32 s",
+        "une surveillance sans painter ne demande qu'à `createCanvasWatch`",
+      ],
+    ],
+  ] as const;
+  for (const [file, words] of said) {
+    const section = read(file).split("### `createCanvasWatch()`\n")[1] ?? "";
+    const text = flat(section.split(/^###? /m)[0] ?? "");
+    expect(
+      words.filter((one) => !text.includes(one)),
+      file,
+    ).toEqual([]);
+  }
+});

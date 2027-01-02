@@ -16,6 +16,8 @@ const descriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 
 const real: (this: HTMLCanvasElement, type: string, options?: unknown) => RenderingContext | null =
   descriptor?.value;
 let watched = false;
+/** The asks for a witness that the page refuses still. */
+let refusals = 0;
 
 function countCanvases(): void {
   if (watched) return;
@@ -25,6 +27,11 @@ function countCanvases(): void {
     ...descriptor,
     value(this: HTMLCanvasElement, type: string, options?: unknown) {
       const pixel = this.width === 1 && this.height === 1;
+      // A witness has one pixel: refused here, as a browser with no context to give.
+      if (pixel && !seen.has(this) && refusals > 0) {
+        refusals -= 1;
+        return null;
+      }
       const context = real.call(this, type, options);
       if (!seen.has(this)) {
         seen.add(this);
@@ -58,6 +65,15 @@ async function skyPicture(): Promise<HTMLImageElement> {
   await image.decode();
   return image;
 }
+
+/** Refuses the next `times` asks for a witness. */
+export function refuse(times: number): void {
+  countCanvases();
+  refusals = times;
+}
+
+/** The asks that are to be refused still. */
+export const toRefuse = (): number => refusals;
 
 /** One more painter, which keeps a map and a picture that repeats, and has drawn both once. */
 export async function keep(): Promise<void> {

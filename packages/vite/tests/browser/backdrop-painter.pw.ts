@@ -204,3 +204,34 @@ test("no witness loop", async () => {
     ]);
   });
 });
+
+test("two refusals, then a loss", async () => {
+  const told = async (page: Page): Promise<number | undefined> => (await witnesses(page))?.told;
+  for (const [name, type] of Object.entries({ chromium, webkit })) {
+    await onPage(type, async (page, browser) => {
+      await page.evaluate(() => globalThis.__lossBackdrop?.refuse(2));
+      await keep(page);
+      expect(await page.evaluate(() => globalThis.__lossBackdrop?.toRefuse()), name).toBe(0);
+      await page.waitForTimeout(1100);
+      // A picture asks, and gets the witness: the painter forgets its canvases and says so.
+      await look(page);
+      await expect.poll(() => told(page), name).toBe(1);
+      // The canvases are kept again.
+      expect(await look(page), name).toEqual(WHOLE);
+      if (type === chromium) {
+        const session = await browser.newBrowserCDPSession();
+        await page.evaluate(() => globalThis.__lossBackdrop?.armLoss());
+        // The command never answers.
+        session.send("Browser.crashGpuProcess").catch(() => {});
+        await page.evaluate(() => globalThis.__lossBackdrop?.returned());
+      } else {
+        await page.evaluate(() => globalThis.__lossBackdrop?.lose());
+        expect(await page.evaluate(() => globalThis.__lossBackdrop?.empty())).toBeGreaterThan(2);
+        expect(await look(page)).not.toEqual(WHOLE);
+        await page.evaluate(() => globalThis.__lossBackdrop?.restore());
+      }
+      await expect.poll(() => told(page), name).toBe(2);
+      await expect.poll(() => look(page), name).toEqual(WHOLE);
+    });
+  }
+});
