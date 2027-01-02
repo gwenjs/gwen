@@ -1,12 +1,14 @@
 /**
  * Checks a page of `backdropPage` against the rules of `#gwen/backdrop`, on screenshots: the map,
- * its gaps, how it turns with the camera, its parallax, the scenery, a big map, and how a backdrop
- * lives with its owner. What each pixel must show is computed from the data of the step.
+ * its gaps, how it turns with the camera, its parallax, the scenery, a big map, the order of the
+ * backdrops, and how one lives with its owner. What each pixel must show comes from the data of the
+ * step.
  */
 import {
   AT,
   FULL,
   GRID,
+  LOOK,
   PLAYS,
   SHEET,
   STEPS,
@@ -58,7 +60,8 @@ const script = (step: Step, phase = 0): string => `new Promise((done) => {
     const show = globalThis.__gwenBackdrop;
     if (typeof show !== "function") return requestAnimationFrame(ask);
     asked = true;
-    show(${JSON.stringify(step)}, ${phase}).then((known) => reply(known ? "shown" : "unknown"));
+    show(${JSON.stringify(step)}, ${phase}).then((known) =>
+      reply(known === "no-visual" ? known : known ? "shown" : "unknown"));
   };
   ask();
 })`;
@@ -80,6 +83,10 @@ function unfit(state: unknown, step: Step, density: number): ConformanceFinding 
     return finding(`the page is ${size}`, `Set the viewport to DRAWING_VIEWPORT, ${viewport}.`);
   }
   if (status === "shown") return undefined;
+  if (status === "no-visual") {
+    const message = `case "${kindOf(step)}": at step "${step}", the page has no #gwen/visual`;
+    return finding(message, "Give backdropPage what #gwen/visual exports, as its second argument.");
+  }
   return status === "unknown"
     ? finding(`the page does not know the step "${step}"`, "Use one version of the package.")
     : finding(`the step "${step}" is never ready`, "Look at the console of the page.");
@@ -213,6 +220,10 @@ function faultOf(sheet: Picture, seen: Colour, near: ReadonlySet<number>): strin
 const HINTS: Readonly<Record<string, string>> = {
   parallax: "Draw a backdrop as by a camera at camera * parallax, at any zoom.",
   scenery: "Repeat a picture without end on the axes of `repeat`, and on no other one.",
+  order:
+    "`front` puts a backdrop over every look, else under them. On one side: `order`, then the last created. `set` changes `order`, `opacity` and `visible`.",
+  owner:
+    "A backdrop stands in the world. It leaves with its owner, and is hidden while its owner sleeps or waits in a pool.",
 };
 
 /** The quarter of the grid that is at `i`, on an axis that repeats without end or not. */
@@ -333,7 +344,26 @@ function notTurned(
   return undefined;
 }
 
-/** The first pixel of `spots` that does not show its tile, or the background. */
+const channel = (at: number): number => Number.parseInt(LOOK.slice(at, at + 2), 16);
+const LOOK_RGB: Colour = [channel(1), channel(3), channel(5)];
+
+/** What a spot must show: its colour, and its name. */
+function wanted(
+  sheet: Picture,
+  background: Colour,
+  shows: Spot[2],
+  part = 1,
+): readonly [Colour, string] {
+  if (shows === "look") return [LOOK_RGB, "the look"];
+  if (!shows) return [background, "the background"];
+  const tile = shade(sheet, shows, 1, 1);
+  if (part === 1) return [tile, `tile ${shows}`];
+  const [[r, g, b], [underR, underG, underB]] = [tile, LOOK_RGB];
+  const mix = (over: number, under: number): number => over * part + under * (1 - part);
+  return [[mix(r, underR), mix(g, underG), mix(b, underB)], `tile ${shows} at opacity ${part}`];
+}
+
+/** The first pixel of `spots` that does not show what it must. */
 function wrongSpot(
   step: Step,
   shot: Picture,
@@ -341,16 +371,17 @@ function wrongSpot(
   density: number,
   spots: readonly Spot[],
 ): ConformanceFinding | undefined {
-  // No `owner-*` step draws in the top left corner of the screen.
+  // No step that reads spots draws in the top left corner of the screen.
   const background = rgbAt(shot, 0, 0);
-  for (const [across, down, tile] of spots) {
+  const kind = kindOf(step);
+  for (const [across, down, shows, part] of spots) {
     const [x, y] = [shot.width / 2 + across * density, shot.height / 2 + down * density];
     const seen = rgbAt(shot, x, y);
-    if (!differs(seen, tile ? shade(sheet, tile, 1, 1) : background)) continue;
-    const should = tile ? `tile ${tile}` : "the background";
+    const [colour, should] = wanted(sheet, background, shows, part);
+    if (!differs(seen, colour)) continue;
     return finding(
-      `case "owner": at step "${step}", the pixel (${x}, ${y}) is rgb(${seen.join()}), not ${should}`,
-      "A backdrop stands in the world. It leaves with its owner, and is hidden while its owner sleeps or waits in a pool.",
+      `case "${kind}": at step "${step}", the pixel (${x}, ${y}) is rgb(${seen.join()}), not ${should}`,
+      HINTS[kind] ?? "Read the step.",
     );
   }
   return undefined;
@@ -364,8 +395,9 @@ const nothingShows = (step: Step): ConformanceFinding =>
   );
 
 /**
- * What is wrong in an `owner-*` step, read again after each thing that happens in it. `end`: the
- * page cannot be read, or shows nothing on the `first` step played.
+ * What is wrong in a step that reads spots, read again after each thing that happens in it. `end`:
+ * the page cannot be read, or shows nothing on the `first` step played. `slow`: a picture was
+ * waited for.
  */
 async function played(
   target: BackdropTarget,
@@ -375,17 +407,21 @@ async function played(
   density: number,
   wait: number,
   first: boolean,
-): Promise<{ readonly end: boolean; readonly found: ConformanceFinding } | undefined> {
+): Promise<
+  { readonly end: boolean; readonly slow?: boolean; readonly found: ConformanceFinding } | undefined
+> {
   for (const [phase, spots] of phases.entries()) {
-    const unread = unfit(await target.evaluate(script(step, phase)), step, density);
-    if (unread) return { end: true, found: unread };
+    const state = await target.evaluate(script(step, phase));
+    const unread = unfit(state, step, density);
+    // A page with no `#gwen/visual` can still show the other steps.
+    if (unread) return { end: !String(state).startsWith("no-visual "), found: unread };
     const wrong = (shot: Picture) => wrongSpot(step, shot, sheet, density, spots);
     // Its pictures were on the first screenshot: a change needs no long wait.
     const shot = await shoot(target, density, phase ? 1000 : wait, (seen) => !wrong(seen));
     if ("code" in shot) return { end: true, found: shot };
     if (first && !phase && blank(shot)) return { end: true, found: nothingShows(step) };
     const found = wrong(shot);
-    if (found) return { end: false, found };
+    if (found) return { end: false, slow: true, found };
   }
   return undefined;
 }
@@ -424,7 +460,7 @@ export async function checkBackdrop(
       if (read.end) return [read.found];
       findings.push(read.found);
       // A step that is not right costs the full wait once.
-      wait = 1000;
+      if (read.slow) wait = 1000;
       continue;
     }
     const unread = unfit(await target.evaluate(script(step)), step, density);

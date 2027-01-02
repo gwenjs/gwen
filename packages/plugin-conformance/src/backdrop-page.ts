@@ -3,8 +3,25 @@ import { defineActor, defineActorPool, useActor, useActorPool, useTransform } fr
 import { onEnter, onExit, useScenes } from "#gwen/scene";
 import { onAfterUpdate } from "#gwen/system";
 import { getCurrentScope, tryUseEngine } from "@gwenjs/kit";
-import type { BackdropEntry, CameraState, IGwenScope, TilesLook } from "@gwenjs/schema";
-import { PLAYS, SHEET, isStep, layerOf, shotOf, type Step } from "./backdrop/steps.js";
+import type {
+  BackdropEntry,
+  CameraState,
+  IGwenScope,
+  TilesLook,
+  VisualEntry,
+} from "@gwenjs/schema";
+import {
+  LAID,
+  LOOK,
+  PLAYS,
+  SHEET,
+  WITNESS,
+  isStep,
+  layerOf,
+  shotOf,
+  type Laid,
+  type Step,
+} from "./backdrop/steps.js";
 
 /** Two display frames: what the engine and the renderer defer is done. */
 const frames = (): Promise<void> =>
@@ -29,7 +46,7 @@ const mapOf = (tile: number, x: number, y: number): TilesLook => ({
   grid: { tiles: Array.from({ length: 16 }, () => tile), mapWidthTiles: 4, mapHeightTiles: 4 },
 });
 
-/** What happens between two screenshots of an `owner-*` step. */
+/** What happens between two screenshots of a step. */
 type Act = () => unknown;
 
 interface Run {
@@ -42,8 +59,12 @@ interface Run {
  * The content of the main scene: it shows one step at a time, asked by name.
  *
  * @param backdrop - What `#gwen/backdrop` exports.
+ * @param visual - What `#gwen/visual` exports: the `order-*` steps show looks with the backdrops.
  */
-export function backdropPage({ useTiles, useScenery }: BackdropEntry): () => void {
+export function backdropPage(
+  { useTiles, useScenery }: BackdropEntry,
+  visual?: VisualEntry,
+): () => void {
   // The owner that a step makes leave, sleep or wait in its pool.
   let owner: IGwenScope | null = null;
   const Owner = defineActor("backdrop-owner", ({ make }: { readonly make: () => void }) => {
@@ -58,9 +79,10 @@ export function backdropPage({ useTiles, useScenery }: BackdropEntry): () => voi
     const { parallax, repeat } = shotOf(step);
     const look = { image: SHEET, pixelated: true };
     // The backdrops of an `owner-*` step are those of `stage`: this map stays beside them.
-    if (PLAYS[step]) useTiles(mapOf(3, -32, -200));
+    if (step.startsWith("owner-")) useTiles(mapOf(3, -32, -200));
     else if (step.startsWith("scenery-")) useScenery(repeat ? { ...look, repeat } : look);
-    else useTiles({ ...look, ...layerOf(step), ...(parallax && { parallax }) });
+    // An `order-*` step has its backdrops from `stage` too, and no other one.
+    else if (!LAID[step]) useTiles({ ...look, ...layerOf(step), ...(parallax && { parallax }) });
     let updates = 0;
     onAfterUpdate(() => {
       cameras?.set("main", camera);
@@ -70,6 +92,22 @@ export function backdropPage({ useTiles, useScenery }: BackdropEntry): () => voi
     // Last, so that a factory that throws rejects the step. After `done(true)` it does nothing.
     getCurrentScope()?.onCleanup(() => done(false));
   });
+
+  /** Makes the looks and the backdrops of an `order-*` step, and answers what `set` does then. */
+  const lay = ({ looks = [], pieces }: Laid): Act => {
+    for (const { x, w, picture } of looks) {
+      const box = { w, h: 64, anchor: [-x / w, 0.5] } as const;
+      if (picture) visual?.useImage({ ...box, image: WITNESS, pixelated: true });
+      else visual?.useBox({ ...box, color: LOOK });
+    }
+    const changes = pieces.map(({ tile, x, y, style, after }) => {
+      const handle = tile
+        ? useTiles({ ...mapOf(tile, x, y), ...style })
+        : useScenery({ image: SHEET, pixelated: true, at: [x, y], ...style });
+      return () => after && handle.set(after);
+    });
+    return () => changes.forEach((change) => change());
+  };
 
   return () => {
     const engine = tryUseEngine();
@@ -84,8 +122,14 @@ export function backdropPage({ useTiles, useScenery }: BackdropEntry): () => voi
       useScenery({ image: SHEET, pixelated: true, at: [-32, 40] });
       useTiles(mapOf(2, -32, -32));
     };
-    /** Makes what an `owner-*` step shows, and answers what happens after its screenshots. */
+    /** Makes what a step of `PLAYS` shows, and answers what happens after its screenshots. */
     const stage = (step: Step): readonly Act[] => {
+      const laid = LAID[step];
+      if (laid) {
+        let change: Act | undefined;
+        owners.spawn({ make: () => (change = lay(laid)) });
+        return laid.pieces.some(({ after }) => after) ? [() => change?.()] : [];
+      }
       if (step === "owner-left") {
         owners.spawn({ make: owned });
         return [() => owners.despawnAll()];
@@ -127,7 +171,7 @@ export function backdropPage({ useTiles, useScenery }: BackdropEntry): () => voi
     // The step on the screen, and what can happen to it.
     let onScreen: Step | undefined;
     let acts: readonly Act[] = [];
-    const show = async (step: string, phase = 0): Promise<boolean> => {
+    const show = async (step: string, phase = 0): Promise<boolean | "no-visual"> => {
       if (left || !isStep(step)) return false;
       if (phase !== 0) {
         // No act either for a phase that is not whole, or below 0.
@@ -141,6 +185,7 @@ export function backdropPage({ useTiles, useScenery }: BackdropEntry): () => voi
       shown.despawnAll();
       owners.despawnAll();
       pool.destroyAll();
+      if (LAID[step]?.looks && !visual) return "no-visual";
       const ran = await new Promise<boolean>((done) => {
         scene?.run(() => {
           // The owner first: the map of the page is made after its backdrops.
