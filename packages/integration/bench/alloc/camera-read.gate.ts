@@ -143,6 +143,7 @@ test.each([1, 4])(
         `bytes per read of a new camera, ${count} cameras: ${String(perRead)}\n`,
       );
 
+      expect(steps).toBe(REPEATS * (WARMUP + 1));
       expect(answered).toBe(steps * READS);
       expect(engine.inject("cameraManager").get("main")?.worldTransform.position.x).not.toBe(700);
       expect(perRead).toBeLessThan(MAX_BYTES_OF_A_NEW_READ);
