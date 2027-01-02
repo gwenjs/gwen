@@ -10,7 +10,8 @@ const WINDOW = 300;
 
 interface Note {
   readonly state: string;
-  readonly at: number;
+  /** Removes the note `WINDOW` after it was made. */
+  readonly expiry: ReturnType<typeof setTimeout>;
 }
 
 interface Held {
@@ -38,23 +39,22 @@ export function dropRepeatedSaves(server: Pick<ViteDevServer, "watcher">): () =>
   // Only FSEvents tells one write in two events.
   if (watcher.options.useFsEvents !== true) return () => {};
   const emit = watcher.emit;
-  /** Oldest first. */
   const notes = new Map<string, Note>();
   let held: Held | undefined;
   let closed = false;
 
-  /** Notes the state of `file`: `true` if it is the one noted less than `WINDOW` before. */
+  function forget(file: string): void {
+    clearTimeout(notes.get(file)?.expiry);
+    notes.delete(file);
+  }
+
+  /** Notes the state of `file`: `true` if it is the one of its note, still there. */
   function repeated(file: string): boolean {
-    const at = performance.now();
-    for (const [old, note] of notes) {
-      if (at - note.at < WINDOW) break;
-      notes.delete(old);
-    }
     const state = stateOf(file);
     const last = notes.get(file)?.state;
-    notes.delete(file);
+    forget(file);
     if (state === undefined) return false;
-    notes.set(file, { state, at });
+    notes.set(file, { state, expiry: setTimeout(() => notes.delete(file), WINDOW) });
     return last === state;
   }
 
@@ -71,7 +71,7 @@ export function dropRepeatedSaves(server: Pick<ViteDevServer, "watcher">): () =>
     }
     const [file] = args;
     if (typeof file !== "string") return pass();
-    if (event === "unlink") notes.delete(file);
+    if (event === "unlink") forget(file);
     if (event !== "change" || !repeated(file)) return pass();
     const mine: Held = { file, pass };
     held = mine;
@@ -87,6 +87,7 @@ export function dropRepeatedSaves(server: Pick<ViteDevServer, "watcher">): () =>
   return () => {
     closed = true;
     held = undefined;
+    for (const file of notes.keys()) forget(file);
     // Another wrap put over this one stays.
     if (watcher.emit === filtered) watcher.emit = emit;
   };
