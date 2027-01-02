@@ -187,35 +187,45 @@ describe("a read of the camera", () => {
     });
   });
 
-  it("writes rotation only", async () => {
-    const engine = await openGame();
-    let at = 0;
-    const spawn = await target(engine, () => (at += 30));
-    await engine.startExternal();
-    const id = addCamera(engine);
-    at = -30;
-    setCameraFollow(engine, id, spawn(), { lerp: 0.1 });
-    addCameraAdjuster(engine, "tilt", (camera) => {
-      camera.rotZ = 0.25;
-      camera.rotX = 0.5;
-      camera.rotY = 0.75;
-    });
-    const first: unknown[] = [];
-    await inUpdate(engine, () => {
-      if (first.length > 0) return;
-      const value = ray();
-      const { x, y, z, noPlace, rotX, rotY, rotZ } = engine.getComponent(id, Camera) ?? {};
-      first.push(value, { x, y, z, noPlace, rotX, rotY, rotZ });
-    });
-    const drawn: (number | undefined)[] = [];
-    engine.hooks.hook("engine:render", () => {
-      drawn.push(Math.round((stored(engine) ?? Number.NaN) * 100) / 100);
-    });
-    for (let step = 0; step < 5; step += 1) await engine.advance(1 / 60);
-
-    const untouched = { x: 0, y: 0, z: 0, noPlace: 1 };
-    expect(first).toEqual([0, { ...untouched, rotX: 0.5, rotY: 0.75, rotZ: 0.25 }]);
-    expect(drawn).toEqual([0, 3, 8.7, 16.83, 27.15]);
+  it("writes nothing", async () => {
+    const run = async (reads: number) => {
+      const engine = await openGame();
+      let at = 0;
+      const spawn = await target(engine, () => (at += 30));
+      await engine.startExternal();
+      const id = addCamera(engine);
+      at = -30;
+      setCameraFollow(engine, id, spawn(), { lerp: 0.1 });
+      addCameraAdjuster(engine, "turn", (camera) => {
+        camera.rotX += 0.5;
+        camera.rotY += 0.75;
+        camera.rotZ += 0.1;
+      });
+      const turn = () => engine.inject("cameraManager").get("main")?.worldTransform.rotation;
+      const first: unknown[] = [];
+      await inUpdate(engine, () => {
+        if (first.length > 0) return;
+        const asked = Array.from({ length: reads }, () => [ray(), turn()]);
+        const { x, y, z, noPlace, rotX, rotY, rotZ } = engine.getComponent(id, Camera) ?? {};
+        first.push(asked, { x, y, z, noPlace, rotX, rotY, rotZ });
+      });
+      const drawn: [number, unknown][] = [];
+      engine.hooks.hook("engine:render", () => {
+        drawn.push([Math.round((stored(engine) ?? Number.NaN) * 100) / 100, turn()]);
+      });
+      for (let step = 0; step < 5; step += 1) await engine.advance(1 / 60);
+      return { first, drawn };
+    };
+    const read = await run(2);
+    const none = await run(0);
+    // The rotation as `Camera` keeps it: 32-bit floats. A read gives what its step draws.
+    const one = { x: 0.5, y: 0.75, z: Math.fround(0.1) };
+    expect(read.drawn).toEqual(none.drawn);
+    expect(read.drawn[0]).toEqual([0, one]);
+    const untouched = { x: 0, y: 0, z: 0, noPlace: 1, rotX: 0, rotY: 0, rotZ: 0 };
+    const answer = [0, one];
+    expect(read.first).toEqual([[answer, answer], untouched]);
+    expect(read.drawn.map(([x]) => x)).toEqual([0, 3, 8.7, 16.83, 27.15]);
 
     // A placed camera outside its bounds, and one that follows with no delay: read, not written.
     const Place = await openGame();
