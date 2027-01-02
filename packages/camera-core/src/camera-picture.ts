@@ -1,7 +1,7 @@
 /** @file What stands, what each viewport shows, what is left to push, what a read is given. */
 
-import { emit, useEngine } from "#gwen/core";
-import { useComponentLookup, type useQuery } from "#gwen/system";
+import { useEngine } from "#gwen/core";
+import { useComponentLookup } from "#gwen/system";
 import {
   entityGeneration,
   entityIndex,
@@ -28,6 +28,24 @@ type CameraPass = (
   simSeed: number,
   realSeed: number,
 ) => void;
+
+/** The cameras of the moment at each use: a game may keep it, and loop on it while it asks again. */
+function liveMap(cameras: CameraManagerImpl): ReadonlyMap<string, CameraState> {
+  const now = () => (cameras.inStep ? cameras.give() : cameras.getAll());
+  const map: ReadonlyMap<string, CameraState> = {
+    get size() {
+      return now().size;
+    },
+    get: (viewportId) => now().get(viewportId),
+    has: (viewportId) => now().has(viewportId),
+    forEach: (each, self) => now().forEach((state, id) => each.call(self, state, id, map)),
+    entries: () => now().entries(),
+    keys: () => now().keys(),
+    values: () => now().values(),
+    [Symbol.iterator]: () => now()[Symbol.iterator](),
+  };
+  return map;
+}
 
 /** Call in the setup of the system: it makes component lookups. */
 export function useCameraPicture(
@@ -57,13 +75,11 @@ export function useCameraPicture(
   let passed = false;
   // The cameras a read is given. `readInStep` is set while its pass fills them: true in a step,
   // false between two frames.
-  const asked = new CameraManagerImpl();
+  let asked = new CameraManagerImpl();
   let readInStep: boolean | undefined;
   // A pass is open: a read in it opens none, and is given the store as it is.
   let open = false;
   let stale = false;
-  // per-viewport tracking for semantic hook emission
-  const activeEntityPerViewport = new Map<string, EntityId>(); // viewportId → entityId
   // The viewports that already warned of a lost camera (dev only): once per viewport and engine.
   const warnedNoCamera = new Set<string>();
 
@@ -135,6 +151,11 @@ export function useCameraPicture(
     if (!stands(id) && liveRow(id) >= 0) stale = true;
   };
 
+  // A removed system leaves its states in the store with no priority: they answer no more.
+  const noteLeft = (state: CameraState): void => {
+    if (state.priority === -Infinity) stale = true;
+  };
+
   /**
    * False when the store answers a read as it is: every live camera was pushed, and none it shows
    * is gone. Else it readies the store of the read, which the next pass fills.
@@ -145,12 +166,13 @@ export function useCameraPicture(
       if (liveRow(uncheckedAt(pushed, at)) < 0) stale = true;
     }
     if (!stale) viewports.forEach(noteNew);
+    if (standing === 0) cameras.getAll().forEach(noteLeft);
     if (!stale) return false;
-    asked.clearFrame();
+    asked = new CameraManagerImpl(); // a new map: a loop on the last one ends
     // The camera of another provider stays. The pass gives those of the system again.
     for (const [viewportId, state] of cameras.getAll()) {
       const at = states.indexOf(state);
-      if (at < 0 || at >= standing) asked.set(viewportId, state);
+      if ((at < 0 || at >= standing) && state.priority !== -Infinity) asked.set(viewportId, state);
     }
     return true;
   }
@@ -159,6 +181,7 @@ export function useCameraPicture(
     /** Answers the reads of `cameras` with `pass`, until the returned call. */
     answerReads(pass: CameraPass): () => void {
       if (!(cameras instanceof CameraManagerImpl)) return () => {};
+      cameras.live = liveMap(cameras);
       cameras.ask = (inStep) => {
         // During a render, the picture gave them.
         if (open || engine.frame.rendering) return undefined;
@@ -178,6 +201,7 @@ export function useCameraPicture(
       };
       return () => {
         cameras.ask = undefined;
+        for (let at = 0; at < standing; at += 1) uncheckedAt(states, at).priority = -Infinity;
       };
     },
 
@@ -255,55 +279,18 @@ export function useCameraPicture(
       refs.delete(id);
     },
 
-    /** Emits the `camera:*` events for what each viewport shows after the pass of a step. */
-    tellShown(query: ReturnType<typeof useQuery>, registered: ViewportManager): void {
-      const currentActivePerViewport = new Map<string, EntityId>();
-      const priorityPerViewport = new Map<string, number>();
-
-      for (const chunk of query) {
-        const cam = chunk.get(Camera);
-        for (let row = 0; row < chunk.count; row += 1) {
-          if (uncheckedAt(cam.active, row) !== 1) continue;
-          if (uncheckedAt(cam.projectionType, row) === 2) continue; // XR cameras — managed by XR renderer plugin
-          const id = chunk.entityId(row);
-          const viewportId = viewports.get(id);
-          if (!viewportId) continue;
-          if (!cameras.get(viewportId)) continue;
-          const priority = cam.priority[row] ?? 0;
-          if (priority >= (priorityPerViewport.get(viewportId) ?? -Infinity)) {
-            currentActivePerViewport.set(viewportId, id);
-            priorityPerViewport.set(viewportId, priority);
-          }
-        }
-      }
-
-      for (const [viewportId, entityId] of currentActivePerViewport) {
-        const prev = activeEntityPerViewport.get(viewportId);
-        if (prev === undefined) {
-          emit("camera:activate", { viewportId, entityId });
-        } else if (prev !== entityId) {
-          emit("camera:switch", { viewportId, from: prev, to: entityId });
-        }
-        activeEntityPerViewport.set(viewportId, entityId);
-      }
-
-      for (const [viewportId] of activeEntityPerViewport) {
-        if (!currentActivePerViewport.has(viewportId)) {
-          activeEntityPerViewport.delete(viewportId);
-          emit("camera:deactivate", { viewportId });
-          // Dev only: once per viewport, and only while the viewport still exists.
-          if (__GWEN_DEV__) {
-            if (registered.get(viewportId) !== undefined && !warnedNoCamera.has(viewportId)) {
-              warnedNoCamera.add(viewportId);
-              engine.logger.warn(
-                `Viewport "${viewportId}" has no active camera any more: the scene that is shown made none. 2D layers fall back to world (0, 0) at the centre with zoom 1; a 3D surface draws nothing.`,
-                {
-                  code: CameraPictureErrorCodes.NO_ACTIVE_CAMERA,
-                  hint: "Call use2DCamera() or use3DCamera() in the scene, or ignore this for a scene with no world (a menu). Listen to camera:deactivate to react.",
-                },
-              );
-            }
-          }
+    /** Dev only: once per viewport, and only while the viewport still exists. */
+    warnLost(viewportId: string, registered: ViewportManager): void {
+      if (__GWEN_DEV__) {
+        if (registered.get(viewportId) !== undefined && !warnedNoCamera.has(viewportId)) {
+          warnedNoCamera.add(viewportId);
+          engine.logger.warn(
+            `Viewport "${viewportId}" has no active camera any more: the scene that is shown made none. 2D layers fall back to world (0, 0) at the centre with zoom 1; a 3D surface draws nothing.`,
+            {
+              code: CameraPictureErrorCodes.NO_ACTIVE_CAMERA,
+              hint: "Call use2DCamera() or use3DCamera() in the scene, or ignore this for a scene with no world (a menu). Listen to camera:deactivate to react.",
+            },
+          );
         }
       }
     },

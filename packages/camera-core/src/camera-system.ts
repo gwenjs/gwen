@@ -142,6 +142,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     });
   }
 
+  // per-viewport tracking for semantic hook emission
+  const activeEntityPerViewport = new Map<string, EntityId>(); // viewportId → entityId
   // The bounds that asked for a view of unknown size were reported (dev only): once per engine.
   let warnedNoViewSize = false;
 
@@ -597,7 +599,43 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
     // ── Step 5: semantic hook emission ────────────────────────────────────────
 
-    picture.tellShown(cameraQuery, viewports);
+    const currentActivePerViewport = new Map<string, EntityId>();
+    const priorityPerViewport = new Map<string, number>();
+
+    for (const chunk of cameraQuery) {
+      const cam = chunk.get(Camera);
+      for (let row = 0; row < chunk.count; row += 1) {
+        if (uncheckedAt(cam.active, row) !== 1) continue;
+        if (uncheckedAt(cam.projectionType, row) === 2) continue; // XR cameras — managed by XR renderer plugin
+        const id = chunk.entityId(row);
+        const viewportId = cameraStores.viewports.get(id);
+        if (!viewportId) continue;
+        if (!cameras.get(viewportId)) continue;
+        const priority = cam.priority[row] ?? 0;
+        if (priority >= (priorityPerViewport.get(viewportId) ?? -Infinity)) {
+          currentActivePerViewport.set(viewportId, id);
+          priorityPerViewport.set(viewportId, priority);
+        }
+      }
+    }
+
+    for (const [viewportId, entityId] of currentActivePerViewport) {
+      const prev = activeEntityPerViewport.get(viewportId);
+      if (prev === undefined) {
+        emit("camera:activate", { viewportId, entityId });
+      } else if (prev !== entityId) {
+        emit("camera:switch", { viewportId, from: prev, to: entityId });
+      }
+      activeEntityPerViewport.set(viewportId, entityId);
+    }
+
+    for (const [viewportId] of activeEntityPerViewport) {
+      if (!currentActivePerViewport.has(viewportId)) {
+        activeEntityPerViewport.delete(viewportId);
+        emit("camera:deactivate", { viewportId });
+        if (__GWEN_DEV__) picture.warnLost(viewportId, viewports);
+      }
+    }
 
     // ── Step 6: follows that lost their target ────────────────────────────────
 
