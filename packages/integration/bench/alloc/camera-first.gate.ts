@@ -79,7 +79,7 @@ test("no step costs nothing", async () => {
   }
 }, 300_000);
 
-const ROUNDS = 5000;
+const ROUNDS = 20_000;
 test("a destroyed camera leaves nothing", async () => {
   const handle = await open(true);
   try {
