@@ -1,6 +1,9 @@
 /**
  * @file The hooks of Node that speak only after Node failed, and what stays said of a kit. Node.js only.
  *
+ * A script config read again gets an address with a mark, and its `resolve` hands the mark down to
+ * the files of the game, so that Node reads them again too.
+ *
  * The first copy of `@gwenjs/app` that reads a file installs the hooks, and the others share them.
  * They stay for the life of the process. Before Node 22.22.3, 24.11.1 and 25.1.0, any `load` hook
  * breaks the `import()` of a CommonJS file that requires an ES module, or a `.json` already
@@ -19,11 +22,14 @@
  *   kit.
  */
 
-import { readFileSync, statSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import nodeModule from "node:module";
-import { fileURLToPath } from "node:url";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { satisfies } from "semver";
 import { causeText } from "./error-codes";
+import { isPlainRecord } from "./merge";
 import { transformed } from "./node-fallback-transform";
 
 interface Loaded {
@@ -66,7 +72,14 @@ export interface Read {
 /** The reads in progress, one set for the process, whatever copy of this package asks. */
 const KEY: unique symbol = Symbol.for("gwen:node-fallback");
 const HELD: unique symbol = Symbol.for("gwen:held");
-const shared: NodeJS.Process & { [KEY]?: Set<Read>; [HELD]?: Map<string, Noted> } = process;
+const HOMES: unique symbol = Symbol.for("gwen:read-homes");
+const BY_JITI: unique symbol = Symbol.for("gwen:read-by-jiti");
+const shared: NodeJS.Process & {
+  [KEY]?: Set<Read>;
+  [HELD]?: Map<string, Noted>;
+  [HOMES]?: Map<string, string>;
+  [BY_JITI]?: Set<string>;
+} = process;
 
 /** A file outside `node_modules` that Node read, or that an old one was asked for. */
 export interface Noted {
@@ -108,6 +121,92 @@ function hold(file: string, time: number | undefined, asked?: Asked): void {
 
 const own = (url: string): boolean => url.startsWith("file:") && !url.includes("/node_modules/");
 const stat = (path: string | URL) => statSync(path, { throwIfNoEntry: false });
+
+/** Says if the `package.json` of `folder` has a `name`. Nothing for a folder that has none. */
+function named(folder: string): boolean | undefined {
+  const manifest = join(folder, "package.json");
+  if (!existsSync(manifest)) return undefined;
+  try {
+    const read: unknown = JSON.parse(readFileSync(manifest, "utf8"));
+    return isPlainRecord(read) && typeof read["name"] === "string";
+  } catch {
+    return false;
+  }
+}
+
+/** The folder of the game of `config`: the nearest package with a `name`, else the nearest one. */
+export function homeOf(config: string): string {
+  let nearest: string | undefined;
+  for (let folder = dirname(config); ; folder = dirname(folder)) {
+    const has = named(folder);
+    if (has) return folder;
+    if (has === false) nearest ??= folder;
+    if (folder === dirname(folder)) return nearest ?? dirname(config);
+  }
+}
+
+/** True for a file of the game: under `home`, out of `node_modules` and of a named package. */
+export function isLocal(file: string, home: string): boolean {
+  const path = relative(home, file);
+  if (path.startsWith(`..${sep}`) || isAbsolute(path)) return false;
+  if (path.split(sep).includes("node_modules")) return false;
+  for (let folder = dirname(file); folder !== home; folder = dirname(folder)) {
+    if (named(folder)) return false;
+  }
+  return true;
+}
+
+/** The mark of the address of a file read again. */
+const READ = "gwen-read";
+
+/** The game of each mark, for the process: the hooks of another copy read it. */
+const homes = (): Map<string, string> => (shared[HOMES] ??= new Map());
+
+/** An address at which Node holds nothing of `config`. `home`: where the mark is handed down. */
+export function newAddress(config: string, home: string): string {
+  const mark = randomUUID();
+  homes().set(mark, home);
+  const url = pathToFileURL(config);
+  url.searchParams.set(READ, mark);
+  return url.href;
+}
+
+/** The marks of the configs that jiti reads now, after Node failed on them. */
+const byJitiNow = (): Set<string> => (shared[BY_JITI] ??= new Set());
+
+/** The marks that `parent` can give: its own, and from jiti those of the configs it reads. */
+function marksOf(parent: string): string[] {
+  // jiti hands ES modules to Node from its own files. Not seen so, a local one stays old, with no error.
+  if (parent.includes("/node_modules/jiti/")) return [...byJitiNow()];
+  const mark = parent.includes(`${READ}=`) ? new URL(parent).searchParams.get(READ) : null;
+  return mark === null ? [] : [mark];
+}
+
+/** Runs `read`, the one of jiti, for the config that Node was asked for at `address`. */
+export async function whileJitiReads<Got>(address: string, read: () => Promise<Got>): Promise<Got> {
+  const mark = new URL(address).searchParams.get(READ);
+  if (mark !== null) byJitiNow().add(mark);
+  try {
+    return await read();
+  } finally {
+    if (mark !== null) byJitiNow().delete(mark);
+  }
+}
+
+/** `found`, with the mark of its parent when it is a file of the same game. */
+function handDown(found: Found, parent = ""): Found {
+  if (!found.url.startsWith("file:")) return found;
+  const mark = marksOf(parent).find((each) => {
+    const home = homes().get(each);
+    return home !== undefined && isLocal(fileURLToPath(found.url), home);
+  });
+  if (mark === undefined) return found;
+  const url = new URL(found.url);
+  // After what the address has already, which stays as written.
+  url.search += `${url.search ? "&" : "?"}${READ}=${mark}`;
+  return { ...found, url: url.href };
+}
+
 /** The order of jiti, so that the file found is the one its second try would read. */
 const ENDS = [".js", ".mjs", ".ts", ".mts"];
 /** The file a relative specifier that Node refused stands for. */
@@ -286,16 +385,18 @@ function register(reads: Set<Read>): void {
   };
   const shared: Shared = {
     resolve(specifier, context, next) {
+      const { parentURL } = context;
+      // The mark is there before a hook notes the address.
+      const given = (found: Found): Found => mark(handDown(found, parentURL), specifier, parentURL);
       try {
-        return mark(next(specifier, context), specifier, context.parentURL);
+        return given(next(specifier, context));
       } catch (first) {
-        const { parentURL } = context;
         if (!MISS.test(codeOf(first))) throw first;
         if (!/^\.\.?(\/|$)/.test(specifier) || !parentURL || !own(parentURL)) throw first;
         const found = standsFor(specifier, parentURL);
         if (found === undefined) throw first;
         spoke();
-        return mark(next(found, context), specifier, parentURL);
+        return given(next(found, context));
       }
     },
     note(file, asked) {

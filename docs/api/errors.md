@@ -444,7 +444,7 @@ Cause. `watchRestart` sends this code for a file under the local modules directo
 
 ### VITE:HMR_CONFIG_CHANGED {#vite-hmr-config-changed}
 
-Cause. `gwen()` sends this code when `gwen.config.ts` is changed, added, or removed (`packages/vite/src/index.ts:476`). The reason is `gwen.config.ts changed`, `gwen.config.ts was added`, or `gwen.config.ts was removed`. The server restarts after the event. The page stores the reason and does not reload by itself (`packages/vite/src/hmr/runtime.ts:173`, hint `packages/vite/src/hmr/runtime.ts:109`). An import of `gwen.config.ts` is re-read on restart and is not watched. Fix. Let the dev server restart so the new config is read.
+Cause. `gwen()` sends this code when `gwen.config.ts` is changed, added, or removed (`packages/vite/src/index.ts:476`). The reason is `gwen.config.ts changed`, `gwen.config.ts was added`, or `gwen.config.ts was removed`. The server restarts after the event. The page stores the reason and does not reload by itself (`packages/vite/src/hmr/runtime.ts:173`, hint `packages/vite/src/hmr/runtime.ts:109`). An import of `gwen.config.ts` is re-read on restart and is not watched. A restart of the dev server reads a saved `.js`, `.mjs` or `.cjs` config and its local files again. A save of such a config starts no restart yet. Only a new `gwen dev` reads again what Node holds of a linked package, an ES module that a CommonJS file imports or requires, and a local `.mjs` file, or `.js` file under `type: module`, that a `.ts` config imports. After a restart, `import.meta.url` ends with a query in a `.js` or `.mjs` config and in the local ES modules it imports. Fix. Let the dev server restart so the new config is read.
 
 ### VITE:HMR_WASM_REBUILT {#vite-hmr-wasm-rebuilt}
 
