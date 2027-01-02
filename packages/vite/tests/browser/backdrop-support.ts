@@ -44,7 +44,7 @@ const MAIN =
   `import { defineScene } from "@gwenjs/core/scene";\n` +
   `import { backdropPage } from "@gwenjs/plugin-conformance/backdrop-page";\n` +
   `import * as backdrop from "../backdrop";\n` +
-  `export const Main = defineScene("main", backdropPage(backdrop));\n`;
+  `export const Main = defineScene("main", backdropPage(backdrop, backdrop.visual));\n`;
 
 /** The `backdrop-app` fixture over the sources of `app-hmr`, with the package installed. */
 function openBackdropApp(): Promise<App> {

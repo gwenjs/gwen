@@ -103,7 +103,7 @@ function screenWith(spots: readonly Spot[]): Buffer {
   expect(sheet).toBeDefined();
   return screenOf((raw) => {
     for (const [across, down, tile] of spots) {
-      if (!sheet || !tile) continue;
+      if (!sheet || typeof tile !== "number" || !tile) continue;
       const colour = rgbAt(sheet, ((tile - 1) % 4) * 16 + 8, Math.floor((tile - 1) / 4) * 16 + 8);
       raw.set(colour, (560 + down) * (1 + 800 * 3) + 1 + (400 + across) * 3);
     }
@@ -111,7 +111,7 @@ function screenWith(spots: readonly Spot[]): Buffer {
 }
 
 /** Each kind of step, in the order of the steps. */
-const KINDS = ["map", "gap", "turn", "parallax", "scenery", "big", "owner"] as const;
+const KINDS = ["map", "gap", "turn", "parallax", "scenery", "big", "order", "owner"] as const;
 
 const kindOf = (step: string): string => step.split("-")[0] ?? "";
 
@@ -160,6 +160,16 @@ it("backdrop check plays the steps of each kind", async () => {
     const { steps } = await checked({ density: 1, only: [kind] });
     expect(steps, kind).toEqual(all.filter((step) => kindOf(step) === kind));
   }
+});
+
+it("backdrop check plays the order steps", async () => {
+  const all = Object.keys(STEPS);
+  const order = ["order-front", "order-same", "order-style"];
+  // After the last picture step, and before the steps of the owners.
+  expect(all.slice(all.indexOf("big-last") + 1, all.indexOf("owner-left"))).toEqual(order);
+  expect(all.at(-1)).toBe("owner-scene");
+  const { steps } = await checked({ density: 1, only: JSON.parse('["order"]') });
+  expect(steps).toEqual(order);
 });
 
 it("backdrop check refuses an only that plays nothing", async () => {

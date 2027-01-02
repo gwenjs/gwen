@@ -1,6 +1,7 @@
 // Its name puts this file in another Playwright shard than `backdrop-suite.pw.ts`: with both, one
-// CI job was close to its 10 minutes. Here: the faults of the map, its parallax and the scenery.
-import { expect, test } from "@playwright/test";
+// CI job was close to its 10 minutes. Here: the faults of the map, its parallax and the scenery,
+// and of the order of the backdrops.
+import { expect, test, type Browser } from "@playwright/test";
 import { closeBackdropApp, inWebkit, owner, said } from "./backdrop-support";
 
 test.afterAll(closeBackdropApp);
@@ -135,4 +136,81 @@ test("planted map faults", async ({ browser }) => {
   const holes = (await said(browser, { fault: "filled", only: ["map"] })).split("\n");
   expect(holes).toHaveLength(4);
   for (const hole of holes) expect(hole).toMatch(/the colour of tile 1, in a hole$/);
+});
+
+/** The findings of the `order-*` steps with a fault. */
+const ordered = async (browser: Browser, fault: string): Promise<string[]> =>
+  (await said(browser, { fault, only: ["order"] })).split("\n");
+
+/** The finding of an `order-*` step, at a pixel of the screenshot. */
+const order = (end: string, pixel: string, rgb: string, should: string): string =>
+  `case "order": at step "order-${end}", the pixel (${pixel}) is rgb(${rgb}), not ${should}`;
+
+test("front faults", async ({ browser }) => {
+  test.setTimeout(180_000);
+  // Over the picture look: a back backdrop with a higher `order` than it.
+  expect(await ordered(browser, "by-order")).toEqual([
+    order("front", "448, 540", "0,255,0", "the look"),
+  ]);
+  // Over the box look: a front backdrop with a lower `order` than it.
+  expect(await ordered(browser, "front-ignored")).toEqual([
+    order("front", "312, 540", "128,128,128", "tile 3"),
+    order("style", "212, 540", "128,128,128", "tile 4 at opacity 0.5"),
+  ]);
+});
+
+test("order faults", async ({ browser }) => {
+  test.setTimeout(180_000);
+  // The `order` of 0.5, made first. The tie of `order-style` has an `order` too.
+  expect(await ordered(browser, "no-order")).toEqual([
+    order("same", "244, 372", "0,0,255", "tile 2"),
+    order("style", "564, 540", "0,0,255", "tile 1"),
+  ]);
+  // In front of the looks: the two of one `order`, then the two that `set` gives one.
+  expect(await ordered(browser, "first-on-top")).toEqual([
+    order("same", "484, 672", "255,0,255", "tile 7"),
+    order("style", "564, 540", "255,0,0", "tile 3"),
+  ]);
+  // The lower of two is not drawn: it is read where it is alone.
+  expect(await ordered(browser, "no-loser")).toEqual([
+    order("same", "276, 372", "0,0,0", "tile 3"),
+  ]);
+});
+
+test("opacity and visible faults", async ({ browser }) => {
+  test.setTimeout(180_000);
+  expect(await ordered(browser, "no-opacity")).toEqual([
+    order("style", "212, 540", "255,255,0", "tile 4 at opacity 0.5"),
+  ]);
+  expect(await ordered(browser, "no-visible")).toEqual([
+    order("style", "372, 540", "255,0,255", "the look"),
+  ]);
+});
+
+test("a set of a style that is ignored", async ({ browser }) => {
+  test.setTimeout(180_000);
+  // The half mix stays: its colour is not exact.
+  expect(await ordered(browser, "no-set-opacity")).toEqual([
+    expect.stringMatching(
+      /^case "order": at step "order-style", the pixel \(212, 540\) is rgb\(19\d,19\d,6\d\), not the look$/,
+    ),
+  ]);
+  expect(await ordered(browser, "no-set-visible")).toEqual([
+    order("style", "372, 540", "128,128,128", "tile 6"),
+  ]);
+  expect(await ordered(browser, "no-set-order")).toEqual([
+    order("style", "564, 540", "255,0,0", "tile 3"),
+  ]);
+});
+
+test("a page with no visual", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  const found = await said(browser, { fault: "no-visual", only: ["order", "owner"], errors });
+  expect(found.split("\n")).toEqual(
+    ["front", "style"].map(
+      (end) => `case "order": at step "order-${end}", the page has no #gwen/visual`,
+    ),
+  );
+  expect(errors).toEqual([]);
 });

@@ -1182,8 +1182,8 @@ describe("plugin conformance docs", () => {
 
   it("backdrop page recipe", () => {
     const recipe: Record<string, readonly string[]> = {
-      [EN]: ["main scene is `backdropPage(backdrop)`"],
-      [FR]: ["scène principale est `backdropPage(backdrop)`"],
+      [EN]: ["main scene is `backdropPage(backdrop, visual)`"],
+      [FR]: ["scène principale est `backdropPage(backdrop, visual)`"],
     };
     const named = [
       "`@gwenjs/plugin-conformance/backdrop-page`",
@@ -1223,6 +1223,38 @@ describe("plugin conformance docs", () => {
       ).toEqual([]);
       expect(body, page).not.toContain(later[page]);
       expect(section(page, "errors").join("\n"), page).toContain("`checkClock`, `checkBackdrop`");
+    }
+  });
+
+  it("page takes visual", () => {
+    const named = [
+      "`backdropPage(backdrop, visual)`",
+      "`#gwen/visual`",
+      "`order-front`",
+      "`order-same`",
+      "`order-style`",
+      '`"no-visual"`',
+    ];
+    const kinds: Record<string, string> = {
+      [EN]: "`big`, `order` or `owner`",
+      [FR]: "`big`, `order` ou `owner`",
+    };
+    const missing: Record<string, string> = {
+      [EN]: "a page with no `visual` gets a finding",
+      [FR]: "une page sans `visual` reçoit un constat",
+    };
+    const readme = text("packages/plugin-conformance/README.md");
+    const bodies: ReadonlyArray<readonly [string, string, string]> = [
+      ...PAGES.map((page) => [page, section(page, "backdrop").join("\n"), page] as const),
+      [README, readme.split("\n## Backdrop page\n")[1]?.split("\n## ")[0] ?? "", EN],
+    ];
+    for (const [page, body, language] of bodies) {
+      expect(
+        [...named, kinds[language] ?? "", missing[language] ?? ""].filter(
+          (phrase) => !body.includes(phrase),
+        ),
+        page,
+      ).toEqual([]);
     }
   });
 
