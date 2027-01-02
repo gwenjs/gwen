@@ -275,6 +275,14 @@ it("asked while drawing", () => {
   const asks = (): number => browser.witnesses().length;
   const { paint, painter } = open();
   const sky = backdrop(painter.copiesOf(skyPicture(10), "both"));
+  let more: Backdrop["cells"];
+  painters.push({
+    painter,
+    free: () => {
+      sky.cells?.free();
+      more?.free();
+    },
+  });
   expect(asks()).toBe(1);
   // No new canvas: the picture alone asks.
   paint({}, sky);
@@ -293,10 +301,8 @@ it("asked while drawing", () => {
   expect(asks()).toBe(3);
   // A new canvas that is kept asks too.
   time.now += 2000;
-  painter.copiesOf(skyPicture(10), "x");
+  more = painter.copiesOf(skyPicture(10), "x");
   expect(asks()).toBe(4);
-  sky.cells?.free();
-  painter.end();
 });
 
 it("a late witness mid-picture", async () => {
@@ -314,12 +320,15 @@ it("a late witness mid-picture", async () => {
   // This painter keeps nothing yet: it asks with the chunk that it makes while it draws.
   const { paint, chunks } = open(() => (told += 1));
   const map = chunks();
-  paint({}, backdrop(map));
-  const drawn = inUse();
-  expect([told, drawn.length]).toEqual([0, 1]);
-  await Promise.resolve();
-  expect([told, widths(drawn)]).toEqual([1, [0]]);
-  map.free();
-  first.stop();
-  second.stop();
+  try {
+    paint({}, backdrop(map));
+    const drawn = inUse();
+    expect([told, drawn.length]).toEqual([0, 1]);
+    await Promise.resolve();
+    expect([told, widths(drawn)]).toEqual([1, [0]]);
+  } finally {
+    map.free();
+    first.stop();
+    second.stop();
+  }
 });
