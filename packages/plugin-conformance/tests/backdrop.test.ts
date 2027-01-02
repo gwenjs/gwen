@@ -4,6 +4,8 @@ import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { checkPluginPackage } from "@gwenjs/plugin-conformance";
+import type { TilesLook } from "@gwenjs/schema";
+import { readPng } from "../src/drawing/png.js";
 import { onBackdropPage, shown, type Answer, type Game } from "./backdrop-harness.js";
 import {
   editManifest,
@@ -366,4 +368,74 @@ it("split puts viewports back", () =>
     // The scene leaves while they are halved.
     await game.leave();
     expect(game.views()).toEqual(renamed);
+  }));
+
+/** What a side of a map, or its size of a tile, is. */
+const sideOf = (value: number): string => {
+  if (!Number.isInteger(value)) return "fraction";
+  return value > 0 ? "right" : value === 0 ? "zero" : "negative";
+};
+
+/** The faults of a map, in the words of the table of `#gwen/backdrop`, or "right". */
+function faultsOf({ grid, image }: TilesLook): string {
+  const { tiles, mapWidthTiles: width, mapHeightTiles: height, tileSizePx: size = 16 } = grid;
+  const sides = Object.entries({ width, height, tile: size }).flatMap(([name, value]) =>
+    sideOf(value) === "right" ? [] : [`${name} ${sideOf(value)}`],
+  );
+  if (sides.length) return sides.join(" ");
+  const picture = readPng(Buffer.from(image.url?.split(",")[1] ?? "", "base64"));
+  if (!picture) return "no picture";
+  const count = Math.floor(picture.width / size) * Math.floor(picture.height / size);
+  const numbers = Array.from(tiles);
+  const faults = [
+    picture.width % size && "wide",
+    picture.height % size && "high",
+    tiles.length < width * height && "short",
+    tiles.length > width * height && "long",
+    numbers.some((tile) => tile < 0) && "negative",
+    numbers.some((tile) => !Number.isInteger(tile)) && "fraction",
+    // The last tile of the picture beside the first number above it.
+    numbers.includes(count) && numbers.includes(count + 1) && "above",
+    numbers.some((tile) => tile > count + 1) && "far above",
+  ].filter((fault) => typeof fault === "string");
+  return faults.join(" ") || "right";
+}
+
+it("backdrop page wrong maps", () =>
+  onBackdropPage(async (game) => {
+    for (const [step, faults] of [
+      [
+        "wrong-side",
+        [
+          "tile fraction",
+          "tile negative",
+          "tile zero",
+          "width fraction",
+          "width negative",
+          "width zero",
+        ],
+      ],
+      ["wrong-length", ["long", "short"]],
+      ["wrong-number", ["fraction", "negative"]],
+      ["wrong-above", ["above"]],
+      // The number above is what would draw the part of a tile.
+      ["wrong-picture", ["high above", "wide above"]],
+    ] as const) {
+      const answer = await shown(game, step);
+      // The page of development says so, and makes no map.
+      if (__GWEN_DEV__) {
+        expect(answer, step).toBe("development");
+        expect(game.asked, step).toEqual([]);
+        continue;
+      }
+      expect(answer, step).toBe(true);
+      const looks = game.live();
+      // A right map beside the wrong ones.
+      expect(looks.map(faultsOf).sort(), step).toEqual([...faults, "right"].sort());
+      expect(
+        looks.every(({ pixelated }) => pixelated),
+        step,
+      ).toBe(true);
+      expect(game.camera(), step).toEqual({ x: 0, y: 0, zoom: 1, turn: 0 });
+    }
   }));

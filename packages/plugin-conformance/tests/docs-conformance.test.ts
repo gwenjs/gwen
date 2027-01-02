@@ -1236,8 +1236,8 @@ describe("plugin conformance docs", () => {
       '`"no-visual"`',
     ];
     const kinds: Record<string, string> = {
-      [EN]: "`big`, `order`, `early`, `split` or `owner`",
-      [FR]: "`big`, `order`, `early`, `split` ou `owner`",
+      [EN]: "`big`, `order`, `early`, `split`, `wrong` or `owner`",
+      [FR]: "`big`, `order`, `early`, `split`, `wrong` ou `owner`",
     };
     const missing: Record<string, string> = {
       [EN]: "a page with no `visual` gets a finding",
@@ -1358,6 +1358,32 @@ describe("plugin conformance docs", () => {
         file,
       ).toEqual([]);
     }
+  });
+
+  it("backdrop wrong recipe", () => {
+    const steps = ["side", "length", "number", "above", "picture"].map((end) => `\`wrong-${end}\``);
+    const link = "[`getTileGridFault`](/api/renderer-core#rules-of-a-backdrop)";
+    const frenchLink = "[`getTileGridFault`](/fr/api/renderer-core#regles-d-un-decor)";
+    const said: Record<string, readonly string[]> = {
+      [EN]: [
+        "The suite does not check a wrong map in development, where it throws at the call, or is told once on `engine.errors` for each map.",
+        `The author of a renderer writes that test: ${link} of \`@gwenjs/renderer-core\` does the work.`,
+      ],
+      [FR]: [
+        "La suite ne vérifie pas une carte fausse en développement, où elle jette à l'appel, ou est dite une fois sur `engine.errors` pour chaque carte.",
+        `L'auteur d'un renderer écrit ce test : ${frenchLink} de \`@gwenjs/renderer-core\` fait le travail.`,
+      ],
+    };
+    for (const page of PAGES) {
+      const body = section(page, "backdrop").join("\n");
+      expect(
+        [...steps, "\n- `wrong`", ...(said[page] ?? [])].filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+    const readme = text("packages/plugin-conformance/README.md");
+    const body = readme.split("\n## Backdrop page\n")[1]?.split("\n## ")[0] ?? "";
+    expect([...steps, "`wrong`"].filter((phrase) => !body.includes(phrase))).toEqual([]);
   });
 
   it("the README names every backdrop step", () => {
