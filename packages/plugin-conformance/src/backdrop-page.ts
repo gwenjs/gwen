@@ -278,7 +278,9 @@ export function backdropPage(
       takeOff();
       current = step;
       // A wrong map throws or tells an error in development: `checkBackdrop` reads a build.
-      if (__GWEN_DEV__ && WRONG[step]) return "development";
+      if (__GWEN_DEV__) {
+        if (WRONG[step]) return "development";
+      }
       if ((LAID[step]?.looks || step.startsWith("split-")) && !visual) return "no-visual";
       const ran = await new Promise<boolean>((done) => {
         scene?.run(() => {
