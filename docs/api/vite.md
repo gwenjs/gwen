@@ -88,7 +88,7 @@ The server sends five codes. The page raises the other six. `gwen()` sends all f
 | [`VITE:HMR_PLUGIN_SWAP_FAILED`](/api/errors#vite-hmr-plugin-swap-failed) | Page. A plugin that requires the swapped plugin could not be installed again (`packages/core/src/hmr/hot-replace-plugin.ts:152`, `packages/vite/src/hmr/runtime.ts:156`). |
 | [`VITE:HMR_ENGINE_NOT_RUNNING`](/api/errors#vite-hmr-engine-not-running) | Page. The engine is not running (`packages/vite/src/hmr/runtime.ts:318`). |
 
-Vite can also reload the page by itself, with no code, when you delete a file that nothing imports. A file the page already dropped (renamed, or deleted after the save of its importer) does not reload it at its delete. A file that only a dropped file imported still can, and so can two dropped files that import each other.
+Vite can also reload the page by itself, with no code, when you delete a file that nothing imports. A file the page already dropped (renamed, or deleted after the save of its importer) does not reload it at its delete. Three cases still reload: a dropped file that a worker also runs, a file that only a dropped file imported, and two dropped files that import each other.
 
 In dev, GWEN sets `import.meta.hot.prune` in a file that calls `defineActor`, unless its folder has `hmr: false`, so a `prune` callback you set there is replaced (Vite keeps one per module); `onDestroy` and `onCleanup` do not stand in for it, because they run when an instance is destroyed and not when a save drops the file.
 
