@@ -69,7 +69,10 @@ const apps = new Map<boolean, Promise<App>>();
 export async function closeBackdropApp(): Promise<void> {
   const open = [...apps.values()];
   apps.clear();
-  for (const app of open) await (await app).close();
+  // One that did not open, or does not close, does not leave the other one open.
+  const closed = await Promise.allSettled(open.map(async (app) => (await app).close()));
+  const failed = closed.find((one) => one.status === "rejected");
+  if (failed?.status === "rejected") throw failed.reason;
 }
 
 export interface Run {
