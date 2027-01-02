@@ -1386,6 +1386,26 @@ describe("plugin conformance docs", () => {
     expect([...steps, "`wrong`"].filter((phrase) => !body.includes(phrase))).toEqual([]);
   });
 
+  it("backdrop check says what it takes again and where it ends", () => {
+    const said: Record<string, readonly string[]> = {
+      [EN]: [
+        "An `order-*`, `early-set`, `split-*`, `wrong-*` or `owner-*` step is taken again until each pixel it reads is right",
+        "After a `fatal` error the game is stopped: the next step is never ready, and the check ends there.",
+      ],
+      [FR]: [
+        "Une étape `order-*`, `early-set`, `split-*`, `wrong-*` ou `owner-*` est reprise jusqu'à ce que chaque pixel qu'elle lit soit juste",
+        "Après une erreur `fatal`, le jeu est arrêté : l'étape suivante n'est jamais prête, et la vérification s'arrête là.",
+      ],
+    };
+    for (const page of PAGES) {
+      const body = section(page, "backdrop").join("\n");
+      expect(
+        (said[page] ?? [page]).filter((phrase) => !body.includes(phrase)),
+        page,
+      ).toEqual([]);
+    }
+  });
+
   it("the README names every backdrop step", () => {
     const readme = text("packages/plugin-conformance/README.md");
     const body = readme.split("\n## Backdrop page\n")[1]?.split("\n## ")[0] ?? "";

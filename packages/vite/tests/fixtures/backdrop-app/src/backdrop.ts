@@ -91,8 +91,9 @@ function paintTiles(
   const columns = fixed(grid.mapWidthTiles, 4);
   const size = fixed(tileSizePx, 16);
   let rows = fixed(grid.mapHeightTiles, 2);
-  // A wrong side of the map or of a tile: nothing is drawn.
-  if (![columns, rows, size].every(side)) return;
+  // A wrong side of the map or of a tile: nothing is drawn. "any-height": the height is not looked at.
+  const sides = fault === "any-height" ? [columns, size] : [columns, rows, size];
+  if (!sides.every(side)) return;
   // "long-tiles": the numbers go on past the map, then from the first one again.
   const long = fault === "long-tiles";
   if (long) rows = Math.max(rows, Math.ceil(tiles.length / columns));
