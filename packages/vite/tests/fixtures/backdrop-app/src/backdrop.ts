@@ -196,7 +196,12 @@ function frame(): void {
 }
 requestAnimationFrame(frame);
 
+/** "kept-actor": the backdrops of the actors that left, on the screen until the next one is made. */
+const stale = new Set<Layer>();
+
 function add(look: TilesLook | SceneryLook) {
+  for (const old of stale) layers.delete(old);
+  stale.clear();
   engine = useEngine();
   const image = new Image();
   image.src = look.image.url ?? "";
@@ -216,10 +221,14 @@ function add(look: TilesLook | SceneryLook) {
   const pose = fault === "follow" && actor ? useTransform() : undefined;
   const layer: Layer = { look, image, since: performance.now(), pose, hidden };
   layers.add(layer);
-  // "kept-actor" and "kept-scene": it stays when its owner leaves.
-  if (fault !== (actor ? "kept-actor" : "kept-scene")) {
-    // "all-leave": one that leaves takes every backdrop with it.
-    scope?.onCleanup(() => (fault === "all-leave" ? layers.clear() : layers.delete(layer)));
+  // "kept-scene": it stays when its scene leaves.
+  if (actor || fault !== "kept-scene") {
+    scope?.onCleanup(() => {
+      if (actor && fault === "kept-actor") stale.add(layer);
+      // "all-leave": one that leaves takes every backdrop with it.
+      else if (fault === "all-leave") layers.clear();
+      else layers.delete(layer);
+    });
   }
   return { set: () => {} };
 }
