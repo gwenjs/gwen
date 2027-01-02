@@ -9,16 +9,13 @@ import {
   type TransformSample2D,
   type TransformSample3D,
 } from "@gwenjs/schema";
-import type { CameraManager, CameraState, ViewportManager } from "@gwenjs/renderer-core";
+import type { CameraManager, CameraState } from "@gwenjs/renderer-core";
 import { CameraManagerImpl, cameraHistoryOf } from "@gwenjs/renderer-core/internal";
 import { uncheckedAt } from "@gwenjs/kit";
 import { Camera, FollowTarget } from "./components.js";
 import { EMPTY_REFERENCE, readsTransform3D } from "./follow.js";
 import { CameraTargetStatus, type CameraTargetReader } from "./target-reader.js";
 import type { CameraStores, KeptCamera } from "./camera-stores.js";
-
-/** Not on `CameraErrorCodes`, like the other warnings: see `errors.table.json`. */
-const CameraPictureErrorCodes = { NO_ACTIVE_CAMERA: "CAMERA:NO_ACTIVE_CAMERA" } as const;
 
 /** One pass of `CameraSystem`. */
 type CameraPass = (
@@ -82,8 +79,6 @@ export function useCameraPicture(
   // A pass is open: a read in it opens none, and is given the store as it is.
   let open = false;
   let stale = false;
-  // The viewports that already warned of a lost camera (dev only): once per viewport and engine.
-  const warnedNoCamera = new Set<string>();
 
   function stands(id: EntityId): boolean {
     const at = pushed.indexOf(id);
@@ -217,16 +212,17 @@ export function useCameraPicture(
       return readInStep;
     },
 
-    startPass(): void {
+    /** The pass of a step. It closes when the pass throws too: the next one runs. */
+    step(pass: CameraPass, dt: number, realDt: number, simSeed: number, realSeed: number): void {
       lead();
       open = true;
       passed = true;
       standing = 0;
-    },
-
-    /** Also when the pass threw: the next one runs. */
-    endPass(): void {
-      open = false;
+      try {
+        pass(false, dt, realDt, simSeed, realSeed);
+      } finally {
+        open = false;
+      }
     },
 
     push(
@@ -285,22 +281,6 @@ export function useCameraPicture(
 
     forget(id: EntityId): void {
       refs.delete(id);
-    },
-
-    /** Dev only: once per viewport, and only while the viewport still exists. */
-    warnLost(viewportId: string, registered: ViewportManager): void {
-      if (__GWEN_DEV__) {
-        if (registered.get(viewportId) !== undefined && !warnedNoCamera.has(viewportId)) {
-          warnedNoCamera.add(viewportId);
-          engine.logger.warn(
-            `Viewport "${viewportId}" has no active camera any more: the scene that is shown made none. 2D layers fall back to world (0, 0) at the centre with zoom 1; a 3D surface draws nothing.`,
-            {
-              code: CameraPictureErrorCodes.NO_ACTIVE_CAMERA,
-              hint: "Call use2DCamera() or use3DCamera() in the scene, or ignore this for a scene with no world (a menu). Listen to camera:deactivate to react.",
-            },
-          );
-        }
-      }
     },
   };
 }
