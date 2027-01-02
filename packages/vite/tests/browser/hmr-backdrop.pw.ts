@@ -40,6 +40,8 @@ test("wrong map faults", async ({ browser }) => {
   for (const [fault, found] of [
     // The map that is 0 wide.
     ["any-side", [wrong("side", "204, 564", "the background")]],
+    // The map that is 1.5 tiles high.
+    ["any-height", [wrong("side", "404, 564", "the background")]],
     // The first missing tile of the short map.
     ["long-tiles", [wrong("length", "236, 580", "the background")]],
     // The negative number.

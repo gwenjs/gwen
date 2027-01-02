@@ -424,10 +424,11 @@ it("backdrop page wrong maps", () =>
       [
         "wrong-side",
         [
+          // The fraction is on the height: a height below 1 gives no row, with no check of it too.
+          "height fraction",
           "tile fraction",
           "tile negative",
           "tile zero",
-          "width fraction",
           "width negative",
           "width zero",
         ],
