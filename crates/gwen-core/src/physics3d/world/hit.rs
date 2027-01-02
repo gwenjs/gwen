@@ -58,6 +58,15 @@ fn box_in(collider: &Collider, turn: Rotation) -> [[f32; 3]; 2] {
     [aabb.mins.into(), aabb.maxs.into()]
 }
 
+/// The rounding of two boxes read in a turned frame: some last bits of their largest
+/// coordinate, which is never under their half size, so it follows both the sizes and the
+/// place. Without it, level faces and middles would differ, and the side of a sensor pair
+/// would change with its place in the world.
+fn rounding(boxes: [[[f32; 3]; 2]; 2]) -> f32 {
+    let bounds = boxes.as_flattened().as_flattened().iter();
+    16.0 * f32::EPSILON * bounds.fold(0.0, |most: f32, bound| most.max(bound.abs()))
+}
+
 /// What a started contact says.
 struct Touch {
     normal: Vector,
@@ -118,7 +127,8 @@ fn of_boxes(bodies: &RigidBodySet, me: &Collider, other: &Collider, up: f32) -> 
     let point = turn * Vector::from(middle);
     let velocity = velocity_at(bodies, other, point) - velocity_at(bodies, me, point);
     let local: [f32; 3] = (turn.inverse() * velocity).into();
-    let (axis, sign) = way_between(mine, theirs, local, ORDER, (1, up));
+    let slack = rounding([mine, theirs]);
+    let (axis, sign) = way_between(mine, theirs, local, ORDER, (1, up), slack);
     let mut way = Vector::ZERO;
     way[axis] = sign;
     Touch {

@@ -41,6 +41,8 @@ fn way_of(first: &Aabb, second: &Aabb, velocity: Vector, top: f32) -> Vector {
         velocity.into(),
         [1, 0],
         (1, top),
+        // Boxes in the frame of the world: no turn rounds them.
+        0.0,
     );
     (if axis == 0 { Vector::X } else { Vector::Y }) * sign
 }
