@@ -19,6 +19,7 @@ import {
   type Spot,
   type Step,
 } from "./backdrop/steps.js";
+import { stepFindings } from "./backdrop/findings.js";
 import { DRAWING_VIEWPORT } from "./drawing/cases.js";
 import { differs, readPng, rgbAt, type Picture } from "./drawing/png.js";
 import type { CheckDrawingOptions, DrawingTarget } from "./drawing.js";
@@ -105,22 +106,6 @@ function unfit(state: unknown, step: Step, density: number): ConformanceFinding 
   return status === "unknown"
     ? finding(`the page does not know the step "${step}"`, "Use one version of the package.")
     : finding(`the step "${step}" is never ready`, "Look at the console of the page.");
-}
-
-/** The errors of the renderer not read yet, by step. `end`: the last step leaves first. */
-async function given(
-  target: BackdropTarget,
-  end: boolean,
-): Promise<readonly (readonly [Step, ConformanceFinding])[]> {
-  const said = await target.evaluate(`globalThis.__gwenBackdropError?.(${end}) ?? []`);
-  const lines: readonly unknown[] = Array.isArray(said) ? said : [];
-  return lines.flatMap((line) => {
-    const [step = "", ...words] = String(line).split(" ");
-    if (!isStep(step)) return [];
-    const message = `case "${kindOf(step)}": at step "${step}", the renderer gives an error: ${words.join(" ")}`;
-    const hint = "Draw each step with no error. Look at the console of the page.";
-    return [[step, finding(message, hint)] as const];
-  });
 }
 
 /** A screenshot has one colour only while nothing is drawn. */
@@ -569,17 +554,10 @@ export async function checkBackdrop(
     return [finding(message, `Give only some of ${[...kinds].join(", ")}, or leave it out.`)];
   }
   const asked = new Set<string>(only ?? kinds);
-  // The finding of each step, and the steps whose finding is an error of the renderer.
-  const found = new Map<Step, ConformanceFinding>();
-  const failed = new Set<Step>();
-  /** Keeps the first error of each step, in place of what its screenshots said. */
-  const hear = async (end = false): Promise<void> => {
-    for (const [step, error] of await given(target, end)) {
-      if (!failed.has(step)) found.set(step, error);
-      failed.add(step);
-    }
-  };
-  const inOrder = (): ConformanceFinding[] => steps.flatMap((step) => found.get(step) ?? []);
+  const { found, failed, hear, inOrder } = stepFindings(target, (step, error) => {
+    const message = `case "${kindOf(step)}": at step "${step}", the renderer gives an error: ${error}`;
+    return finding(message, "Draw each step with no error. Look at the console of the page.");
+  });
   let wait = 5000;
   for (const [index, step] of steps.filter((step) => asked.has(kindOf(step))).entries()) {
     // A page in development draws no wrong map: one finding said it.
